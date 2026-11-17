@@ -523,6 +523,107 @@ class NewFileModal extends Modal {
 const DR_COLORS = [['Red', '#e5534b'], ['Orange', '#e08a2c'], ['Yellow', '#c9a227'], ['Green', '#3fa55b'], ['Teal', '#2a9d9d'], ['Blue', '#3b82f6'], ['Purple', '#8b5cf6'], ['Pink', '#ec4899'], ['Gray', '#8a8f98']];
 const DR_VIEWS = ['grid', 'list', 'details'];
 
+// ---- import: Word (.docx) and RTF to markdown, without any library ----
+async function unzipEntry(buf, wanted) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  let e = buf.byteLength - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('not a zip file');
+  let p = dv.getUint32(e + 16, true);
+  const n = dv.getUint16(e + 10, true);
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl));
+    if (name === wanted) {
+      const start = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
+      const data = u8.slice(start, start + csize);
+      if (method === 0) return data.buffer;
+      const ds = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return await new Response(ds).arrayBuffer();
+    }
+    p += 46 + nl + el + cl;
+  }
+  return null;
+}
+function xmlText(s) { return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&'); }
+function docxXmlToMarkdown(xml) {
+  const flag = (props, tag) => { const m = new RegExp('<w:' + tag + '(\\s[^>]*)?/>').exec(props); return !!m && !/w:val="(0|false|none)"/.test(m[1] || ''); };
+  const paras = [];
+  for (const pm of xml.match(/<w:p[ >][\s\S]*?<\/w:p>/g) || []) {
+    const style = (/<w:pStyle w:val="([^"]+)"/.exec(pm) || [])[1] || '';
+    let h = 0; const hm = /^(?:Heading|heading|כותרת)\s?(\d)$/.exec(style);
+    if (hm) h = Math.min(6, +hm[1]); else if (/^(Title|כותרת)$/i.test(style)) h = 1;
+    const list = /<w:numPr>/.test(pm);
+    const runs = [];
+    for (const rm of pm.match(/<w:r[ >][\s\S]*?<\/w:r>/g) || []) {
+      const props = (/<w:rPr>([\s\S]*?)<\/w:rPr>/.exec(rm) || [, ''])[1];
+      let text = '';
+      for (const t of rm.match(/<w:t(?:\s[^>]*)?>[\s\S]*?<\/w:t>|<w:tab\/>|<w:br\/>/g) || []) text += t === '<w:tab/>' ? ' ' : t === '<w:br/>' ? '\n' : xmlText(t.replace(/<[^>]+>/g, ''));
+      if (text) runs.push({ text, b: !h && flag(props, 'b'), i: flag(props, 'i') });
+    }
+    const merged = [];
+    for (const r of runs) { const l = merged[merged.length - 1]; if (l && l.b === r.b && l.i === r.i) l.text += r.text; else merged.push({ ...r }); }
+    let line = '';
+    for (const r of merged) {
+      const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(r.text);
+      const mark = (r.b ? '**' : '') + (r.i ? '*' : '');
+      line += m[2] ? m[1] + mark + m[2] + mark.split('').reverse().join('') + m[3] : r.text;
+    }
+    line = line.replace(/\s+$/, '');
+    if (!line) continue;
+    paras.push((h ? '#'.repeat(h) + ' ' : list ? '- ' : '') + line);
+  }
+  // list items stay together; everything else is a paragraph
+  let out = '';
+  paras.forEach((p, i) => { out += (i && !(p.startsWith('- ') && paras[i - 1].startsWith('- ')) ? '\n\n' : i ? '\n' : '') + p; });
+  return out + '\n';
+}
+async function docxToMarkdown(buf) {
+  const x = await unzipEntry(buf, 'word/document.xml');
+  if (!x) throw new Error('no document.xml');
+  return docxXmlToMarkdown(new TextDecoder('utf-8').decode(x));
+}
+function rtfToText(rtf) {
+  const cp = (/\\ansicpg(\d+)/.exec(rtf) || [])[1];
+  let dec; try { dec = new TextDecoder(cp ? 'windows-' + cp : 'windows-1252'); } catch (e) { dec = new TextDecoder('windows-1252'); }
+  const SKIP = new Set(['fonttbl', 'colortbl', 'stylesheet', 'info', 'pict', 'header', 'footer', 'footnote', 'generator', 'listtable', 'listoverridetable', 'rsidtbl', 'themedata', 'colorschememapping', 'latentstyles', 'datastore', 'xmlnstbl', 'fldinst', 'bkmkstart', 'bkmkend']);
+  let out = '', i = 0, st = { skip: false, uc: 1 };
+  const stack = [];
+  const n = rtf.length;
+  let pendingStar = false, skipFallback = 0;
+  while (i < n) {
+    const ch = rtf[i];
+    if (ch === '{') { stack.push({ ...st }); i++; pendingStar = false; continue; }
+    if (ch === '}') { st = stack.pop() || st; i++; continue; }
+    if (ch === '\\') {
+      i++;
+      const c = rtf[i];
+      if (c === '\\' || c === '{' || c === '}') { if (!st.skip && !skipFallback) out += c; else if (skipFallback) skipFallback--; i++; continue; }
+      if (c === '*') { st.skip = true; i++; continue; }
+      if (c === "'") { const b = parseInt(rtf.substr(i + 1, 2), 16); i += 3; if (skipFallback) { skipFallback--; continue; } if (!st.skip && !isNaN(b)) out += dec.decode(Uint8Array.of(b)); continue; }
+      if (c === '~') { if (!st.skip) out += ' '; i++; continue; }
+      const m = /^([a-zA-Z]+)(-?\d+)? ?/.exec(rtf.slice(i, i + 40));
+      if (!m) { i++; continue; }
+      i += m[0].length;
+      const w = m[1], val = m[2] !== undefined ? parseInt(m[2], 10) : null;
+      if (SKIP.has(w)) st.skip = true;
+      else if (w === 'par' || w === 'sect' || w === 'page') { if (!st.skip) out += '\n\n'; }
+      else if (w === 'line') { if (!st.skip) out += '\n'; }
+      else if (w === 'tab') { if (!st.skip) out += ' '; }
+      else if (w === 'uc' && val !== null) st.uc = val;
+      else if (w === 'u' && val !== null) { if (!st.skip) out += String.fromCodePoint(val < 0 ? val + 65536 : val); skipFallback = st.uc; }
+      continue;
+    }
+    i++;
+    if (ch === '\r' || ch === '\n') continue;
+    if (skipFallback) { skipFallback--; continue; }
+    if (!st.skip) out += ch;
+  }
+  return out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+}
+
 class DrawerUI {
   constructor(plugin, contentEl) {
     this.plugin = plugin;
@@ -729,7 +830,7 @@ class DrawerUI {
     const ib = (parent, icon, label, fn, extra) => { const b = parent.createDiv({ cls: 'clickable-icon wr-sp-btn' + (extra ? ' ' + extra : ''), attr: { 'aria-label': label } }); setIcon(b, icon); b.addEventListener('click', fn); return b; };
     ib(btns, 'file-plus', 'New file', () => this.newFile(folder));
     ib(btns, 'folder-plus', 'New folder', () => this.newFolder(folder));
-    ib(btns, 'upload', 'Import .md / .txt files', () => this.importFiles(folder));
+    ib(btns, 'upload', 'Import .md, .txt, .docx or .rtf files', () => this.importFiles(folder));
     const nextView = DR_VIEWS[(DR_VIEWS.indexOf(view) + 1) % DR_VIEWS.length];
     ib(btns, { grid: 'list', list: 'table', details: 'layout-grid' }[view] || 'list', 'View: ' + view + ' (click for ' + nextView + ')', async () => { s.drawerView = nextView; await this.plugin.saveSettings(); this.render(); });
 
@@ -1172,18 +1273,24 @@ class DrawerUI {
   }
   importFiles(folder) {
     const inp = document.createElement('input');
-    inp.type = 'file'; inp.multiple = true; inp.accept = '.md,.markdown,.txt';
+    inp.type = 'file'; inp.multiple = true; inp.accept = '.md,.markdown,.txt,.docx,.rtf';
     inp.addEventListener('change', async () => {
       const dir = folder.path && folder.path !== '/' ? folder.path + '/' : '';
-      let count = 0;
+      let count = 0; const failed = [];
       for (const file of Array.from(inp.files || [])) {
-        const base = file.name.replace(/\.(md|markdown|txt)$/i, '');
-        let path = dir + base + '.md', n = 1;
-        while (this.app.vault.getAbstractFileByPath(path)) path = dir + base + ' ' + (++n) + '.md';
-        await this.app.vault.create(path, await file.text());
-        count++;
+        try {
+          const base = file.name.replace(/\.(md|markdown|txt|docx|rtf)$/i, '').replace(/[\\/:*?"<>|#^\[\]]/g, ' ').trim() || 'Imported';
+          let text;
+          if (/\.docx$/i.test(file.name)) text = await docxToMarkdown(await file.arrayBuffer());
+          else if (/\.rtf$/i.test(file.name)) text = rtfToText(await file.text());
+          else text = await file.text();
+          let path = dir + base + '.md', n = 1;
+          while (this.app.vault.getAbstractFileByPath(path)) path = dir + base + ' ' + (++n) + '.md';
+          await this.app.vault.create(path, text);
+          count++;
+        } catch (err) { console.error('Writer\u2019s Den import', err); failed.push(file.name); }
       }
-      new Notice(count ? 'Imported ' + count + (count === 1 ? ' file' : ' files') + '. (Word and RTF files are not supported yet.)' : 'Nothing imported.');
+      new Notice((count ? 'Imported ' + count + (count === 1 ? ' file' : ' files') + '.' : 'Nothing imported.') + (failed.length ? ' Could not read: ' + failed.join(', ') + '.' : ''));
     });
     inp.click();
   }
