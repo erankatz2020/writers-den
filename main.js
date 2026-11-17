@@ -3979,6 +3979,8 @@ module.exports = class WritingRoom extends Plugin {
     if (v && v.editor && m !== 'session') parts.push(this.countWords(v.editor.getValue()).toLocaleString() + ' words');
     if (m !== 'chapter') { const w = this.ss ? this.ss.words : 0; parts.push((w >= 0 ? '+' : '') + w + ' today'); }
     el.setText(parts.join('  ·  '));
+    // The count lives on <body>, outside the pane, so take its color from the pane (Parchment, Lamplight, or the plain theme when the look is off).
+    if (v) { const c = getComputedStyle(v.containerEl).getPropertyValue('--text-muted').trim(); if (c) el.style.color = c; }
   }
   updateSessionUI() {
     this.updateZenCount();

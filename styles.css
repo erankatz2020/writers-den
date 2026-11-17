@@ -556,3 +556,5 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 
 /* No arrow rows on the band grips; the line stays draggable. */
 .wr-arrows { display: none; }
+
+.wr-zen-count { opacity: 0.75; }
