@@ -502,3 +502,5 @@ body.wr-zen .wr-on .view-header { display: none; }
 .wr-cm-card.is-done .wr-cm-passage, .wr-cm-card.is-done .wr-cm-text { text-decoration: line-through; opacity: .6; }
 .wr-cm-hl { background: rgba(255, 208, 0, .28); border-bottom: 1px dotted var(--text-muted); cursor: help; }
 .wr-cm-hl-task { background: rgba(80, 160, 255, .22); }
+
+.wr-dr-empty-trash { margin: 4px 0 8px; }

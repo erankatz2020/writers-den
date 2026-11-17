@@ -807,7 +807,7 @@ class DrawerUI {
 
     let items;
     if (flat) {
-      items = this.allFiles(rootFolder, []);
+      items = this.show === 'trash' ? this.trashItems() : this.allFiles(rootFolder, []);
       if (this.show === 'fav') items = items.filter((f) => this.isFav(f));
       else if (this.show === 'tags') items = items.filter((f) => { const t = this.tagsOf(f); return this.tagSel.size ? [...this.tagSel].every((x) => t.includes(x)) : t.length > 0; });
       if (q) items = items.filter((f) => f.basename.toLowerCase().includes(q));
@@ -845,14 +845,14 @@ class DrawerUI {
 
     const filters = el.createDiv({ cls: 'wr-dr-filters' });
     filters.createSpan({ cls: 'wr-dr-filters-label', text: 'Show' });
-    for (const [k, icon, label] of [['fav', 'star', 'Favorites'], ['tags', 'tag', 'Tags'], ['recent', 'clock', 'Recent']]) {
+    for (const [k, icon, label] of [['fav', 'star', 'Favorites'], ['tags', 'tag', 'Tags'], ['recent', 'clock', 'Recent'], ['trash', 'trash-2', 'Trash']]) {
       const b = ib(filters, icon, label, (e) => {
         if (k === 'tags') { this.tagMenu(e); return; }
         this.show = this.show === k ? 'all' : k; this.render();
       }, this.show === k ? 'is-active' : '');
       if (k === 'tags' && this.tagSel.size) b.createSpan({ cls: 'wr-dr-badge', text: String(this.tagSel.size) });
     }
-    if (this.show !== 'all') filters.createSpan({ cls: 'wr-dr-filters-label', text: { fav: 'Favorites', tags: this.tagSel.size ? [...this.tagSel].map((t) => '#' + t).join(' ') : 'Tagged', recent: 'Recently edited' }[this.show] });
+    if (this.show !== 'all') filters.createSpan({ cls: 'wr-dr-filters-label', text: { fav: 'Favorites', tags: this.tagSel.size ? [...this.tagSel].map((t) => '#' + t).join(' ') : 'Tagged', recent: 'Recently edited', trash: 'Trash (right-click to restore)' }[this.show] });
 
     const crumbs = el.createDiv({ cls: 'wr-dr-crumbs' });
     const rootName = this.rootPath ? this.rootPath.split('/').pop() : 'Main';
@@ -902,7 +902,8 @@ class DrawerUI {
       t.addEventListener('contextmenu', (e) => this.menu(e, f, folder));
       this.dnd(t, f, folder, flat);
     }
-    if (!items.length) grid.createDiv({ cls: 'wr-sp-empty', text: flat ? 'Nothing here.' : 'Empty. Use the buttons above to add a file or folder.' });
+    if (this.show === 'trash' && items.length) { const eb = el.createEl('button', { cls: 'wr-dr-empty-trash', text: 'Empty trash' }); eb.addEventListener('click', () => this.deleteFiles(items, true)); el.insertBefore(eb, grid); }
+    if (!items.length) grid.createDiv({ cls: 'wr-sp-empty', text: this.show === 'trash' ? 'The trash is empty.' : flat ? 'Nothing here.' : 'Empty. Use the buttons above to add a file or folder.' });
     if (keepFocus) { const i = el.querySelector('.wr-dr-search'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
     this.applyFocus(false);
   }
@@ -1146,7 +1147,64 @@ class DrawerUI {
     for (const [k, l] of [['manual', 'Manual'], ['name', 'Name'], ['recent', 'Date modified']]) m.addItem((i) => i.setTitle('Sort: ' + l).setChecked(this.plugin.settings.drawerSort === k).onClick(async () => { this.plugin.settings.drawerSort = k; await this.plugin.saveSettings(); this.render(); }));
     m.showAtMouseEvent(e);
   }
+  // ---- trash: inside a project, deleted items wait in _trash and can be restored ----
+  trashFolder() { return this.rootPath ? this.app.vault.getAbstractFileByPath(this.rootPath + '/_trash') : null; }
+  trashItems() {
+    const t = this.trashFolder();
+    return t && t.children ? t.children.filter((f) => f.children || f.extension === 'md' || f.extension === 'canvas').filter((f) => !f.name.startsWith('_') && !f.name.startsWith('.')) : [];
+  }
+  async trashIndex(fn) {
+    const path = this.rootPath + '/_trash/_trash.md';
+    let f = this.app.vault.getAbstractFileByPath(path);
+    if (!(f instanceof TFile)) f = await this.app.vault.create(path, '# Trash\n\nWhere each deleted item came from, so it can be restored.\n\n');
+    await this.app.vault.process(f, (text) => {
+      const map = new Map();
+      for (const ln of text.split('\n')) { const m = /^- (.+?) \u2190 (.+)$/.exec(ln); if (m) map.set(m[1], m[2]); }
+      fn(map);
+      return '# Trash\n\nWhere each deleted item came from, so it can be restored.\n\n' + [...map.entries()].map(([k, v]) => '- ' + k + ' \u2190 ' + v).join('\n') + (map.size ? '\n' : '');
+    });
+  }
+  async ensureFolder(path) {
+    let dir = '';
+    for (const q of path.split('/')) { dir = dir ? dir + '/' + q : q; if (!this.app.vault.getAbstractFileByPath(dir)) { try { await this.app.vault.createFolder(dir); } catch (err) { /* exists */ } } }
+  }
+  uniquePath(dir, name) {
+    const dot = name.lastIndexOf('.'), base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
+    let p = dir + '/' + name, n = 1;
+    while (this.app.vault.getAbstractFileByPath(p)) p = dir + '/' + base + ' ' + (++n) + ext;
+    return p;
+  }
+  async deleteFiles(targets, forever) {
+    if (!this.rootPath || forever) { for (const x of targets) await this.app.fileManager.trashFile(x); if (forever && this.rootPath) await this.trashIndex((map) => { for (const x of targets) map.delete(x.name); }); return; }
+    const dir = this.rootPath + '/_trash';
+    await this.ensureFolder(dir);
+    const moved = [];
+    for (const x of targets) { const orig = x.path, np = this.uniquePath(dir, x.name); await this.app.fileManager.renameFile(x, np); moved.push([np.split('/').pop(), orig]); }
+    await this.trashIndex((map) => { for (const [n, o] of moved) map.set(n, o); });
+    new Notice(moved.length + (moved.length === 1 ? ' item' : ' items') + ' moved to the trash (Drawer > Show > Trash)');
+  }
+  async restore(targets) {
+    const dest = [];
+    await this.trashIndex((map) => { for (const x of targets) { dest.push([x, map.get(x.name) || (this.rootPath + '/' + x.name)]); map.delete(x.name); } });
+    for (const [x, orig] of dest) {
+      const parts = orig.split('/'), name = parts.pop(), dir = parts.join('/');
+      if (dir) await this.ensureFolder(dir);
+      await this.app.fileManager.renameFile(x, this.uniquePath(dir, name));
+    }
+    new Notice('Restored ' + dest.length + (dest.length === 1 ? ' item' : ' items'));
+  }
+  trashMenu(e, f) {
+    e.preventDefault();
+    if (!this.sel.has(f.path)) { this.sel.clear(); this.refreshSel(); }
+    const targets = this.targetsFor(f);
+    const m = new Menu();
+    m.addItem((i) => i.setTitle('Restore').setIcon('undo-2').onClick(() => this.restore(targets)));
+    if (!f.children) m.addItem((i) => i.setTitle('Open').setIcon('file-text').onClick(() => this.openItem(f, false)));
+    m.addItem((i) => i.setTitle('Delete forever').setIcon('trash-2').onClick(() => this.deleteFiles(targets, true)));
+    m.showAtMouseEvent(e);
+  }
   menu(e, f, folder) {
+    if (this.show === 'trash') { this.trashMenu(e, f); return; }
     e.preventDefault();
     if (!this.sel.has(f.path)) { this.sel.clear(); this.refreshSel(); }
     const targets = this.targetsFor(f);
@@ -1190,7 +1248,7 @@ class DrawerUI {
     });
     m.addItem((i) => i.setTitle('Move to folder…').setIcon('folder-input').onClick(() => new FolderPicker(this.app, async (dest) => { for (const x of targets) await this.moveInto(x, dest.path === '/' ? '' : dest.path); }).open()));
     m.addSeparator();
-    m.addItem((i) => i.setTitle(many ? 'Delete ' + targets.length + ' items' : 'Delete').setIcon('trash-2').onClick(async () => { for (const x of targets) await this.app.fileManager.trashFile(x); this.sel.clear(); }));
+    m.addItem((i) => i.setTitle(many ? 'Delete ' + targets.length + ' items' : 'Delete').setIcon('trash-2').onClick(async () => { await this.deleteFiles(targets, this.show === 'trash'); this.sel.clear(); }));
     m.showAtMouseEvent(e);
   }
 
