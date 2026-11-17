@@ -51,36 +51,21 @@
 .wr-tw .cm-content { padding-bottom: var(--wr-pad, 40vh) !important; }
 .wr-tw.wr-tw-top .cm-content { padding-top: var(--wr-pad, 40vh) !important; }
 
-/* Paper looks. Variables are set on the pane only, so the rest of Obsidian is untouched. */
-.wr-on.wr-paper-paper {
-  --background-primary: #f4ecd8;
-  --background-secondary: #ebe2cb;
-  --background-modifier-border: #d9cfb6;
-  --text-normal: #2b2a27;
-  --text-muted: #6b6458;
-  --text-faint: #9a917f;
-  --caret-color: #7a3b1d;
-  --text-selection: rgba(160, 120, 60, 0.28);
+/* Den looks. Variables are set on the pane only, so the rest of Obsidian is untouched. */
+.wr-on.wr-paper-lamplight {
+  --background-primary: #2a1f18; --background-secondary: #211812; --background-modifier-border: #3a2d24;
+  --text-normal: #eadcc6; --text-muted: #ab9b84; --text-faint: #8a7b66;
+  --caret-color: #e8a34a; --text-accent: #e8a34a; --text-selection: rgba(232, 163, 74, 0.28); --text-highlight-bg: rgba(232, 163, 74, 0.30);
 }
-.wr-on.wr-paper-sepia {
-  --background-primary: #e8dcc2;
-  --background-secondary: #dccfb1;
-  --background-modifier-border: #cbbd9c;
-  --text-normal: #3b2f22;
-  --text-muted: #6f6048;
-  --text-faint: #9c8c70;
-  --caret-color: #8a4a1c;
-  --text-selection: rgba(150, 100, 50, 0.3);
+.wr-on.wr-paper-parchment {
+  --background-primary: #f8f1e1; --background-secondary: #efe5d0; --background-modifier-border: #d6c8ab;
+  --text-normal: #3a2c20; --text-muted: #6c5b49; --text-faint: #9a8a74;
+  --caret-color: #9a4f1c; --text-accent: #9a4f1c; --text-selection: rgba(255, 200, 40, 0.35); --text-highlight-bg: rgba(255, 200, 40, 0.38);
 }
-.wr-on.wr-paper-night {
-  --background-primary: #15171c;
-  --background-secondary: #1b1e24;
-  --background-modifier-border: #2a2e36;
-  --text-normal: #ece6d8;
-  --text-muted: #aaa498;
-  --text-faint: #7a766c;
-  --caret-color: #e0b04c;
-  --text-selection: rgba(224, 176, 76, 0.25);
+.wr-on.wr-paper-library {
+  --background-primary: #182a22; --background-secondary: #13221c; --background-modifier-border: #25392f;
+  --text-normal: #e3e0cf; --text-muted: #8fa396; --text-faint: #6f8478;
+  --caret-color: #c9a14a; --text-accent: #c9a14a; --text-selection: rgba(201, 161, 74, 0.28); --text-highlight-bg: rgba(201, 161, 74, 0.28);
 }
 .wr-on[class*="wr-paper-"] .cm-editor,
 .wr-on[class*="wr-paper-"] .cm-scroller,
@@ -102,8 +87,11 @@
 .wr-on[class*="wr-paper-"] .view-header-title,
 .wr-on[class*="wr-paper-"] .view-header-breadcrumb { color: var(--text-muted); }
 .wr-on[class*="wr-paper-"] .view-header-title-parent .view-header-breadcrumb-separator { color: var(--text-faint); }
-.wr-on.wr-paper-night { --h1-color: var(--text-normal); --h2-color: var(--text-normal); --h3-color: var(--text-normal); --h4-color: var(--text-normal); --h5-color: var(--text-normal); --h6-color: var(--text-normal); }
-.wr-on.wr-paper-night .cm-header, .wr-on.wr-paper-night .HyperMD-header { color: var(--text-normal) !important; }
+.wr-on.wr-paper-lamplight, .wr-on.wr-paper-library { --h1-color: var(--text-normal); --h2-color: var(--text-normal); --h3-color: var(--text-normal); --h4-color: var(--text-normal); --h5-color: var(--text-normal); --h6-color: var(--text-normal); }
+.wr-on.wr-paper-lamplight .cm-header, .wr-on.wr-paper-lamplight .HyperMD-header, .wr-on.wr-paper-library .cm-header, .wr-on.wr-paper-library .HyperMD-header { color: var(--text-normal) !important; }
+
+/* The Den bar: the writing chips, docked at the bottom of each writing pane. */
+.wr-denbar { display: flex; gap: 14px; align-items: center; flex: none; height: 28px; padding: 0 14px; font-size: var(--font-ui-smaller); background: var(--background-secondary); border-top: 1px solid var(--background-modifier-border); color: var(--text-muted); overflow-x: auto; }
 
 /* Zen: hide the window chrome. Window-level, so it applies to the whole window. */
 body.wr-zen .workspace-ribbon,
