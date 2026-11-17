@@ -51,6 +51,7 @@ const DEFAULTS = {
   zenHidesSidebars: true,
   zenFullscreen: false,
   zenBar: 'hover',      // Den bar in Zen: 'hover' (appears when the mouse nears the bottom) | 'show' | 'hide'
+  exportFormat: 'docx', exportAuthor: '', exportTitlePage: true, exportSkipDrafts: false, exportComments: false, exportTasks: false,
   zenCount: true,       // a faint word count in the corner while in Zen
   zenCountMode: 'chapter', // 'chapter' | 'session' | 'both'
 };
@@ -678,6 +679,351 @@ async function pdfToMarkdown(buf) {
   return text;
 }
 
+// ---------------------------------------------------------------------------------------------
+// Compile / export: chapters -> Word, PDF, ePub, Markdown, plain text. No libraries: a small zip writer,
+// hand-written .docx / .epub parts, and one HTML page for PDF. Direction is decided per paragraph
+// (Hebrew text is right-to-left, English left-to-right).
+// ---------------------------------------------------------------------------------------------
+const EX_FORMATS = { docx: 'Word (.docx)', pdf: 'PDF', epub: 'ePub', md: 'Markdown (.md)', txt: 'Plain text (.txt)' };
+const EX_RTL_CH = /[֐-ࣿיִ-﷿ﹰ-﻿]/, EX_LAT_CH = /[A-Za-zÀ-ɏЀ-ӿ]/;
+const exEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+function exIsRtl(s) {
+  let h = 0, l = 0;
+  for (const ch of String(s)) { if (EX_RTL_CH.test(ch)) h++; else if (EX_LAT_CH.test(ch)) l++; }
+  return h > l;
+}
+const exRunsText = (runs) => runs.map((r) => r.text).join('');
+
+// Links, images, highlights and the like are flattened to their text; bold and italic are kept as runs.
+function exFlatten(s) {
+  return String(s)
+    .replace(/!\[\[[^\]]*\]\]/g, '').replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, '$1').replace(/\[\[([^\]#|]*)(?:#[^\]]*)?\]\]/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/==([^=]+)==/g, '$1').replace(/~~([^~]+)~~/g, '$1').replace(/`([^`]+)`/g, '$1')
+    .replace(/\^\[[^\]]*\]/g, '').replace(/ \^[A-Za-z0-9-]+$/, '');
+}
+function exInline(src) {
+  const s = exFlatten(src).replace(/\\\*/g, '').replace(/\\_/g, '');
+  const runs = [], isW = (c) => /[\p{L}\p{N}]/u.test(c);
+  let b = false, i = false, buf = '';
+  const flush = () => { if (buf) { runs.push({ text: buf.replace(//g, '*').replace(//g, '_'), b, i }); buf = ''; } };
+  for (let k = 0; k < s.length;) {
+    const ch = s[k];
+    if (ch === '*' || ch === '_') {
+      let n = 1; while (s[k + n] === ch && n < 3) n++;
+      const prev = s[k - 1] || ' ', next = s[k + n] || ' ';
+      const active = n >= 3 ? (b && i) : n === 2 ? b : i;
+      const opening = !active && !/\s/.test(next) && (ch === '*' || !isW(prev));
+      const closing = active && !/\s/.test(prev) && (ch === '*' || !isW(next));
+      if (opening || closing) { flush(); if (n >= 2) b = !b; if (n === 1 || n === 3) i = !i; k += n; continue; }
+      buf += s.slice(k, k + n); k += n; continue;
+    }
+    buf += ch; k++;
+  }
+  flush();
+  return runs;
+}
+// Front matter and %%comments%% never reach the book.
+function exStrip(text) {
+  return String(text).replace(/\r\n?/g, '\n').replace(/^---\n[\s\S]*?\n---\n?/, '').replace(/^[ \t]*%%[\s\S]*?%%[ \t]*\n/gm, '').replace(/%%[\s\S]*?%%/g, '').replace(/<!--[\s\S]*?-->/g, '');
+}
+// Markdown -> blocks: {t:'h'|'p'|'quote'|'li'|'hr', runs, rtl}. Lines of one paragraph are joined with a space.
+function exBlocks(md) {
+  const out = [];
+  let para = [], quote = [], inCode = false;
+  const mk = (t, text, extra) => Object.assign({ t, runs: exInline(text), rtl: exIsRtl(text) }, extra || {});
+  const flush = () => {
+    if (para.length) { const t = para.join(' ').trim(); if (t) out.push(mk('p', t)); para = []; }
+    if (quote.length) { const t = quote.join(' ').trim(); if (t) out.push(mk('quote', t)); quote = []; }
+  };
+  for (const raw of exStrip(md).split('\n')) {
+    const ln = raw.replace(/\s+$/, '');
+    if (/^```/.test(ln)) { flush(); inCode = !inCode; continue; }
+    if (inCode) { if (ln.trim()) out.push({ t: 'p', runs: [{ text: ln, b: false, i: false }], rtl: exIsRtl(ln) }); continue; }
+    if (!ln.trim()) { flush(); continue; }
+    let m;
+    if ((m = /^(#{1,6})\s+(.*?)(?:\s+#+)?$/.exec(ln))) { flush(); out.push(mk('h', m[2], { level: m[1].length })); continue; }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(ln)) { flush(); out.push({ t: 'hr' }); continue; }
+    if ((m = /^>\s?(.*)$/.exec(ln))) { if (para.length) flush(); quote.push(m[1]); continue; }
+    if ((m = /^\s*(?:([-*+])|(\d+)[.)])\s+(?:\[[ xX]\]\s+)?(.*)$/.exec(ln))) { flush(); out.push(mk('li', m[3], { ordered: !!m[2], n: m[2] ? parseInt(m[2], 10) : 0 })); continue; }
+    if (quote.length) flush();
+    para.push(ln.trim());
+  }
+  flush();
+  return out;
+}
+// One chapter: the first level-1 heading is its title (otherwise the file name); other level-1 headings become level 2.
+function exChapter(name, text) {
+  const blocks = exBlocks(text);
+  let title = name;
+  const first = blocks.findIndex((b) => b.t !== 'hr');
+  if (first >= 0 && blocks[first].t === 'h' && blocks[first].level === 1) { title = exRunsText(blocks[first].runs).trim() || name; blocks.splice(first, 1); }
+  for (const b of blocks) if (b.t === 'h') b.level = Math.min(4, Math.max(2, b.level));
+  return { title, blocks, rtl: exIsRtl(title + ' ' + blocks.map((b) => b.runs ? exRunsText(b.runs) : '').join(' ').slice(0, 4000)) };
+}
+// Scratchpad comments and tasks for one chapter, as small paragraphs at the end of it.
+function exNotes(entries, opt) {
+  const cut = (s) => { const w = String(s).trim().split(/\s+/); return w.length > 14 ? w.slice(0, 14).join(' ') + '…' : w.join(' '); };
+  const rows = entries.filter((e) => (e.kind === 'comment' ? opt.comments : opt.tasks));
+  if (!rows.length) return [];
+  const out = [{ t: 'h', level: 2, runs: [{ text: 'Notes', b: false, i: false }], rtl: false, note: true }];
+  for (const e of rows) {
+    const mark = e.kind === 'task' ? '☐ ' : e.kind === 'done' ? '☑ ' : '• ';
+    const body = (e.text || '').replace(/\n+/g, ' ').trim();
+    const text = mark + '“' + cut(e.passage) + '”' + (body ? ' — ' + body : '');
+    out.push({ t: 'p', runs: [{ text, b: false, i: false }], rtl: exIsRtl(e.passage + ' ' + body), note: true });
+  }
+  return out;
+}
+
+// ---- zip (store only) ----
+const EX_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function exCrc(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = EX_CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function exZip(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  const d = new Date(), time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  let off = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = exCrc(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true); lh.setUint16(10, time, true); lh.setUint16(12, date, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), name, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true); ch.setUint16(12, time, true); ch.setUint16(14, date, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, off, true);
+    central.push(new Uint8Array(ch.buffer), name);
+    off += 30 + name.length + data.length;
+  }
+  const csize = central.reduce((a, p) => a + p.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, csize, true); end.setUint32(16, off, true);
+  const all = [...parts, ...central, new Uint8Array(end.buffer)];
+  const out = new Uint8Array(all.reduce((a, p) => a + p.length, 0));
+  let o = 0; for (const p of all) { out.set(p, o); o += p.length; }
+  return out;
+}
+
+// ---- Word (.docx) ----
+function exDocx(book) {
+  const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const FONT = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/>';
+  const run = (r, rtl, small) => {
+    const pr = (r.b ? '<w:b/><w:bCs/>' : '') + (r.i ? '<w:i/><w:iCs/>' : '') + (small ? '<w:color w:val="666666"/><w:sz w:val="20"/><w:szCs w:val="20"/>' : '') + (rtl ? '<w:rtl/>' : '');
+    return '<w:r>' + (pr ? '<w:rPr>' + pr + '</w:rPr>' : '') + '<w:t xml:space="preserve">' + exEsc(r.text) + '</w:t></w:r>';
+  };
+  const para = (b, o) => {
+    o = o || {};
+    const ppr = (o.style ? '<w:pStyle w:val="' + o.style + '"/>' : '') + (o.keepNext ? '<w:keepNext/>' : '') + (o.pageBreak ? '<w:pageBreakBefore/>' : '') + (b.rtl ? '<w:bidi/>' : '') +
+      (o.spacing || '') + (o.ind || '') + (o.jc ? '<w:jc w:val="' + o.jc + '"/>' : '');
+    return '<w:p>' + (ppr ? '<w:pPr>' + ppr + '</w:pPr>' : '') + (o.prefix ? run({ text: o.prefix }, b.rtl, b.note) : '') + b.runs.map((r) => run(r, b.rtl, b.note)).join('') + '</w:p>';
+  };
+  const body = [];
+  const plain = (text, o) => para({ runs: [{ text, b: false, i: false }], rtl: exIsRtl(text) }, o);
+  if (book.titlePage) {
+    body.push(plain(book.title, { style: 'Title', jc: 'center', spacing: '<w:spacing w:before="3600" w:after="240"/>' }));
+    if (book.author) body.push(plain(book.author, { jc: 'center' }));
+  }
+  book.chapters.forEach((ch, ci) => {
+    body.push(para({ runs: [{ text: ch.title, b: false, i: false }], rtl: exIsRtl(ch.title) }, { style: 'Heading1', pageBreak: true, jc: 'center' }));
+    let first = true;
+    for (const b of ch.blocks) {
+      if (b.t === 'h') { body.push(para(b, { style: 'Heading' + Math.min(3, b.level), keepNext: true })); first = true; }
+      else if (b.t === 'hr') { body.push(plain('* * *', { jc: 'center', spacing: '<w:spacing w:before="240" w:after="240"/>' })); first = true; }
+      else if (b.t === 'quote') { body.push(para(b, { ind: '<w:ind w:start="720" w:end="720"/>', spacing: '<w:spacing w:after="160" w:line="360" w:lineRule="auto"/>' })); first = false; }
+      else if (b.t === 'li') { body.push(para(b, { prefix: b.ordered ? b.n + '. ' : '• ', ind: '<w:ind w:start="720" w:hanging="360"/>', spacing: '<w:spacing w:after="60" w:line="360" w:lineRule="auto"/>' })); first = false; }
+      else if (b.note) { body.push(para(b, { spacing: '<w:spacing w:after="80"/>' })); }
+      else { body.push(para(b, { spacing: '<w:spacing w:after="0" w:line="360" w:lineRule="auto"/>', ind: first ? '' : '<w:ind w:firstLine="360"/>' })); first = false; }
+    }
+  });
+  const sect = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>';
+  const doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + '><w:body>' + body.join('') + sect + '</w:body></w:document>';
+  const st = (id, name, ppr, rpr, extra) => '<w:style w:type="paragraph" w:styleId="' + id + '"><w:name w:val="' + name + '"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>' + (extra || '') + '<w:qFormat/><w:pPr>' + ppr + '</w:pPr><w:rPr>' + rpr + '</w:rPr></w:style>';
+  const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ' + NS + '><w:docDefaults><w:rPrDefault><w:rPr>' + FONT + '<w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="' + book.lang + '" w:bidi="he-IL"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="360" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>' +
+    '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>' +
+    st('Title', 'Title', '<w:spacing w:before="0" w:after="240"/><w:jc w:val="center"/>', '<w:b/><w:bCs/><w:sz w:val="56"/><w:szCs w:val="56"/>') +
+    st('Heading1', 'heading 1', '<w:keepNext/><w:spacing w:before="480" w:after="360"/><w:jc w:val="center"/><w:outlineLvl w:val="0"/>', '<w:b/><w:bCs/><w:sz w:val="36"/><w:szCs w:val="36"/>') +
+    st('Heading2', 'heading 2', '<w:keepNext/><w:spacing w:before="360" w:after="160"/><w:outlineLvl w:val="1"/>', '<w:b/><w:bCs/><w:sz w:val="28"/><w:szCs w:val="28"/>') +
+    st('Heading3', 'heading 3', '<w:keepNext/><w:spacing w:before="240" w:after="120"/><w:outlineLvl w:val="2"/>', '<w:b/><w:bCs/><w:i/><w:iCs/><w:sz w:val="24"/><w:szCs w:val="24"/>') +
+    '</w:styles>';
+  return exZip([
+    { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>' },
+    { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>' },
+    { name: 'docProps/core.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>' + exEsc(book.title) + '</dc:title><dc:creator>' + exEsc(book.author || '') + '</dc:creator></cp:coreProperties>' },
+    { name: 'word/_rels/document.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    { name: 'word/document.xml', data: doc },
+    { name: 'word/styles.xml', data: styles },
+  ]);
+}
+
+// ---- HTML (for PDF and ePub) ----
+const exRunsHtml = (runs) => runs.map((r) => { let t = exEsc(r.text); if (r.b) t = '<strong>' + t + '</strong>'; if (r.i) t = '<em>' + t + '</em>'; return t; }).join('');
+function exBlocksHtml(blocks) {
+  let h = '', list = null, first = true;
+  const close = () => { if (list) { h += '</' + list + '>'; list = null; } };
+  for (const b of blocks) {
+    const dir = b.rtl ? 'rtl' : 'ltr';
+    if (b.t === 'li') { const tag = b.ordered ? 'ol' : 'ul'; if (list !== tag) { close(); h += '<' + tag + ' dir="' + dir + '">'; list = tag; } h += '<li>' + exRunsHtml(b.runs) + '</li>'; first = false; continue; }
+    close();
+    if (b.t === 'h') { const lv = Math.min(6, Math.max(2, b.level)); h += '<h' + lv + ' dir="' + dir + '">' + exRunsHtml(b.runs) + '</h' + lv + '>'; first = true; }
+    else if (b.t === 'hr') { h += '<p class="scene">* * *</p>'; first = true; }
+    else if (b.t === 'quote') { h += '<blockquote dir="' + dir + '"><p>' + exRunsHtml(b.runs) + '</p></blockquote>'; first = false; }
+    else { const cls = b.note ? 'note' : first ? 'first' : ''; h += '<p dir="' + dir + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + exRunsHtml(b.runs) + '</p>'; if (!b.note) first = false; }
+  }
+  close();
+  return h;
+}
+const EX_CSS = 'body { font-family: "Frank Ruhl Libre", "Literata", Georgia, "Times New Roman", serif; font-size: 12pt; line-height: 1.55; color: #111; }\n' +
+  'p { margin: 0; text-indent: 1.4em; text-align: justify; }\n' +
+  'p.first, p.scene, p.note, p.author { text-indent: 0; }\n' +
+  'p.scene { text-align: center; margin: 1.2em 0; }\n' +
+  'p.note { font-size: 10pt; color: #555; margin: 0.3em 0; text-align: start; }\n' +
+  'h1 { text-align: center; font-size: 1.7em; margin: 2.2em 0 1.4em; }\n' +
+  'h2 { font-size: 1.3em; margin: 1.6em 0 0.6em; } h3 { font-size: 1.1em; font-style: italic; margin: 1.2em 0 0.5em; }\n' +
+  'blockquote { margin: 0.8em 2em; font-style: italic; } blockquote p { text-indent: 0; }\n' +
+  'ul, ol { margin: 0.6em 0; } li { margin: 0.15em 0; }\n' +
+  'p.author { text-align: center; }\n' +
+  '.titlepage { text-align: center; padding-top: 28%; } .titlepage h1 { font-size: 2.6em; margin: 0 0 0.5em; }\n' +
+  '.chapter { page-break-before: always; break-before: page; }\n' +
+  '@page { size: A4; margin: 2.5cm; }\n';
+function exHtmlDoc(book, forEpub) {
+  const title = '<div class="titlepage" dir="' + (exIsRtl(book.title) ? 'rtl' : 'ltr') + '"><h1>' + exEsc(book.title) + '</h1>' + (book.author ? '<p class="author">' + exEsc(book.author) + '</p>' : '') + '</div>';
+  const chapters = book.chapters.map((ch) => '<section class="chapter"><h1 dir="' + (exIsRtl(ch.title) ? 'rtl' : 'ltr') + '">' + exEsc(ch.title) + '</h1>' + exBlocksHtml(ch.blocks) + '</section>').join('\n');
+  return '<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" lang="' + book.lang + '" dir="' + (book.rtl ? 'rtl' : 'ltr') + '"><head><meta charset="utf-8"/><title>' + exEsc(book.title) + '</title><style>' + EX_CSS + '</style></head><body>' + (book.titlePage ? title : '') + chapters + '</body></html>';
+}
+
+// ---- ePub 3 ----
+function exEpub(book) {
+  const id = 'urn:uuid:' + (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'wd-' + Date.now());
+  const x = (title, inner, dir) => '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="' + book.lang + '" xml:lang="' + book.lang + '" dir="' + dir + '"><head><meta charset="utf-8"/><title>' + exEsc(title) + '</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body>' + inner + '</body></html>';
+  const files = [];
+  const chap = book.chapters.map((ch, i) => ({ href: 'ch' + String(i + 1).padStart(3, '0') + '.xhtml', id: 'ch' + (i + 1), title: ch.title, ch }));
+  if (book.titlePage) files.push({ name: 'OEBPS/title.xhtml', data: x(book.title, '<div class="titlepage"><h1 dir="' + (exIsRtl(book.title) ? 'rtl' : 'ltr') + '">' + exEsc(book.title) + '</h1>' + (book.author ? '<p class="author">' + exEsc(book.author) + '</p>' : '') + '</div>', book.rtl ? 'rtl' : 'ltr') });
+  for (const c of chap) files.push({ name: 'OEBPS/' + c.href, data: x(c.title, '<h1 dir="' + (exIsRtl(c.title) ? 'rtl' : 'ltr') + '">' + exEsc(c.title) + '</h1>' + exBlocksHtml(c.ch.blocks), book.rtl ? 'rtl' : 'ltr') });
+  const nav = x('Contents', '<nav epub:type="toc" id="toc"><h1>' + (book.rtl ? 'תוכן עניינים' : 'Contents') + '</h1><ol>' + chap.map((c) => '<li><a href="' + c.href + '">' + exEsc(c.title) + '</a></li>').join('') + '</ol></nav>', book.rtl ? 'rtl' : 'ltr');
+  const ncx = '<?xml version="1.0" encoding="UTF-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="' + exEsc(id) + '"/></head><docTitle><text>' + exEsc(book.title) + '</text></docTitle><navMap>' + chap.map((c, i) => '<navPoint id="n' + (i + 1) + '" playOrder="' + (i + 1) + '"><navLabel><text>' + exEsc(c.title) + '</text></navLabel><content src="' + c.href + '"/></navPoint>').join('') + '</navMap></ncx>';
+  const manifest = (book.titlePage ? '<item id="title" href="title.xhtml" media-type="application/xhtml+xml"/>' : '') + '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="css" href="style.css" media-type="text/css"/>' + chap.map((c) => '<item id="' + c.id + '" href="' + c.href + '" media-type="application/xhtml+xml"/>').join('');
+  const spine = (book.titlePage ? '<itemref idref="title"/>' : '') + chap.map((c) => '<itemref idref="' + c.id + '"/>').join('');
+  const opf = '<?xml version="1.0" encoding="UTF-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">' + exEsc(id) + '</dc:identifier><dc:title>' + exEsc(book.title) + '</dc:title>' + (book.author ? '<dc:creator>' + exEsc(book.author) + '</dc:creator>' : '') + '<dc:language>' + book.lang + '</dc:language><meta property="dcterms:modified">' + new Date().toISOString().replace(/\.\d+Z$/, 'Z') + '</meta></metadata><manifest>' + manifest + '</manifest><spine toc="ncx"' + (book.rtl ? ' page-progression-direction="rtl"' : '') + '>' + spine + '</spine></package>';
+  const css = EX_CSS.replace(/@page[^\n]*\n/, '').replace(/body \{[^}]*\}\n/, 'body { font-family: serif; line-height: 1.5; }\n').replace('.titlepage { text-align: center; padding-top: 28%; }', '.titlepage { text-align: center; margin-top: 30%; }');
+  return exZip([
+    { name: 'mimetype', data: 'application/epub+zip' },
+    { name: 'META-INF/container.xml', data: '<?xml version="1.0" encoding="UTF-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>' },
+    { name: 'OEBPS/content.opf', data: opf }, { name: 'OEBPS/nav.xhtml', data: nav }, { name: 'OEBPS/toc.ncx', data: ncx }, { name: 'OEBPS/style.css', data: css },
+    ...files,
+  ]);
+}
+
+// ---- Markdown and plain text ----
+function exMarkdown(book) {
+  let s = '';
+  if (book.titlePage) s += '# ' + book.title + '\n\n' + (book.author ? '*' + book.author + '*\n\n' : '');
+  for (const ch of book.chapters) {
+    s += (s ? '\n\n' : '') + '## ' + ch.title + '\n\n';
+    const parts = [];
+    for (const b of ch.blocks) {
+      const t = b.runs ? b.runs.map((r) => (r.b && r.i ? '***' + r.text + '***' : r.b ? '**' + r.text + '**' : r.i ? '*' + r.text + '*' : r.text)).join('') : '';
+      if (b.t === 'h') parts.push('#'.repeat(Math.min(6, b.level + 1)) + ' ' + t);
+      else if (b.t === 'hr') parts.push('* * *');
+      else if (b.t === 'quote') parts.push('> ' + t);
+      else if (b.t === 'li') parts.push((b.ordered ? b.n + '. ' : '- ') + t);
+      else parts.push(b.note ? '<sub>' + t + '</sub>' : t);
+    }
+    s += parts.map((p, i) => (i && /^(- |\d+\. )/.test(p) && /^(- |\d+\. )/.test(parts[i - 1]) ? '\n' : (i ? '\n\n' : '')) + p).join('');
+  }
+  return s.replace(/\n{3,}/g, '\n\n') + '\n';
+}
+function exPlain(book) {
+  let s = '';
+  if (book.titlePage) s += book.title + '\n' + (book.author ? book.author + '\n' : '') + '\n\n';
+  for (const ch of book.chapters) {
+    s += ch.title + '\n\n';
+    s += ch.blocks.map((b, i, a) => (i ? (b.t === 'li' && a[i - 1].t === 'li' ? '\n' : '\n\n') : '') + (b.t === 'hr' ? '* * *' : (b.t === 'li' ? (b.ordered ? b.n + '. ' : '- ') : '') + exRunsText(b.runs))).join('') + '\n\n\n';
+  }
+  return s.replace(/\n{4,}/g, '\n\n\n').trimEnd() + '\n';
+}
+// Whole-book assembly from [{name, text, notes}].
+function exBook(chapters, opt) {
+  const chs = chapters.map((c) => { const ch = exChapter(c.name, c.text); if (c.notes && c.notes.length) ch.blocks.push(...c.notes); return ch; });
+  const score = chs.reduce((a, c) => a + (c.rtl ? 1 : -1), 0);
+  const rtl = chs.length ? (chs.filter((c) => c.rtl).length * 2 > chs.length || (score === 0 && chs[0].rtl)) : false;
+  return { title: opt.title, author: opt.author, titlePage: opt.titlePage !== false, chapters: chs, rtl, lang: rtl ? 'he' : 'en' };
+}
+
+// The Compile window: pick chapters, format and options, then write the file to <project>/_export/.
+class CompileModal extends Modal {
+  constructor(plugin, folder, chapters) {
+    super(plugin.app);
+    this.plugin = plugin; this.folder = folder; this.chapters = chapters;
+    this.sel = new Set(chapters.map((c) => c.file.path));
+  }
+  onOpen() {
+    const p = this.plugin, s = p.settings, c = this.contentEl;
+    this.titleEl.setText('Compile / export');
+    c.addClass('wr-ex');
+    const field = (label) => { const r = c.createDiv({ cls: 'wr-ex-row' }); r.createSpan({ cls: 'wr-ex-lab', text: label }); return r; };
+    const t = field('Title').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto' } }); t.value = this.folder.name;
+    const a = field('Author').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto' } }); a.value = s.exportAuthor || '';
+    a.addEventListener('change', async () => { s.exportAuthor = a.value.trim(); await p.saveSettings(); });
+    const f = field('Format').createEl('select', { cls: 'dropdown' });
+    for (const [k, l] of Object.entries(EX_FORMATS)) f.createEl('option', { text: l, attr: { value: k } });
+    f.value = EX_FORMATS[s.exportFormat] ? s.exportFormat : 'docx';
+    f.addEventListener('change', async () => { s.exportFormat = f.value; await p.saveSettings(); });
+    const chk = (label, key, onChange) => {
+      const l = c.createEl('label', { cls: 'wr-ex-chk' });
+      const i = l.createEl('input', { attr: { type: 'checkbox' } }); i.checked = !!s[key];
+      l.createSpan({ text: label });
+      i.addEventListener('change', async () => { s[key] = i.checked; await p.saveSettings(); if (onChange) onChange(); });
+    };
+    chk('Title page', 'exportTitlePage');
+    chk('Skip chapters flagged Draft', 'exportSkipDrafts', () => this.drawList());
+    chk('Add my comments (as notes at the end of each chapter)', 'exportComments');
+    chk('Add my tasks (as notes at the end of each chapter, plus open Scratchpad tasks)', 'exportTasks');
+
+    const head = c.createDiv({ cls: 'wr-ex-head' });
+    this.count = head.createSpan({ cls: 'wr-ex-count' });
+    const all = head.createEl('button', { text: 'All' }), none = head.createEl('button', { text: 'None' });
+    all.addEventListener('click', () => { this.chapters.forEach((ch) => this.sel.add(ch.file.path)); this.drawList(); });
+    none.addEventListener('click', () => { this.sel.clear(); this.drawList(); });
+    this.list = c.createDiv({ cls: 'wr-ex-list' });
+    this.drawList();
+
+    const foot = c.createDiv({ cls: 'wr-ex-foot' });
+    this.status = foot.createSpan({ cls: 'wr-ex-status' });
+    const cancel = foot.createEl('button', { text: 'Cancel' });
+    const go = foot.createEl('button', { text: 'Export', cls: 'mod-cta' });
+    cancel.addEventListener('click', () => this.close());
+    go.addEventListener('click', async () => {
+      const chosen = this.chapters.filter((ch) => this.sel.has(ch.file.path) && !(s.exportSkipDrafts && ch.flag === 'draft'));
+      if (!chosen.length) { this.status.setText('Pick at least one chapter.'); return; }
+      go.disabled = true; this.status.setText('Working…');
+      try {
+        const out = await p.compileBook(this.folder, chosen, { title: t.value.trim() || this.folder.name, author: a.value.trim(), format: f.value, titlePage: !!s.exportTitlePage, comments: !!s.exportComments, tasks: !!s.exportTasks });
+        new Notice(out.note || 'Exported ' + chosen.length + (chosen.length === 1 ? ' chapter' : ' chapters') + ' to ' + out.path, 8000);
+        this.close();
+        try { if (this.app.showInFolder) this.app.showInFolder(out.path); } catch (e) { /* not on every platform */ }
+      } catch (e) { console.error(e); this.status.setText('Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
+    });
+  }
+  drawList() {
+    const s = this.plugin.settings, l = this.list; l.empty();
+    let n = 0;
+    for (const ch of this.chapters) {
+      const skipped = s.exportSkipDrafts && ch.flag === 'draft';
+      const on = this.sel.has(ch.file.path) && !skipped; if (on) n++;
+      const row = l.createEl('label', { cls: 'wr-ex-item' + (skipped ? ' is-skipped' : '') });
+      const i = row.createEl('input', { attr: { type: 'checkbox' } }); i.checked = on; i.disabled = !!skipped;
+      i.addEventListener('change', () => { if (i.checked) this.sel.add(ch.file.path); else this.sel.delete(ch.file.path); this.drawList(); });
+      row.createSpan({ cls: 'wr-ex-name', text: ch.name, attr: { dir: 'auto' } });
+      if (FLAGS[ch.flag]) row.createSpan({ cls: 'wr-ex-flag', text: FLAGS[ch.flag].label });
+      row.createSpan({ cls: 'wr-ex-words', text: ch.words.toLocaleString() + ' words' });
+    }
+    this.count.setText(n + ' of ' + this.chapters.length + ' chapters');
+  }
+  onClose() { this.contentEl.empty(); }
+}
+
 class DrawerUI {
   constructor(plugin, contentEl) {
     this.plugin = plugin;
@@ -885,6 +1231,7 @@ class DrawerUI {
     ib(btns, 'file-plus', 'New file', () => this.newFile(folder));
     ib(btns, 'folder-plus', 'New folder', () => this.newFolder(folder));
     ib(btns, 'upload', 'Import .md, .txt, .docx, .rtf or .pdf files', () => this.importFiles(folder));
+    ib(btns, 'file-output', 'Compile / export this project', () => this.plugin.openCompile(rootObj && rootObj.children ? rootObj : null));
     const nextView = DR_VIEWS[(DR_VIEWS.indexOf(view) + 1) % DR_VIEWS.length];
     ib(btns, { grid: 'list', list: 'table', details: 'layout-grid' }[view] || 'list', 'View: ' + view + ' (click for ' + nextView + ')', async () => { s.drawerView = nextView; await this.plugin.saveSettings(); this.render(); });
 
@@ -3064,6 +3411,7 @@ module.exports = class WritingRoom extends Plugin {
 
     this.addCommand({ id: 'toggle-room', name: 'Writer’s Den on/off', callback: () => this.toggleRoom() });
     this.addCommand({ id: 'pin-pane', name: 'Pin this pane as the writing pane', callback: () => this.pinCurrent() });
+    this.addCommand({ id: 'compile-export', name: 'Compile / export the project (Word, PDF, ePub, Markdown, text)', callback: () => this.openCompile() });
     this.addCommand({ id: 'toggle-zen', name: 'Zen on/off (hide window chrome)', callback: () => this.toggleZen() });
     this.addCommand({ id: 'toggle-frame', name: 'Focus band on/off', callback: () => this.flip('frame') });
     this.addCommand({ id: 'toggle-typewriter', name: 'Typewriter scrolling on/off', callback: () => this.flip('typewriter') });
@@ -3969,6 +4317,75 @@ module.exports = class WritingRoom extends Plugin {
       o.connect(g); g.connect(ac.destination);
       o.start(now + at); o.stop(now + at + 0.95);
     });
+  }
+  // ---- compile / export ----
+  async exCollect(folder) {
+    const order = await this.folderOrder(folder), out = [], okType = new Set(['', 'chapter', 'manuscript', 'scene']);
+    for (const e of order) {
+      const f = folder.children.find((x) => x.name === e.name);
+      if (!(f instanceof TFile) || f.extension !== 'md') continue;
+      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {};
+      if (!okType.has(String(fm.type || '').toLowerCase())) continue;
+      const text = await this.app.vault.cachedRead(f);
+      out.push({ file: f, name: f.basename, words: this.countWords(exStrip(text)), flag: String(fm.flag || '').toLowerCase() });
+    }
+    return out;
+  }
+  async openCompile(folder) {
+    if (!folder) {
+      folder = this.projectFolder(this.contextFile());
+      if (!folder) { const ps = this.allProjects(); if (ps.length) folder = this.app.vault.getAbstractFileByPath(ps[0].path); }
+      if (!folder) { const f = this.contextFile(); folder = f && f.parent; }
+    }
+    if (!folder) { new Notice('Open a note inside a project first.'); return; }
+    const chapters = await this.exCollect(folder);
+    if (!chapters.length) { new Notice('No chapters found in ' + folder.name + '. Chapters are the notes directly in the project folder (not outlines, wiki notes or files starting with _).'); return; }
+    new CompileModal(this, folder, chapters).open();
+  }
+  // PDF: print the page with Obsidian's own Chromium. If that is not available, the HTML file is kept so it can be printed to PDF by hand.
+  async exPdf(htmlPath) {
+    let remote = null;
+    try { remote = window.require('electron').remote; } catch (e) { /* not desktop */ }
+    if (!remote || !remote.BrowserWindow || !this.app.vault.adapter.getFullPath) return null;
+    const win = new remote.BrowserWindow({ show: false, webPreferences: { sandbox: true } });
+    try {
+      await win.loadFile(this.app.vault.adapter.getFullPath(htmlPath));
+      await win.webContents.executeJavaScript('document.fonts ? document.fonts.ready.then(function () { return 1; }) : 1');
+      const buf = await win.webContents.printToPDF({ pageSize: 'A4', printBackground: false, preferCSSPageSize: true });
+      return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    } finally { try { win.destroy(); } catch (e) { /* already gone */ } }
+  }
+  async compileBook(folder, chosen, o) {
+    const ad = this.app.vault.adapter;
+    let scratch = null;
+    if (o.comments || o.tasks) {
+      const sf = this.app.vault.getAbstractFileByPath(normalizePath(folder.path + '/_scratchpad.md'));
+      if (sf instanceof TFile) scratch = parseScratch(await this.app.vault.read(sf));
+    }
+    const chapters = [];
+    for (const ch of chosen) {
+      const text = await this.app.vault.read(ch.file);
+      const entries = scratch ? scratch.comments.filter((c) => c.path === ch.file.path) : [];
+      chapters.push({ name: ch.name, text, notes: exNotes(entries, o) });
+    }
+    const book = exBook(chapters, o);
+    if (o.tasks && scratch && scratch.tasks.length) {
+      const blocks = scratch.tasks.map((t) => ({ t: 'p', runs: [{ text: (t.done ? '☑ ' : '☐ ') + t.text, b: false, i: false }], rtl: exIsRtl(t.text), note: true }));
+      book.chapters.push({ title: 'Open tasks', blocks, rtl: false });
+    }
+    const dir = normalizePath(folder.path + '/_export');
+    if (!(await ad.exists(dir))) await ad.mkdir(dir);
+    const base = (o.title.replace(/[\\/:*?"<>|]/g, '-').trim() || 'Book');
+    const path = (ext) => dir + '/' + base + '.' + ext;
+    const f = o.format;
+    if (f === 'docx') { const p = path('docx'); await ad.writeBinary(p, exDocx(book).buffer); return { path: p }; }
+    if (f === 'epub') { const p = path('epub'); await ad.writeBinary(p, exEpub(book).buffer); return { path: p }; }
+    if (f === 'md') { const p = path('md'); await ad.write(p, exMarkdown(book)); return { path: p }; }
+    if (f === 'txt') { const p = path('txt'); await ad.write(p, exPlain(book)); return { path: p }; }
+    const hp = path('html'); await ad.write(hp, exHtmlDoc(book));
+    let pdf = null; try { pdf = await this.exPdf(hp); } catch (e) { console.error('PDF', e); }
+    if (pdf) { const p = path('pdf'); await ad.writeBinary(p, pdf); try { await ad.remove(hp); } catch (e) { /* keep it */ } return { path: p }; }
+    return { path: hp, note: 'Could not make the PDF directly here, so I saved a web page instead: ' + hp + '. Open it in a browser and print to PDF.' };
   }
   applyZenBar() { for (const m of ['hover', 'show', 'hide']) document.body.classList.toggle('wr-zenbar-' + m, this.settings.zenBar === m); }
   updateZenCount() {
