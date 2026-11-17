@@ -2,7 +2,7 @@
 // Writer’s Den v0.1: a focus band + typewriter scrolling + a scoped paper look,
 // applied to ONE pinned writing pane or to ALL panes (a setting).
 // Plain JavaScript on purpose: no build step, no dependencies. Obsidian supplies the modules below.
-const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Menu, Modal, FuzzySuggestModal, TFile, getAllTags, normalizePath, setIcon, editorInfoField, loadPdfJs, addIcon } = require('obsidian');
+const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Menu, Modal, FuzzySuggestModal, TFile, getAllTags, normalizePath, setIcon, editorInfoField, loadPdfJs, addIcon, AbstractInputSuggest } = require('obsidian');
 const { EditorView, Decoration, ViewPlugin } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
 
@@ -1032,6 +1032,16 @@ class CompileModal extends Modal {
   onClose() { this.contentEl.empty(); }
 }
 
+// Folder suggestions while typing, like Obsidian's own folder fields.
+const FolderSuggest = AbstractInputSuggest ? class extends AbstractInputSuggest {
+  constructor(app, inputEl) { super(app, inputEl); this.inputEl = inputEl; }
+  getSuggestions(q) {
+    const l = String(q).toLowerCase();
+    return this.app.vault.getAllLoadedFiles().filter((f) => f.children && f.path !== '/' && !f.path.startsWith('.') && f.path.toLowerCase().includes(l)).sort((a, b) => a.path.localeCompare(b.path)).slice(0, 60);
+  }
+  renderSuggestion(f, el) { el.setText(f.path); }
+  selectSuggestion(f) { this.inputEl.value = f.path; this.inputEl.dispatchEvent(new Event('input')); this.close(); }
+} : null;
 // New project: a folder with _project.md and a first chapter.
 class NewProjectModal extends Modal {
   constructor(plugin) { super(plugin.app); this.plugin = plugin; }
@@ -1041,12 +1051,10 @@ class NewProjectModal extends Modal {
     c.addClass('wr-ex');
     const row = (l) => { const r = c.createDiv({ cls: 'wr-ex-row' }); r.createSpan({ cls: 'wr-ex-lab', text: l }); return r; };
     const name = row('Name').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto', placeholder: 'My Book' } });
-    const loc = row('Location').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', list: 'wr-np-folders', placeholder: '(vault root)' } });
+    const loc = row('Location').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', placeholder: '(vault root)' } });
+    if (FolderSuggest) new FolderSuggest(p.app, loc);
     loc.value = p.settings.projectFolder || '';
-    const dl = c.createEl('datalist', { attr: { id: 'wr-np-folders' } });
-    const paths = p.app.vault.getAllLoadedFiles().filter((f) => f.children && f.path !== '/' && !f.path.startsWith('.')).map((f) => f.path).sort((a, b) => a.localeCompare(b));
-    for (const x of paths) dl.createEl('option', { attr: { value: x } });
-    c.createDiv({ cls: 'wr-ex-status', text: 'The project is a new folder inside the location. Type to pick an existing folder, or a new path (it will be created). The default location is in the plugin settings.' });
+    c.createDiv({ cls: 'wr-ex-status', text: 'The project is a new folder inside the location. Start typing to pick an existing folder, or enter a new path (it will be created). The default location is in the plugin settings.' });
     const foot = c.createDiv({ cls: 'wr-ex-foot' });
     const status = foot.createSpan({ cls: 'wr-ex-status' });
     const cancel = foot.createEl('button', { text: 'Cancel' }), go = foot.createEl('button', { text: 'Create', cls: 'mod-cta' });
@@ -5114,7 +5122,7 @@ class WritingRoomSettings extends PluginSettingTab {
       .addDropdown((d) => d.addOption('off', 'Off').addOption('soft', 'Soft').addOption('typewriter', 'Typewriter (from your sound folder)').setValue(s.keySound)
         .onChange(async (v) => { s.keySound = v; if (v !== 'off') s.keyLast = v; await p.saveSettings(); if (v !== 'off') p.playKey('key', v); }));
     new Setting(containerEl).setName('Typewriter sound folder').setDesc('A folder in this vault with typewriter recordings (mp3, wav, ogg, m4a). Names decide the job: return or carriage = Enter, space = space bar, back or delete = Backspace, anything short = a key strike. Long typing clips and bells are skipped.')
-      .addText((t) => t.setPlaceholder('Typewriter sounds').setValue(s.soundFolder).onChange(async (v) => { s.soundFolder = v.trim() || 'Typewriter sounds'; await p.saveSettings(); }))
+      .addText((t) => { t.setPlaceholder('Typewriter sounds').setValue(s.soundFolder).onChange(async (v) => { s.soundFolder = v.trim() || 'Typewriter sounds'; await p.saveSettings(); }); if (FolderSuggest) new FolderSuggest(p.app, t.inputEl); })
       .addButton((b) => b.setButtonText('Load sounds').onClick(async () => { await p.loadSoundPack(false); }));
     new Setting(containerEl).setName('Volume')
       .addSlider((sl) => sl.setLimits(0.05, 1, 0.05).setValue(s.keyVolume).setDynamicTooltip()
@@ -5137,7 +5145,7 @@ class WritingRoomSettings extends PluginSettingTab {
       .addToggle((t) => t.setValue(s.wiki.on).onChange(async (v) => { s.wiki.on = v; await p.saveSettings(); p.refreshWiki(); }));
     new Setting(containerEl).setName('New projects').setHeading();
     new Setting(containerEl).setName('Default folder for new projects').setDesc('"New project" creates the project folder here. Leave empty for the vault root. You can pick another location each time.')
-      .addText((t) => t.setPlaceholder('(vault root)').setValue(s.projectFolder).onChange(async (v) => { s.projectFolder = v.trim(); await p.saveSettings(); }));
+      .addText((t) => { t.setPlaceholder('(vault root)').setValue(s.projectFolder).onChange(async (v) => { s.projectFolder = v.trim(); await p.saveSettings(); }); if (FolderSuggest) new FolderSuggest(p.app, t.inputEl); });
     new Setting(containerEl).setName('Side panes').setHeading();
     new Setting(containerEl).setName('Paint the side panes with the Den look').setDesc('While the Den is on, the Drawer, Scratchpad, Writing log, Organizer, Corkboard and Outline use the same paper colors as the editor.')
       .addToggle((t) => t.setValue(s.sidePanes).onChange(async (v) => { s.sidePanes = v; await p.saveSettings(); p.paintSidePanes(); }));
