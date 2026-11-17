@@ -491,3 +491,17 @@ body.wr-zen .wr-on .view-header { display: none; }
 .wr-wk-row:hover { background: var(--background-modifier-hover); }
 .wr-wk-t { font-weight: 600; }
 .wr-wk-s { color: var(--text-muted); font-size: 0.9em; unicode-bidi: plaintext; }
+
+/* ---- selection bubble + comments pane ---- */
+.wr-bubble { position: fixed; z-index: 1000; display: flex; gap: 2px; padding: 3px; background: var(--background-primary); border: 1px solid var(--background-modifier-border); border-radius: 8px; box-shadow: var(--shadow-s); }
+.wr-bubble-btn { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; }
+.wr-cm-view { padding: 8px 10px; }
+.wr-cm-head { color: var(--text-muted); font-size: var(--font-ui-smaller); margin-bottom: 8px; }
+.wr-cm-empty { color: var(--text-faint); font-size: var(--font-ui-small); }
+.wr-cm-card { border: 1px solid var(--background-modifier-border); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; cursor: pointer; }
+.wr-cm-card:hover { border-color: var(--interactive-accent); }
+.wr-cm-passage { border-inline-start: 3px solid var(--text-highlight-bg); padding-inline-start: 8px; color: var(--text-muted); font-size: var(--font-ui-small); margin-bottom: 6px; }
+.wr-cm-text { white-space: pre-wrap; }
+.wr-cm-row { display: flex; align-items: center; gap: 2px; margin-top: 6px; }
+.wr-cm-date { flex: 1; color: var(--text-faint); font-size: var(--font-ui-smaller); }
+.wr-cm-btn { width: 24px; height: 24px; }

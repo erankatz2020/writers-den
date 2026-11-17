@@ -7,6 +7,7 @@ const { EditorView, Decoration, ViewPlugin } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
 
 const DEFAULTS = {
+  bubble: true,                   // selection bubble (comment, scratchpad, link, highlight)
   wiki: { on: true },             // underline wiki names in chapters
   prose: { on: false, seen: false, long: true, longN: 20, vlong: 30, adv: true, pas: true, fill: true, dup: true },   // Prose check
   scope: 'pinned',      // 'pinned' = only the pinned writing pane, 'all' = every note pane
@@ -1495,6 +1496,88 @@ class HistoryUI {
     }
   }
 }
+// ---------------------------------------------------------------------------------------------
+// Comments: a comment is plain markdown, ==passage==%%💬 2026-11-17 text%%. The %% part is an Obsidian
+// comment (hidden in reading view); the == part is a highlight. The pane lists them per note.
+// ---------------------------------------------------------------------------------------------
+const CM_VIEW = 'writing-room-comments';
+const CM_RE = /(?:==((?:(?!==)[^])+?)==)?%%💬 (\d{4}-\d{2}-\d{2}) ([^]*?)%%/g;
+function parseComments(text) {
+  const out = [];
+  CM_RE.lastIndex = 0;
+  let m;
+  while ((m = CM_RE.exec(text))) out.push({ from: m.index, to: m.index + m[0].length, passage: m[1] || '', date: m[2], text: m[3].trim() });
+  return out;
+}
+function makeComment(passage, body, date) {
+  const b = String(body).replace(/%%/g, '').trim();
+  return (passage ? '==' + passage.replace(/==/g, '') + '==' : '') + '%%💬 ' + date + ' ' + b + '%%';
+}
+// Remove one comment from the text: keep the passage as plain text.
+function dropComment(text, c) { return text.slice(0, c.from) + c.passage + text.slice(c.to); }
+function editComment(text, c, body) { return text.slice(0, c.from) + makeComment(c.passage, body, c.date) + text.slice(c.to); }
+
+class TextModal extends Modal {
+  constructor(app, title, quote, value, okText, onSubmit) { super(app); this.t = title; this.q = quote; this.v = value; this.ok = okText; this.onSubmit = onSubmit; }
+  onOpen() {
+    const c = this.contentEl;
+    c.createEl('h3', { text: this.t });
+    if (this.q) c.createDiv({ cls: 'wr-sp-modal-quote', text: this.q.length > 300 ? this.q.slice(0, 300) + '…' : this.q }).setAttribute('dir', 'auto');
+    this.ta = c.createEl('textarea', { cls: 'wr-sp-edit-area', attr: { rows: '4', dir: 'auto' } });
+    this.ta.value = this.v || '';
+    const row = c.createDiv({ cls: 'wr-sp-modal-row' });
+    row.createEl('span', { cls: 'wr-sp-hint', text: 'Cmd+Enter to save, Esc to cancel' });
+    row.createEl('button', { text: this.ok, cls: 'mod-cta' }).addEventListener('click', () => this.submit());
+    this.ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); this.submit(); } });
+    setTimeout(() => this.ta.focus(), 0);
+  }
+  submit() { const v = this.ta.value.trim(); if (!v) return; this.close(); this.onSubmit(v); }
+  onClose() { this.contentEl.empty(); }
+}
+
+class CommentsUI {
+  constructor(plugin, el) { this.plugin = plugin; this.el = el; this.file = null; }
+  async draw() {
+    const p = this.plugin, el = this.el;
+    const f = p.contextFile();
+    this.file = f && f.extension === 'md' ? f : this.file;
+    const file = this.file;
+    let text = '';
+    if (file) text = await p.app.vault.cachedRead(file);
+    el.empty();
+    const head = el.createDiv({ cls: 'wr-cm-head' });
+    if (!file) { head.setText('Open a note to see its comments.'); return; }
+    const list = parseComments(text);
+    head.createSpan({ text: file.basename + ' · ' + list.length + (list.length === 1 ? ' comment' : ' comments') });
+    if (!list.length) { el.createDiv({ cls: 'wr-cm-empty', text: 'Select text in the editor and press the speech-bubble button.' }); return; }
+    for (const c of list) {
+      const card = el.createDiv({ cls: 'wr-cm-card' });
+      if (c.passage) card.createDiv({ cls: 'wr-cm-passage', text: c.passage.length > 160 ? c.passage.slice(0, 160) + '…' : c.passage }).setAttribute('dir', 'auto');
+      card.createDiv({ cls: 'wr-cm-text', text: c.text }).setAttribute('dir', 'auto');
+      const row = card.createDiv({ cls: 'wr-cm-row' });
+      row.createSpan({ cls: 'wr-cm-date', text: c.date });
+      const btn = (icon, tip, fn) => { const b = row.createEl('button', { cls: 'wr-cm-btn clickable-icon', attr: { 'aria-label': tip } }); setIcon(b, icon); b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
+      btn('pencil', 'Edit', () => new TextModal(p.app, 'Edit comment', c.passage, c.text, 'Save', (v) => this.apply((t) => editComment(t, c, v))).open());
+      btn('check', 'Resolve: keep the passage, remove the comment', () => this.apply((t) => dropComment(t, c)));
+      btn('trash-2', 'Delete the comment', () => this.apply((t) => dropComment(t, c)));
+      card.addEventListener('click', () => p.jumpTo(file, c.from, c.to));
+    }
+  }
+  async apply(fn) {
+    if (!this.file) return;
+    await this.plugin.app.vault.process(this.file, (t) => { try { return fn(t); } catch (e) { return t; } });
+    this.draw();
+  }
+}
+class CommentsView extends ItemView {
+  constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.ui = null; }
+  getViewType() { return CM_VIEW; }
+  getDisplayText() { return 'Comments'; }
+  getIcon() { return 'message-square'; }
+  async onOpen() { this.contentEl.addClass('wr-cm-view'); this.ui = new CommentsUI(this.plugin, this.contentEl); await this.ui.draw(); }
+  async onClose() { this.ui = null; }
+}
+
 class HistoryView extends ItemView {
   constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.ui = null; }
   getViewType() { return HI_VIEW; }
@@ -2721,6 +2804,7 @@ module.exports = class WritingRoom extends Plugin {
     this.initSessions();
     this.initOutline();
     this.initWiki();
+    this.initComments();
     this.addCommand({ id: 'prose-legend', name: 'Prose check: what the colors mean', callback: () => new ProseLegend(this.app).open() });
     this.addCommand({ id: 'prose-toggle', name: 'Prose check: on/off', callback: () => this.toggleProse() });
     this.registerEvent(this.app.workspace.on('editor-change', () => this.scheduleProseStats()));
@@ -3321,6 +3405,90 @@ module.exports = class WritingRoom extends Plugin {
     if (!leaf) { leaf = ws.getLeaf('tab'); await leaf.setViewState({ type: OG_VIEW, active: true }); }
     ws.revealLeaf(leaf);
   }
+  // ---- comments + selection bubble ----
+  initComments() {
+    this.registerView(CM_VIEW, (leaf) => new CommentsView(leaf, this));
+    this.registerEditorExtension(this.bubbleExtension());
+    this.addCommand({ id: 'comment-add', name: 'Comment on selection', editorCallback: (ed) => this.addCommentTo(ed) });
+    this.addCommand({ id: 'comments-open', name: 'Comments: show pane', callback: () => this.openComments() });
+    let t = null;
+    const bump = () => { clearTimeout(t); t = setTimeout(() => this.refreshComments(), 500); };
+    this.registerEvent(this.app.workspace.on('active-leaf-change', bump));
+    this.registerEvent(this.app.workspace.on('file-open', bump));
+    this.registerEvent(this.app.vault.on('modify', (f) => { if (this.ctxFile && f === this.ctxFile) bump(); }));
+  }
+  refreshComments() { for (const l of this.app.workspace.getLeavesOfType(CM_VIEW)) if (l.view && l.view.ui) l.view.ui.draw(); }
+  async openComments() {
+    const ws = this.app.workspace;
+    let leaf = ws.getLeavesOfType(CM_VIEW)[0];
+    if (!leaf) { leaf = ws.getRightLeaf(false); await leaf.setViewState({ type: CM_VIEW, active: true }); }
+    ws.revealLeaf(leaf);
+  }
+  async jumpTo(file, from, to) {
+    const ws = this.app.workspace;
+    let leaf = null;
+    ws.iterateAllLeaves((l) => { if (!leaf && l.view instanceof MarkdownView && l.view.file === file) leaf = l; });
+    if (!leaf) { leaf = ws.getLeaf('tab'); await leaf.openFile(file); }
+    ws.revealLeaf(leaf);
+    const ed = leaf.view.editor;
+    if (!ed) return;
+    ed.setSelection(ed.offsetToPos(from), ed.offsetToPos(to));
+    ed.scrollIntoView({ from: ed.offsetToPos(from), to: ed.offsetToPos(to) }, true);
+    ed.focus();
+  }
+  addCommentTo(ed) {
+    const sel = ed.getSelection();
+    if (!sel || !sel.trim()) { new Notice('Select some text first'); return; }
+    const from = ed.getCursor('from'), to = ed.getCursor('to');
+    new TextModal(this.app, 'Comment', sel, '', 'Add comment', (v) => {
+      ed.replaceRange(makeComment(sel, v, this.today()), from, to);
+      this.refreshComments();
+      this.openComments();
+    }).open();
+  }
+  bubbleExtension() {
+    const plugin = this;
+    const pl = ViewPlugin.fromClass(class {
+      constructor(view) {
+        this.view = view; this.el = null; this.t = null; this.down = false;
+        this.onUp = () => { if (this.down) { this.down = false; this.sched(); } };
+        this.onDown = (e) => { this.down = true; this.hide(); };
+        view.dom.addEventListener('mousedown', this.onDown);
+        document.addEventListener('mouseup', this.onUp);
+      }
+      update(u) { if (u.selectionSet && !this.down) this.sched(); if (u.docChanged) this.hide(); }
+      sched() { clearTimeout(this.t); this.t = setTimeout(() => this.show(), 180); }
+      hide() { if (this.el) { this.el.remove(); this.el = null; } }
+      show() {
+        const view = this.view;
+        if (!plugin.settings.bubble || !view.hasFocus) { this.hide(); return; }
+        const r = view.state.selection.main;
+        if (r.empty || view.state.sliceDoc(r.from, r.to).trim().length < 2) { this.hide(); return; }
+        const a = view.coordsAtPos(r.from);
+        if (!a) { this.hide(); return; }
+        this.hide();
+        const el = document.body.createDiv({ cls: 'wr-bubble' });
+        const mk = (icon, tip, fn) => { const b = el.createEl('button', { cls: 'wr-bubble-btn clickable-icon', attr: { 'aria-label': tip } }); setIcon(b, icon); b.addEventListener('mousedown', (e) => e.preventDefault()); b.addEventListener('click', (e) => { e.preventDefault(); fn(); }); };
+        const txt = () => view.state.sliceDoc(r.from, r.to);
+        const wrap = (l, rr) => view.dispatch({ changes: [{ from: r.from, insert: l }, { from: r.to, insert: rr }], selection: { anchor: r.from + l.length, head: r.to + l.length } });
+        mk('message-square', 'Comment', () => { this.hide(); const ed = plugin.editorOf(view); if (ed) plugin.addCommentTo(ed); });
+        mk('clipboard-list', 'Send to Scratchpad', () => { const t = txt(); this.hide(); plugin.sendToScratch(t); });
+        mk('link', 'Make a [[link]]', () => { wrap('[[', ']]'); this.hide(); });
+        mk('highlighter', 'Highlight', () => { wrap('==', '=='); this.hide(); });
+        const w = 4 * 30 + 12;
+        el.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, a.left)) + 'px';
+        el.style.top = Math.max(8, a.top - 40) + 'px';
+        this.el = el;
+      }
+      destroy() { clearTimeout(this.t); this.hide(); this.view.dom.removeEventListener('mousedown', this.onDown); document.removeEventListener('mouseup', this.onUp); }
+    });
+    return [pl];
+  }
+  editorOf(cmView) {
+    let ed = null;
+    this.app.workspace.iterateAllLeaves((l) => { if (!ed && l.view instanceof MarkdownView && l.view.editor && l.view.editor.cm === cmView) ed = l.view.editor; });
+    return ed;
+  }
   async openHistory() {
     const ws = this.app.workspace;
     let leaf = ws.getLeavesOfType(HI_VIEW)[0];
@@ -3357,7 +3525,7 @@ module.exports = class WritingRoom extends Plugin {
 
   // ---- writing sessions: a timer and a word-count goal ----
   countWords(text) {
-    const t = String(text).replace(/^---\n[\s\S]*?\n---\n?/, '');
+    const t = String(text).replace(/^---\n[\s\S]*?\n---\n?/, '').replace(/%%[\s\S]*?%%/g, '');
     const m = t.match(/[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu);
     return m ? m.length : 0;
   }
@@ -4067,6 +4235,9 @@ class WritingRoomSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Wiki').setHeading();
     new Setting(containerEl).setName('Underline wiki names in chapters').setDesc('Notes with type: wiki (name and aliases) get a soft underline wherever they appear in a project. Cmd/Ctrl+click opens the page. Hebrew prefixes are handled. Run "Wiki: where does this page appear?" on a wiki page to list the chapters that mention it.')
       .addToggle((t) => t.setValue(s.wiki.on).onChange(async (v) => { s.wiki.on = v; await p.saveSettings(); p.refreshWiki(); }));
+    new Setting(containerEl).setName('Selection bubble').setHeading();
+    new Setting(containerEl).setName('Show the bubble when text is selected').setDesc('Buttons: comment, send to Scratchpad, make a [[link]], highlight. Comments are saved in the note as ==passage==%%💬 date text%% and listed by the command "Comments: show pane". Word counts ignore comments.')
+      .addToggle((t) => t.setValue(s.bubble).onChange(async (v) => { s.bubble = v; await p.saveSettings(); }));
     new Setting(containerEl).setName('Prose check').setHeading();
     new Setting(containerEl).setName('What the colors mean').addButton((b) => b.setButtonText('Show legend').onClick(() => new ProseLegend(this.app).open()));
     new Setting(containerEl).setName('Highlight prose problems').setDesc('Like the Hemingway app. English gets all checks; Hebrew gets long sentences and doubled words. Nothing is written into the note.')
