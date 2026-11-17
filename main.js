@@ -54,6 +54,7 @@ const DEFAULTS = {
   zenFullscreen: false,
   zenBar: 'hover',      // Den bar in Zen: 'hover' (appears when the mouse nears the bottom) | 'show' | 'hide'
   exportPageNumbers: true,
+  projectFolder: '',    // where "New project" puts the new folder (empty = vault root)
   exportFormat: 'docx', exportAuthor: '', exportTitlePage: true, exportSkipDrafts: false, exportComments: false, exportTasks: false,
   zenCount: true,       // a faint word count in the corner while in Zen
   zenCountMode: 'chapter', // 'chapter' | 'session' | 'both'
@@ -1031,6 +1032,39 @@ class CompileModal extends Modal {
   onClose() { this.contentEl.empty(); }
 }
 
+// New project: a folder with _project.md and a first chapter.
+class NewProjectModal extends Modal {
+  constructor(plugin) { super(plugin.app); this.plugin = plugin; }
+  onOpen() {
+    const p = this.plugin, c = this.contentEl;
+    this.titleEl.setText('New project');
+    c.addClass('wr-ex');
+    const row = (l) => { const r = c.createDiv({ cls: 'wr-ex-row' }); r.createSpan({ cls: 'wr-ex-lab', text: l }); return r; };
+    const name = row('Name').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto', placeholder: 'My Book' } });
+    const loc = row('Location').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', list: 'wr-np-folders', placeholder: '(vault root)' } });
+    loc.value = p.settings.projectFolder || '';
+    const dl = c.createEl('datalist', { attr: { id: 'wr-np-folders' } });
+    const paths = p.app.vault.getAllLoadedFiles().filter((f) => f.children && f.path !== '/' && !f.path.startsWith('.')).map((f) => f.path).sort((a, b) => a.localeCompare(b));
+    for (const x of paths) dl.createEl('option', { attr: { value: x } });
+    c.createDiv({ cls: 'wr-ex-status', text: 'The project is a new folder inside the location. Type to pick an existing folder, or a new path (it will be created). The default location is in the plugin settings.' });
+    const foot = c.createDiv({ cls: 'wr-ex-foot' });
+    const status = foot.createSpan({ cls: 'wr-ex-status' });
+    const cancel = foot.createEl('button', { text: 'Cancel' }), go = foot.createEl('button', { text: 'Create', cls: 'mod-cta' });
+    cancel.addEventListener('click', () => this.close());
+    const run = async () => {
+      const n = name.value.trim();
+      if (!n) { status.setText('Give the project a name.'); return; }
+      if (/[\\/:*?"<>|]/.test(n)) { status.setText('The name cannot contain \\ / : * ? " < > |'); return; }
+      go.disabled = true;
+      try { const ok = await p.createProject(n, loc.value); if (ok) this.close(); else go.disabled = false; }
+      catch (e) { console.error(e); status.setText('Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
+    };
+    go.addEventListener('click', run);
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+    setTimeout(() => name.focus(), 30);
+  }
+  onClose() { this.contentEl.empty(); }
+}
 class DrawerUI {
   constructor(plugin, contentEl) {
     this.plugin = plugin;
@@ -1237,6 +1271,7 @@ class DrawerUI {
     const ib = (parent, icon, label, fn, extra) => { const b = parent.createDiv({ cls: 'clickable-icon wr-sp-btn' + (extra ? ' ' + extra : ''), attr: { 'aria-label': label } }); setIcon(b, icon); b.addEventListener('click', fn); return b; };
     ib(btns, 'file-plus', 'New file', () => this.newFile(folder));
     ib(btns, 'folder-plus', 'New folder', () => this.newFolder(folder));
+    ib(btns, 'book-plus', 'New project', () => new NewProjectModal(this.plugin).open());
     ib(btns, 'upload', 'Import .md, .txt, .docx, .rtf or .pdf files', () => this.importFiles(folder));
     ib(btns, 'file-output', 'Compile / export this project', () => this.plugin.openCompile(rootObj && rootObj.children ? rootObj : null));
     const nextView = DR_VIEWS[(DR_VIEWS.indexOf(view) + 1) % DR_VIEWS.length];
@@ -3481,6 +3516,7 @@ module.exports = class WritingRoom extends Plugin {
     this.registerDomEvent(document, 'keydown', (e) => this.onKeySound(e), true);
     this.addCommand({ id: 'scratch-slide', name: 'Scratchpad: slide in/out', callback: () => this.slideScratch() });
     this.app.workspace.onLayoutReady(() => { if (this.settings.slideEdge) this.makeOverlay(); if (this.settings.drawerEdge) this.makeDrawerOverlay(); });
+    this.addCommand({ id: 'new-project', name: 'New project\u2026 (folder, project marker and first chapter)', callback: () => new NewProjectModal(this).open() });
     this.addCommand({ id: 'make-project', name: 'Make this note\'s folder a project (own scratchpad)', callback: () => this.makeProject() });
     this.registerEvent(this.app.workspace.on('editor-menu', (menu, editor) => {
       const t = editor.getSelection();
@@ -3713,6 +3749,20 @@ module.exports = class WritingRoom extends Plugin {
   checkScratchContext() {
     const p = this.scratchPath();
     if (p !== this._spPath) { this._spPath = p; this.reloadScratchViews(true); }
+  }
+  async createProject(name, location) {
+    const v = this.app.vault;
+    const base = normalizePath((location || '').trim() || '/').replace(/^\/+|\/+$/g, '');
+    const folder = base ? base + '/' + name : name;
+    if (v.getAbstractFileByPath(folder)) { new Notice('"' + folder + '" already exists. Pick another name or location.'); return false; }
+    let dir = '';
+    for (const part of folder.split('/')) { dir = dir ? dir + '/' + part : part; if (!v.getAbstractFileByPath(dir)) await v.createFolder(dir); }
+    await v.create(folder + '/_project.md', '---\ntype: project\n---\n\nThis file marks the folder as a project. Its scratchpad is _scratchpad.md.\n');
+    const first = await v.create(folder + '/Chapter 1.md', '');
+    await this.app.workspace.getLeaf(false).openFile(first);
+    this.checkScratchContext();
+    new Notice('Project "' + name + '" created in ' + (base || 'the vault root') + '.');
+    return true;
   }
   async makeProject() {
     const f = this.contextFile();
@@ -5082,6 +5132,9 @@ class WritingRoomSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Wiki').setHeading();
     new Setting(containerEl).setName('Underline wiki names in chapters').setDesc('Notes with type: wiki (name and aliases) get a soft underline wherever they appear in a project. Cmd/Ctrl+click opens the page. Hebrew prefixes are handled. Run "Wiki: where does this page appear?" on a wiki page to list the chapters that mention it.')
       .addToggle((t) => t.setValue(s.wiki.on).onChange(async (v) => { s.wiki.on = v; await p.saveSettings(); p.refreshWiki(); }));
+    new Setting(containerEl).setName('New projects').setHeading();
+    new Setting(containerEl).setName('Default folder for new projects').setDesc('"New project" creates the project folder here. Leave empty for the vault root. You can pick another location each time.')
+      .addText((t) => t.setPlaceholder('(vault root)').setValue(s.projectFolder).onChange(async (v) => { s.projectFolder = v.trim(); await p.saveSettings(); }));
     new Setting(containerEl).setName('Side panes').setHeading();
     new Setting(containerEl).setName('Paint the side panes with the Den look').setDesc('While the Den is on, the Drawer, Scratchpad, Writing log, Organizer, Corkboard and Outline use the same paper colors as the editor.')
       .addToggle((t) => t.setValue(s.sidePanes).onChange(async (v) => { s.sidePanes = v; await p.saveSettings(); p.paintSidePanes(); }));
