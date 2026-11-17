@@ -217,7 +217,7 @@ class ScratchUI {
     this.iconBtn(btns, 'file-text', 'Open the scratchpad file as a note', () => this.openFile());
 
     const tabs = c.createDiv({ cls: 'wr-sp-tabs' });
-    for (const [k, label, n] of [['tasks', 'Tasks', m.tasks.filter((t) => !t.done).length], ['notes', 'Notes', m.notes.length], ['comments', 'Comments', m.comments.filter((x) => x.kind !== 'done').length]]) {
+    for (const [k, label, n] of [['tasks', 'Tasks', m.tasks.filter((t) => !t.done).length + m.comments.filter((x) => x.kind === 'task').length], ['notes', 'Notes', m.notes.length], ['comments', 'Comments', m.comments.filter((x) => x.kind === 'comment').length]]) {
       const b = tabs.createEl('button', { cls: 'wr-sp-tab' + (this.tab === k ? ' is-active' : ''), text: label + (n ? ' ' + n : '') });
       b.addEventListener('click', () => { this.tab = k; this.render(); });
     }
@@ -271,7 +271,20 @@ class ScratchUI {
       this.iconBtn(row, 'x', 'Delete', () => this.mutate((mm) => { mm.tasks.splice(i, 1); }), 'wr-sp-del');
       this.dnd(row, i, 'tasks');
     });
-    if (!m.tasks.length) list.createDiv({ cls: 'wr-sp-empty', text: 'No tasks yet.' });
+    // Tasks added from a selection: same list, with the passage underneath; click to jump to it.
+    m.comments.forEach((cm, i) => {
+      if (cm.kind === 'comment') return;
+      const row = list.createDiv({ cls: 'wr-sp-task wr-cm-task' + (cm.kind === 'done' ? ' is-done' : '') });
+      const cb = row.createEl('input', { attr: { type: 'checkbox' } });
+      cb.checked = cm.kind === 'done';
+      cb.addEventListener('change', () => this.mutate((mm) => { if (mm.comments[i]) mm.comments[i].kind = cb.checked ? 'done' : 'task'; }));
+      const box = row.createDiv({ cls: 'wr-sp-task-text' });
+      box.createDiv({ text: cm.text }).setAttribute('dir', 'auto');
+      box.createDiv({ cls: 'wr-cm-meta', text: '\u201c' + (cm.passage.length > 70 ? cm.passage.slice(0, 70) + '\u2026' : cm.passage) + '\u201d \u00b7 ' + cm.path.split('/').pop().replace(/\.md$/, '') }).setAttribute('dir', 'auto');
+      box.addEventListener('click', () => this.plugin.jumpToPassage(cm));
+      this.iconBtn(row, 'x', 'Delete', () => this.mutate((mm) => { mm.comments.splice(i, 1); }), 'wr-sp-del');
+    });
+    if (!m.tasks.length && !m.comments.some((x) => x.kind !== 'comment')) list.createDiv({ cls: 'wr-sp-empty', text: 'No tasks yet.' });
     if (this._refocusAdd) { this._refocusAdd = false; add.focus(); }
   }
 
@@ -298,7 +311,7 @@ class ScratchUI {
     const bar = c.createDiv({ cls: 'wr-cm-bar' });
     const mk = (k, label) => { const b = bar.createEl('button', { cls: 'wr-sp-tab' + (this.cmScope === k ? ' is-active' : ''), text: label }); b.addEventListener('click', () => { this.cmScope = k; this.render(); }); };
     mk('note', 'This note'); mk('all', 'All');
-    const idx = m.comments.map((x, i) => i).filter((i) => this.cmScope === 'all' || !cur || m.comments[i].path === cur.path);
+    const idx = m.comments.map((x, i) => i).filter((i) => m.comments[i].kind === 'comment' && (this.cmScope === 'all' || !cur || m.comments[i].path === cur.path));
     const list = c.createDiv({ cls: 'wr-sp-list' });
     for (const i of idx) {
       const cm = m.comments[i];
@@ -3466,7 +3479,7 @@ module.exports = class WritingRoom extends Plugin {
     const task = kind === 'task';
     new TextModal(this.app, task ? 'Add a task' : 'Comment', sel, '', task ? 'Add task' : 'Add comment', (v) => {
       this.scratchUpdate((m) => { m.comments.unshift({ path: f.path, date: this.today(), kind: task ? 'task' : 'comment', passage, text: v.replace(/\n/g, '\n') }); })
-        .then(() => new Notice((task ? 'Task' : 'Comment') + ' added (Scratchpad > Comments)'));
+        .then(() => new Notice((task ? 'Task added (Scratchpad > Tasks)' : 'Comment added (Scratchpad > Comments)')));
     }).open();
   }
   bubbleExtension() {
