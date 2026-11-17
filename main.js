@@ -50,6 +50,7 @@ const DEFAULTS = {
   font: '',             // CSS font-family; empty = your theme's font
   zenHidesSidebars: true,
   zenFullscreen: false,
+  zenBar: 'hover',      // Den bar in Zen: 'hover' (appears when the mouse nears the bottom) | 'show' | 'hide'
   zenCount: true,       // a faint word count in the corner while in Zen
   zenCountMode: 'chapter', // 'chapter' | 'session' | 'both'
 };
@@ -3308,6 +3309,7 @@ module.exports = class WritingRoom extends Plugin {
   toggleZen() {
     const ws = this.app.workspace;
     this.zen = !this.zen;
+    this.applyZenBar();
     document.body.classList.toggle('wr-zen', this.zen);
     if (this.zen) {
       this.makeOverlay();
@@ -3968,6 +3970,7 @@ module.exports = class WritingRoom extends Plugin {
       o.start(now + at); o.stop(now + at + 0.95);
     });
   }
+  applyZenBar() { for (const m of ['hover', 'show', 'hide']) document.body.classList.toggle('wr-zenbar-' + m, this.settings.zenBar === m); }
   updateZenCount() {
     let el = this.zenCountEl;
     if (!this.zen || !this.settings.zenCount) { if (el) { el.remove(); this.zenCountEl = null; } return; }
@@ -4627,6 +4630,8 @@ class WritingRoomSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Zen').setHeading();
     new Setting(containerEl).setName('Zen hides the sidebars')
       .addToggle((t) => t.setValue(s.zenHidesSidebars).onChange(async (v) => { s.zenHidesSidebars = v; await p.saveSettings(); }));
+    new Setting(containerEl).setName('Den bar in Zen').setDesc('The row of Den controls (Band, Glow, Type, Look...). Hover: it appears when the mouse goes to the bottom edge.')
+      .addDropdown((dd) => dd.addOption('hover', 'Show on hover').addOption('show', 'Always show').addOption('hide', 'Hide').setValue(s.zenBar).onChange(async (v) => { s.zenBar = v; await p.saveSettings(); p.applyZenBar(); }));
     new Setting(containerEl).setName('Word count in Zen').setDesc('A faint count in the bottom corner while in Zen.')
       .addToggle((t) => t.setValue(s.zenCount).onChange(async (v) => { s.zenCount = v; await p.saveSettings(); p.updateZenCount(); }));
     new Setting(containerEl).setName('Word count shows')

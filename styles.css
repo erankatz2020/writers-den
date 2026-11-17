@@ -547,3 +547,9 @@ body[class*="wr-hp-"] .popover.hover-popover .cm-cursor, body[class*="wr-hp-"] .
 .wr-zen-count { position: fixed; right: 22px; bottom: 14px; z-index: 30; font: 12px var(--font-interface); letter-spacing: 0.06em; color: var(--text-faint, #8a7b66); opacity: 0.55; pointer-events: none; transition: opacity 0.3s ease; }
 .wr-zen-count:hover { opacity: 0.9; }
 body:not(.wr-zen) .wr-zen-count { display: none; }
+
+/* Den bar in Zen: hidden until the mouse reaches the bottom edge (default), always shown, or hidden. */
+body.wr-zen.wr-zenbar-hide .wr-denbar { display: none; }
+body.wr-zen.wr-zenbar-hover .wr-denbar, body.wr-zen:not(.wr-zenbar-show):not(.wr-zenbar-hide) .wr-denbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; opacity: 0; transition: opacity 0.2s ease; background: transparent; border-top-color: transparent; }
+body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):not(.wr-zenbar-hide) .wr-denbar:hover { opacity: 1; background: var(--background-secondary); border-top-color: var(--background-modifier-border); }
+.wr-zen-count { bottom: 38px; }
