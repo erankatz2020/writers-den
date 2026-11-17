@@ -13,6 +13,7 @@ const DEFAULTS = {
   scope: 'pinned',      // 'pinned' = only the pinned writing pane, 'all' = every note pane
   frame: true,          // focus band
   typewriter: true,     // keep the line you are typing in the middle
+  denDark: 'lamplight',  // dark variant of the Writer’s Den theme: 'lamplight' | 'library'
   paper: 'auto',        // 'off' | 'auto' (Lamplight in dark mode, Parchment in light) | 'lamplight' | 'parchment' | 'library'
   bandLines: 9,         // lines visible inside the band
   dim: 0.9,             // how strongly text outside the band is covered (1 = hidden, 0 = fully visible)
@@ -3046,6 +3047,7 @@ module.exports = class WritingRoom extends Plugin {
       },
     })));
 
+    this.applyDenTheme();
     this.registerEvent(this.app.workspace.on('css-change', () => this.scheduleRefresh()));
     this.statusEl = this.addStatusBarItem();
     this.statusEl.addClass('wr-status');
@@ -3140,6 +3142,7 @@ module.exports = class WritingRoom extends Plugin {
   }
 
   onunload() {
+    document.body.classList.remove('wd-library');
     this.destroyOverlay();
     this.destroyDrawerOverlay();
     this.closeSessionPanel();
@@ -3274,7 +3277,8 @@ module.exports = class WritingRoom extends Plugin {
     return true;
   }
 
-  lookNow() { const p = this.settings.paper; return p === 'auto' ? (document.body.classList.contains('theme-dark') ? 'lamplight' : 'parchment') : p; }
+  applyDenTheme() { document.body.classList.toggle('wd-library', this.settings.denDark === 'library'); }
+  lookNow() { const p = this.settings.paper; return p === 'auto' ? (document.body.classList.contains('theme-dark') ? (this.settings.denDark === 'library' ? 'library' : 'lamplight') : 'parchment') : p; }
   cyclePaper() {
     const order = ['auto', 'lamplight', 'parchment', 'library', 'off'];
     this.settings.paper = order[(order.indexOf(this.settings.paper) + 1) % order.length];
@@ -4493,6 +4497,8 @@ class WritingRoomSettings extends PluginSettingTab {
       .setDesc('Off = the note starts right under its title. On = empty space above, so even the first lines can reach the middle.')
       .addToggle((t) => t.setValue(s.twTopSpace).onChange(async (v) => { s.twTopSpace = v; await save(); }));
 
+    new Setting(containerEl).setName('Writer’s Den theme: dark variant').setDesc('The Writer’s Den theme (Settings, Appearance, Themes) is Lamplight in dark mode and Parchment in light mode. Pick Library to make its dark mode deep green with brass instead.')
+      .addDropdown((d) => d.addOption('lamplight', 'Lamplight (walnut and amber)').addOption('library', 'Library (deep green and brass)').setValue(s.denDark).onChange(async (v) => { s.denDark = v; await save(); p.applyDenTheme(); }));
     new Setting(containerEl).setName('Den look').setDesc('Colors for the writing pane only, whatever Obsidian\u2019s own light or dark mode is. Auto follows it: Lamplight when Obsidian is dark, Parchment when light. Your theme stays everywhere else.')
       .addDropdown((d) => d.addOption('auto', 'Auto: Lamplight in dark mode, Parchment in light mode').addOption('lamplight', 'Lamplight (dark, amber)').addOption('parchment', 'Parchment (light, cream)').addOption('library', 'Library (dark green, brass)').addOption('off', 'Off (use my theme)')
         .setValue(s.paper).onChange(async (v) => { s.paper = v; await save(); }));
