@@ -51,6 +51,9 @@ const DEFAULTS = {
   font: '',             // CSS font-family; empty = your theme's font
   zenHidesSidebars: true,
   zenFullscreen: false,
+  focusDim: 0.8,       // Focus view: how dark the rest of the window gets (0-1)
+  focusWidth: 780,     // Focus view: paper width in px
+  focusSize: 20,       // Focus view: text size in px
   zenBar: 'hover',      // Den bar in Zen: 'hover' (appears when the mouse nears the bottom) | 'show' | 'hide'
   exportPageNumbers: true,
   projectFolder: '',    // where "New project" puts the new folder (empty = vault root)
@@ -3468,6 +3471,7 @@ module.exports = class WritingRoom extends Plugin {
     }));
     this.addCommand({ id: 'pin-pane', name: 'Pin this pane as the writing pane', callback: () => this.pinCurrent() });
     this.addCommand({ id: 'compile-export', name: 'Compile / export the project (Word, PDF, ePub, Markdown, text)', callback: () => this.openCompile() });
+    this.addCommand({ id: 'toggle-focus', name: 'Focus view on/off (paper in the middle, rest dimmed)', callback: () => this.toggleFocus() });
     this.addCommand({ id: 'toggle-zen', name: 'Zen on/off (hide window chrome)', callback: () => this.toggleZen() });
     this.addCommand({ id: 'toggle-frame', name: 'Focus band on/off', callback: () => this.flip('frame') });
     this.addCommand({ id: 'toggle-typewriter', name: 'Typewriter scrolling on/off', callback: () => this.flip('typewriter') });
@@ -3553,6 +3557,7 @@ module.exports = class WritingRoom extends Plugin {
   }
 
   onunload() {
+    this.endFocus();
     document.body.classList.remove('wd-library');
     this.destroyOverlay();
     this.destroyDrawerOverlay();
@@ -3720,6 +3725,70 @@ module.exports = class WritingRoom extends Plugin {
     this.settings.paper = order[(order.indexOf(this.settings.paper) + 1) % order.length];
     this.saveSettings(); this.refresh();
     new Notice('Den look: ' + this.settings.paper);
+  }
+
+  // ---- Focus view: the note you write in sits on a "paper" in the middle of the window, the rest is dimmed ----
+  toggleFocus() {
+    if (this.focus) { this.endFocus(); return; }
+    if (!this.active) { this.active = true; if (this.settings.scope === 'pinned') this.pinCurrent(true); }
+    const targets = this.targetLeaves();
+    const recent = this.app.workspace.getMostRecentLeaf && this.app.workspace.getMostRecentLeaf();
+    const leaf = targets.includes(recent) ? recent : targets[0];
+    if (!leaf) { new Notice('Open a note first.'); return; }
+    const s = this.settings;
+    const back = document.body.createDiv({ cls: 'wr-fbackdrop' });
+    const bar = document.body.createDiv({ cls: 'wr-fbar' });
+    const slider = (label, min, max, step, get, set) => {
+      const w = bar.createDiv({ cls: 'wr-fbar-item' });
+      const inp = w.createEl('input', { type: 'range' });
+      inp.min = String(min); inp.max = String(max); inp.step = String(step); inp.value = String(get());
+      inp.addEventListener('input', () => { set(Number(inp.value)); this.applyFocus(); });
+      inp.addEventListener('change', () => this.saveSettings());
+      w.createDiv({ cls: 'wr-fbar-label', text: label });
+    };
+    slider('Text size', 12, 40, 1, () => s.focusSize, (v) => { s.focusSize = v; });
+    slider('Paper width', 420, 1400, 20, () => s.focusWidth, (v) => { s.focusWidth = v; });
+    slider('Background dim', 0, 100, 5, () => Math.round(s.focusDim * 100), (v) => { s.focusDim = v / 100; });
+    const count = bar.createDiv({ cls: 'wr-fbar-count' });
+    const exit = bar.createEl('button', { cls: 'wr-fbar-exit', text: 'Exit focus', attr: { title: 'Esc' } });
+    exit.addEventListener('click', () => this.endFocus());
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (document.querySelector('.modal-container, .suggestion-container, .menu, .prompt')) return;
+      this.endFocus();
+    };
+    document.addEventListener('keydown', onKey, true);
+    const timer = window.setInterval(() => this.updateFocusCount(), 1000);
+    this.focus = { leaf, back, bar, count, onKey, timer };
+    document.body.classList.add('wr-focus-on');
+    this.applyFocus();
+    this.refresh();
+    setTimeout(() => { try { this.app.workspace.setActiveLeaf(leaf, { focus: true }); } catch (e) { /* ignore */ } }, 50);
+  }
+
+  applyFocus() {
+    const f = this.focus; if (!f) return;
+    f.back.style.setProperty('--wr-fdim', String(this.settings.focusDim));
+    document.body.style.setProperty('--wr-fw', this.settings.focusWidth + 'px');
+    this.refresh();
+    this.updateFocusCount();
+  }
+
+  updateFocusCount() {
+    const f = this.focus; if (!f) return;
+    const v = f.leaf.view;
+    f.count.setText(v instanceof MarkdownView && v.editor ? this.countWords(v.editor.getValue()).toLocaleString() + ' words' : '');
+  }
+
+  endFocus() {
+    const f = this.focus; if (!f) return;
+    this.focus = null;
+    document.removeEventListener('keydown', f.onKey, true);
+    window.clearInterval(f.timer);
+    f.back.remove(); f.bar.remove();
+    document.body.classList.remove('wr-focus-on');
+    document.body.style.removeProperty('--wr-fw');
+    this.refresh();
   }
 
   toggleZen() {
@@ -4861,6 +4930,7 @@ module.exports = class WritingRoom extends Plugin {
     chip('Drawer', this.app.workspace.getLeavesOfType(DR_VIEW).length > 0, 'Drawer show/hide', () => this.toggleDrawer());
     chip('Pad', this.app.workspace.getLeavesOfType(SP_VIEW).length > 0 || !!(this.spOverlay && this.spOverlay.panel.classList.contains('is-open')), 'Scratchpad show/hide', () => this.toggleScratch());
     chip('Zen', this.zen, 'Zen on/off', () => this.toggleZen());
+    chip('Focus', !!this.focus, 'Focus view: this note on a paper in the middle, everything else dimmed', () => this.toggleFocus());
     this.renderDenBars();
   }
   renderDenBars() {
@@ -4898,10 +4968,13 @@ module.exports = class WritingRoom extends Plugin {
     el.classList.toggle('wr-grips-hover', s.grips === 'hover');
     el.classList.toggle('wr-grips-off', s.grips === 'off');
     { const now = this.lookNow(); for (const p of ['lamplight', 'parchment', 'library']) el.classList.toggle('wr-paper-' + p, now === p); }
-    el.style.setProperty('--file-line-width', s.textWidth + 'px');
+    const foc = !!(this.focus && this.focus.leaf === leaf);
+    el.classList.toggle('wr-focus', foc);
+    el.style.setProperty('--file-line-width', (foc ? Math.max(300, s.focusWidth - 120) : s.textWidth) + 'px');
     el.style.setProperty('--line-height-normal', String(s.lineHeight));
     el.style.setProperty('--wr-dim', String(s.dim));
-    if (s.fontSize) { el.style.setProperty('--font-text-size', s.fontSize + 'px'); el.style.setProperty('--wr-fs', s.fontSize + 'px'); } else { el.style.removeProperty('--font-text-size'); el.style.removeProperty('--wr-fs'); }
+    const fsz = foc ? s.focusSize : s.fontSize;
+    if (fsz) { el.style.setProperty('--font-text-size', fsz + 'px'); el.style.setProperty('--wr-fs', fsz + 'px'); } else { el.style.removeProperty('--font-text-size'); el.style.removeProperty('--wr-fs'); }
     if (s.font && s.font.trim()) el.style.setProperty('--font-text', s.font); else el.style.removeProperty('--font-text');
 
     // Small icons in the pane's tab, like Obsidian's pin icon: a pen = Writer’s Den is on here,
@@ -4954,7 +5027,7 @@ module.exports = class WritingRoom extends Plugin {
     const view = leaf.view;
     if (!(view instanceof MarkdownView)) return;
     const el = view.containerEl;
-    el.classList.remove('wr-on', 'wr-tw', 'wr-tw-top', 'wr-page', 'wr-noframe', 'wr-grips-hover', 'wr-grips-off', 'wr-noglow', 'wr-novig', 'wr-paper-lamplight', 'wr-paper-parchment', 'wr-paper-library');
+    el.classList.remove('wr-on', 'wr-focus', 'wr-tw', 'wr-tw-top', 'wr-page', 'wr-noframe', 'wr-grips-hover', 'wr-grips-off', 'wr-noglow', 'wr-novig', 'wr-paper-lamplight', 'wr-paper-parchment', 'wr-paper-library');
     el.querySelectorAll(':scope > .wr-denbar').forEach((n) => n.remove());
     if (leaf.tabHeaderEl) leaf.tabHeaderEl.querySelectorAll('.wr-tab-icon').forEach((n) => n.remove());
     for (const v of ['--wr-glow', '--file-line-width', '--line-height-normal', '--wr-dim', '--wr-pad', '--font-text', '--font-text-size', '--wr-fs']) el.style.removeProperty(v);
