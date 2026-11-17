@@ -52,17 +52,17 @@
 .wr-tw.wr-tw-top .cm-content { padding-top: var(--wr-pad, 40vh) !important; }
 
 /* Den looks. Variables are set on the pane only, so the rest of Obsidian is untouched. */
-.wr-on.wr-paper-lamplight {
+.wr-on.wr-paper-lamplight, .wr-side.wr-paper-lamplight {
   --background-primary: #2a1f18; --background-secondary: #211812; --background-modifier-border: #3a2d24;
   --text-normal: #eadcc6; --text-muted: #ab9b84; --text-faint: #8a7b66;
   --caret-color: #e8a34a; --text-accent: #e8a34a; --text-selection: rgba(232, 163, 74, 0.28); --text-highlight-bg: rgba(232, 163, 74, 0.30);
 }
-.wr-on.wr-paper-parchment {
+.wr-on.wr-paper-parchment, .wr-side.wr-paper-parchment {
   --background-primary: #f8f1e1; --background-secondary: #efe5d0; --background-modifier-border: #d6c8ab;
   --text-normal: #3a2c20; --text-muted: #6c5b49; --text-faint: #9a8a74;
   --caret-color: #9a4f1c; --text-accent: #9a4f1c; --text-selection: rgba(255, 200, 40, 0.35); --text-highlight-bg: rgba(255, 200, 40, 0.38);
 }
-.wr-on.wr-paper-library {
+.wr-on.wr-paper-library, .wr-side.wr-paper-library {
   --background-primary: #182a22; --background-secondary: #13221c; --background-modifier-border: #25392f;
   --text-normal: #e3e0cf; --text-muted: #8fa396; --text-faint: #6f8478;
   --caret-color: #c9a14a; --text-accent: #c9a14a; --text-selection: rgba(201, 161, 74, 0.28); --text-highlight-bg: rgba(201, 161, 74, 0.28);
@@ -523,3 +523,13 @@ body.wr-zen .wr-on[class*="wr-paper-"] .inline-title { font-size: 15px; font-wei
 /* The ribbon quill lights up while the Den is on. */
 .wr-ribbon-lit { color: var(--text-accent) !important; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--text-accent) 75%, transparent)); }
 .wr-ribbon-lit svg { stroke: var(--text-accent); }
+
+/* Side panes (Drawer, Scratchpad, Log, Organizer, Corkboard, Outline) wear the same look while the Den is on. */
+.wr-side[class*="wr-paper-"] { --icon-color: var(--text-muted); --icon-color-hover: var(--text-normal); }
+.wr-side[class*="wr-paper-"] .view-content,
+.wr-side[class*="wr-paper-"] .view-header { background: var(--background-primary); }
+.wr-side[class*="wr-paper-"] .view-header { border-bottom-color: var(--background-modifier-border); }
+.wr-side[class*="wr-paper-"] .view-header-title { color: var(--text-muted); }
+.wr-side[class*="wr-paper-"] { color: var(--text-normal); }
+.wr-side[class*="wr-paper-"] button:not(.clickable-icon):not(.mod-cta) { background: var(--background-secondary); color: var(--text-normal); border: 1px solid var(--background-modifier-border); box-shadow: none; }
+.wr-side[class*="wr-paper-"] input, .wr-side[class*="wr-paper-"] select, .wr-side[class*="wr-paper-"] textarea { background: var(--background-secondary); color: var(--text-normal); border-color: var(--background-modifier-border); }

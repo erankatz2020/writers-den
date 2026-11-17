@@ -15,6 +15,7 @@ const DEFAULTS = {
   frame: true,          // focus band
   typewriter: true,     // keep the line you are typing in the middle
   denDark: 'lamplight',  // dark variant of the Writer’s Den theme: 'lamplight' | 'library'
+  sidePanes: true,     // the Den look also paints the Drawer, Scratchpad, Log, Organizer, Corkboard and Outline panes while the Den is on
   paper: 'auto',        // 'off' | 'auto' (Lamplight in dark mode, Parchment in light) | 'lamplight' | 'parchment' | 'library'
   bandLines: 9,         // lines visible inside the band
   dim: 0.9,             // how strongly text outside the band is covered (1 = hidden, 0 = fully visible)
@@ -2408,7 +2409,7 @@ class CorkboardUI extends OrganizerUI {
       const top = card.createDiv({ cls: 'wr-cb-top' });
       const ic = top.createSpan({ cls: 'wr-og-ic' }); setIcon(ic, n.isFolder ? 'folder' : md ? 'file-text' : 'file');
       top.createSpan({ cls: 'wr-cb-title', text: md ? f.basename : f.name, attr: { dir: 'auto' } });
-      if (md) { const fi = top.createSpan({ cls: 'wr-og-flag wr-cb-flag' }); setIcon(fi, 'flag'); if (FLAGS[fl]) this.paintFlag(fi, fl); else fi.addClass('is-empty'); fi.addEventListener('click', (e) => { e.stopPropagation(); if (!this.sel.has(f.path)) { this.sel.clear(); this.sel.add(f.path); this.anchor = f.path; this.paintSel(); } this.flagMenu(e, n); }); }
+      if (md) { const fi = top.createSpan({ cls: 'wr-og-flag wr-cb-flag' }); setIcon(fi, 'pin'); if (FLAGS[fl]) this.paintFlag(fi, fl); else fi.addClass('is-empty'); fi.addEventListener('click', (e) => { e.stopPropagation(); if (!this.sel.has(f.path)) { this.sel.clear(); this.sel.add(f.path); this.anchor = f.path; this.paintSel(); } this.flagMenu(e, n); }); }
       const desc = card.createDiv({ cls: 'wr-cb-desc', attr: { dir: 'auto' } });
       const dt = fm.description ? String(fm.description) : '';
       if (dt) desc.setText(dt); else if (md) { desc.setText('Double-click to add a description'); desc.addClass('is-empty'); }
@@ -3139,7 +3140,7 @@ module.exports = class WritingRoom extends Plugin {
     this.addSettingTab(new WritingRoomSettings(this.app, this));
 
     const refresh = () => this.scheduleRefresh();
-    this.registerEvent(this.app.workspace.on('layout-change', refresh));
+    this.registerEvent(this.app.workspace.on('layout-change', () => { refresh(); this.paintSidePanes(); }));
     this.registerEvent(this.app.workspace.on('active-leaf-change', refresh));
     this.registerEvent(this.app.workspace.on('file-open', refresh));
   }
@@ -3280,6 +3281,15 @@ module.exports = class WritingRoom extends Plugin {
     return true;
   }
 
+  paintSidePanes() {
+    const types = [SP_VIEW, DR_VIEW, LG_VIEW, HI_VIEW, OG_VIEW, CB_VIEW, OL_VIEW];
+    const on = this.active && this.settings.sidePanes && this.settings.paper !== 'off', now = this.lookNow();
+    for (const t of types) for (const leaf of this.app.workspace.getLeavesOfType(t)) {
+      const el = leaf.view && leaf.view.containerEl; if (!el) continue;
+      el.classList.toggle('wr-side', on);
+      for (const p of ['lamplight', 'parchment', 'library']) el.classList.toggle('wr-paper-' + p, on && now === p);
+    }
+  }
   applyDenTheme() { document.body.classList.toggle('wd-library', this.settings.denDark === 'library'); }
   lookNow() { const p = this.settings.paper; return p === 'auto' ? (document.body.classList.contains('theme-dark') ? (this.settings.denDark === 'library' ? 'library' : 'lamplight') : 'parchment') : p; }
   cyclePaper() {
@@ -4273,6 +4283,7 @@ module.exports = class WritingRoom extends Plugin {
     return c;
   }
   updateStatus() {
+    this.paintSidePanes();
     const el = this.statusEl;
     if (!el) return;
     el.empty();
@@ -4578,6 +4589,9 @@ class WritingRoomSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Wiki').setHeading();
     new Setting(containerEl).setName('Underline wiki names in chapters').setDesc('Notes with type: wiki (name and aliases) get a soft underline wherever they appear in a project. Cmd/Ctrl+click opens the page. Hebrew prefixes are handled. Run "Wiki: where does this page appear?" on a wiki page to list the chapters that mention it.')
       .addToggle((t) => t.setValue(s.wiki.on).onChange(async (v) => { s.wiki.on = v; await p.saveSettings(); p.refreshWiki(); }));
+    new Setting(containerEl).setName('Side panes').setHeading();
+    new Setting(containerEl).setName('Paint the side panes with the Den look').setDesc('While the Den is on, the Drawer, Scratchpad, Writing log, Organizer, Corkboard and Outline use the same paper colors as the editor.')
+      .addToggle((t) => t.setValue(s.sidePanes).onChange(async (v) => { s.sidePanes = v; await p.saveSettings(); p.paintSidePanes(); }));
     new Setting(containerEl).setName('Selection bubble').setHeading();
     new Setting(containerEl).setName('Show the bubble when text is selected').setDesc('Buttons: comment, task, send to Scratchpad, make a [[link]], highlight. Comments and tasks are kept in the Scratchpad (Comments tab); the passage is highlighted in the text and nothing extra is written into the note.')
       .addToggle((t) => t.setValue(s.bubble).onChange(async (v) => { s.bubble = v; await p.saveSettings(); }));
