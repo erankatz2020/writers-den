@@ -29,7 +29,7 @@ Plain JavaScript, no build step, no dependencies, no network access. Desktop onl
 
 ## Install (manual)
 
-1. Create `<your vault>/.obsidian/plugins/writing-room/`.
+1. Create `<your vault>/.obsidian/plugins/writing-den/`.
 2. Copy `main.js`, `manifest.json` and `styles.css` into it.
 3. Reload Obsidian and enable **Writer’s Den** under Settings, Community plugins.
 

@@ -66,7 +66,7 @@ const DEFAULTS = {
 // a comment on a note is indented lines starting with a speech-balloon emoji. Anything else in the file is kept.
 // A project is a folder that contains a file called _project.md; its scratchpad is _scratchpad.md in that folder.
 // ---------------------------------------------------------------------------------------------
-const SP_VIEW = 'writing-room-scratchpad';
+const SP_VIEW = 'writing-den-scratchpad';
 const PIN = '\u{1F4CC} ';
 const CMT = '\u{1F4AC} ';
 const DOC = '\u{1F4C4} ';
@@ -424,7 +424,7 @@ class ScratchpadView extends ItemView {
 // Drawer: the files of a project as icon tiles. A project is a folder containing _project.md.
 // Files starting with "_" are hidden here. Manual order is kept in a plain file, _order.md, in each folder.
 // ---------------------------------------------------------------------------------------------
-const DR_VIEW = 'writing-room-drawer';
+const DR_VIEW = 'writing-den-drawer';
 const TYPE_ICONS = { manuscript: 'book-open', outline: 'list-tree', wiki: 'users', cards: 'layout-grid', grid: 'layout-dashboard', text: 'file-text' };
 
 class NameModal extends Modal {
@@ -1816,7 +1816,7 @@ function dateAdd(str, n) {
   return new Date(y, m - 1, d + n).toLocaleDateString('en-CA');
 }
 
-const LG_VIEW = 'writing-room-log';
+const LG_VIEW = 'writing-den-log';
 
 function mondayOf(str) {
   const [y, m, d] = str.split('-').map(Number);
@@ -1985,7 +1985,7 @@ class WritingLogView extends ItemView {
 // Writing history: a full-tab view in the style of Word-Smith's History (daily / monthly / yearly /
 // calendar, words added and deleted). It reads the same writing-log files as the log pane.
 // ---------------------------------------------------------------------------------------------
-const HI_VIEW = 'writing-room-history';
+const HI_VIEW = 'writing-den-history';
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const pad2 = (n) => String(n).padStart(2, '0');
 const fmtN = (n) => Math.round(n).toLocaleString('en-US');
@@ -2222,7 +2222,7 @@ class HistoryView extends ItemView {
 // Words, target, read time are computed live; flag, description, target and any other property live in
 // each note's frontmatter, so everything stays plain markdown.
 // ---------------------------------------------------------------------------------------------
-const OG_VIEW = 'writing-room-organizer';
+const OG_VIEW = 'writing-den-organizer';
 const FLAGS = { draft: { label: 'Draft', color: 'var(--color-blue)' }, revise: { label: 'Revise', color: 'var(--color-red)' }, done: { label: 'Done', color: 'var(--color-green)' } };
 const OG_COLS = {
   flag: { label: 'Flag', w: '110px' },
@@ -2689,7 +2689,7 @@ class OrganizerView extends ItemView {
 // Corkboard: the notes of a folder as index cards (title, description, words, flag). Drag cards to
 // reorder them (saved to _order.md, the same order the Drawer and Organizer use).
 // ---------------------------------------------------------------------------------------------
-const CB_VIEW = 'writing-room-corkboard';
+const CB_VIEW = 'writing-den-corkboard';
 
 class CorkboardUI extends OrganizerUI {
   constructor(plugin, el) { super(plugin, el); this.cwd = null; this.drag = null; }
@@ -2864,7 +2864,7 @@ class CorkboardView extends OrganizerView {
 // The outline owns the chapter order: whenever it changes, the linked chapters are put in the same
 // order in _order.md, which the Drawer, Organizer and Corkboard all follow.
 // ---------------------------------------------------------------------------------------------
-const OL_VIEW = 'writing-room-outline';
+const OL_VIEW = 'writing-den-outline';
 const OL_LINK = /\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]/;
 function trimEnd(lines) { const o = lines.slice(); while (o.length && !o[o.length - 1].trim()) o.pop(); return o; }
 function makeChapter(raw, text) { const m = OL_LINK.exec(text); return { raw, text, link: m ? { target: m[1].trim(), alias: m[2] ? m[2].trim() : '' } : null, body: [] }; }
