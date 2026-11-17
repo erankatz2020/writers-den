@@ -15,7 +15,6 @@ const DEFAULTS = {
   frame: true,          // focus band
   typewriter: true,     // keep the line you are typing in the middle
   denDark: 'lamplight',  // dark variant of the Writer’s Den theme: 'lamplight' | 'library'
-  sidePanes: true,     // the Den look also paints the Drawer, Scratchpad, Log, Organizer, Corkboard and Outline panes while the Den is on
   paper: 'auto',        // 'off' | 'auto' (Lamplight in dark mode, Parchment in light) | 'lamplight' | 'parchment' | 'library'
   bandLines: 9,         // lines visible inside the band
   dim: 0.9,             // how strongly text outside the band is covered (1 = hidden, 0 = fully visible)
@@ -3684,15 +3683,13 @@ module.exports = class WritingRoom extends Plugin {
     return true;
   }
 
+  // The Drawer, Scratchpad and the other side panes (and their slide-in versions) follow Obsidian's own theme.
+  // This only clears the classes that older versions put on them.
   paintSidePanes() {
-    { const hp = this.active && this.settings.sidePanes && this.settings.paper !== 'off' ? this.lookNow() : null;
-      for (const p of ['lamplight', 'parchment', 'library']) document.body.classList.toggle('wr-hp-' + p, hp === p); }
-    const types = [SP_VIEW, DR_VIEW, LG_VIEW, HI_VIEW, OG_VIEW, CB_VIEW, OL_VIEW];
-    const on = this.active && this.settings.sidePanes && this.settings.paper !== 'off', now = this.lookNow();
-    for (const t of types) for (const leaf of this.app.workspace.getLeavesOfType(t)) {
+    for (const p of ['lamplight', 'parchment', 'library']) document.body.classList.remove('wr-hp-' + p);
+    for (const t of [SP_VIEW, DR_VIEW, LG_VIEW, HI_VIEW, OG_VIEW, CB_VIEW, OL_VIEW]) for (const leaf of this.app.workspace.getLeavesOfType(t)) {
       const el = leaf.view && leaf.view.containerEl; if (!el) continue;
-      el.classList.toggle('wr-side', on);
-      for (const p of ['lamplight', 'parchment', 'library']) el.classList.toggle('wr-paper-' + p, on && now === p);
+      el.classList.remove('wr-side', 'wr-paper-lamplight', 'wr-paper-parchment', 'wr-paper-library');
     }
   }
   applyDenTheme() { document.body.classList.toggle('wd-library', this.settings.denDark === 'library'); }
@@ -5146,9 +5143,6 @@ class WritingRoomSettings extends PluginSettingTab {
     new Setting(containerEl).setName('New projects').setHeading();
     new Setting(containerEl).setName('Default folder for new projects').setDesc('"New project" creates the project folder here. Leave empty for the vault root. You can pick another location each time.')
       .addText((t) => { t.setPlaceholder('(vault root)').setValue(s.projectFolder).onChange(async (v) => { s.projectFolder = v.trim(); await p.saveSettings(); }); if (FolderSuggest) new FolderSuggest(p.app, t.inputEl); });
-    new Setting(containerEl).setName('Side panes').setHeading();
-    new Setting(containerEl).setName('Paint the side panes with the Den look').setDesc('While the Den is on, the Drawer, Scratchpad, Writing log, Organizer, Corkboard and Outline use the same paper colors as the editor.')
-      .addToggle((t) => t.setValue(s.sidePanes).onChange(async (v) => { s.sidePanes = v; await p.saveSettings(); p.paintSidePanes(); }));
     new Setting(containerEl).setName('Selection bubble').setHeading();
     new Setting(containerEl).setName('Show the bubble when text is selected').setDesc('Buttons: comment, task, send to Scratchpad, make a [[link]], highlight. Comments and tasks are kept in the Scratchpad (Comments tab); the passage is highlighted in the text and nothing extra is written into the note.')
       .addToggle((t) => t.setValue(s.bubble).onChange(async (v) => { s.bubble = v; await p.saveSettings(); }));
