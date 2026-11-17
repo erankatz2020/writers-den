@@ -50,6 +50,8 @@ const DEFAULTS = {
   font: '',             // CSS font-family; empty = your theme's font
   zenHidesSidebars: true,
   zenFullscreen: false,
+  zenCount: true,       // a faint word count in the corner while in Zen
+  zenCountMode: 'chapter', // 'chapter' | 'session' | 'both'
 };
 
 
@@ -3155,6 +3157,8 @@ module.exports = class WritingRoom extends Plugin {
     this.active = false;
     this.refresh();
     document.body.classList.remove('wr-zen');
+    if (this.zenCountEl) this.zenCountEl.remove();
+    document.body.classList.remove('wr-hp-lamplight', 'wr-hp-parchment', 'wr-hp-library');
   }
 
   async saveSettings() { await this.saveData(this.settings); }
@@ -3282,6 +3286,8 @@ module.exports = class WritingRoom extends Plugin {
   }
 
   paintSidePanes() {
+    { const hp = this.active && this.settings.sidePanes && this.settings.paper !== 'off' ? this.lookNow() : null;
+      for (const p of ['lamplight', 'parchment', 'library']) document.body.classList.toggle('wr-hp-' + p, hp === p); }
     const types = [SP_VIEW, DR_VIEW, LG_VIEW, HI_VIEW, OG_VIEW, CB_VIEW, OL_VIEW];
     const on = this.active && this.settings.sidePanes && this.settings.paper !== 'off', now = this.lookNow();
     for (const t of types) for (const leaf of this.app.workspace.getLeavesOfType(t)) {
@@ -3306,6 +3312,7 @@ module.exports = class WritingRoom extends Plugin {
     if (this.zen) {
       this.makeOverlay();
       if (!this.active) { this.active = true; if (this.settings.scope === 'pinned') this.pinCurrent(true); }
+      setTimeout(() => this.updateZenCount(), 50);
       if (this.settings.zenHidesSidebars) {
         this._sidebarsWereOpen = { left: !ws.leftSplit.collapsed, right: !ws.rightSplit.collapsed };
         ws.leftSplit.collapse(); ws.rightSplit.collapse();
@@ -3320,6 +3327,7 @@ module.exports = class WritingRoom extends Plugin {
         if (this._sidebarsWereOpen.right) ws.rightSplit.expand();
         this._sidebarsWereOpen = null;
       }
+      this.updateZenCount();
       this._zenFullscreen = false;
       if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
     }
@@ -3960,7 +3968,17 @@ module.exports = class WritingRoom extends Plugin {
       o.start(now + at); o.stop(now + at + 0.95);
     });
   }
+  updateZenCount() {
+    let el = this.zenCountEl;
+    if (!this.zen || !this.settings.zenCount) { if (el) { el.remove(); this.zenCountEl = null; } return; }
+    if (!el || !el.isConnected) { el = document.body.createDiv({ cls: 'wr-zen-count' }); this.zenCountEl = el; }
+    const v = this.app.workspace.getActiveViewOfType(MarkdownView), m = this.settings.zenCountMode, parts = [];
+    if (v && v.editor && m !== 'session') parts.push(this.countWords(v.editor.getValue()).toLocaleString() + ' words');
+    if (m !== 'chapter') { const w = this.ss ? this.ss.words : 0; parts.push((w >= 0 ? '+' : '') + w + ' today'); }
+    el.setText(parts.join('  ·  '));
+  }
   updateSessionUI() {
+    this.updateZenCount();
     const s = this.settings, t = this.ss.timer, el = this.sessionEl;
     if (el) {
       el.style.display = s.sessionChip ? '' : 'none';
@@ -4609,6 +4627,10 @@ class WritingRoomSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Zen').setHeading();
     new Setting(containerEl).setName('Zen hides the sidebars')
       .addToggle((t) => t.setValue(s.zenHidesSidebars).onChange(async (v) => { s.zenHidesSidebars = v; await p.saveSettings(); }));
+    new Setting(containerEl).setName('Word count in Zen').setDesc('A faint count in the bottom corner while in Zen.')
+      .addToggle((t) => t.setValue(s.zenCount).onChange(async (v) => { s.zenCount = v; await p.saveSettings(); p.updateZenCount(); }));
+    new Setting(containerEl).setName('Word count shows')
+      .addDropdown((dd) => dd.addOption('chapter', 'This chapter').addOption('session', 'Words written today in this session').addOption('both', 'Both').setValue(s.zenCountMode).onChange(async (v) => { s.zenCountMode = v; await p.saveSettings(); p.updateZenCount(); }));
     new Setting(containerEl).setName('Zen also goes full screen')
       .addToggle((t) => t.setValue(s.zenFullscreen).onChange(async (v) => { s.zenFullscreen = v; await p.saveSettings(); }));
   }
