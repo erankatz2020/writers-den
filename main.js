@@ -3,8 +3,8 @@
 // applied to ONE pinned writing pane or to ALL panes (a setting).
 // Plain JavaScript on purpose: no build step, no dependencies. Obsidian supplies the modules below.
 const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Menu, Modal, FuzzySuggestModal, TFile, getAllTags, normalizePath, setIcon, editorInfoField, loadPdfJs, addIcon } = require('obsidian');
-const { EditorView, Decoration, ViewPlugin, keymap } = require('@codemirror/view');
-const { Prec, EditorSelection } = require('@codemirror/state');
+const { EditorView, Decoration, ViewPlugin } = require('@codemirror/view');
+const { Prec } = require('@codemirror/state');
 
 const DEFAULTS = {
   bubble: true,                   // selection bubble (comment, task, scratchpad, link, highlight)
@@ -51,7 +51,6 @@ const DEFAULTS = {
   zenHidesSidebars: true,
   zenFullscreen: false,
   zenBar: 'hover',      // Den bar in Zen: 'hover' (appears when the mouse nears the bottom) | 'show' | 'hide'
-  rtlHomeEnd: true,     // Home/End go to the start/end of a Hebrew (right-to-left) line in reading order
   zenCount: true,       // a faint word count in the corner while in Zen
   zenCountMode: 'chapter', // 'chapter' | 'session' | 'both'
 };
@@ -3709,11 +3708,6 @@ module.exports = class WritingRoom extends Plugin {
   // ---- comments (kept in the scratchpad, highlighted in the text) and the selection bubble ----
   initComments() {
     this.cmList = []; this.cmVer = 0;
-    // Home/End on a right-to-left line: Home = where the line starts (right edge), End = where it ends (left edge).
-    this.registerEditorExtension(Prec.highest(keymap.of([
-      { key: 'Home', run: (v) => this.homeEnd(v, false, false), shift: (v) => this.homeEnd(v, false, true) },
-      { key: 'End', run: (v) => this.homeEnd(v, true, false), shift: (v) => this.homeEnd(v, true, true) },
-    ])));
     this.registerEditorExtension(this.commentExtension());
     this.registerEditorExtension(this.bubbleExtension());
     this.addCommand({ id: 'comment-add', name: 'Comment on selection', editorCallback: (ed) => this.addCommentTo(ed, 'comment') });
@@ -3975,17 +3969,6 @@ module.exports = class WritingRoom extends Plugin {
       o.connect(g); g.connect(ac.destination);
       o.start(now + at); o.stop(now + at + 0.95);
     });
-  }
-  homeEnd(view, forward, extend) {
-    if (!this.settings.rtlHomeEnd) return false;
-    const sel = view.state.selection;
-    if (!sel.ranges.every((r) => view.textDirectionAt(r.head) === 1)) return false;   // only right-to-left lines; English keeps its normal keys
-    const next = EditorSelection.create(sel.ranges.map((r) => {
-      const m = view.moveToLineBoundary(r, forward, true);
-      return extend ? EditorSelection.range(r.anchor, m.head) : EditorSelection.cursor(m.head);
-    }), sel.mainIndex);
-    view.dispatch({ selection: next, scrollIntoView: true, userEvent: 'select' });
-    return true;
   }
   applyZenBar() { for (const m of ['hover', 'show', 'hide']) document.body.classList.toggle('wr-zenbar-' + m, this.settings.zenBar === m); }
   updateZenCount() {
@@ -4632,9 +4615,6 @@ class WritingRoomSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Side panes').setHeading();
     new Setting(containerEl).setName('Paint the side panes with the Den look').setDesc('While the Den is on, the Drawer, Scratchpad, Writing log, Organizer, Corkboard and Outline use the same paper colors as the editor.')
       .addToggle((t) => t.setValue(s.sidePanes).onChange(async (v) => { s.sidePanes = v; await p.saveSettings(); p.paintSidePanes(); }));
-    new Setting(containerEl).setName('Hebrew').setHeading();
-    new Setting(containerEl).setName('Home and End follow reading direction').setDesc('On a Hebrew line, Home goes to where the line starts (the right edge) and End to where it ends. English lines are unchanged.')
-      .addToggle((t) => t.setValue(s.rtlHomeEnd).onChange(async (v) => { s.rtlHomeEnd = v; await p.saveSettings(); }));
     new Setting(containerEl).setName('Selection bubble').setHeading();
     new Setting(containerEl).setName('Show the bubble when text is selected').setDesc('Buttons: comment, task, send to Scratchpad, make a [[link]], highlight. Comments and tasks are kept in the Scratchpad (Comments tab); the passage is highlighted in the text and nothing extra is written into the note.')
       .addToggle((t) => t.setValue(s.bubble).onChange(async (v) => { s.bubble = v; await p.saveSettings(); }));
