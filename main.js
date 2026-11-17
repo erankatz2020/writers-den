@@ -5039,6 +5039,7 @@ class WritingRoomSettings extends PluginSettingTab {
       .addDropdown((d) => d.addOption('pinned', 'Pinned writing pane only').addOption('all', 'All note panes')
         .setValue(s.scope).onChange(async (v) => { s.scope = v; if (v === 'pinned') p.pinCurrent(true); await save(); }));
 
+    new Setting(containerEl).setName('Focus band and typewriter scrolling').setHeading();
     new Setting(containerEl).setName('Focus band').setDesc('Cover the text above and below a band in the middle of the pane.')
       .addToggle((t) => t.setValue(s.frame).onChange(async (v) => { s.frame = v; await save(); }));
     new Setting(containerEl).setName('Band height (lines)')
@@ -5059,6 +5060,7 @@ class WritingRoomSettings extends PluginSettingTab {
       .setDesc('Off = the note starts right under its title. On = empty space above, so even the first lines can reach the middle.')
       .addToggle((t) => t.setValue(s.twTopSpace).onChange(async (v) => { s.twTopSpace = v; await save(); }));
 
+    new Setting(containerEl).setName('Looks and lamp glow').setHeading();
     new Setting(containerEl).setName('Lamp glow').setDesc('A soft pool of warm light around the line you are writing. Colors follow the Den look.')
       .addToggle((t) => t.setValue(s.glow.on).onChange(async (v) => { s.glow.on = v; await save(); }));
     new Setting(containerEl).setName('Glow strength').addSlider((sl) => sl.setLimits(0, 100, 5).setValue(s.glow.strength).setDynamicTooltip().onChange(async (v) => { s.glow.strength = v; await save(); }));
@@ -5072,6 +5074,7 @@ class WritingRoomSettings extends PluginSettingTab {
         .setValue(s.paper).onChange(async (v) => { s.paper = v; await save(); }));
     new Setting(containerEl).setName('Page look').setDesc('Draw the text as an outlined page on a darker background (like Word-Smith\'s Page mode). Works with any paper look.')
       .addToggle((t) => t.setValue(s.pageLook).onChange(async (v) => { s.pageLook = v; await save(); }));
+    new Setting(containerEl).setName('Text and font').setHeading();
     new Setting(containerEl).setName('Text size (px)').setDesc('Only the writing pane, not the interface. 0 = Obsidian\'s own size. Commands: "Text size: bigger / smaller / reset" (give them hotkeys in Settings > Hotkeys).')
       .addSlider((sl) => sl.setLimits(0, 40, 1).setValue(s.fontSize).setDynamicTooltip().onChange(async (v) => { s.fontSize = v < 10 ? 0 : v; await save(); }));
     new Setting(containerEl).setName('Text width (px)')
@@ -5163,5 +5166,33 @@ class WritingRoomSettings extends PluginSettingTab {
       .addDropdown((dd) => dd.addOption('chapter', 'This chapter').addOption('session', 'Words written today in this session').addOption('both', 'Both').setValue(s.zenCountMode).onChange(async (v) => { s.zenCountMode = v; await p.saveSettings(); p.updateZenCount(); }));
     new Setting(containerEl).setName('Zen also goes full screen')
       .addToggle((t) => t.setValue(s.zenFullscreen).onChange(async (v) => { s.zenFullscreen = v; await p.saveSettings(); }));
+    this.foldSections(containerEl);
+  }
+  // Each heading folds the settings under it. Which sections are open is remembered.
+  foldSections(root) {
+    const p = this.plugin, st = p.settings;
+    if (!st.openSections) st.openSections = {};
+    const heads = [];
+    let body = null;
+    for (const el of Array.from(root.children)) {
+      if (el.classList.contains('setting-item-heading')) {
+        const key = (el.querySelector('.setting-item-name') || {}).textContent || '';
+        body = createDiv({ cls: 'wr-sec-body' });
+        el.after(body);
+        el.addClass('wr-sec-head');
+        const chev = createSpan({ cls: 'wr-sec-chev' }); setIcon(chev, 'chevron-right');
+        const nm = el.querySelector('.setting-item-name'); if (nm) nm.prepend(chev);
+        const set = (open) => { el.classList.toggle('is-open', open); body.classList.toggle('is-open', open); };
+        set(!!st.openSections[key]);
+        const b = body;
+        el.addEventListener('click', async () => { const open = !el.classList.contains('is-open'); el.classList.toggle('is-open', open); b.classList.toggle('is-open', open); st.openSections[key] = open; await p.saveSettings(); });
+        heads.push({ el, body, key });
+      } else if (body) body.appendChild(el);
+    }
+    const bar = createDiv({ cls: 'wr-sec-bar' });
+    const all = (open) => async () => { for (const h of heads) { h.el.classList.toggle('is-open', open); h.body.classList.toggle('is-open', open); st.openSections[h.key] = open; } await p.saveSettings(); };
+    bar.createEl('button', { text: 'Expand all' }).addEventListener('click', all(true));
+    bar.createEl('button', { text: 'Collapse all' }).addEventListener('click', all(false));
+    root.prepend(bar);
   }
 }

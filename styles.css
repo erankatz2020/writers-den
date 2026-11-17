@@ -576,3 +576,11 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-ex-words { font-size: var(--font-ui-smaller); color: var(--text-faint); }
 .wr-ex-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .wr-ex-status { flex: 1; color: var(--text-muted); font-size: var(--font-ui-small); }
+
+/* Settings: collapsible sections */
+.wr-sec-bar { display: flex; gap: 8px; justify-content: flex-end; margin-bottom: 6px; }
+.wr-sec-head { cursor: pointer; user-select: none; }
+.wr-sec-head .wr-sec-chev { display: inline-flex; vertical-align: middle; margin-right: 6px; transition: transform 0.15s ease; }
+.wr-sec-head.is-open .wr-sec-chev { transform: rotate(90deg); }
+.wr-sec-body { display: none; }
+.wr-sec-body.is-open { display: block; }
