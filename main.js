@@ -7,7 +7,7 @@ const { EditorView, Decoration, ViewPlugin } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
 
 const DEFAULTS = {
-  bubble: true,                   // selection bubble (comment, scratchpad, link, highlight)
+  bubble: true,                   // selection bubble (comment, task, scratchpad, link, highlight)
   wiki: { on: true },             // underline wiki names in chapters
   prose: { on: false, seen: false, long: true, longN: 20, vlong: 30, adv: true, pas: true, fill: true, dup: true },   // Prose check
   scope: 'pinned',      // 'pinned' = only the pinned writing pane, 'all' = every note pane
@@ -59,6 +59,7 @@ const DEFAULTS = {
 const SP_VIEW = 'writing-room-scratchpad';
 const PIN = '\u{1F4CC} ';
 const CMT = '\u{1F4AC} ';
+const DOC = '\u{1F4C4} ';
 
 function parseScratch(text) {
   const blocks = [];
@@ -68,7 +69,7 @@ function parseScratch(text) {
     const m = /^##\s+(.*?)\s*$/.exec(ln);
     if (m) { cur = { head: m[1], lines: [] }; blocks.push(cur); } else cur.lines.push(ln);
   }
-  const model = { blocks, tasks: [], notes: [], hasTasks: false, hasNotes: false };
+  const model = { blocks, tasks: [], notes: [], comments: [], hasTasks: false, hasNotes: false, hasComments: false };
   for (const b of blocks) {
     const h = (b.head || '').toLowerCase();
     if (h === 'tasks' && !model.hasTasks) {
@@ -76,6 +77,18 @@ function parseScratch(text) {
       for (const ln of b.lines) {
         const t = /^- \[( |x|X)\] ?(.*)$/.exec(ln);
         if (t) model.tasks.push({ done: t[1] !== ' ', text: t[2] });
+      }
+    } else if (h === 'comments' && !model.hasComments) {
+      model.hasComments = true; b.kind = 'comments';
+      let c = null;
+      for (const ln of b.lines) {
+        const n = /^- (.*)$/.exec(ln);
+        if (n) { c = { passage: n[1], path: '', date: '', kind: 'comment', text: '' }; model.comments.push(c); }
+        else if (c && /^ {2}/.test(ln)) {
+          const rest = ln.slice(2);
+          if (rest.startsWith(DOC)) { const parts = rest.slice(DOC.length).split(' \u00b7 '); c.kind = parts.length > 2 && /^(task|done)$/.test(parts[parts.length - 1]) ? parts.pop() : 'comment'; c.date = parts.length > 1 ? parts.pop() : ''; c.path = parts.join(' \u00b7 '); }
+          else if (rest.startsWith(CMT)) c.text += (c.text ? '\n' : '') + rest.slice(CMT.length);
+        }
       }
     } else if (h === 'notes' && !model.hasNotes) {
       model.hasNotes = true; b.kind = 'notes';
@@ -107,11 +120,21 @@ function serializeScratch(m) {
     }
     return out;
   };
+  const commentLines = () => {
+    const out = ['## Comments', ''];
+    for (const c of m.comments) {
+      out.push('- ' + String(c.passage).replace(/\s+/g, ' '));
+      out.push('  ' + DOC + c.path + ' \u00b7 ' + c.date + (c.kind !== 'comment' ? ' \u00b7 ' + c.kind : ''));
+      if (c.text) for (const l of String(c.text).split('\n')) out.push('  ' + CMT + l);
+    }
+    return out;
+  };
   const parts = [];
   for (const b of m.blocks) {
     let body;
     if (b.kind === 'tasks') body = taskLines();
     else if (b.kind === 'notes') body = noteLines();
+    else if (b.kind === 'comments') body = commentLines();
     else if (b.head == null) body = b.lines.slice();
     else body = ['## ' + b.head, ...b.lines];
     while (body.length && body[body.length - 1].trim() === '') body.pop();
@@ -119,6 +142,7 @@ function serializeScratch(m) {
   }
   if (!m.hasTasks) parts.push(taskLines().join('\n').replace(/\s+$/, ''));
   if (!m.hasNotes) parts.push(noteLines().join('\n').replace(/\s+$/, ''));
+  if (!m.hasComments && m.comments.length) parts.push(commentLines().join('\n').replace(/\s+$/, ''));
   return parts.join('\n\n') + '\n';
 }
 
@@ -149,6 +173,7 @@ class ScratchUI {
     this.app = plugin.app;
     this.contentEl = contentEl;
     this.tab = 'tasks';
+    this.cmScope = 'note';
     this.model = null;
     this.editing = false;
     this.composing = false;
@@ -187,16 +212,16 @@ class ScratchUI {
     left.createSpan({ cls: 'wr-sp-proj', text: this.plugin.scratchLabel() });
     const btns = head.createDiv({ cls: 'wr-sp-btns' });
     this.iconBtn(btns, 'plus', this.tab === 'tasks' ? 'Add a task' : 'Add a note', () => {
-      if (this.tab === 'tasks') this.focusAdd(); else { this.composing = true; this.render(); }
+      if (this.tab === 'tasks') this.focusAdd(); else if (this.tab === 'comments') new Notice('Select text in a note and use the bubble'); else { this.composing = true; this.render(); }
     });
     this.iconBtn(btns, 'file-text', 'Open the scratchpad file as a note', () => this.openFile());
 
     const tabs = c.createDiv({ cls: 'wr-sp-tabs' });
-    for (const [k, label, n] of [['tasks', 'Tasks', m.tasks.filter((t) => !t.done).length], ['notes', 'Notes', m.notes.length]]) {
+    for (const [k, label, n] of [['tasks', 'Tasks', m.tasks.filter((t) => !t.done).length], ['notes', 'Notes', m.notes.length], ['comments', 'Comments', m.comments.filter((x) => x.kind !== 'done').length]]) {
       const b = tabs.createEl('button', { cls: 'wr-sp-tab' + (this.tab === k ? ' is-active' : ''), text: label + (n ? ' ' + n : '') });
       b.addEventListener('click', () => { this.tab = k; this.render(); });
     }
-    if (this.tab === 'tasks') this.renderTasks(c); else this.renderNotes(c);
+    if (this.tab === 'tasks') this.renderTasks(c); else if (this.tab === 'comments') this.renderComments(c); else this.renderNotes(c);
   }
 
   // Drag to reorder inside the panel. A note is also plain text, so dropping it into a note inserts it there.
@@ -265,6 +290,31 @@ class ScratchUI {
     };
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') { e.stopPropagation(); finish(false); } });
     inp.addEventListener('blur', () => finish(true));
+  }
+
+  renderComments(c) {
+    const m = this.model, p = this.plugin;
+    const cur = p.contextFile();
+    const bar = c.createDiv({ cls: 'wr-cm-bar' });
+    const mk = (k, label) => { const b = bar.createEl('button', { cls: 'wr-sp-tab' + (this.cmScope === k ? ' is-active' : ''), text: label }); b.addEventListener('click', () => { this.cmScope = k; this.render(); }); };
+    mk('note', 'This note'); mk('all', 'All');
+    const idx = m.comments.map((x, i) => i).filter((i) => this.cmScope === 'all' || !cur || m.comments[i].path === cur.path);
+    const list = c.createDiv({ cls: 'wr-sp-list' });
+    for (const i of idx) {
+      const cm = m.comments[i];
+      const card = list.createDiv({ cls: 'wr-sp-card wr-cm-card is-' + cm.kind });
+      const main = card.createDiv({ cls: 'wr-sp-card-main' });
+      main.createDiv({ cls: 'wr-cm-passage', text: cm.passage.length > 160 ? cm.passage.slice(0, 160) + '…' : cm.passage }).setAttribute('dir', 'auto');
+      if (cm.text) main.createDiv({ cls: 'wr-cm-text', text: cm.text }).setAttribute('dir', 'auto');
+      const base = cm.path.split('/').pop().replace(/\.md$/, '');
+      main.createDiv({ cls: 'wr-cm-meta', text: (cm.kind === 'comment' ? '💬 ' : '☑ ') + base + ' · ' + cm.date });
+      main.addEventListener('click', () => p.jumpToPassage(cm));
+      const act = card.createDiv({ cls: 'wr-sp-card-bar' });
+      if (cm.kind !== 'comment') this.iconBtn(act, cm.kind === 'done' ? 'square' : 'check-square', cm.kind === 'done' ? 'Mark open again' : 'Mark done', () => this.mutate((mm) => { const x = mm.comments[i]; if (x) x.kind = x.kind === 'done' ? 'task' : 'done'; }));
+      this.iconBtn(act, 'pencil', 'Edit', () => new TextModal(this.app, cm.kind === 'comment' ? 'Edit comment' : 'Edit task', cm.passage, cm.text, 'Save', (v) => this.mutate((mm) => { if (mm.comments[i]) mm.comments[i].text = v; })).open());
+      this.iconBtn(act, 'trash-2', cm.kind === 'comment' ? 'Resolve: remove the comment and its highlight' : 'Delete', () => this.mutate((mm) => { mm.comments.splice(i, 1); }));
+    }
+    if (!idx.length) list.createDiv({ cls: 'wr-sp-empty', text: 'No comments yet. Select text in a note and use the speech-bubble or checkbox button.' });
   }
 
   renderNotes(c) {
@@ -1496,27 +1546,12 @@ class HistoryUI {
     }
   }
 }
-// ---------------------------------------------------------------------------------------------
-// Comments: a comment is plain markdown, ==passage==%%💬 2026-11-17 text%%. The %% part is an Obsidian
-// comment (hidden in reading view); the == part is a highlight. The pane lists them per note.
-// ---------------------------------------------------------------------------------------------
-const CM_VIEW = 'writing-room-comments';
-const CM_RE = /(?:==((?:(?!==)[^])+?)==)?%%💬 (\d{4}-\d{2}-\d{2}) ([^]*?)%%/g;
-function parseComments(text) {
-  const out = [];
-  CM_RE.lastIndex = 0;
-  let m;
-  while ((m = CM_RE.exec(text))) out.push({ from: m.index, to: m.index + m[0].length, passage: m[1] || '', date: m[2], text: m[3].trim() });
-  return out;
+// Comments live in the scratchpad file; the text only gets a highlight, found again by its words.
+function passageRegex(p) {
+  const w = String(p).trim().split(/\s+/).filter(Boolean);
+  if (!w.length) return null;
+  try { return new RegExp(w.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'u'); } catch (e) { return null; }
 }
-function makeComment(passage, body, date) {
-  const b = String(body).replace(/%%/g, '').trim();
-  return (passage ? '==' + passage.replace(/==/g, '') + '==' : '') + '%%💬 ' + date + ' ' + b + '%%';
-}
-// Remove one comment from the text: keep the passage as plain text.
-function dropComment(text, c) { return text.slice(0, c.from) + c.passage + text.slice(c.to); }
-function editComment(text, c, body) { return text.slice(0, c.from) + makeComment(c.passage, body, c.date) + text.slice(c.to); }
-
 class TextModal extends Modal {
   constructor(app, title, quote, value, okText, onSubmit) { super(app); this.t = title; this.q = quote; this.v = value; this.ok = okText; this.onSubmit = onSubmit; }
   onOpen() {
@@ -1533,49 +1568,6 @@ class TextModal extends Modal {
   }
   submit() { const v = this.ta.value.trim(); if (!v) return; this.close(); this.onSubmit(v); }
   onClose() { this.contentEl.empty(); }
-}
-
-class CommentsUI {
-  constructor(plugin, el) { this.plugin = plugin; this.el = el; this.file = null; }
-  async draw() {
-    const p = this.plugin, el = this.el;
-    const f = p.contextFile();
-    this.file = f && f.extension === 'md' ? f : this.file;
-    const file = this.file;
-    let text = '';
-    if (file) text = await p.app.vault.cachedRead(file);
-    el.empty();
-    const head = el.createDiv({ cls: 'wr-cm-head' });
-    if (!file) { head.setText('Open a note to see its comments.'); return; }
-    const list = parseComments(text);
-    head.createSpan({ text: file.basename + ' · ' + list.length + (list.length === 1 ? ' comment' : ' comments') });
-    if (!list.length) { el.createDiv({ cls: 'wr-cm-empty', text: 'Select text in the editor and press the speech-bubble button.' }); return; }
-    for (const c of list) {
-      const card = el.createDiv({ cls: 'wr-cm-card' });
-      if (c.passage) card.createDiv({ cls: 'wr-cm-passage', text: c.passage.length > 160 ? c.passage.slice(0, 160) + '…' : c.passage }).setAttribute('dir', 'auto');
-      card.createDiv({ cls: 'wr-cm-text', text: c.text }).setAttribute('dir', 'auto');
-      const row = card.createDiv({ cls: 'wr-cm-row' });
-      row.createSpan({ cls: 'wr-cm-date', text: c.date });
-      const btn = (icon, tip, fn) => { const b = row.createEl('button', { cls: 'wr-cm-btn clickable-icon', attr: { 'aria-label': tip } }); setIcon(b, icon); b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
-      btn('pencil', 'Edit', () => new TextModal(p.app, 'Edit comment', c.passage, c.text, 'Save', (v) => this.apply((t) => editComment(t, c, v))).open());
-      btn('check', 'Resolve: keep the passage, remove the comment', () => this.apply((t) => dropComment(t, c)));
-      btn('trash-2', 'Delete the comment', () => this.apply((t) => dropComment(t, c)));
-      card.addEventListener('click', () => p.jumpTo(file, c.from, c.to));
-    }
-  }
-  async apply(fn) {
-    if (!this.file) return;
-    await this.plugin.app.vault.process(this.file, (t) => { try { return fn(t); } catch (e) { return t; } });
-    this.draw();
-  }
-}
-class CommentsView extends ItemView {
-  constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.ui = null; }
-  getViewType() { return CM_VIEW; }
-  getDisplayText() { return 'Comments'; }
-  getIcon() { return 'message-square'; }
-  async onOpen() { this.contentEl.addClass('wr-cm-view'); this.ui = new CommentsUI(this.plugin, this.contentEl); await this.ui.draw(); }
-  async onClose() { this.ui = null; }
 }
 
 class HistoryView extends ItemView {
@@ -3405,45 +3397,76 @@ module.exports = class WritingRoom extends Plugin {
     if (!leaf) { leaf = ws.getLeaf('tab'); await leaf.setViewState({ type: OG_VIEW, active: true }); }
     ws.revealLeaf(leaf);
   }
-  // ---- comments + selection bubble ----
+  // ---- comments (kept in the scratchpad, highlighted in the text) and the selection bubble ----
   initComments() {
-    this.registerView(CM_VIEW, (leaf) => new CommentsView(leaf, this));
+    this.cmList = []; this.cmVer = 0;
+    this.registerEditorExtension(this.commentExtension());
     this.registerEditorExtension(this.bubbleExtension());
-    this.addCommand({ id: 'comment-add', name: 'Comment on selection', editorCallback: (ed) => this.addCommentTo(ed) });
-    this.addCommand({ id: 'comments-open', name: 'Comments: show pane', callback: () => this.openComments() });
-    let t = null;
-    const bump = () => { clearTimeout(t); t = setTimeout(() => this.refreshComments(), 500); };
-    this.registerEvent(this.app.workspace.on('active-leaf-change', bump));
-    this.registerEvent(this.app.workspace.on('file-open', bump));
-    this.registerEvent(this.app.vault.on('modify', (f) => { if (this.ctxFile && f === this.ctxFile) bump(); }));
+    this.addCommand({ id: 'comment-add', name: 'Comment on selection', editorCallback: (ed) => this.addCommentTo(ed, 'comment') });
+    this.addCommand({ id: 'comment-task', name: 'Add a task about the selection', editorCallback: (ed) => this.addCommentTo(ed, 'task') });
+    const load = () => this.cmLoad();
+    this.registerEvent(this.app.workspace.on('active-leaf-change', load));
+    this.registerEvent(this.app.workspace.on('file-open', load));
+    this.registerEvent(this.app.vault.on('modify', (f) => { if (f.path === this.scratchPath()) load(); }));
+    setTimeout(load, 800);
   }
-  refreshComments() { for (const l of this.app.workspace.getLeavesOfType(CM_VIEW)) if (l.view && l.view.ui) l.view.ui.draw(); }
-  async openComments() {
-    const ws = this.app.workspace;
-    let leaf = ws.getLeavesOfType(CM_VIEW)[0];
-    if (!leaf) { leaf = ws.getRightLeaf(false); await leaf.setViewState({ type: CM_VIEW, active: true }); }
-    ws.revealLeaf(leaf);
+  async cmLoad() {
+    const f = this.app.vault.getAbstractFileByPath(this.scratchPath());
+    let list = [];
+    if (f && f instanceof TFile) { try { list = parseScratch(await this.app.vault.cachedRead(f)).comments; } catch (e) { list = []; } }
+    this.cmList = list; this.cmVer++;
+    this.app.workspace.iterateAllLeaves((l) => { if (l.view instanceof MarkdownView && l.view.editor && l.view.editor.cm) { try { l.view.editor.cm.dispatch({}); } catch (e) { /* ignore */ } } });
   }
-  async jumpTo(file, from, to) {
+  commentExtension() {
+    const plugin = this;
+    const fileOf = (view) => { try { const i = view.state.field(editorInfoField, false); if (i && i.file) return i.file; } catch (e) { /* fall through */ } return plugin.app.workspace.getActiveFile(); };
+    const pl = ViewPlugin.fromClass(class {
+      constructor(view) { this.v = -1; this.decorations = this.build(view); }
+      update(u) { if (u.docChanged || this.v !== plugin.cmVer) this.decorations = this.build(u.view); }
+      build(view) {
+        this.v = plugin.cmVer;
+        const file = fileOf(view);
+        if (!file) return Decoration.none;
+        const mine = plugin.cmList.filter((c) => c.path === file.path && c.kind !== 'done');
+        if (!mine.length) return Decoration.none;
+        const text = view.state.doc.toString(), out = [];
+        for (const c of mine) {
+          const re = passageRegex(c.passage);
+          const m = re ? re.exec(text) : null;
+          if (m && m[0].length) out.push(Decoration.mark({ class: 'wr-cm-hl wr-cm-hl-' + c.kind, attributes: { title: (c.kind === 'comment' ? '💬 ' : '☑ ') + (c.text || '') } }).range(m.index, m.index + m[0].length));
+        }
+        return Decoration.set(out, true);
+      }
+    }, { decorations: (v) => v.decorations });
+    return [pl];
+  }
+  async jumpToPassage(c) {
+    const f = this.app.vault.getAbstractFileByPath(c.path);
+    if (!(f instanceof TFile)) { new Notice('That note no longer exists'); return; }
     const ws = this.app.workspace;
     let leaf = null;
-    ws.iterateAllLeaves((l) => { if (!leaf && l.view instanceof MarkdownView && l.view.file === file) leaf = l; });
-    if (!leaf) { leaf = ws.getLeaf('tab'); await leaf.openFile(file); }
+    ws.iterateAllLeaves((l) => { if (!leaf && l.view instanceof MarkdownView && l.view.file === f) leaf = l; });
+    if (!leaf) { leaf = ws.getLeaf('tab'); await leaf.openFile(f); }
     ws.revealLeaf(leaf);
     const ed = leaf.view.editor;
     if (!ed) return;
-    ed.setSelection(ed.offsetToPos(from), ed.offsetToPos(to));
-    ed.scrollIntoView({ from: ed.offsetToPos(from), to: ed.offsetToPos(to) }, true);
+    const re = passageRegex(c.passage), m = re ? re.exec(ed.getValue()) : null;
+    if (!m) { new Notice('The passage was edited, so it can no longer be found'); return; }
+    const a = ed.offsetToPos(m.index), b = ed.offsetToPos(m.index + m[0].length);
+    ed.setSelection(a, b);
+    ed.scrollIntoView({ from: a, to: b }, true);
     ed.focus();
   }
-  addCommentTo(ed) {
+  addCommentTo(ed, kind) {
     const sel = ed.getSelection();
+    const f = this.contextFile();
     if (!sel || !sel.trim()) { new Notice('Select some text first'); return; }
-    const from = ed.getCursor('from'), to = ed.getCursor('to');
-    new TextModal(this.app, 'Comment', sel, '', 'Add comment', (v) => {
-      ed.replaceRange(makeComment(sel, v, this.today()), from, to);
-      this.refreshComments();
-      this.openComments();
+    if (!f) return;
+    const passage = sel.replace(/\s+/g, ' ').trim();
+    const task = kind === 'task';
+    new TextModal(this.app, task ? 'Add a task' : 'Comment', sel, '', task ? 'Add task' : 'Add comment', (v) => {
+      this.scratchUpdate((m) => { m.comments.unshift({ path: f.path, date: this.today(), kind: task ? 'task' : 'comment', passage, text: v.replace(/\n/g, '\n') }); })
+        .then(() => new Notice((task ? 'Task' : 'Comment') + ' added (Scratchpad > Comments)'));
     }).open();
   }
   bubbleExtension() {
@@ -3471,11 +3494,12 @@ module.exports = class WritingRoom extends Plugin {
         const mk = (icon, tip, fn) => { const b = el.createEl('button', { cls: 'wr-bubble-btn clickable-icon', attr: { 'aria-label': tip } }); setIcon(b, icon); b.addEventListener('mousedown', (e) => e.preventDefault()); b.addEventListener('click', (e) => { e.preventDefault(); fn(); }); };
         const txt = () => view.state.sliceDoc(r.from, r.to);
         const wrap = (l, rr) => view.dispatch({ changes: [{ from: r.from, insert: l }, { from: r.to, insert: rr }], selection: { anchor: r.from + l.length, head: r.to + l.length } });
-        mk('message-square', 'Comment', () => { this.hide(); const ed = plugin.editorOf(view); if (ed) plugin.addCommentTo(ed); });
+        mk('message-square', 'Comment', () => { this.hide(); const ed = plugin.editorOf(view); if (ed) plugin.addCommentTo(ed, 'comment'); });
+        mk('list-checks', 'Add a task about this', () => { this.hide(); const ed = plugin.editorOf(view); if (ed) plugin.addCommentTo(ed, 'task'); });
         mk('clipboard-list', 'Send to Scratchpad', () => { const t = txt(); this.hide(); plugin.sendToScratch(t); });
         mk('link', 'Make a [[link]]', () => { wrap('[[', ']]'); this.hide(); });
         mk('highlighter', 'Highlight', () => { wrap('==', '=='); this.hide(); });
-        const w = 4 * 30 + 12;
+        const w = 5 * 30 + 12;
         el.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, a.left)) + 'px';
         el.style.top = Math.max(8, a.top - 40) + 'px';
         this.el = el;
@@ -3525,7 +3549,7 @@ module.exports = class WritingRoom extends Plugin {
 
   // ---- writing sessions: a timer and a word-count goal ----
   countWords(text) {
-    const t = String(text).replace(/^---\n[\s\S]*?\n---\n?/, '').replace(/%%[\s\S]*?%%/g, '');
+    const t = String(text).replace(/^---\n[\s\S]*?\n---\n?/, '');
     const m = t.match(/[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu);
     return m ? m.length : 0;
   }
@@ -4236,7 +4260,7 @@ class WritingRoomSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Underline wiki names in chapters').setDesc('Notes with type: wiki (name and aliases) get a soft underline wherever they appear in a project. Cmd/Ctrl+click opens the page. Hebrew prefixes are handled. Run "Wiki: where does this page appear?" on a wiki page to list the chapters that mention it.')
       .addToggle((t) => t.setValue(s.wiki.on).onChange(async (v) => { s.wiki.on = v; await p.saveSettings(); p.refreshWiki(); }));
     new Setting(containerEl).setName('Selection bubble').setHeading();
-    new Setting(containerEl).setName('Show the bubble when text is selected').setDesc('Buttons: comment, send to Scratchpad, make a [[link]], highlight. Comments are saved in the note as ==passage==%%💬 date text%% and listed by the command "Comments: show pane". Word counts ignore comments.')
+    new Setting(containerEl).setName('Show the bubble when text is selected').setDesc('Buttons: comment, task, send to Scratchpad, make a [[link]], highlight. Comments and tasks are kept in the Scratchpad (Comments tab); the passage is highlighted in the text and nothing extra is written into the note.')
       .addToggle((t) => t.setValue(s.bubble).onChange(async (v) => { s.bubble = v; await p.saveSettings(); }));
     new Setting(containerEl).setName('Prose check').setHeading();
     new Setting(containerEl).setName('What the colors mean').addButton((b) => b.setButtonText('Show legend').onClick(() => new ProseLegend(this.app).open()));
