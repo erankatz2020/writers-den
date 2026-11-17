@@ -23,7 +23,9 @@ const DEFAULTS = {
   hem: { backspace: true, undo: true, cut: true, paste: false, nav: true, selectAll: true, mouse: true },
   twTopSpace: false,    // typewriter: leave empty room above the first line (so the first lines can reach the middle)
   scratchPath: 'Scratchpad.md',   // the general scratchpad (used outside any project)
-  keySound: 'off',                // 'off' | 'soft': typing sounds in Writer’s Den panes
+  keySound: 'off',                // 'off' | 'soft' | 'typewriter': typing sounds in Writer’s Den panes
+  keyLast: 'soft',
+  soundFolder: 'Typewriter sounds',   // vault folder with typewriter recordings (used by the Typewriter sound)
   keyVolume: 0.4,
   orgCols: ['flag', 'words', 'target', 'read', 'synopsis'],   // Organizer columns
   outlineOwnsOrder: true,         // the outline note sets the order of the chapters it links to
@@ -3472,11 +3474,10 @@ module.exports = class WritingRoom extends Plugin {
     this.addCommand({ id: 'font-smaller', name: 'Text size: smaller (writing pane only)', callback: () => this.bumpFont(-1) });
     this.addCommand({ id: 'font-reset', name: 'Text size: reset', callback: () => this.bumpFont(0) });
     this.addCommand({ id: 'toggle-sounds', name: 'Typing sounds on/off', callback: async () => {
-      this.settings.keySound = this.settings.keySound === 'off' ? 'soft' : 'off';
+      if (this.settings.keySound === 'off') this.settings.keySound = this.settings.keyLast || 'soft'; else { this.settings.keyLast = this.settings.keySound; this.settings.keySound = 'off'; }
       await this.saveSettings();
       new Notice('Typing sounds: ' + (this.settings.keySound === 'off' ? 'off' : this.settings.keySound));
     } });
-    if (this.settings.keySound === 'typewriter') { this.settings.keySound = 'off'; this.saveSettings(); }
     this.registerDomEvent(document, 'keydown', (e) => this.onKeySound(e), true);
     this.addCommand({ id: 'scratch-slide', name: 'Scratchpad: slide in/out', callback: () => this.slideScratch() });
     this.app.workspace.onLayoutReady(() => { if (this.settings.slideEdge) this.makeOverlay(); if (this.settings.drawerEdge) this.makeDrawerOverlay(); });
@@ -4536,9 +4537,53 @@ module.exports = class WritingRoom extends Plugin {
     } else if (e.key.length === 1) kind = 'key';
     if (kind) this.playKey(kind, mode);
   }
+  // The Typewriter sound plays recordings from a vault folder. Files are sorted by name: "return"/"carriage" = Enter, "space" = space bar,
+  // "back"/"delete" = Backspace, long typing sequences and bells are skipped, any other short clip is a key strike.
+  async loadSoundPack(quiet) {
+    const ad = this.app.vault.adapter, root = normalizePath(this.settings.soundFolder || 'Typewriter sounds');
+    const pack = { key: [], space: [], back: [], enter: [] }, paths = [];
+    const walk = async (dir, depth) => {
+      let l; try { l = await ad.list(dir); } catch (e) { return; }
+      for (const p of l.files) if (/\.(mp3|wav|ogg|m4a|flac)$/i.test(p)) paths.push(p);
+      if (depth < 2) for (const f of l.folders) await walk(f, depth + 1);
+    };
+    await walk(root, 0);
+    const ac = this.audio();
+    if (ac) for (const p of paths) {
+      const base = p.split('/').pop().toLowerCase();
+      const ret = /return|carriage|enter|newline/.test(base);
+      if (!ret && /typing|fast|slow|sequence|multiple|loop|ambien|roll|paper|rapid|series|long|bell|ding/.test(base)) continue;
+      let kind = ret ? 'enter' : /space/.test(base) ? 'space' : /back|delete/.test(base) ? 'back' : 'key';
+      try {
+        const buf = await ac.decodeAudioData(await ad.readBinary(p));
+        if (kind === 'enter' ? buf.duration > 8 : buf.duration > 1.5) continue;
+        pack[kind].push(buf);
+      } catch (e) { console.warn('Writer’s Den: could not read sound', p, e); }
+    }
+    this._pack = pack; this._packFor = root;
+    const n = pack.key.length + pack.space.length + pack.back.length + pack.enter.length;
+    if (!quiet || !n) new Notice(n ? 'Typewriter sounds: ' + pack.key.length + ' keys, ' + pack.space.length + ' space, ' + pack.enter.length + ' return, ' + pack.back.length + ' backspace' : 'No sounds found in "' + root + '". Put the sound files in that folder (the soft sound plays meanwhile).');
+    return pack;
+  }
+  playPack(kind) {
+    const pk = this._pack, ac = this.audio();
+    if (!pk || !ac) return false;
+    let list = pk[kind], rate = 1, gain = 1;
+    if (!list || !list.length) { list = pk.key; if (kind === 'back') { rate = 1.12; gain = 0.7; } }
+    if (!list.length) return false;
+    const src = ac.createBufferSource(); src.buffer = list[Math.floor(Math.random() * list.length)];
+    src.playbackRate.value = rate * (0.97 + Math.random() * 0.06);
+    const g = ac.createGain(); g.gain.value = Math.max(0, Math.min(1, this.settings.keyVolume)) * gain;
+    src.connect(g); g.connect(ac.destination); src.start();
+    return true;
+  }
   playKey(kind, mode) {
     const ac = this.audio();
     if (!ac) return;
+    if (mode === 'typewriter') {
+      if (this._packFor === normalizePath(this.settings.soundFolder || 'Typewriter sounds') && this._pack) { if (this.playPack(kind)) return; }
+      else if (!this._packLoading) { this._packLoading = this.loadSoundPack(true).catch((e) => console.error(e)).finally(() => { this._packLoading = null; }); }
+    }
     const now = ac.currentTime, vol = Math.max(0, Math.min(1, this.settings.keyVolume));
     const out = ac.createGain();
     out.gain.value = vol;
@@ -5013,8 +5058,11 @@ class WritingRoomSettings extends PluginSettingTab {
 
     new Setting(containerEl).setName('Typing sounds').setHeading();
     new Setting(containerEl).setName('Sound').setDesc('Plays while you type in a Writer’s Den pane. Soft: muted keyboard (a typewriter pack may come later). Quick toggle: command "Typing sounds on/off".')
-      .addDropdown((d) => d.addOption('off', 'Off').addOption('soft', 'Soft').setValue(s.keySound)
-        .onChange(async (v) => { s.keySound = v; await p.saveSettings(); if (v !== 'off') p.playKey('key', v); }));
+      .addDropdown((d) => d.addOption('off', 'Off').addOption('soft', 'Soft').addOption('typewriter', 'Typewriter (from your sound folder)').setValue(s.keySound)
+        .onChange(async (v) => { s.keySound = v; if (v !== 'off') s.keyLast = v; await p.saveSettings(); if (v !== 'off') p.playKey('key', v); }));
+    new Setting(containerEl).setName('Typewriter sound folder').setDesc('A folder in this vault with typewriter recordings (mp3, wav, ogg, m4a). Names decide the job: return or carriage = Enter, space = space bar, back or delete = Backspace, anything short = a key strike. Long typing clips and bells are skipped.')
+      .addText((t) => t.setPlaceholder('Typewriter sounds').setValue(s.soundFolder).onChange(async (v) => { s.soundFolder = v.trim() || 'Typewriter sounds'; await p.saveSettings(); }))
+      .addButton((b) => b.setButtonText('Load sounds').onClick(async () => { await p.loadSoundPack(false); }));
     new Setting(containerEl).setName('Volume')
       .addSlider((sl) => sl.setLimits(0.05, 1, 0.05).setValue(s.keyVolume).setDynamicTooltip()
         .onChange(async (v) => { s.keyVolume = v; await p.saveSettings(); }));
