@@ -3380,6 +3380,7 @@ module.exports = class WritingRoom extends Plugin {
     this.zen = false;
     this.hemingway = false;
     this.pinnedLeaf = null;
+    this.pinnedSet = new Set();
     this.parts = new WeakMap();        // leaf -> { top, bottom, ro }
     this._raf = null;
     this._sidebarsWereOpen = null;
@@ -3459,6 +3460,12 @@ module.exports = class WritingRoom extends Plugin {
     this.ribbonEl = this.addRibbonIcon('wd-quill', 'Writer’s Den: on/off', () => this.toggleRoom());
 
     this.addCommand({ id: 'toggle-room', name: 'Writer’s Den on/off', callback: () => this.toggleRoom() });
+    // Right-click a tab: switch the Den on or off for that tab.
+    this.registerEvent(this.app.workspace.on('file-menu', (menu, file, source, leaf) => {
+      if (source !== 'tab-header' || !leaf || !(leaf.view instanceof MarkdownView)) return;
+      const on = this.active && this.targetLeaves().includes(leaf);
+      menu.addItem((it) => it.setTitle(on ? 'Take out of Writer’s Den' : 'Pin to Writer’s Den').setIcon('wd-quill').onClick(() => this.toggleTab(leaf)));
+    }));
     this.addCommand({ id: 'pin-pane', name: 'Pin this pane as the writing pane', callback: () => this.pinCurrent() });
     this.addCommand({ id: 'compile-export', name: 'Compile / export the project (Word, PDF, ePub, Markdown, text)', callback: () => this.openCompile() });
     this.addCommand({ id: 'toggle-zen', name: 'Zen on/off (hide window chrome)', callback: () => this.toggleZen() });
@@ -3570,6 +3577,8 @@ module.exports = class WritingRoom extends Plugin {
   targetLeaves() {
     const all = this.noteLeaves();
     if (this.settings.scope === 'all') return all;
+    const picked = all.filter((l) => this.pinnedSet.has(l));
+    if (picked.length) return picked;
     if (!this.pinnedLeaf || !all.includes(this.pinnedLeaf)) {
       const recent = this.app.workspace.getMostRecentLeaf && this.app.workspace.getMostRecentLeaf();
       this.pinnedLeaf = all.includes(recent) ? recent : (all[0] || null);
@@ -3585,11 +3594,23 @@ module.exports = class WritingRoom extends Plugin {
     new Notice('Writer’s Den ' + (this.active ? 'on' : 'off'));
   }
 
+  toggleTab(leaf) {
+    const on = this.active && this.targetLeaves().includes(leaf);
+    if (this.settings.scope !== 'pinned') { this.settings.scope = 'pinned'; this.saveSettings(); }
+    if (on) {
+      this.pinnedSet.delete(leaf);
+      if (!this.pinnedSet.size) { this.pinnedLeaf = null; this.active = false; }
+    } else {
+      this.pinnedSet.add(leaf); this.pinnedLeaf = leaf; this.active = true;
+    }
+    this.refresh();
+  }
+
   pinCurrent(quiet) {
     const all = this.noteLeaves();
     const recent = this.app.workspace.getMostRecentLeaf && this.app.workspace.getMostRecentLeaf();
     if (all.includes(recent)) {
-      this.pinnedLeaf = recent;
+      this.pinnedLeaf = recent; this.pinnedSet.clear();
       this.refresh();
       if (!quiet) new Notice('Writing pane pinned');
     } else if (!quiet) {
@@ -4868,7 +4889,7 @@ module.exports = class WritingRoom extends Plugin {
     const el = view.containerEl, s = this.settings;
     el.classList.add('wr-on');
     el.classList.toggle('wr-tw', !!s.typewriter);
-    el.classList.toggle('wr-tw-top', !!s.twTopSpace);
+    el.classList.toggle('wr-tw-top', !!(s.twTopSpace || s.typewriter));
     el.classList.toggle('wr-noframe', !s.frame);
     el.classList.toggle('wr-noglow', !s.glow.on);
     el.classList.toggle('wr-novig', !s.glow.vignette);
