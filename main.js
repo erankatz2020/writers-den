@@ -51,6 +51,7 @@ const DEFAULTS = {
   zenHidesSidebars: true,
   zenFullscreen: false,
   zenBar: 'hover',      // Den bar in Zen: 'hover' (appears when the mouse nears the bottom) | 'show' | 'hide'
+  exportPageNumbers: true,
   exportFormat: 'docx', exportAuthor: '', exportTitlePage: true, exportSkipDrafts: false, exportComments: false, exportTasks: false,
   zenCount: true,       // a faint word count in the corner while in Zen
   zenCountMode: 'chapter', // 'chapter' | 'session' | 'both'
@@ -807,7 +808,7 @@ function exZip(files) {
 
 // ---- Word (.docx) ----
 function exDocx(book) {
-  const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
   const FONT = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/>';
   const run = (r, rtl, small) => {
     const pr = (r.b ? '<w:b/><w:bCs/>' : '') + (r.i ? '<w:i/><w:iCs/>' : '') + (small ? '<w:color w:val="666666"/><w:sz w:val="20"/><w:szCs w:val="20"/>' : '') + (rtl ? '<w:rtl/>' : '');
@@ -837,7 +838,9 @@ function exDocx(book) {
       else { body.push(para(b, { spacing: '<w:spacing w:after="0" w:line="360" w:lineRule="auto"/>', ind: first ? '' : '<w:ind w:firstLine="360"/>' })); first = false; }
     }
   });
-  const sect = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>';
+  const pn = book.pageNumbers;
+  const sect = '<w:sectPr>' + (pn ? '<w:footerReference w:type="default" r:id="rId2"/>' : '') + '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/>' + (pn && book.titlePage ? '<w:titlePg/>' : '') + '</w:sectPr>';
+  const footer = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ' + NS + '><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>';
   const doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + '><w:body>' + body.join('') + sect + '</w:body></w:document>';
   const st = (id, name, ppr, rpr, extra) => '<w:style w:type="paragraph" w:styleId="' + id + '"><w:name w:val="' + name + '"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>' + (extra || '') + '<w:qFormat/><w:pPr>' + ppr + '</w:pPr><w:rPr>' + rpr + '</w:rPr></w:style>';
   const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ' + NS + '><w:docDefaults><w:rPrDefault><w:rPr>' + FONT + '<w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="' + book.lang + '" w:bidi="he-IL"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="360" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>' +
@@ -848,12 +851,13 @@ function exDocx(book) {
     st('Heading3', 'heading 3', '<w:keepNext/><w:spacing w:before="240" w:after="120"/><w:outlineLvl w:val="2"/>', '<w:b/><w:bCs/><w:i/><w:iCs/><w:sz w:val="24"/><w:szCs w:val="24"/>') +
     '</w:styles>';
   return exZip([
-    { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>' },
+    { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' + (pn ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : '') + '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>' },
     { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>' },
     { name: 'docProps/core.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>' + exEsc(book.title) + '</dc:title><dc:creator>' + exEsc(book.author || '') + '</dc:creator></cp:coreProperties>' },
-    { name: 'word/_rels/document.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    { name: 'word/_rels/document.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' + (pn ? '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>' : '') + '</Relationships>' },
     { name: 'word/document.xml', data: doc },
     { name: 'word/styles.xml', data: styles },
+    ...(pn ? [{ name: 'word/footer1.xml', data: footer }] : []),
   ]);
 }
 
@@ -948,7 +952,7 @@ function exBook(chapters, opt) {
   const chs = chapters.map((c) => { const ch = exChapter(c.name, c.text); if (c.notes && c.notes.length) ch.blocks.push(...c.notes); return ch; });
   const score = chs.reduce((a, c) => a + (c.rtl ? 1 : -1), 0);
   const rtl = chs.length ? (chs.filter((c) => c.rtl).length * 2 > chs.length || (score === 0 && chs[0].rtl)) : false;
-  return { title: opt.title, author: opt.author, titlePage: opt.titlePage !== false, chapters: chs, rtl, lang: rtl ? 'he' : 'en' };
+  return { title: opt.title, author: opt.author, titlePage: opt.titlePage !== false, pageNumbers: opt.pageNumbers !== false, chapters: chs, rtl, lang: rtl ? 'he' : 'en' };
 }
 
 // The Compile window: pick chapters, format and options, then write the file to <project>/_export/.
@@ -977,6 +981,7 @@ class CompileModal extends Modal {
       i.addEventListener('change', async () => { s[key] = i.checked; await p.saveSettings(); if (onChange) onChange(); });
     };
     chk('Title page', 'exportTitlePage');
+    chk('Page numbers (Word and PDF)', 'exportPageNumbers');
     chk('Skip chapters flagged Draft', 'exportSkipDrafts', () => this.drawList());
     chk('Add my comments (as notes at the end of each chapter)', 'exportComments');
     chk('Add my tasks (as notes at the end of each chapter, plus open Scratchpad tasks)', 'exportTasks');
@@ -999,7 +1004,7 @@ class CompileModal extends Modal {
       if (!chosen.length) { this.status.setText('Pick at least one chapter.'); return; }
       go.disabled = true; this.status.setText('Working…');
       try {
-        const out = await p.compileBook(this.folder, chosen, { title: t.value.trim() || this.folder.name, author: a.value.trim(), format: f.value, titlePage: !!s.exportTitlePage, comments: !!s.exportComments, tasks: !!s.exportTasks });
+        const out = await p.compileBook(this.folder, chosen, { title: t.value.trim() || this.folder.name, author: a.value.trim(), format: f.value, titlePage: !!s.exportTitlePage, pageNumbers: !!s.exportPageNumbers, comments: !!s.exportComments, tasks: !!s.exportTasks });
         new Notice(out.note || 'Exported ' + chosen.length + (chosen.length === 1 ? ' chapter' : ' chapters') + ' to ' + out.path, 8000);
         this.close();
         try { if (this.app.showInFolder) this.app.showInFolder(out.path); } catch (e) { /* not on every platform */ }
@@ -4343,7 +4348,7 @@ module.exports = class WritingRoom extends Plugin {
     new CompileModal(this, folder, chapters).open();
   }
   // PDF: print the page with Obsidian's own Chromium. If that is not available, the HTML file is kept so it can be printed to PDF by hand.
-  async exPdf(htmlPath) {
+  async exPdf(htmlPath, pageNumbers) {
     let remote = null;
     try { remote = window.require('electron').remote; } catch (e) { /* not desktop */ }
     if (!remote || !remote.BrowserWindow || !this.app.vault.adapter.getFullPath) return null;
@@ -4351,7 +4356,7 @@ module.exports = class WritingRoom extends Plugin {
     try {
       await win.loadFile(this.app.vault.adapter.getFullPath(htmlPath));
       await win.webContents.executeJavaScript('document.fonts ? document.fonts.ready.then(function () { return 1; }) : 1');
-      const buf = await win.webContents.printToPDF({ pageSize: 'A4', printBackground: false, preferCSSPageSize: true });
+      const buf = await win.webContents.printToPDF({ pageSize: 'A4', printBackground: false, preferCSSPageSize: true, displayHeaderFooter: !!pageNumbers, headerTemplate: '<span></span>', footerTemplate: '<div style="width:100%;text-align:center;font-size:9px;font-family:serif;color:#444"><span class="pageNumber"></span></div>' });
       return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
     } finally { try { win.destroy(); } catch (e) { /* already gone */ } }
   }
@@ -4383,7 +4388,7 @@ module.exports = class WritingRoom extends Plugin {
     if (f === 'md') { const p = path('md'); await ad.write(p, exMarkdown(book)); return { path: p }; }
     if (f === 'txt') { const p = path('txt'); await ad.write(p, exPlain(book)); return { path: p }; }
     const hp = path('html'); await ad.write(hp, exHtmlDoc(book));
-    let pdf = null; try { pdf = await this.exPdf(hp); } catch (e) { console.error('PDF', e); }
+    let pdf = null; try { pdf = await this.exPdf(hp, o.pageNumbers); } catch (e) { console.error('PDF', e); }
     if (pdf) { const p = path('pdf'); await ad.writeBinary(p, pdf); try { await ad.remove(hp); } catch (e) { /* keep it */ } return { path: p }; }
     return { path: hp, note: 'Could not make the PDF directly here, so I saved a web page instead: ' + hp + '. Open it in a browser and print to PDF.' };
   }
