@@ -2,7 +2,7 @@
 // Writer’s Den v0.1: a focus band + typewriter scrolling + a scoped paper look,
 // applied to ONE pinned writing pane or to ALL panes (a setting).
 // Plain JavaScript on purpose: no build step, no dependencies. Obsidian supplies the modules below.
-const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Menu, Modal, FuzzySuggestModal, TFile, getAllTags, normalizePath, setIcon, editorInfoField } = require('obsidian');
+const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Menu, Modal, FuzzySuggestModal, TFile, getAllTags, normalizePath, setIcon, editorInfoField, loadPdfJs } = require('obsidian');
 const { EditorView, Decoration, ViewPlugin } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
 
@@ -624,6 +624,54 @@ function rtfToText(rtf) {
   return out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
 }
 
+// PDF: Obsidian ships pdf.js, so text is read with its own loader. Layout is guessed from line positions.
+function pdfPagesToText(pages) {
+  const out = [];
+  for (const items of pages) {
+    const lines = [];
+    let cur = null;
+    for (const it of items) {
+      if (typeof it.str !== 'string') continue;
+      const y = it.transform ? it.transform[5] : 0, h = it.height || (it.transform ? Math.abs(it.transform[3]) : 10) || 10;
+      if (!cur || Math.abs(y - cur.y) > h * 0.5) { cur = { y, h, text: '' }; lines.push(cur); }
+      cur.text += it.str; cur.h = Math.max(cur.h, h);
+    }
+    const ls = lines.map((l) => ({ ...l, text: l.text.replace(/\s+/g, ' ').trim() })).filter((l) => l.text && !/^\d{1,4}$/.test(l.text));
+    let para = '';
+    const hs = ls.map((l) => l.h).sort((x, y) => x - y), med = hs.length ? hs[Math.floor(hs.length / 2)] : 10;
+    const isHead = (l) => l.h >= med * 1.25 && l.text.length < 100;
+    ls.forEach((l, i) => {
+      const prev = ls[i - 1];
+      const gap = prev ? prev.y - l.y : 0;
+      if (isHead(l)) { if (para) out.push(para); para = ''; out.push('## ' + l.text); }
+      else if (prev && isHead(prev)) para = l.text;
+      else if (prev && gap > prev.h * 1.7) { out.push(para); para = l.text; }
+      else if (!para) para = l.text;
+      else if (/[A-Za-zÀ-ɏ]-$/.test(para) && /^[a-zß-ɏ]/.test(l.text)) para = para.slice(0, -1) + l.text;
+      else para += ' ' + l.text;
+    });
+    if (para) out.push(para);
+  }
+  // join paragraphs that were only split by a page break
+  const joined = [];
+  for (const p of out) {
+    const last = joined[joined.length - 1];
+    if (last !== undefined && !/[.!?:;"”’)׃]$/.test(last) && /^[a-zא-ת]/.test(p) && last.length > 60) joined[joined.length - 1] = last + ' ' + p;
+    else joined.push(p);
+  }
+  return joined.join('\n\n') + '\n';
+}
+async function pdfToMarkdown(buf) {
+  const pdfjs = await loadPdfJs();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
+  const pages = [];
+  for (let n = 1; n <= doc.numPages; n++) { const page = await doc.getPage(n); const tc = await page.getTextContent(); pages.push(tc.items); }
+  try { doc.destroy(); } catch (e) { /* ignore */ }
+  const text = pdfPagesToText(pages);
+  if (text.trim().length < 20) throw new Error('no text layer (a scanned PDF)');
+  return text;
+}
+
 class DrawerUI {
   constructor(plugin, contentEl) {
     this.plugin = plugin;
@@ -830,7 +878,7 @@ class DrawerUI {
     const ib = (parent, icon, label, fn, extra) => { const b = parent.createDiv({ cls: 'clickable-icon wr-sp-btn' + (extra ? ' ' + extra : ''), attr: { 'aria-label': label } }); setIcon(b, icon); b.addEventListener('click', fn); return b; };
     ib(btns, 'file-plus', 'New file', () => this.newFile(folder));
     ib(btns, 'folder-plus', 'New folder', () => this.newFolder(folder));
-    ib(btns, 'upload', 'Import .md, .txt, .docx or .rtf files', () => this.importFiles(folder));
+    ib(btns, 'upload', 'Import .md, .txt, .docx, .rtf or .pdf files', () => this.importFiles(folder));
     const nextView = DR_VIEWS[(DR_VIEWS.indexOf(view) + 1) % DR_VIEWS.length];
     ib(btns, { grid: 'list', list: 'table', details: 'layout-grid' }[view] || 'list', 'View: ' + view + ' (click for ' + nextView + ')', async () => { s.drawerView = nextView; await this.plugin.saveSettings(); this.render(); });
 
@@ -1331,15 +1379,16 @@ class DrawerUI {
   }
   importFiles(folder) {
     const inp = document.createElement('input');
-    inp.type = 'file'; inp.multiple = true; inp.accept = '.md,.markdown,.txt,.docx,.rtf';
+    inp.type = 'file'; inp.multiple = true; inp.accept = '.md,.markdown,.txt,.docx,.rtf,.pdf';
     inp.addEventListener('change', async () => {
       const dir = folder.path && folder.path !== '/' ? folder.path + '/' : '';
       let count = 0; const failed = [];
       for (const file of Array.from(inp.files || [])) {
         try {
-          const base = file.name.replace(/\.(md|markdown|txt|docx|rtf)$/i, '').replace(/[\\/:*?"<>|#^\[\]]/g, ' ').trim() || 'Imported';
+          const base = file.name.replace(/\.(md|markdown|txt|docx|rtf|pdf)$/i, '').replace(/[\\/:*?"<>|#^\[\]]/g, ' ').trim() || 'Imported';
           let text;
           if (/\.docx$/i.test(file.name)) text = await docxToMarkdown(await file.arrayBuffer());
+          else if (/\.pdf$/i.test(file.name)) text = await pdfToMarkdown(await file.arrayBuffer());
           else if (/\.rtf$/i.test(file.name)) text = rtfToText(await file.text());
           else text = await file.text();
           let path = dir + base + '.md', n = 1;
