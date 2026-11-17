@@ -3056,7 +3056,7 @@ module.exports = class WritingRoom extends Plugin {
     this.updateStatus();
 
     addIcon('wd-quill', '<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M83 17C50 17 29 38 29 67l-13 17"/><path d="M83 17c0 33-21 54-50 54"/><path d="M37 62h25"/></g>');
-    this.addRibbonIcon('wd-quill', 'Writer’s Den: on/off', () => this.toggleRoom());
+    this.ribbonEl = this.addRibbonIcon('wd-quill', 'Writer’s Den: on/off', () => this.toggleRoom());
 
     this.addCommand({ id: 'toggle-room', name: 'Writer’s Den on/off', callback: () => this.toggleRoom() });
     this.addCommand({ id: 'pin-pane', name: 'Pin this pane as the writing pane', callback: () => this.pinCurrent() });
@@ -4278,6 +4278,7 @@ module.exports = class WritingRoom extends Plugin {
     el.empty();
     const s = this.settings, on = this.active;
     const chip = (...a) => this.makeChip(el, ...a);
+    if (this.ribbonEl) this.ribbonEl.classList.toggle('wr-ribbon-lit', !!on);
     chip('\u270E Den ' + (on ? 'on' : 'off'), on, 'Writer\u2019s Den on/off', () => this.toggleRoom());
     chip(s.scope === 'pinned' ? 'Pinned pane' : 'All panes', on, 'Switch: pinned pane / all panes', () => this.flipScope());
     chip('Drawer', this.app.workspace.getLeavesOfType(DR_VIEW).length > 0, 'Drawer show/hide', () => this.toggleDrawer());

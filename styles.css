@@ -495,11 +495,11 @@ body.wr-zen .wr-on .view-header { display: none; }
 
 /* Lamp glow and edge shadow (colors per look; any other look uses the accent color). */
 .wr-glow, .wr-vig { position: absolute; pointer-events: none; z-index: 5; }
-.wr-glow { background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--wr-glow-base, var(--text-accent)) calc(var(--wr-glow, 0.5) * 42%), transparent), transparent 72%); }
+.wr-glow { background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--wr-glow-base, var(--text-accent)) calc(var(--wr-glow, 0.5) * var(--wr-glow-k, 42%)), transparent), transparent 72%); }
 .wr-vig { inset: 0; background: radial-gradient(ellipse at 50% 46%, transparent 52%, color-mix(in srgb, var(--wr-vig-base, #000) var(--wr-vig-pct, 40%), transparent) 100%); }
 .wr-noglow .wr-glow, .wr-novig .wr-vig { display: none; }
 .wr-on.wr-paper-lamplight { --wr-glow-base: #e8a34a; --wr-vig-base: #0a0604; --wr-vig-pct: 55%; }
-.wr-on.wr-paper-parchment { --wr-glow-base: #ffc45a; --wr-vig-base: #826132; --wr-vig-pct: 28%; }
+.wr-on.wr-paper-parchment { --wr-glow-base: #ffb62e; --wr-glow-k: 95%; --wr-vig-base: #826132; --wr-vig-pct: 28%; }
 .wr-on.wr-paper-library { --wr-glow-base: #c9a14a; --wr-vig-base: #040a08; --wr-vig-pct: 55%; }
 
 /* Zen: the page in a dim room, the title as a quiet label. */
@@ -519,3 +519,7 @@ body.wr-zen .wr-on[class*="wr-paper-"] .inline-title { font-size: 15px; font-wei
 .wr-cb-card.is-folder { background: #e6d8b8; }
 .theme-light .wr-cb-card.is-folder { background: #f3e9d2; }
 .wr-cb-title { font-family: var(--font-text); font-size: 1.05em; }
+
+/* The ribbon quill lights up while the Den is on. */
+.wr-ribbon-lit { color: var(--text-accent) !important; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--text-accent) 75%, transparent)); }
+.wr-ribbon-lit svg { stroke: var(--text-accent); }
