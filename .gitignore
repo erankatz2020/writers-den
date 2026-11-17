@@ -1,0 +1,5 @@
+# your personal settings and notes never belong in the repo
+data.json
+node_modules/
+.DS_Store
+*.bak*
