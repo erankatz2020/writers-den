@@ -1202,8 +1202,22 @@ class DrawerView extends ItemView {
 // Writing log: words and minutes per day, kept in a plain markdown table. One file per project
 // (_writing-log.md in the project folder), or "Writing Log.md" for notes outside any project.
 // ---------------------------------------------------------------------------------------------
+const LOG_FILES = '## By chapter';
+// Per-chapter words and minutes live in a second table at the end of the log file; the day table above it is unchanged.
+function parseLogFiles(text) {
+  const files = new Map();
+  const i = String(text).indexOf('\n' + LOG_FILES);
+  if (i < 0) return files;
+  for (const ln of String(text).slice(i).split('\n')) {
+    const m = /^\|\s*(.+?)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(-?\d+)\s*\|\s*(-?[\d.]+)\s*\|\s*$/.exec(ln);
+    if (m) files.set(m[2] + '\t' + m[1], { words: parseInt(m[3], 10), mins: parseFloat(m[4]) });
+  }
+  return files;
+}
 function parseLog(text) {
   const rows = new Map();
+  const cut = String(text).indexOf('\n' + LOG_FILES);
+  if (cut >= 0) text = String(text).slice(0, cut);
   for (const ln of String(text).split('\n')) {
     const m = /^\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(-?\d+)\s*\|\s*(-?[\d.]+)\s*\|(?:\s*(\d+)\s*\|\s*(\d+)\s*\|)?/.exec(ln);
     if (!m) continue;
@@ -1212,10 +1226,16 @@ function parseLog(text) {
   }
   return rows;
 }
-function serializeLog(rows) {
+function serializeLog(rows, files) {
   const dates = [...rows.keys()].sort().reverse();
   const body = dates.map((d) => { const r = rows.get(d); return '| ' + d + ' | ' + r.words + ' | ' + r.mins + ' | ' + r.added + ' | ' + r.deleted + ' |'; });
-  return '---\ntype: writing-log\n---\n\n# Writing log\n\nWords (net), minutes of active writing, and words added and deleted per day. Kept up to date by Writer’s Den.\n\n| Date | Words | Minutes | Added | Deleted |\n|---|---|---|---|---|\n' + body.join('\n') + '\n';
+  return '---\ntype: writing-log\n---\n\n# Writing log\n\nWords (net), minutes of active writing, and words added and deleted per day. Kept up to date by Writer’s Den.\n\n| Date | Words | Minutes | Added | Deleted |\n|---|---|---|---|---|\n' + body.join('\n') + '\n' + chapterSection(files);
+}
+function chapterSection(files) {
+  if (!files || !files.size) return '';
+  const keys = [...files.keys()].sort().reverse();
+  const body = keys.map((k) => { const [d, n] = k.split('\t'); const r = files.get(k); return '| ' + n + ' | ' + d + ' | ' + r.words + ' | ' + r.mins + ' |'; });
+  return '\n' + LOG_FILES + '\n\nWords (net) and minutes per chapter per day.\n\n| Chapter | Date | Words | Minutes |\n|---|---|---|---|\n' + body.join('\n') + '\n';
 }
 function dateAdd(str, n) {
   const [y, m, d] = str.split('-').map(Number);
@@ -1246,15 +1266,20 @@ function bucketStart(b) { return b.length === 4 ? b + '-01-01' : b.length === 7 
 
 // The log's screen. It draws into any element, so a popup and a sidebar tab share it.
 class WritingLogUI {
-  constructor(plugin, contentEl) { this.plugin = plugin; this.contentEl = contentEl; this.manual = false; this.scope = 'all'; this.period = 'day'; this.onPin = null; }
+  constructor(plugin, contentEl) { this.plugin = plugin; this.contentEl = contentEl; this.manual = false; this.scope = 'all'; this.chapter = 'all'; this.period = 'day'; this.onPin = null; }
   async draw() {
     const p = this.plugin, c = this.contentEl;
     if (!this.manual) { const pf = p.projectFolder(p.contextFile()); this.scope = pf ? pf.path : 'all'; }
     const sources = await p.logSources();
     if (!c.isConnected) return;
     const chosen = this.scope === 'all' ? sources : sources.filter((x) => x.key === this.scope);
+    const names = new Map();
+    for (const sr of chosen) for (const k of sr.files.keys()) { const [dd, n] = k.split('\t'); if (!names.has(n) || names.get(n) < dd) names.set(n, dd); }
+    if (this.chapter !== 'all' && !names.has(this.chapter)) this.chapter = 'all';
     const data = new Map();
-    for (const sr of chosen) for (const [d, r] of sr.rows) { const o = data.get(d) || { words: 0, mins: 0 }; o.words += r.words; o.mins += r.mins; data.set(d, o); }
+    const addTo = (d, r) => { const o = data.get(d) || { words: 0, mins: 0 }; o.words += r.words; o.mins += r.mins; data.set(d, o); };
+    if (this.chapter === 'all') { for (const sr of chosen) for (const [d, r] of sr.rows) addTo(d, r); }
+    else for (const sr of chosen) for (const [k, r] of sr.files) { const [dd, n] = k.split('\t'); if (n === this.chapter) addTo(dd, r); }
 
     c.empty();
     const top = c.createDiv({ cls: 'wr-log-top' });
@@ -1267,7 +1292,13 @@ class WritingLogUI {
     const sel = bar.createEl('select', { cls: 'dropdown' });
     for (const pr of p.allProjects()) { const o = sel.createEl('option', { text: 'Project: ' + pr.name, value: pr.path }); if (this.scope === pr.path) o.selected = true; }
     const oa = sel.createEl('option', { text: 'All writing', value: 'all' }); if (this.scope === 'all') oa.selected = true;
-    sel.addEventListener('change', () => { this.manual = true; this.scope = sel.value; this.draw(); });
+    sel.addEventListener('change', () => { this.manual = true; this.scope = sel.value; this.chapter = 'all'; this.draw(); });
+    if (names.size) {
+      const cs = bar.createEl('select', { cls: 'dropdown' });
+      cs.createEl('option', { text: 'All chapters', value: 'all' });
+      for (const n of [...names.keys()].sort((a, b) => a.localeCompare(b))) { const o = cs.createEl('option', { text: n, value: n }); if (this.chapter === n) o.selected = true; }
+      cs.addEventListener('change', () => { this.chapter = cs.value; this.draw(); });
+    }
     const seg = bar.createDiv({ cls: 'wr-log-seg' });
     for (const [k, l] of [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']]) {
       const b = seg.createEl('button', { text: l, cls: this.period === k ? 'is-active' : '' });
@@ -1321,6 +1352,26 @@ class WritingLogUI {
           const bw = row.createDiv({ cls: 'wr-log-proj-bar' });
           bw.createDiv({ cls: 'wr-log-proj-fill' }).style.width = Math.round(Math.max(0, x.words) / pm * 100) + '%';
           row.createSpan({ cls: 'wr-log-proj-num', text: x.words + ' words · ' + x.mins + ' min' });
+        }
+      }
+    }
+
+    if (this.chapter !== 'all') c.createDiv({ cls: 'wr-hi-note', text: 'Chapter figures are counted from the day this feature was added, so earlier writing is not included.' });
+    // which chapter the words went into, over the range the chart shows
+    if (this.chapter === 'all' && names.size) {
+      const from = bucketStart(buckets[0]), perc = new Map();
+      for (const sr of chosen) for (const [k, r] of sr.files) { const [dd, n] = k.split('\t'); if (dd < from) continue; const o = perc.get(n) || { words: 0, mins: 0 }; o.words += r.words; o.mins += r.mins; perc.set(n, o); }
+      const per = [...perc.entries()].map(([n, o]) => ({ name: n, words: o.words, mins: Math.round(o.mins * 10) / 10 })).filter((x) => x.words || x.mins).sort((a, b) => b.words - a.words);
+      if (per.length) {
+        c.createEl('h4', { text: 'By chapter (' + { day: 'last 30 days', week: 'last 12 weeks', month: 'last 12 months', year: 'last 5 years' }[this.period] + ')' });
+        const pm = Math.max(1, ...per.map((x) => Math.max(0, x.words)));
+        const list = c.createDiv({ cls: 'wr-log-proj' });
+        for (const x of per) {
+          const row = list.createDiv({ cls: 'wr-log-proj-row' });
+          row.createSpan({ cls: 'wr-log-proj-name', text: x.name });
+          const bw = row.createDiv({ cls: 'wr-log-proj-bar' });
+          bw.createDiv({ cls: 'wr-log-proj-fill' }).style.width = Math.round(Math.max(0, x.words) / pm * 100) + '%';
+          row.createSpan({ cls: 'wr-log-proj-num', text: x.words + ' words \u00b7 ' + x.mins + ' min' });
         }
       }
     }
@@ -3122,8 +3173,8 @@ module.exports = class WritingRoom extends Plugin {
     const gap = this._lastEdit ? now - this._lastEdit : 0;
     this._lastEdit = now;
     const secs = gap > 0 && gap < 60000 ? gap / 1000 : 0;   // time between edits counts, unless you paused for a minute
-    const sc = this.logScopeFor(file), date = this.today(), key = sc.path + '|' + date;
-    const e = this.logBuf.get(key) || { path: sc.path, date, words: 0, added: 0, deleted: 0, secs: 0 };
+    const sc = this.logScopeFor(file), date = this.today(), name = String(file.basename || '').replace(/[|\n]/g, ' '), key = sc.path + '|' + date + '|' + name;
+    const e = this.logBuf.get(key) || { path: sc.path, date, name, words: 0, added: 0, deleted: 0, secs: 0 };
     e.words += d; if (d > 0) e.added += d; else e.deleted -= d; e.secs += secs;
     this.logBuf.set(key, e);
     if (!this._lt) this._lt = setTimeout(() => { this._lt = null; this.flushLog(); }, 3000);   // saves (and refreshes the log tab) every few seconds while you type
@@ -3138,9 +3189,9 @@ module.exports = class WritingRoom extends Plugin {
     for (const [path, es] of byPath) {
       try {
         const apply = (text) => {
-          const rows = parseLog(text);
-          for (const e of es) { const r = rows.get(e.date) || { words: 0, mins: 0, added: 0, deleted: 0 }; r.words += e.words; r.added += e.added; r.deleted += e.deleted; r.mins = Math.round((r.mins + e.secs / 60) * 10) / 10; rows.set(e.date, r); }
-          return serializeLog(rows);
+          const rows = parseLog(text), files = parseLogFiles(text);
+          for (const e of es) { const r = rows.get(e.date) || { words: 0, mins: 0, added: 0, deleted: 0 }; r.words += e.words; r.added += e.added; r.deleted += e.deleted; r.mins = Math.round((r.mins + e.secs / 60) * 10) / 10; rows.set(e.date, r); if (e.name) { const fk = e.date + '\t' + e.name, fr = files.get(fk) || { words: 0, mins: 0 }; fr.words += e.words; fr.mins = Math.round((fr.mins + e.secs / 60) * 10) / 10; files.set(fk, fr); } }
+          return serializeLog(rows, files);
         };
         const f = this.app.vault.getAbstractFileByPath(path);
         if (f instanceof TFile) await this.app.vault.process(f, apply);
@@ -3152,7 +3203,7 @@ module.exports = class WritingRoom extends Plugin {
         }
       } catch (err) {
         console.error('Writer’s Den log', err);
-        for (const e of es) { const k = e.path + '|' + e.date; const cur = this.logBuf.get(k); if (cur) { cur.words += e.words; cur.added += e.added; cur.deleted += e.deleted; cur.secs += e.secs; } else this.logBuf.set(k, e); }
+        for (const e of es) { const k = e.path + '|' + e.date + '|' + (e.name || ''); const cur = this.logBuf.get(k); if (cur) { cur.words += e.words; cur.added += e.added; cur.deleted += e.deleted; cur.secs += e.secs; } else this.logBuf.set(k, e); }
       }
     }
     this.refreshLogViews();
@@ -3554,7 +3605,7 @@ module.exports = class WritingRoom extends Plugin {
   async logSources() {
     await this.flushLog();
     const v = this.app.vault, out = [];
-    const read = async (path, key, name) => { const f = v.getAbstractFileByPath(path); if (f instanceof TFile) out.push({ key, name, rows: parseLog(await v.read(f)) }); };
+    const read = async (path, key, name) => { const f = v.getAbstractFileByPath(path); if (f instanceof TFile) { const tx = await v.read(f); out.push({ key, name, rows: parseLog(tx), files: parseLogFiles(tx) }); } };
     await read(normalizePath(this.settings.logPath || 'Writing Log.md'), 'general', 'General (no project)');
     for (const f of v.getFiles()) if (f.name === '_writing-log.md' && f.parent) await read(f.path, f.parent.path, f.parent.name);
     return out;
