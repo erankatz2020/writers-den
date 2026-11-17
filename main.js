@@ -1,5 +1,5 @@
 'use strict';
-// Writing Room v0.1: a focus band + typewriter scrolling + a scoped paper look,
+// Writer’s Den v0.1: a focus band + typewriter scrolling + a scoped paper look,
 // applied to ONE pinned writing pane or to ALL panes (a setting).
 // Plain JavaScript on purpose: no build step, no dependencies. Obsidian supplies the modules below.
 const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Menu, Modal, FuzzySuggestModal, TFile, getAllTags, normalizePath, setIcon, editorInfoField } = require('obsidian');
@@ -20,7 +20,7 @@ const DEFAULTS = {
   hem: { backspace: true, undo: true, cut: true, paste: false, nav: true, selectAll: true, mouse: true },
   twTopSpace: false,    // typewriter: leave empty room above the first line (so the first lines can reach the middle)
   scratchPath: 'Scratchpad.md',   // the general scratchpad (used outside any project)
-  keySound: 'off',                // 'off' | 'soft': typing sounds in Writing Room panes
+  keySound: 'off',                // 'off' | 'soft': typing sounds in Writer’s Den panes
   keyVolume: 0.4,
   orgCols: ['flag', 'words', 'target', 'read', 'synopsis'],   // Organizer columns
   outlineOwnsOrder: true,         // the outline note sets the order of the chapters it links to
@@ -43,7 +43,7 @@ const DEFAULTS = {
   grips: 'visible',     // resize handles: 'visible' | 'hover' | 'off'
   textWidth: 680,       // px
   lineHeight: 1.9,
-  fontSize: 0,                    // text size in px for Writing Room panes only; 0 = Obsidian's own size
+  fontSize: 0,                    // text size in px for Writer’s Den panes only; 0 = Obsidian's own size
   font: '',             // CSS font-family; empty = your theme's font
   zenHidesSidebars: true,
   zenFullscreen: false,
@@ -575,7 +575,7 @@ class DrawerUI {
       this.syncRoot(true);
       await this.render();
     } catch (e) {
-      console.error('Writing Room drawer open', e);
+      console.error('Writer’s Den drawer open', e);
       this.contentEl.empty();
       this.contentEl.createDiv({ text: 'Drawer open error: ' + (e && e.message ? e.message : e) + '\n' + String(e && e.stack || '').split('\n').slice(0, 3).join('\n'), attr: { style: 'white-space: pre-wrap; padding: 10px; color: var(--text-error); font-size: 12px;' } });
     }
@@ -688,7 +688,7 @@ class DrawerUI {
   async render() {
     try { await this.draw(); }
     catch (e) {
-      console.error('Writing Room drawer', e);
+      console.error('Writer’s Den drawer', e);
       this.contentEl.empty();
       this.contentEl.createDiv({ text: 'Drawer error: ' + (e && e.message ? e.message : e) + (e && e.stack ? '\n' + String(e.stack).split('\n').slice(0, 3).join('\n') : ''), attr: { style: 'white-space: pre-wrap; padding: 10px; color: var(--text-error); font-size: 12px;' } });
     }
@@ -1215,7 +1215,7 @@ function parseLog(text) {
 function serializeLog(rows) {
   const dates = [...rows.keys()].sort().reverse();
   const body = dates.map((d) => { const r = rows.get(d); return '| ' + d + ' | ' + r.words + ' | ' + r.mins + ' | ' + r.added + ' | ' + r.deleted + ' |'; });
-  return '---\ntype: writing-log\n---\n\n# Writing log\n\nWords (net), minutes of active writing, and words added and deleted per day. Kept up to date by Writing Room.\n\n| Date | Words | Minutes | Added | Deleted |\n|---|---|---|---|---|\n' + body.join('\n') + '\n';
+  return '---\ntype: writing-log\n---\n\n# Writing log\n\nWords (net), minutes of active writing, and words added and deleted per day. Kept up to date by Writer’s Den.\n\n| Date | Words | Minutes | Added | Deleted |\n|---|---|---|---|---|\n' + body.join('\n') + '\n';
 }
 function dateAdd(str, n) {
   const [y, m, d] = str.split('-').map(Number);
@@ -1464,7 +1464,7 @@ class HistoryUI {
       }
       this.chart(c, items);
     }
-    if (first) c.createDiv({ cls: 'wr-hi-note', text: '* Counting since ' + new Date(first + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '. Words added and deleted are counted from the moment Writing Room began logging them.' });
+    if (first) c.createDiv({ cls: 'wr-hi-note', text: '* Counting since ' + new Date(first + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '. Words added and deleted are counted from the moment Writer’s Den began logging them.' });
     else c.createDiv({ cls: 'wr-hi-note', text: 'Nothing logged yet. Start writing in a note and it will appear here.' });
     c.scrollTop = st;
   }
@@ -2784,9 +2784,9 @@ module.exports = class WritingRoom extends Plugin {
     this.statusEl.addClass('wr-status');
     this.updateStatus();
 
-    this.addRibbonIcon('pen-tool', 'Writing Room: on/off', () => this.toggleRoom());
+    this.addRibbonIcon('pen-tool', 'Writer’s Den: on/off', () => this.toggleRoom());
 
-    this.addCommand({ id: 'toggle-room', name: 'Writing Room on/off', callback: () => this.toggleRoom() });
+    this.addCommand({ id: 'toggle-room', name: 'Writer’s Den on/off', callback: () => this.toggleRoom() });
     this.addCommand({ id: 'pin-pane', name: 'Pin this pane as the writing pane', callback: () => this.pinCurrent() });
     this.addCommand({ id: 'toggle-zen', name: 'Zen on/off (hide window chrome)', callback: () => this.toggleZen() });
     this.addCommand({ id: 'toggle-frame', name: 'Focus band on/off', callback: () => this.flip('frame') });
@@ -2906,7 +2906,7 @@ module.exports = class WritingRoom extends Plugin {
     this.active = !this.active;
     if (this.active && this.settings.scope === 'pinned') this.pinCurrent(true);
     this.refresh();
-    new Notice('Writing Room ' + (this.active ? 'on' : 'off'));
+    new Notice('Writer’s Den ' + (this.active ? 'on' : 'off'));
   }
 
   pinCurrent(quiet) {
@@ -3151,7 +3151,7 @@ module.exports = class WritingRoom extends Plugin {
           await this.app.vault.create(path, apply(''));
         }
       } catch (err) {
-        console.error('Writing Room log', err);
+        console.error('Writer’s Den log', err);
         for (const e of es) { const k = e.path + '|' + e.date; const cur = this.logBuf.get(k); if (cur) { cur.words += e.words; cur.added += e.added; cur.deleted += e.deleted; cur.secs += e.secs; } else this.logBuf.set(k, e); }
       }
     }
@@ -4002,7 +4002,7 @@ module.exports = class WritingRoom extends Plugin {
       c.addEventListener('click', fn);
       return c;
     };
-    chip('\u270E Room ' + (on ? 'on' : 'off'), on, 'Writing Room on/off', () => this.toggleRoom());
+    chip('\u270E Room ' + (on ? 'on' : 'off'), on, 'Writer’s Den on/off', () => this.toggleRoom());
     chip('Band', on && s.frame, 'Focus band on/off', () => this.flip('frame'));
     chip('Type', on && s.typewriter, 'Typewriter scrolling on/off', () => this.flip('typewriter'));
     chip('Paper' + (s.paper === 'off' ? '' : ': ' + s.paper), on && s.paper !== 'off', 'Cycle paper look', () => this.cyclePaper());
@@ -4033,14 +4033,14 @@ module.exports = class WritingRoom extends Plugin {
     if (s.fontSize) { el.style.setProperty('--font-text-size', s.fontSize + 'px'); el.style.setProperty('--wr-fs', s.fontSize + 'px'); } else { el.style.removeProperty('--font-text-size'); el.style.removeProperty('--wr-fs'); }
     if (s.font && s.font.trim()) el.style.setProperty('--font-text', s.font); else el.style.removeProperty('--font-text');
 
-    // Small icons in the pane's tab, like Obsidian's pin icon: a pen = Writing Room is on here,
+    // Small icons in the pane's tab, like Obsidian's pin icon: a pen = Writer’s Den is on here,
     // a keyboard = typewriter scrolling, a lock = Hemingway (forward only).
     const tab = leaf.tabHeaderEl;
     if (tab) {
       tab.querySelectorAll('.wr-tab-icon').forEach((n) => n.remove());
       const box = tab.querySelector('.workspace-tab-header-status-container') || tab.querySelector('.workspace-tab-header-inner');
       if (box) {
-        const icons = [['pen-tool', true, 'Writing Room is on in this pane'],
+        const icons = [['pen-tool', true, 'Writer’s Den is on in this pane'],
           ['keyboard', !!s.typewriter, 'Typewriter scrolling is on'],
           ['lock', this.hemingway, 'Hemingway is on: forward only']].filter((x) => x[1]);
         for (const [name, , tip] of icons.reverse()) {
@@ -4250,7 +4250,7 @@ class WritingRoomSettings extends PluginSettingTab {
       .addText((t) => t.setPlaceholder('Scratchpad.md').setValue(s.scratchPath).onChange(async (v) => { s.scratchPath = v.trim() || 'Scratchpad.md'; await p.saveSettings(); p.reloadScratchViews(); }));
 
     new Setting(containerEl).setName('Typing sounds').setHeading();
-    new Setting(containerEl).setName('Sound').setDesc('Plays while you type in a Writing Room pane. Soft: muted keyboard (a typewriter pack may come later). Quick toggle: command "Typing sounds on/off".')
+    new Setting(containerEl).setName('Sound').setDesc('Plays while you type in a Writer’s Den pane. Soft: muted keyboard (a typewriter pack may come later). Quick toggle: command "Typing sounds on/off".')
       .addDropdown((d) => d.addOption('off', 'Off').addOption('soft', 'Soft').setValue(s.keySound)
         .onChange(async (v) => { s.keySound = v; await p.saveSettings(); if (v !== 'off') p.playKey('key', v); }));
     new Setting(containerEl).setName('Volume')

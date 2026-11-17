@@ -1,4 +1,4 @@
-# Writing Room
+# Writer’s Den
 
 A writing environment for [Obsidian](https://obsidian.md), built on plain markdown: one file per chapter, English and Hebrew (right-to-left) side by side. It aims for the feel of a book-writing app such as Scrivener while every note stays an ordinary `.md` file you can open anywhere.
 
@@ -31,7 +31,7 @@ Plain JavaScript, no build step, no dependencies, no network access. Desktop onl
 
 1. Create `<your vault>/.obsidian/plugins/writing-room/`.
 2. Copy `main.js`, `manifest.json` and `styles.css` into it.
-3. Reload Obsidian and enable **Writing Room** under Settings, Community plugins.
+3. Reload Obsidian and enable **Writer’s Den** under Settings, Community plugins.
 
 Commands are in the command palette under their feature names (for example "Organizer: open in a tab", "Prose check: on/off").
 

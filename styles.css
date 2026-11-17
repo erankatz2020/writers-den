@@ -1,4 +1,4 @@
-/* Writing Room: everything is scoped to .wr-on (a pane the plugin targets), so other panes and the rest of Obsidian keep your theme. */
+/* Writer’s Den: everything is scoped to .wr-on (a pane the plugin targets), so other panes and the rest of Obsidian keep your theme. */
 
 .wr-on .view-content { position: relative; }
 
@@ -133,7 +133,7 @@ body.wr-zen .wr-on .view-header { display: none; }
   box-shadow: inset 0 0 0 4px var(--text-accent);
 }
 
-/* Tab icon: marks the panes where Writing Room is on. */
+/* Tab icon: marks the panes where Writer’s Den is on. */
 .wr-tab-icon { display: flex; align-items: center; color: var(--text-accent); margin-right: 2px; }
 .wr-tab-icon svg { width: 14px; height: 14px; }
 
