@@ -3737,6 +3737,7 @@ module.exports = class WritingRoom extends Plugin {
     if (!leaf) { new Notice('Open a note first.'); return; }
     const s = this.settings;
     const back = document.body.createDiv({ cls: 'wr-fbackdrop' });
+    const masks = ['t', 'b', 'l', 'r'].map(() => back.createDiv({ cls: 'wr-fm' }));
     const bar = document.body.createDiv({ cls: 'wr-fbar' });
     const slider = (label, min, max, step, get, set) => {
       const w = bar.createDiv({ cls: 'wr-fbar-item' });
@@ -3758,8 +3759,9 @@ module.exports = class WritingRoom extends Plugin {
       this.endFocus();
     };
     document.addEventListener('keydown', onKey, true);
-    const timer = window.setInterval(() => this.updateFocusCount(), 1000);
-    this.focus = { leaf, back, bar, count, onKey, timer };
+    const timer = window.setInterval(() => { this.placeFocus(); this.updateFocusCount(); }, 700);
+    this.focus = { leaf, back, masks, bar, count, onKey, timer, onResize: () => this.placeFocus() };
+    window.addEventListener('resize', this.focus.onResize);
     document.body.classList.add('wr-focus-on');
     this.applyFocus();
     this.refresh();
@@ -3769,9 +3771,27 @@ module.exports = class WritingRoom extends Plugin {
   applyFocus() {
     const f = this.focus; if (!f) return;
     f.back.style.setProperty('--wr-fdim', String(this.settings.focusDim));
-    document.body.style.setProperty('--wr-fw', this.settings.focusWidth + 'px');
     this.refresh();
+    this.placeFocus();
     this.updateFocusCount();
+  }
+
+  // The dimmed layer leaves a "paper" hole: the text column of the writing pane, full height.
+  placeFocus() {
+    const f = this.focus; if (!f) return;
+    const v = f.leaf.view;
+    if (!(v instanceof MarkdownView)) return;
+    const r = v.contentEl.getBoundingClientRect();
+    if (!r.width) return;
+    const W = window.innerWidth, H = window.innerHeight;
+    const pw = Math.min(this.settings.focusWidth, r.width);
+    const x1 = Math.round(r.left + (r.width - pw) / 2), x2 = x1 + Math.round(pw);
+    const y1 = Math.round(r.top), y2 = Math.round(Math.min(r.bottom, H - 44));
+    const set = (el, l, t, w, h) => { el.style.left = l + 'px'; el.style.top = t + 'px'; el.style.width = Math.max(0, w) + 'px'; el.style.height = Math.max(0, h) + 'px'; };
+    set(f.masks[0], 0, 0, W, y1);
+    set(f.masks[1], 0, y2, W, H - y2);
+    set(f.masks[2], 0, y1, x1, y2 - y1);
+    set(f.masks[3], x2, y1, W - x2, y2 - y1);
   }
 
   updateFocusCount() {
@@ -3785,9 +3805,9 @@ module.exports = class WritingRoom extends Plugin {
     this.focus = null;
     document.removeEventListener('keydown', f.onKey, true);
     window.clearInterval(f.timer);
+    window.removeEventListener('resize', f.onResize);
     f.back.remove(); f.bar.remove();
     document.body.classList.remove('wr-focus-on');
-    document.body.style.removeProperty('--wr-fw');
     this.refresh();
   }
 

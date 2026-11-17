@@ -566,11 +566,11 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-sec-body { display: none; }
 .wr-sec-body.is-open { display: block; }
 
-/* Focus view: the note sits on a paper in the middle of the window, the rest is dimmed. */
-.wr-fbackdrop { position: fixed; inset: 0; z-index: 44; background: rgba(0, 0, 0, var(--wr-fdim, 0.8)); }
-.wr-on.wr-focus { position: fixed !important; top: 0; bottom: 44px; left: 0; right: 0; width: min(var(--wr-fw, 780px), 98vw) !important; height: auto !important; margin: 0 auto !important; z-index: 45; background: var(--background-primary); box-shadow: 0 0 60px rgba(0, 0, 0, 0.55); }
+/* Focus view: everything except the text column of the writing pane is dimmed. */
+.wr-fbackdrop { position: fixed; inset: 0; z-index: 44; pointer-events: none; }
+.wr-fm { position: fixed; background: rgba(0, 0, 0, var(--wr-fdim, 0.8)); pointer-events: auto; }
 .wr-focus .view-header, .wr-focus .wr-denbar { display: none !important; }
-.wr-fbar { position: fixed; left: 0; right: 0; bottom: 0; height: 44px; z-index: 46; display: flex; align-items: center; justify-content: center; gap: 28px; padding: 0 16px; background: rgba(0, 0, 0, 0.6); color: #cfc3b0; font: 11px var(--font-interface); opacity: 0.45; transition: opacity 0.2s ease; }
+.wr-fbar { position: fixed; left: 0; right: 0; bottom: 0; height: 44px; z-index: 46; display: flex; align-items: center; justify-content: center; gap: 28px; padding: 0 16px; background: rgba(0, 0, 0, 0.85); color: #cfc3b0; font: 11px var(--font-interface); opacity: 0.45; transition: opacity 0.2s ease; }
 .wr-fbar:hover { opacity: 1; }
 .wr-fbar-item { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .wr-fbar-item input[type=range] { width: 130px; }
