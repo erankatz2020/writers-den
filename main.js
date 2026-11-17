@@ -2,7 +2,7 @@
 // Writer’s Den v0.1: a focus band + typewriter scrolling + a scoped paper look,
 // applied to ONE pinned writing pane or to ALL panes (a setting).
 // Plain JavaScript on purpose: no build step, no dependencies. Obsidian supplies the modules below.
-const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Menu, Modal, FuzzySuggestModal, TFile, getAllTags, normalizePath, setIcon, editorInfoField, loadPdfJs } = require('obsidian');
+const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Menu, Modal, FuzzySuggestModal, TFile, getAllTags, normalizePath, setIcon, editorInfoField, loadPdfJs, addIcon } = require('obsidian');
 const { EditorView, Decoration, ViewPlugin } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
 
@@ -11,6 +11,7 @@ const DEFAULTS = {
   wiki: { on: true },             // underline wiki names in chapters
   prose: { on: false, seen: false, long: true, longN: 20, vlong: 30, adv: true, pas: true, fill: true, dup: true },   // Prose check
   scope: 'pinned',      // 'pinned' = only the pinned writing pane, 'all' = every note pane
+  glow: { on: true, strength: 50, size: 50, vignette: true },   // lamp glow around the focus band, and a soft shadow at the pane edges
   frame: true,          // focus band
   typewriter: true,     // keep the line you are typing in the middle
   denDark: 'lamplight',  // dark variant of the Writer’s Den theme: 'lamplight' | 'library'
@@ -2973,6 +2974,7 @@ module.exports = class WritingRoom extends Plugin {
     this.settings.hem = Object.assign({}, DEFAULTS.hem, saved.hem || {});
     this.settings.prose = Object.assign({}, DEFAULTS.prose, saved.prose || {});
     this.settings.wiki = Object.assign({}, DEFAULTS.wiki, saved.wiki || {});
+    this.settings.glow = Object.assign({}, DEFAULTS.glow, saved.glow || {});
     this.proseVersion = 0;
     this.active = false;
     this.zen = false;
@@ -3053,7 +3055,8 @@ module.exports = class WritingRoom extends Plugin {
     this.statusEl.addClass('wr-status');
     this.updateStatus();
 
-    this.addRibbonIcon('pen-tool', 'Writer’s Den: on/off', () => this.toggleRoom());
+    addIcon('wd-quill', '<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M83 17C50 17 29 38 29 67l-13 17"/><path d="M83 17c0 33-21 54-50 54"/><path d="M37 62h25"/></g>');
+    this.addRibbonIcon('wd-quill', 'Writer’s Den: on/off', () => this.toggleRoom());
 
     this.addCommand({ id: 'toggle-room', name: 'Writer’s Den on/off', callback: () => this.toggleRoom() });
     this.addCommand({ id: 'pin-pane', name: 'Pin this pane as the writing pane', callback: () => this.pinCurrent() });
@@ -4293,6 +4296,7 @@ module.exports = class WritingRoom extends Plugin {
       bar.empty();
       const chip = (...a) => this.makeChip(bar, ...a);
       chip('Band', s.frame, 'Focus band on/off', () => this.flip('frame'));
+      chip('Glow', s.glow.on, 'Lamp glow on/off (strength and size are in settings)', () => { s.glow.on = !s.glow.on; this.saveSettings(); this.refresh(); });
       chip('Type', s.typewriter, 'Typewriter scrolling on/off', () => this.flip('typewriter'));
       chip('Look: ' + s.paper, s.paper !== 'off', 'Cycle the look: auto, Lamplight, Parchment, Library, off', () => this.cyclePaper());
       chip('Page', s.pageLook, 'Page look on/off', () => this.flip('pageLook'));
@@ -4309,6 +4313,9 @@ module.exports = class WritingRoom extends Plugin {
     el.classList.toggle('wr-tw', !!s.typewriter);
     el.classList.toggle('wr-tw-top', !!s.twTopSpace);
     el.classList.toggle('wr-noframe', !s.frame);
+    el.classList.toggle('wr-noglow', !s.glow.on);
+    el.classList.toggle('wr-novig', !s.glow.vignette);
+    el.style.setProperty('--wr-glow', String(s.glow.strength / 100));
     el.classList.toggle('wr-page', !!s.pageLook);
     el.classList.toggle('wr-grips-hover', s.grips === 'hover');
     el.classList.toggle('wr-grips-off', s.grips === 'off');
@@ -4349,6 +4356,8 @@ module.exports = class WritingRoom extends Plugin {
         gb: c.createDiv({ cls: 'wr-grip wr-grip-v wr-grip-bottom', attr: { title: 'Drag to resize the focus band' } }),
         gl: c.createDiv({ cls: 'wr-grip wr-grip-h', attr: { title: 'Drag to change the text width' } }),
         gr: c.createDiv({ cls: 'wr-grip wr-grip-h', attr: { title: 'Drag to change the text width' } }),
+        glow: c.createDiv({ cls: 'wr-glow' }),
+        vig: c.createDiv({ cls: 'wr-vig' }),
         ro: new ResizeObserver(() => this.measure(leaf)),
       };
       parts.ro.observe(c);
@@ -4367,10 +4376,10 @@ module.exports = class WritingRoom extends Plugin {
     const view = leaf.view;
     if (!(view instanceof MarkdownView)) return;
     const el = view.containerEl;
-    el.classList.remove('wr-on', 'wr-tw', 'wr-tw-top', 'wr-page', 'wr-noframe', 'wr-grips-hover', 'wr-grips-off', 'wr-paper-lamplight', 'wr-paper-parchment', 'wr-paper-library');
+    el.classList.remove('wr-on', 'wr-tw', 'wr-tw-top', 'wr-page', 'wr-noframe', 'wr-grips-hover', 'wr-grips-off', 'wr-noglow', 'wr-novig', 'wr-paper-lamplight', 'wr-paper-parchment', 'wr-paper-library');
     el.querySelectorAll(':scope > .wr-denbar').forEach((n) => n.remove());
     if (leaf.tabHeaderEl) leaf.tabHeaderEl.querySelectorAll('.wr-tab-icon').forEach((n) => n.remove());
-    for (const v of ['--file-line-width', '--line-height-normal', '--wr-dim', '--wr-pad', '--font-text', '--font-text-size', '--wr-fs']) el.style.removeProperty(v);
+    for (const v of ['--wr-glow', '--file-line-width', '--line-height-normal', '--wr-dim', '--wr-pad', '--font-text', '--font-text-size', '--wr-fs']) el.style.removeProperty(v);
     this.dropParts(leaf);
   }
 
@@ -4378,7 +4387,7 @@ module.exports = class WritingRoom extends Plugin {
     const parts = this.parts.get(leaf);
     if (!parts) return;
     parts.ro.disconnect();
-    for (const k of ['top', 'bottom', 'gt', 'gb', 'gl', 'gr']) parts[k].remove();
+    for (const k of ['top', 'bottom', 'gt', 'gb', 'gl', 'gr', 'glow', 'vig']) parts[k].remove();
     this.parts.delete(leaf);
   }
 
@@ -4425,6 +4434,7 @@ module.exports = class WritingRoom extends Plugin {
     parts.gb.style.top = (mh + band - 2) + 'px';
     // Side grips for the text width: just outside the text column, as tall as the band.
     for (const g of [parts.gl, parts.gr]) { g.style.top = mh + 'px'; g.style.height = band + 'px'; }
+    { const gh = Math.min(h, line * s.bandLines + 2 * line * (1 + s.glow.size / 25)); parts.glow.style.height = gh + 'px'; parts.glow.style.top = ((h - gh) / 2) + 'px'; parts.glow.style.width = (tw * 1.6) + 'px'; parts.glow.style.left = (col.cx - tw * 0.8) + 'px'; }
     parts.gl.style.left = Math.max(0, left - 10) + 'px';
     parts.gr.style.left = (left + tw) + 'px';
   }
@@ -4497,6 +4507,12 @@ class WritingRoomSettings extends PluginSettingTab {
       .setDesc('Off = the note starts right under its title. On = empty space above, so even the first lines can reach the middle.')
       .addToggle((t) => t.setValue(s.twTopSpace).onChange(async (v) => { s.twTopSpace = v; await save(); }));
 
+    new Setting(containerEl).setName('Lamp glow').setDesc('A soft pool of warm light around the line you are writing. Colors follow the Den look.')
+      .addToggle((t) => t.setValue(s.glow.on).onChange(async (v) => { s.glow.on = v; await save(); }));
+    new Setting(containerEl).setName('Glow strength').addSlider((sl) => sl.setLimits(0, 100, 5).setValue(s.glow.strength).setDynamicTooltip().onChange(async (v) => { s.glow.strength = v; await save(); }));
+    new Setting(containerEl).setName('Glow size').addSlider((sl) => sl.setLimits(0, 100, 5).setValue(s.glow.size).setDynamicTooltip().onChange(async (v) => { s.glow.size = v; await save(); }));
+    new Setting(containerEl).setName('Edge shadow').setDesc('The edges of the writing pane fall softly into shadow.')
+      .addToggle((t) => t.setValue(s.glow.vignette).onChange(async (v) => { s.glow.vignette = v; await save(); }));
     new Setting(containerEl).setName('Writer’s Den theme: dark variant').setDesc('The Writer’s Den theme (Settings, Appearance, Themes) is Lamplight in dark mode and Parchment in light mode. Pick Library to make its dark mode deep green with brass instead.')
       .addDropdown((d) => d.addOption('lamplight', 'Lamplight (walnut and amber)').addOption('library', 'Library (deep green and brass)').setValue(s.denDark).onChange(async (v) => { s.denDark = v; await save(); p.applyDenTheme(); }));
     new Setting(containerEl).setName('Den look').setDesc('Colors for the writing pane only, whatever Obsidian\u2019s own light or dark mode is. Auto follows it: Lamplight when Obsidian is dark, Parchment when light. Your theme stays everywhere else.')

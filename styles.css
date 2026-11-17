@@ -492,3 +492,30 @@ body.wr-zen .wr-on .view-header { display: none; }
 .wr-cm-hl-task { background: rgba(80, 160, 255, .22); }
 
 .wr-dr-empty-trash { margin: 4px 0 8px; }
+
+/* Lamp glow and edge shadow (colors per look; any other look uses the accent color). */
+.wr-glow, .wr-vig { position: absolute; pointer-events: none; z-index: 5; }
+.wr-glow { background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--wr-glow-base, var(--text-accent)) calc(var(--wr-glow, 0.5) * 42%), transparent), transparent 72%); }
+.wr-vig { inset: 0; background: radial-gradient(ellipse at 50% 46%, transparent 52%, color-mix(in srgb, var(--wr-vig-base, #000) var(--wr-vig-pct, 40%), transparent) 100%); }
+.wr-noglow .wr-glow, .wr-novig .wr-vig { display: none; }
+.wr-on.wr-paper-lamplight { --wr-glow-base: #e8a34a; --wr-vig-base: #0a0604; --wr-vig-pct: 55%; }
+.wr-on.wr-paper-parchment { --wr-glow-base: #ffc45a; --wr-vig-base: #826132; --wr-vig-pct: 28%; }
+.wr-on.wr-paper-library { --wr-glow-base: #c9a14a; --wr-vig-base: #040a08; --wr-vig-pct: 55%; }
+
+/* Zen: the page in a dim room, the title as a quiet label. */
+body.wr-zen .wr-on[class*="wr-paper-"] .cm-editor, body.wr-zen .wr-on[class*="wr-paper-"] .cm-scroller, body.wr-zen .wr-on[class*="wr-paper-"] .view-content { background: transparent; }
+body.wr-zen .wr-paper-lamplight { background: radial-gradient(ellipse at 50% 38%, #2d2119 0%, #1a120e 45%, #0b0705 100%); }
+body.wr-zen .wr-paper-parchment { background: radial-gradient(ellipse at 50% 38%, #fcf6e8 0%, #f3e9d2 50%, #e0d2b4 100%); }
+body.wr-zen .wr-paper-library { background: radial-gradient(ellipse at 50% 38%, #1f362b 0%, #12211a 45%, #080f0c 100%); }
+body.wr-zen .wr-on[class*="wr-paper-"] .inline-title { font-size: 15px; font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted) !important; }
+
+/* Corkboard: index cards on a desk. */
+.wr-cb-wrap { background: repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0 2px, transparent 2px 5px), radial-gradient(ellipse at 50% 15%, var(--background-secondary), var(--background-secondary-alt) 90%); padding: 18px; border-radius: 10px; }
+.wr-cb-board { gap: 24px; }
+.wr-cb-card { --text-normal: #3a2c20; --text-muted: #6c5b49; --text-faint: #8a7a64; --icon-color: #6c5b49; background: #f1e5cb; color: #3a2c20; border: 0; border-top: 3px solid #b8553a; border-radius: 4px; box-shadow: 0 1px 0 rgba(255,255,255,0.5) inset, 0 8px 18px rgba(0,0,0,0.38); font-family: var(--font-text); transition: transform 0.12s ease, box-shadow 0.12s ease; }
+.theme-light .wr-cb-card { background: #fffaf0; box-shadow: 0 1px 0 #fff inset, 0 8px 18px rgba(90, 60, 30, 0.26); }
+.wr-cb-card:hover { transform: translateY(-3px) rotate(-0.6deg); box-shadow: 0 14px 26px rgba(0,0,0,0.45); }
+.theme-light .wr-cb-card:hover { box-shadow: 0 14px 26px rgba(90, 60, 30, 0.32); }
+.wr-cb-card.is-folder { background: #e6d8b8; }
+.theme-light .wr-cb-card.is-folder { background: #f3e9d2; }
+.wr-cb-title { font-family: var(--font-text); font-size: 1.05em; }
