@@ -3561,7 +3561,7 @@ module.exports = class WritingRoom extends Plugin {
       }
       if (source !== 'tab-header' || !leaf || !(leaf.view instanceof MarkdownView)) return;
       const on = this.active && this.targetLeaves().includes(leaf);
-      menu.addItem((it) => it.setTitle(on ? 'Take out of Writer’s Den' : 'Pin to Writer’s Den').setIcon('wd-quill').onClick(() => this.toggleTab(leaf)));
+      menu.addItem((it) => it.setTitle(on ? 'Remove from Writer’s Den' : 'Add to Writer’s Den').setIcon('wd-quill').onClick(() => this.toggleTab(leaf)));
     }));
     this.registerEvent(this.app.vault.on('modify', (f) => { if (f && f.path && Object.values(this.settings.research || {}).includes(f.path)) { clearTimeout(this._rsT); this._rsT = setTimeout(() => this.scratchUIs().forEach((u) => u.render()), 600); } }));
     this.registerEvent(this.app.vault.on('create', (f) => { if (f instanceof TFile && f.extension === 'md' && Object.keys(this.settings.chapterCanvases || {}).length) this.syncAllChapterCanvases(); }));
@@ -3574,7 +3574,7 @@ module.exports = class WritingRoom extends Plugin {
     } });
     this.addCommand({ id: 'research-set', name: 'Use the current note as the research note', callback: () => { const f = this.app.workspace.getActiveFile(); if (f) this.setResearch(f); else new Notice('Open a note first.'); } });
     this.addCommand({ id: 'research-split', name: 'Research note: split / own tab', callback: () => { this.settings.researchSplit = !this.settings.researchSplit; this.saveSettings(); this.scratchUIs().forEach((u) => u.render()); } });
-    this.addCommand({ id: 'pin-pane', name: 'Pin this pane as the writing pane', callback: () => this.pinCurrent() });
+    this.addCommand({ id: 'pin-pane', name: 'Add this tab to Writer’s Den', callback: () => { const l = this.app.workspace.getMostRecentLeaf && this.app.workspace.getMostRecentLeaf(); if (l && this.noteLeaves().includes(l)) this.addToDen(l); else new Notice('Click into a note first.'); } });
     this.addCommand({ id: 'compile-export', name: 'Compile / export the project (Word, PDF, ePub, Markdown, text)', callback: () => this.openCompile() });
     this.addCommand({ id: 'toggle-focus', name: 'Focus view on/off (paper in the middle, rest dimmed)', callback: () => this.toggleFocus() });
     this.addCommand({ id: 'toggle-zen', name: 'Zen on/off (hide window chrome)', callback: () => this.toggleZen() });
@@ -3583,7 +3583,6 @@ module.exports = class WritingRoom extends Plugin {
     this.addCommand({ id: 'toggle-hemingway', name: 'Hemingway on/off (draft only goes forward)', callback: () => this.toggleHemingway() });
     this.addCommand({ id: 'toggle-page', name: 'Page look on/off (outlined page on a darker ground)', callback: () => this.flip('pageLook') });
     this.addCommand({ id: 'cycle-paper', name: 'Cycle paper look (off, paper, sepia, night)', callback: () => this.cyclePaper() });
-    this.addCommand({ id: 'toggle-scope', name: 'Switch scope: pinned pane / all panes', callback: () => this.flipScope() });
 
     // Scratchpad
     this.lastMdLeaf = null;
@@ -3686,7 +3685,6 @@ module.exports = class WritingRoom extends Plugin {
 
   targetLeaves() {
     const all = this.noteLeaves();
-    if (this.settings.scope === 'all') return all;
     const picked = all.filter((l) => this.pinnedSet.has(l));
     if (picked.length) return picked;
     if (!this.pinnedLeaf || !all.includes(this.pinnedLeaf)) {
@@ -3699,21 +3697,36 @@ module.exports = class WritingRoom extends Plugin {
   // ---- actions ----
   toggleRoom() {
     this.active = !this.active;
-    if (this.active && this.settings.scope === 'pinned') this.pinCurrent(true);
+    if (this.active) this.pinCurrent(true);
     this.refresh();
     new Notice('Writer’s Den ' + (this.active ? 'on' : 'off'));
   }
 
-  toggleTab(leaf) {
-    const on = this.active && this.targetLeaves().includes(leaf);
-    if (this.settings.scope !== 'pinned') { this.settings.scope = 'pinned'; this.saveSettings(); }
-    if (on) {
-      this.pinnedSet.delete(leaf);
-      if (!this.pinnedSet.size) { this.pinnedLeaf = null; this.active = false; }
-    } else {
-      this.pinnedSet.add(leaf); this.pinnedLeaf = leaf; this.active = true;
-    }
+  // The Den is on in the tabs you add: turning it on adds the tab you're in; "Add to Writer’s Den" (tab right-click, the + Pane chip, or the command) adds more.
+  toggleTab(leaf) { if (this.active && this.targetLeaves().includes(leaf)) this.removeFromDen(leaf); else this.addToDen(leaf); }
+  addToDen(leaf) {
+    if (!(leaf && leaf.view instanceof MarkdownView)) return;
+    if (this.active) this.targetLeaves().forEach((l) => this.pinnedSet.add(l));
+    this.pinnedSet.add(leaf); this.pinnedLeaf = leaf; this.active = true;
     this.refresh();
+    new Notice('Added to Writer’s Den: ' + leaf.getDisplayText());
+  }
+  removeFromDen(leaf) {
+    this.targetLeaves().forEach((l) => this.pinnedSet.add(l));
+    this.pinnedSet.delete(leaf);
+    if (!this.pinnedSet.size) { this.pinnedLeaf = null; this.active = false; }
+    this.refresh();
+    new Notice('Removed from Writer’s Den: ' + leaf.getDisplayText());
+  }
+  addPaneMenu(e) {
+    const m = new Menu(), targets = this.targetLeaves();
+    const leaves = this.noteLeaves();
+    if (leaves.length < 2) m.addItem((i) => i.setTitle('Open another note in a pane first').setDisabled(true));
+    for (const l of leaves) {
+      const on = targets.includes(l);
+      m.addItem((i) => i.setTitle(l.getDisplayText()).setChecked(on).onClick(() => (on ? (targets.length > 1 ? this.removeFromDen(l) : new Notice('That is the only pane in the Den.')) : this.addToDen(l))));
+    }
+    m.showAtMouseEvent(e);
   }
 
   pinCurrent(quiet) {
@@ -3722,9 +3735,9 @@ module.exports = class WritingRoom extends Plugin {
     if (all.includes(recent)) {
       this.pinnedLeaf = recent; this.pinnedSet.clear();
       this.refresh();
-      if (!quiet) new Notice('Writing pane pinned');
+      if (!quiet) new Notice('Writer’s Den is in this pane');
     } else if (!quiet) {
-      new Notice('Click into a note first, then pin.');
+      new Notice('Click into a note first.');
     }
   }
 
@@ -3734,16 +3747,9 @@ module.exports = class WritingRoom extends Plugin {
     new Notice(key + ' ' + (this.settings[key] ? 'on' : 'off'));
   }
 
-  flipScope() {
-    this.settings.scope = this.settings.scope === 'pinned' ? 'all' : 'pinned';
-    if (this.settings.scope === 'pinned') this.pinCurrent(true);
-    this.saveSettings(); this.refresh();
-    new Notice('Scope: ' + (this.settings.scope === 'pinned' ? 'pinned pane only' : 'all panes'));
-  }
-
   toggleHemingway() {
     this.hemingway = !this.hemingway;
-    if (this.hemingway && !this.active) { this.active = true; if (this.settings.scope === 'pinned') this.pinCurrent(true); }
+    if (this.hemingway && !this.active) { this.active = true; this.pinCurrent(true); }
     this.refresh();
     if (this.hemingway) setTimeout(() => this.focusEnd(), 60);
     new Notice('Hemingway ' + (this.hemingway ? 'on: forward only' : 'off'));
@@ -3835,7 +3841,7 @@ module.exports = class WritingRoom extends Plugin {
   // ---- Focus view: the note you write in sits on a "paper" in the middle of the window, the rest is dimmed ----
   toggleFocus() {
     if (this.focus) { this.endFocus(); return; }
-    if (!this.active) { this.active = true; if (this.settings.scope === 'pinned') this.pinCurrent(true); }
+    if (!this.active) { this.active = true; this.pinCurrent(true); }
     const targets = this.targetLeaves();
     const recent = this.app.workspace.getMostRecentLeaf && this.app.workspace.getMostRecentLeaf();
     const leaf = targets.includes(recent) ? recent : targets[0];
@@ -3923,7 +3929,7 @@ module.exports = class WritingRoom extends Plugin {
     document.body.classList.toggle('wr-zen', this.zen);
     if (this.zen) {
       this.makeOverlay();
-      if (!this.active) { this.active = true; if (this.settings.scope === 'pinned') this.pinCurrent(true); }
+      if (!this.active) { this.active = true; this.pinCurrent(true); }
       setTimeout(() => this.updateZenCount(), 50);
       if (this.settings.zenHidesSidebars) {
         this._sidebarsWereOpen = { left: !ws.leftSplit.collapsed, right: !ws.rightSplit.collapsed };
@@ -5140,6 +5146,8 @@ module.exports = class WritingRoom extends Plugin {
       chip('Look: ' + s.paper, s.paper !== 'off', 'Cycle the look: auto, Lamplight, Parchment, Library, off', () => this.cyclePaper());
       chip('Page', s.pageLook, 'Page look on/off', () => this.flip('pageLook'));
       sep();
+      chip('+ Pane', false, 'Add another tab to Writer’s Den (or remove one)', (e) => this.addPaneMenu(e));
+      sep();
       chip('Hemingway', this.hemingway, 'Hemingway on/off', () => this.toggleHemingway());
       chip(this.proseChipText(), s.prose.on, 'Prose check on/off (right-click: what the colors mean)', () => this.toggleProse()).addEventListener('contextmenu', (e) => { e.preventDefault(); new ProseLegend(this.app).open(); });
     }
@@ -5333,11 +5341,6 @@ class WritingRoomSettings extends PluginSettingTab {
     const p = this.plugin, s = p.settings;
     containerEl.empty();
     const save = async () => { await p.saveSettings(); p.refresh(); };
-
-    new Setting(containerEl).setName('Where it applies')
-      .setDesc('Only the pinned writing pane (your research pane stays normal), or every note pane.')
-      .addDropdown((d) => d.addOption('pinned', 'Pinned writing pane only').addOption('all', 'All note panes')
-        .setValue(s.scope).onChange(async (v) => { s.scope = v; if (v === 'pinned') p.pinCurrent(true); await save(); }));
 
     new Setting(containerEl).setName('Focus band and typewriter scrolling').setHeading();
     new Setting(containerEl).setName('Focus band').setDesc('Cover the text above and below a band in the middle of the pane.')
