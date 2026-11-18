@@ -5100,38 +5100,55 @@ module.exports = class WritingRoom extends Plugin {
   }
   updateStatus() {
     this.paintSidePanes();
-    const el = this.statusEl;
-    if (!el) return;
-    el.empty();
-    const s = this.settings, on = this.active;
-    const chip = (...a) => this.makeChip(el, ...a);
-    if (this.ribbonEl) this.ribbonEl.classList.toggle('wr-ribbon-lit', !!on);
-    chip('\u270E Den ' + (on ? 'on' : 'off'), on, 'Writer\u2019s Den on/off', () => this.toggleRoom());
-    chip(s.scope === 'pinned' ? 'Pinned pane' : 'All panes', on, 'Switch: pinned pane / all panes', () => this.flipScope());
-    chip('Drawer', this.app.workspace.getLeavesOfType(DR_VIEW).length > 0, 'Drawer show/hide', () => this.toggleDrawer());
-    chip('Pad', this.app.workspace.getLeavesOfType(SP_VIEW).length > 0 || !!(this.spOverlay && this.spOverlay.panel.classList.contains('is-open')), 'Scratchpad show/hide', () => this.toggleScratch());
-    chip('Zen', this.zen, 'Zen on/off', () => this.toggleZen());
-    chip('Focus', !!this.focus, 'Focus view: this note on a paper in the middle, everything else dimmed', () => this.toggleFocus());
+    if (this.ribbonEl) this.ribbonEl.classList.toggle('wr-ribbon-lit', !!this.active);
+    // Our own status-bar item stays empty (Obsidian's bar keeps only Obsidian's items); the Den bar in the pane holds all the chips.
+    if (this.statusEl) { this.statusEl.empty(); this.statusEl.style.display = 'none'; }
     this.renderDenBars();
   }
+  placeSession(parent) {
+    const el = this.sessionEl; if (!el) return;
+    if (!this._sessHome) this._sessHome = el.parentElement;
+    const home = parent || this._sessHome;
+    if (home && el.parentElement !== home) home.appendChild(el);
+  }
+  // One bar, in the writing pane, always there: [Den | writing aids] on the left, [Drawer Pad Focus Zen | session] on the right.
   renderDenBars() {
-    const s = this.settings;
-    for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
+    const s = this.settings, ws = this.app.workspace;
+    const target = this.targetLeaves()[0] || this.noteLeaves()[0] || null;
+    const keep = target && target.view instanceof MarkdownView ? target : null;
+    for (const leaf of ws.getLeavesOfType('markdown')) {
       const view = leaf.view;
-      if (!(view instanceof MarkdownView)) continue;
-      let bar = view.containerEl.querySelector(':scope > .wr-denbar');
-      if (!this.active || !view.containerEl.classList.contains('wr-on')) { if (bar) bar.remove(); continue; }
-      if (!bar) bar = view.containerEl.createDiv({ cls: 'wr-denbar' });
-      bar.empty();
-      const chip = (...a) => this.makeChip(bar, ...a);
+      if (!(view instanceof MarkdownView) || leaf === keep) continue;
+      const b = view.containerEl.querySelector(':scope > .wr-denbar'); if (b) b.remove();
+    }
+    if (!keep) { this.placeSession(null); return; }
+    const view = keep.view, on = this.active && view.containerEl.classList.contains('wr-on');
+    let bar = view.containerEl.querySelector(':scope > .wr-denbar');
+    if (!bar) bar = view.containerEl.createDiv({ cls: 'wr-denbar' });
+    if (this.sessionEl && bar.contains(this.sessionEl)) this.placeSession(null);
+    bar.empty();
+    const chip = (...a) => this.makeChip(bar, ...a);
+    const sep = () => bar.createSpan({ cls: 'wr-bar-sep' });
+    chip('\u270E Den ' + (this.active ? 'on' : 'off'), this.active, 'Writer\u2019s Den on/off', () => this.toggleRoom());
+    if (on) {
+      sep();
       chip('Band', s.frame, 'Focus band on/off', () => this.flip('frame'));
       chip('Glow', s.glow.on, 'Lamp glow on/off (strength and size are in settings)', () => { s.glow.on = !s.glow.on; this.saveSettings(); this.refresh(); });
       chip('Type', s.typewriter, 'Typewriter scrolling on/off', () => this.flip('typewriter'));
+      sep();
       chip('Look: ' + s.paper, s.paper !== 'off', 'Cycle the look: auto, Lamplight, Parchment, Library, off', () => this.cyclePaper());
       chip('Page', s.pageLook, 'Page look on/off', () => this.flip('pageLook'));
+      sep();
       chip('Hemingway', this.hemingway, 'Hemingway on/off', () => this.toggleHemingway());
       chip(this.proseChipText(), s.prose.on, 'Prose check on/off (right-click: what the colors mean)', () => this.toggleProse()).addEventListener('contextmenu', (e) => { e.preventDefault(); new ProseLegend(this.app).open(); });
     }
+    const right = bar.createDiv({ cls: 'wr-bar-right' });
+    const rchip = (...a) => this.makeChip(right, ...a);
+    rchip('Drawer', ws.getLeavesOfType(DR_VIEW).length > 0, 'Drawer show/hide', () => this.toggleDrawer());
+    rchip('Pad', ws.getLeavesOfType(SP_VIEW).length > 0 || !!(this.spOverlay && this.spOverlay.panel.classList.contains('is-open')), 'Scratchpad show/hide', () => this.toggleScratch());
+    rchip('Focus', !!this.focus, 'Focus view: this note on a paper in the middle, everything else dimmed', () => this.toggleFocus());
+    rchip('Zen', this.zen, 'Zen on/off', () => this.toggleZen());
+    this.placeSession(right);
   }
 
   decorate(leaf) {

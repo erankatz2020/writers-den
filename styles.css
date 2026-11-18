@@ -603,3 +603,8 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-on.wr-syn[class*="wr-paper-"] .cm-link, .wr-on.wr-syn[class*="wr-paper-"] .cm-url, .wr-on.wr-syn[class*="wr-paper-"] .cm-hmd-internal-link, .wr-on.wr-syn[class*="wr-paper-"] a { color: var(--wr-link) !important; }
 
 .wr-sp .wr-sp-btn.is-active { color: var(--interactive-accent); }
+
+/* The one Den bar: separators between groups, session and window chips on the right. */
+.wr-bar-sep { width: 1px; height: 12px; background: var(--background-modifier-border); flex: none; }
+.wr-bar-right { margin-left: auto; display: flex; gap: 14px; align-items: center; flex: none; }
+.wr-denbar .status-bar-item { padding: 0; margin: 0; background: none; box-shadow: none; }
