@@ -217,7 +217,7 @@ class ScratchUI {
     const p = this.plugin, ws = this.app;
     let f = p.dragFile ? ws.vault.getAbstractFileByPath(p.dragFile) : null;
     const dm = ws.dragManager && ws.dragManager.draggable;
-    if (!f && dm) f = dm.file || (dm.files && dm.files[0]) || null;
+    if (!f && dm) f = dm.file || (dm.files && dm.files[0]) || (dm.leaf && dm.leaf.view && dm.leaf.view.file) || (dm.view && dm.view.file) || null;
     if (!f && e.dataTransfer) {
       const t = (e.dataTransfer.getData('text/plain') || '').trim();
       const m = t.match(/^!?\[\[([^\]|#]+)/);
@@ -4944,6 +4944,14 @@ module.exports = class WritingRoom extends Plugin {
     zone.addEventListener('dragenter', () => { if (ui.dragNote({})) open(); });
     panel.addEventListener('mouseenter', () => clearTimeout(tOut));
     panel.addEventListener('mouseleave', () => { tOut = setTimeout(softClose, 500); });
+    // While a note is being dragged, widen the edge strip so the panel opens before Obsidian offers a new split.
+    const dragOn = () => setTimeout(() => { if (ui.dragNote({})) zone.addClass('is-drag'); }, 0);
+    const dragOff = () => zone.removeClass('is-drag');
+    document.addEventListener('dragstart', dragOn, true);
+    document.addEventListener('dragend', dragOff, true);
+    document.addEventListener('drop', dragOff, true);
+    zone.addEventListener('dragover', (e) => { if (ui.dragNote({})) { e.preventDefault(); e.stopPropagation(); open(); } });
+    this._dragCleanup = () => { document.removeEventListener('dragstart', dragOn, true); document.removeEventListener('dragend', dragOff, true); document.removeEventListener('drop', dragOff, true); };
     this.spOverlay = { zone, panel, ui, open, forceClose };
     ui.reload(true);
   }
@@ -4992,6 +5000,7 @@ module.exports = class WritingRoom extends Plugin {
   }
   destroyOverlay() {
     if (!this.spOverlay) return;
+    if (this._dragCleanup) { this._dragCleanup(); this._dragCleanup = null; }
     this.spOverlay.zone.remove(); this.spOverlay.panel.remove();
     this.spOverlay = null;
   }

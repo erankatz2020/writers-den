@@ -588,3 +588,5 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-rs-body h1, .wr-rs-body h2, .wr-rs-body h3 { margin-top: 0.6em; }
 
 .wr-sp.wr-rs-drop { outline: 2px dashed var(--interactive-accent); outline-offset: -4px; }
+
+.wr-sp-zone.is-drag { width: 120px; }
