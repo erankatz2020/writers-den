@@ -3673,6 +3673,8 @@ module.exports = class WritingRoom extends Plugin {
     document.body.classList.remove('wr-zen');
     if (this.zenCountEl) this.zenCountEl.remove();
     document.body.classList.remove('wr-hp-lamplight', 'wr-hp-parchment', 'wr-hp-library');
+    try { this.placeSession(null); } catch (e) { /* ignore */ }
+    document.querySelectorAll('.wr-denbar, .wr-fbackdrop, .wr-fbar').forEach(n => n.remove());
   }
 
   async saveSettings() { await this.saveData(this.settings); }
