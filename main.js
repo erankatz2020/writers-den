@@ -55,6 +55,7 @@ const DEFAULTS = {
   focusDim: 0.8,       // Focus view: how dark the rest of the window gets (0-1)
   focusWidth: 780,     // Focus view: paper width in px
   focusSize: 20,       // Focus view: text size in px
+  chapterCanvases: {},  // chapter canvases kept up to date: canvas path -> project folder path
   research: {},         // research note per project (project folder path -> note path)
   researchSplit: false, // show the research note under the tab (split) instead of as its own tab
   zenBar: 'hover',      // Den bar in Zen: 'hover' (appears when the mouse nears the bottom) | 'show' | 'hide'
@@ -564,6 +565,7 @@ const KINDS = [
   ['wiki', 'Wiki', 'users', '## Role\n\n## Notes\n'],
   ['cards', 'Cards', 'layout-grid', '## Section\n\n### Card\n'],
   ['plot', 'Plot map', 'network', ''],
+  ['chapters', 'Chapter canvas', 'layout-dashboard', ''],
   ['grid', 'Blank canvas', 'layout-dashboard', ''],
 ];
 class NewFileModal extends Modal {
@@ -1827,12 +1829,18 @@ class DrawerUI {
   newFile(folder) {
     new NewFileModal(this.app, folder, async (o) => {
       const dir = folder.path && folder.path !== '/' ? folder.path + '/' : '';
-      const ext = o.kind === 'grid' || o.kind === 'plot' ? 'canvas' : 'md';
+      const ext = o.kind === 'grid' || o.kind === 'plot' || o.kind === 'chapters' ? 'canvas' : 'md';
       let path = dir + o.name + '.' + ext, n = 1;
       while (this.app.vault.getAbstractFileByPath(path)) path = dir + o.name + ' ' + (++n) + '.' + ext;
       let f;
       if (o.kind === 'grid') f = await this.app.vault.create(path, '{"nodes":[],"edges":[]}');
       else if (o.kind === 'plot') f = await this.app.vault.create(path, plotTemplate(o.name));
+      else if (o.kind === 'chapters') {
+        f = await this.app.vault.create(path, '{"nodes":[],"edges":[]}');
+        this.plugin.settings.chapterCanvases[f.path] = folder.path;
+        await this.plugin.saveSettings();
+        await this.plugin.syncChapterCanvas(f.path);
+      }
       else {
         const kind = KINDS.find((x) => x[0] === o.kind);
         const fm = [];
@@ -3543,6 +3551,14 @@ module.exports = class WritingRoom extends Plugin {
       menu.addItem((it) => it.setTitle(on ? 'Take out of Writer’s Den' : 'Pin to Writer’s Den').setIcon('wd-quill').onClick(() => this.toggleTab(leaf)));
     }));
     this.registerEvent(this.app.vault.on('modify', (f) => { if (f && f.path && Object.values(this.settings.research || {}).includes(f.path)) { clearTimeout(this._rsT); this._rsT = setTimeout(() => this.scratchUIs().forEach((u) => u.render()), 600); } }));
+    this.registerEvent(this.app.vault.on('create', (f) => { if (f instanceof TFile && f.extension === 'md' && Object.keys(this.settings.chapterCanvases || {}).length) this.syncAllChapterCanvases(); }));
+    this.registerEvent(this.app.vault.on('rename', (f, old) => { const m = this.settings.chapterCanvases; if (m && m[old]) { m[f.path] = m[old]; delete m[old]; this.saveSettings(); } }));
+    this.addCommand({ id: 'canvas-sync-chapters', name: 'Canvas: add new chapters to this canvas (and keep it updated)', callback: async () => {
+      const f = this.app.workspace.getActiveFile();
+      if (!f || f.extension !== 'canvas') { new Notice('Open a canvas first.'); return; }
+      this.settings.chapterCanvases[f.path] = (this.settings.chapterCanvases[f.path]) || (this.projectFolder(f) || f.parent).path;
+      await this.saveSettings(); await this.syncChapterCanvas(f.path); new Notice('Chapters added; this canvas now updates when you add chapters.');
+    } });
     this.addCommand({ id: 'research-set', name: 'Use the current note as the research note', callback: () => { const f = this.app.workspace.getActiveFile(); if (f) this.setResearch(f); else new Notice('Open a note first.'); } });
     this.addCommand({ id: 'research-split', name: 'Research note: split / own tab', callback: () => { this.settings.researchSplit = !this.settings.researchSplit; this.saveSettings(); this.scratchUIs().forEach((u) => u.render()); } });
     this.addCommand({ id: 'pin-pane', name: 'Pin this pane as the writing pane', callback: () => this.pinCurrent() });
@@ -4579,6 +4595,31 @@ module.exports = class WritingRoom extends Plugin {
     });
   }
   // ---- compile / export ----
+  // A chapter canvas: one file card per chapter, in chapter order. Syncing only ADDS cards for new chapters
+  // (in a new row below the rest); it never moves, resizes or removes anything you arranged.
+  async syncChapterCanvas(canvasPath) {
+    const folderPath = (this.settings.chapterCanvases || {})[canvasPath];
+    const cf = this.app.vault.getAbstractFileByPath(canvasPath), folder = folderPath && this.app.vault.getAbstractFileByPath(folderPath);
+    if (!(cf instanceof TFile) || !folder || !folder.children) { delete this.settings.chapterCanvases[canvasPath]; this.saveSettings(); return; }
+    let data;
+    try { data = JSON.parse((await this.app.vault.read(cf)) || '{}'); } catch (e) { return; }
+    data.nodes = data.nodes || []; data.edges = data.edges || [];
+    const have = new Set(data.nodes.filter((n) => n.type === 'file').map((n) => n.file));
+    const chapters = (await this.exCollect(folder)).filter((c) => !have.has(c.file.path));
+    if (!chapters.length) return;
+    const W = 320, H = 260, G = 40, per = 4;
+    let y0 = 0;
+    if (data.nodes.length) y0 = Math.max(...data.nodes.map((n) => (n.y || 0) + (n.height || 0))) + 60;
+    const x0 = data.nodes.length ? Math.min(...data.nodes.map((n) => n.x || 0)) : 0;
+    chapters.forEach((c, i) => {
+      data.nodes.push({ id: Math.random().toString(16).slice(2, 10) + Math.random().toString(16).slice(2, 10), type: 'file', file: c.file.path, x: x0 + (i % per) * (W + G), y: y0 + Math.floor(i / per) * (H + G), width: W, height: H });
+    });
+    await this.app.vault.modify(cf, JSON.stringify(data, null, 2));
+  }
+  syncAllChapterCanvases() {
+    clearTimeout(this._ccT);
+    this._ccT = setTimeout(() => { for (const cp of Object.keys(this.settings.chapterCanvases || {})) this.syncChapterCanvas(cp); }, 1200);
+  }
   async exCollect(folder) {
     const order = await this.folderOrder(folder), out = [], okType = new Set(['', 'chapter', 'manuscript', 'scene']);
     for (const e of order) {
