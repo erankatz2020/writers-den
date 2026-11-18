@@ -205,6 +205,25 @@ class ScratchUI {
     this._refocusAdd = false;
     this.comp = new Component();
     this.comp.load();
+    // Drop a note anywhere on the panel to make it the research note.
+    const el = this.contentEl;
+    el.addEventListener('dragover', (e) => { if (this.dragIdx == null && this.dragNote(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; el.addClass('wr-rs-drop'); } });
+    el.addEventListener('dragleave', (e) => { if (!el.contains(e.relatedTarget)) el.removeClass('wr-rs-drop'); });
+    el.addEventListener('drop', (e) => { el.removeClass('wr-rs-drop'); if (this.dragIdx != null) return; const f = this.dragNote(e); if (f) { e.preventDefault(); e.stopPropagation(); this.plugin.setResearch(f); } });
+  }
+
+  // Which note is being dragged? From the Drawer, the file explorer or a tab; or a [[link]] dropped as text.
+  dragNote(e) {
+    const p = this.plugin, ws = this.app;
+    let f = p.dragFile ? ws.vault.getAbstractFileByPath(p.dragFile) : null;
+    const dm = ws.dragManager && ws.dragManager.draggable;
+    if (!f && dm) f = dm.file || (dm.files && dm.files[0]) || null;
+    if (!f && e.dataTransfer) {
+      const t = (e.dataTransfer.getData('text/plain') || '').trim();
+      const m = t.match(/^!?\[\[([^\]|#]+)/);
+      if (m) f = ws.metadataCache.getFirstLinkpathDest(m[1], '');
+    }
+    return f instanceof TFile && f.extension === 'md' ? f : null;
   }
 
   async reload(force) {
@@ -247,6 +266,7 @@ class ScratchUI {
     const tabs = c.createDiv({ cls: 'wr-sp-tabs' });
     for (const [k, label, n] of [['tasks', 'Tasks', m.tasks.filter((t) => !t.done).length + m.comments.filter((x) => x.kind === 'task').length], ['notes', 'Notes', m.notes.length], ['comments', 'Comments', m.comments.filter((x) => x.kind === 'comment').length], ...(split ? [] : [['note', 'Note', 0]])]) {
       const b = tabs.createEl('button', { cls: 'wr-sp-tab' + (this.tab === k ? ' is-active' : ''), text: label + (n ? ' ' + n : '') });
+      b.setAttribute('aria-label', { tasks: 'Tasks: your to-do list and tasks sent from a selection', notes: 'Notes: snippets you sent here from your writing', comments: 'Comments: remarks attached to passages', note: 'The research note for this project' }[k]);
       b.addEventListener('click', () => { this.tab = k; this.render(); });
     }
     const body = split ? c.createDiv({ cls: 'wr-sp-top' }) : c;
@@ -265,7 +285,7 @@ class ScratchUI {
     const box = c.createDiv({ cls: 'wr-rs-body markdown-rendered' });
     if (!f) {
       box.createDiv({ cls: 'wr-sp-empty', text: 'No research note for this project yet.' });
-      const b = box.createEl('button', { cls: 'mod-cta', text: 'Choose a note' });
+      const b = box.createEl('button', { cls: 'mod-cta', text: 'Choose a note', attr: { 'aria-label': 'Search your notes and pick the research note (or drag a note here)' } });
       b.addEventListener('click', () => this.pickResearch());
       return;
     }
@@ -307,7 +327,7 @@ class ScratchUI {
 
   renderTasks(c) {
     const m = this.model;
-    const add = c.createEl('input', { cls: 'wr-sp-add', attr: { type: 'text', placeholder: 'Add a task and press Enter', dir: 'auto' } });
+    const add = c.createEl('input', { cls: 'wr-sp-add', attr: { type: 'text', placeholder: 'Add a task and press Enter', dir: 'auto', 'aria-label': 'Type a task and press Enter' } });
     add.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && add.value.trim()) {
         const v = add.value.trim();
@@ -319,11 +339,12 @@ class ScratchUI {
     m.tasks.forEach((t, i) => {
       const row = list.createDiv({ cls: 'wr-sp-task' + (t.done ? ' is-done' : '') });
       row.draggable = true;
-      const cb = row.createEl('input', { attr: { type: 'checkbox' } });
+      const cb = row.createEl('input', { attr: { type: 'checkbox', 'aria-label': t.done ? 'Mark as not done' : 'Mark as done' } });
       cb.checked = t.done;
       cb.addEventListener('change', () => this.mutate((mm) => { if (mm.tasks[i]) mm.tasks[i].done = cb.checked; }));
       const txt = row.createDiv({ cls: 'wr-sp-task-text', text: t.text });
       txt.setAttribute('dir', 'auto');
+      txt.setAttribute('aria-label', 'Click to edit, drag to reorder');
       txt.addEventListener('click', () => this.editTask(row, txt, i, t));
       this.iconBtn(row, 'x', 'Delete', () => this.mutate((mm) => { mm.tasks.splice(i, 1); }), 'wr-sp-del');
       this.dnd(row, i, 'tasks');
@@ -332,12 +353,13 @@ class ScratchUI {
     m.comments.forEach((cm, i) => {
       if (cm.kind === 'comment') return;
       const row = list.createDiv({ cls: 'wr-sp-task wr-cm-task' + (cm.kind === 'done' ? ' is-done' : '') });
-      const cb = row.createEl('input', { attr: { type: 'checkbox' } });
+      const cb = row.createEl('input', { attr: { type: 'checkbox', 'aria-label': cm.kind === 'done' ? 'Mark as not done' : 'Mark as done' } });
       cb.checked = cm.kind === 'done';
       cb.addEventListener('change', () => this.mutate((mm) => { if (mm.comments[i]) mm.comments[i].kind = cb.checked ? 'done' : 'task'; }));
       const box = row.createDiv({ cls: 'wr-sp-task-text' });
       box.createDiv({ text: cm.text }).setAttribute('dir', 'auto');
       box.createDiv({ cls: 'wr-cm-meta', text: '\u201c' + (cm.passage.length > 70 ? cm.passage.slice(0, 70) + '\u2026' : cm.passage) + '\u201d \u00b7 ' + cm.path.split('/').pop().replace(/\.md$/, '') }).setAttribute('dir', 'auto');
+      box.setAttribute('aria-label', 'Jump to this passage in the note');
       box.addEventListener('click', () => this.plugin.jumpToPassage(cm));
       this.iconBtn(row, 'x', 'Delete', () => this.mutate((mm) => { mm.comments.splice(i, 1); }), 'wr-sp-del');
     });
@@ -366,7 +388,7 @@ class ScratchUI {
     const m = this.model, p = this.plugin;
     const cur = p.contextFile();
     const bar = c.createDiv({ cls: 'wr-cm-bar' });
-    const mk = (k, label) => { const b = bar.createEl('button', { cls: 'wr-sp-tab' + (this.cmScope === k ? ' is-active' : ''), text: label }); b.addEventListener('click', () => { this.cmScope = k; this.render(); }); };
+    const mk = (k, label) => { const b = bar.createEl('button', { cls: 'wr-sp-tab' + (this.cmScope === k ? ' is-active' : ''), text: label, attr: { 'aria-label': k === 'note' ? 'Only the comments in the open note' : 'Comments from every note' } }); b.addEventListener('click', () => { this.cmScope = k; this.render(); }); };
     mk('note', 'This note'); mk('all', 'All');
     const idx = m.comments.map((x, i) => i).filter((i) => m.comments[i].kind === 'comment' && (this.cmScope === 'all' || !cur || m.comments[i].path === cur.path));
     const list = c.createDiv({ cls: 'wr-sp-list' });
@@ -378,6 +400,7 @@ class ScratchUI {
       if (cm.text) main.createDiv({ cls: 'wr-cm-text', text: cm.text }).setAttribute('dir', 'auto');
       const base = cm.path.split('/').pop().replace(/\.md$/, '');
       main.createDiv({ cls: 'wr-cm-meta', text: (cm.kind === 'comment' ? '💬 ' : '☑ ') + base + ' · ' + cm.date });
+      main.setAttribute('aria-label', 'Jump to this passage in the note');
       main.addEventListener('click', () => p.jumpToPassage(cm));
       const act = card.createDiv({ cls: 'wr-sp-card-bar' });
       if (cm.kind !== 'comment') this.iconBtn(act, cm.kind === 'done' ? 'square' : 'check-square', cm.kind === 'done' ? 'Mark open again' : 'Mark done', () => this.mutate((mm) => { const x = mm.comments[i]; if (x) x.kind = x.kind === 'done' ? 'task' : 'done'; }));
@@ -407,6 +430,7 @@ class ScratchUI {
       const body = main.createDiv({ cls: 'wr-sp-card-text', text: n.text || 'Empty note' });
       body.setAttribute('dir', 'auto');
       if (n.comment) { const cm = main.createDiv({ cls: 'wr-sp-card-comment', text: n.comment }); cm.setAttribute('dir', 'auto'); }
+      main.setAttribute('aria-label', 'Click to edit, drag to reorder or drop into a note');
       main.addEventListener('click', () => this.editNote(card, main, i, n));
       const bar = card.createDiv({ cls: 'wr-sp-card-bar' });
       this.iconBtn(bar, n.pinned ? 'pin-off' : 'pin', n.pinned ? 'Unpin' : 'Pin to the top', () => this.mutate((mm) => { if (mm.notes[i]) mm.notes[i].pinned = !mm.notes[i].pinned; }));
@@ -1332,11 +1356,11 @@ class DrawerUI {
     ib(btns, { grid: 'list', list: 'table', details: 'layout-grid' }[view] || 'list', 'View: ' + view + ' (click for ' + nextView + ')', async () => { s.drawerView = nextView; await this.plugin.saveSettings(); this.render(); });
 
     const bar = el.createDiv({ cls: 'wr-dr-bar' });
-    const search = bar.createEl('input', { cls: 'wr-dr-search', attr: { type: 'text', placeholder: 'Search by name', dir: 'auto' } });
+    const search = bar.createEl('input', { cls: 'wr-dr-search', attr: { type: 'text', placeholder: 'Search by name', dir: 'auto', 'aria-label': 'Search files by name' } });
     search.value = this.query;
     search.addEventListener('input', () => { this.query = search.value; clearTimeout(this._q); this._q = setTimeout(() => this.render(), 120); });
     search.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); this.focusList(); } });
-    const sort = bar.createEl('select', { cls: 'dropdown wr-dr-sort' });
+    const sort = bar.createEl('select', { cls: 'dropdown wr-dr-sort', attr: { 'aria-label': 'Sort: manual order, by name, or most recently edited' } });
     for (const [k, l] of [['manual', 'Manual'], ['name', 'Name'], ['recent', 'Recent']]) { const o = sort.createEl('option', { text: l, value: k }); if (s.drawerSort === k) o.selected = true; }
     sort.addEventListener('change', async () => { s.drawerSort = sort.value; await this.plugin.saveSettings(); this.render(); });
 
@@ -1363,6 +1387,7 @@ class DrawerUI {
       if (i) crumbs.createSpan({ cls: 'wr-dr-sep', text: '›' });
       const c = crumbs.createSpan({ cls: 'wr-dr-crumb' + (i === parts.length - 1 ? ' is-last' : ''), text: p.name });
       c.setAttribute('dir', 'auto');
+      c.setAttribute('aria-label', 'Go to this folder');
       c.addEventListener('click', () => { this.cwd = p.path; this.query = ''; this.show = 'all'; this.render(); });
       this.dropOn(c, p.path);
     });
@@ -1399,7 +1424,7 @@ class DrawerUI {
       t.addEventListener('contextmenu', (e) => this.menu(e, f, folder));
       this.dnd(t, f, folder, flat);
     }
-    if (this.show === 'trash' && items.length) { const eb = el.createEl('button', { cls: 'wr-dr-empty-trash', text: 'Empty trash' }); eb.addEventListener('click', () => this.deleteFiles(items, true)); el.insertBefore(eb, grid); }
+    if (this.show === 'trash' && items.length) { const eb = el.createEl('button', { cls: 'wr-dr-empty-trash', text: 'Empty trash', attr: { 'aria-label': 'Delete everything in the trash for good' } }); eb.addEventListener('click', () => this.deleteFiles(items, true)); el.insertBefore(eb, grid); }
     if (!items.length) grid.createDiv({ cls: 'wr-sp-empty', text: this.show === 'trash' ? 'The trash is empty.' : flat ? 'Nothing here.' : 'Empty. Use the buttons above to add a file or folder.' });
     if (keepFocus) { const i = el.querySelector('.wr-dr-search'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
     this.applyFocus(false);
@@ -1457,7 +1482,7 @@ class DrawerUI {
     t.addEventListener('dragstart', (e) => {
       if (!this.sel.has(f.path)) { this.sel.clear(); this.refreshSel(); }
       const paths = this.sel.size > 1 && this.sel.has(f.path) ? [...this.sel] : [f.path];
-      this.dragPaths = paths;
+      this.dragPaths = paths; this.plugin.dragFile = paths[0];
       e.dataTransfer.effectAllowed = 'copyMove';
       // dropped into a note's text, this becomes a link to the file
       const src = this.plugin.contextFile();
@@ -1465,7 +1490,7 @@ class DrawerUI {
       e.dataTransfer.setData('text/plain', links.join('\n'));
       t.addClass('is-dragging');
     });
-    t.addEventListener('dragend', () => { this.dragPaths = null; t.removeClass('is-dragging'); });
+    t.addEventListener('dragend', () => { this.dragPaths = null; this.plugin.dragFile = null; t.removeClass('is-dragging'); });
     // Where would a drop land? Top half = before this row, bottom half = after it; nudged to the right = nested under it.
     const where = (e) => {
       if (f.children) return 'into';
@@ -4916,6 +4941,7 @@ module.exports = class WritingRoom extends Plugin {
     };
     zone.addEventListener('mouseenter', () => { clearTimeout(tOut); tIn = setTimeout(open, 250); });
     zone.addEventListener('mouseleave', () => clearTimeout(tIn));
+    zone.addEventListener('dragenter', () => { if (ui.dragNote({})) open(); });
     panel.addEventListener('mouseenter', () => clearTimeout(tOut));
     panel.addEventListener('mouseleave', () => { tOut = setTimeout(softClose, 500); });
     this.spOverlay = { zone, panel, ui, open, forceClose };

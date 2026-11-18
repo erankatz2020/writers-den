@@ -586,3 +586,5 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-rs-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wr-rs-body { flex: 1 1 0; min-height: 0; overflow-y: auto; font-size: 0.92em; }
 .wr-rs-body h1, .wr-rs-body h2, .wr-rs-body h3 { margin-top: 0.6em; }
+
+.wr-sp.wr-rs-drop { outline: 2px dashed var(--interactive-accent); outline-offset: -4px; }
