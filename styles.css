@@ -102,9 +102,9 @@ body.wr-zen .status-bar,
 body.wr-zen .workspace-tab-header-container { display: none !important; }
 body.wr-zen .wr-on .view-header { display: none; }
 
-/* Page look: the text column is an outlined page; everything around it is a darker ground. */
+/* Page look: the text column is a sheet, slightly lighter than the darker ground around it (no outline), with roomy margins. */
 .wr-on.wr-page {
-  --wr-ground: color-mix(in srgb, var(--background-primary) 84%, black);
+  --wr-ground: color-mix(in srgb, var(--background-primary) 72%, black);
   --wr-cover: var(--wr-ground);
 }
 .wr-on.wr-page .cm-editor,
@@ -112,11 +112,12 @@ body.wr-zen .wr-on .view-header { display: none; }
 .wr-on.wr-page .view-content { background: var(--wr-ground) !important; }
 .wr-on.wr-page .cm-content {
   background: var(--background-primary);
-  box-shadow: 0 0 0 1px var(--text-faint);
-  padding-left: 36px !important;
-  padding-right: 36px !important;
+  box-shadow: 0 0 36px rgba(0, 0, 0, 0.28);
+  padding-left: clamp(28px, 7%, 76px) !important;
+  padding-right: clamp(28px, 7%, 76px) !important;
   box-sizing: border-box;
 }
+.wr-on.wr-just .cm-line { text-align: justify; }
 
 /* Hemingway: a brief flash when a locked key is pressed. */
 .wr-on.wr-flash .view-content::after {

@@ -43,6 +43,7 @@ const DEFAULTS = {
   drawerSort: 'manual',           // 'manual' | 'name' | 'recent'
   slideEdge: true,                // hover the right screen edge to slide the scratchpad in (also outside Zen)
   askComment: true,               // ask for a comment when sending a selection to the scratchpad
+  pageJustify: false,  // Page look: justify the text like a printed page
   synColor: true,      // color bold, italic, code, quotes and links in the Den looks
   pageLook: false,     // text sits on an outlined page over a darker ground
   grips: 'visible',     // resize handles: 'visible' | 'hover' | 'off'
@@ -5163,6 +5164,7 @@ module.exports = class WritingRoom extends Plugin {
     el.classList.toggle('wr-novig', !s.glow.vignette);
     el.style.setProperty('--wr-glow', String(s.glow.strength / 100));
     el.classList.toggle('wr-page', !!s.pageLook);
+    el.classList.toggle('wr-just', !!(s.pageLook && s.pageJustify));
     el.classList.toggle('wr-syn', !!s.synColor);
     el.classList.toggle('wr-grips-hover', s.grips === 'hover');
     el.classList.toggle('wr-grips-off', s.grips === 'off');
@@ -5226,7 +5228,7 @@ module.exports = class WritingRoom extends Plugin {
     const view = leaf.view;
     if (!(view instanceof MarkdownView)) return;
     const el = view.containerEl;
-    el.classList.remove('wr-on', 'wr-syn', 'wr-focus', 'wr-tw', 'wr-tw-top', 'wr-page', 'wr-noframe', 'wr-grips-hover', 'wr-grips-off', 'wr-noglow', 'wr-novig', 'wr-paper-lamplight', 'wr-paper-parchment', 'wr-paper-library');
+    el.classList.remove('wr-on', 'wr-syn', 'wr-just', 'wr-focus', 'wr-tw', 'wr-tw-top', 'wr-page', 'wr-noframe', 'wr-grips-hover', 'wr-grips-off', 'wr-noglow', 'wr-novig', 'wr-paper-lamplight', 'wr-paper-parchment', 'wr-paper-library');
     el.querySelectorAll(':scope > .wr-denbar').forEach((n) => n.remove());
     if (leaf.tabHeaderEl) leaf.tabHeaderEl.querySelectorAll('.wr-tab-icon').forEach((n) => n.remove());
     for (const v of ['--wr-glow', '--file-line-width', '--line-height-normal', '--wr-dim', '--wr-pad', '--font-text', '--font-text-size', '--wr-fs']) el.style.removeProperty(v);
@@ -5372,6 +5374,8 @@ class WritingRoomSettings extends PluginSettingTab {
         .setValue(s.paper).onChange(async (v) => { s.paper = v; await save(); }));
     new Setting(containerEl).setName('Page look').setDesc('Draw the text as an outlined page on a darker background (like Word-Smith\'s Page mode). Works with any paper look.')
       .addToggle((t) => t.setValue(s.pageLook).onChange(async (v) => { s.pageLook = v; await save(); }));
+    new Setting(containerEl).setName('Justify text on the page').setDesc('Page look only: even left and right edges, like a printed page.')
+      .addToggle((t) => t.setValue(s.pageJustify).onChange(async (v) => { s.pageJustify = v; await save(); }));
     new Setting(containerEl).setName('Color bold, italic, code, quotes and links').setDesc('In the Den looks, give Markdown formatting its own colors instead of the plain text color.')
       .addToggle((t) => t.setValue(s.synColor).onChange(async (v) => { s.synColor = v; await save(); }));
     new Setting(containerEl).setName('Text and font').setHeading();
