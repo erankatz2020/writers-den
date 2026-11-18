@@ -5158,8 +5158,8 @@ module.exports = class WritingRoom extends Plugin {
       chip('Focus', !!this.focus, 'Focus view: this note on a paper in the middle, everything else dimmed', () => this.toggleFocus());
       chip('Zen', this.zen, 'Zen on/off', () => this.toggleZen());
     }
-    const right = bar.createDiv({ cls: 'wr-bar-right' });
-    this.placeSession(right);
+    if (on) sep();
+    this.placeSession(bar);
   }
 
   decorate(leaf) {
