@@ -291,11 +291,18 @@ class ScratchUI {
       b.addEventListener('click', () => this.pickResearch());
       return;
     }
+    // Remember where you scrolled to, per note, so the panel comes back to the same spot.
+    if (!p.rsScroll) p.rsScroll = {};
+    let ready = false;
+    box.addEventListener('scroll', () => { if (ready) p.rsScroll[f.path] = box.scrollTop; });
     this.app.vault.cachedRead(f).then((txt) => {
       box.empty();
       const md = txt.replace(/^---\n[\s\S]*?\n---\n?/, '');
       MarkdownRenderer.render(this.app, md, box, f.path, this.comp);
       box.querySelectorAll('a.internal-link').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); this.app.workspace.openLinkText(a.getAttribute('data-href') || a.getAttribute('href'), f.path, e.metaKey || e.ctrlKey); }));
+      const y = p.rsScroll[f.path] || 0;
+      const put = () => { if (y) box.scrollTop = y; };
+      put(); requestAnimationFrame(put); setTimeout(put, 120); setTimeout(() => { put(); ready = true; }, 300);
     });
   }
   pickResearch() {
