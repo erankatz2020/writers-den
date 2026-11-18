@@ -2,7 +2,7 @@
 // Writer’s Den v0.1: a focus band + typewriter scrolling + a scoped paper look,
 // applied to ONE pinned writing pane or to ALL panes (a setting).
 // Plain JavaScript on purpose: no build step, no dependencies. Obsidian supplies the modules below.
-const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Menu, Modal, FuzzySuggestModal, TFile, getAllTags, normalizePath, setIcon, editorInfoField, loadPdfJs, addIcon, AbstractInputSuggest } = require('obsidian');
+const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Menu, Modal, FuzzySuggestModal, TFile, getAllTags, normalizePath, setIcon, editorInfoField, loadPdfJs, addIcon, AbstractInputSuggest, MarkdownRenderer, Component } = require('obsidian');
 const { EditorView, Decoration, ViewPlugin } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
 
@@ -54,6 +54,8 @@ const DEFAULTS = {
   focusDim: 0.8,       // Focus view: how dark the rest of the window gets (0-1)
   focusWidth: 780,     // Focus view: paper width in px
   focusSize: 20,       // Focus view: text size in px
+  research: {},         // research note per project (project folder path -> note path)
+  researchSplit: false, // show the research note under the tab (split) instead of as its own tab
   zenBar: 'hover',      // Den bar in Zen: 'hover' (appears when the mouse nears the bottom) | 'show' | 'hide'
   exportPageNumbers: true,
   projectFolder: '',    // where "New project" puts the new folder (empty = vault root)
@@ -180,6 +182,14 @@ class CommentModal extends Modal {
 }
 
 // The scratchpad's screen. It draws into any element, so the sidebar view and the Zen slide-in panel share it.
+class NotePicker extends FuzzySuggestModal {
+  constructor(app, onChoose, onDone) { super(app); this.onChoose = onChoose; this.onDone = onDone; this.setPlaceholder('Choose the research note'); }
+  getItems() { return this.app.vault.getMarkdownFiles().filter((f) => !f.name.startsWith('_')); }
+  getItemText(f) { return f.path.replace(/\.md$/, ''); }
+  onChooseItem(f) { this.onChoose(f); }
+  onClose() { super.onClose(); setTimeout(() => this.onDone && this.onDone(), 0); }
+}
+
 class ScratchUI {
   constructor(plugin, contentEl) {
     this.plugin = plugin;
@@ -193,6 +203,8 @@ class ScratchUI {
     this.dragIdx = null;
     this.dragKind = null;
     this._refocusAdd = false;
+    this.comp = new Component();
+    this.comp.load();
   }
 
   async reload(force) {
@@ -217,24 +229,56 @@ class ScratchUI {
   }
 
   render() {
-    const c = this.contentEl, m = this.model;
-    c.empty();
+    const m = this.model, split = !!this.plugin.settings.researchSplit;
+    this.contentEl.empty();
+    const c = this.contentEl.createDiv({ cls: 'wr-sp-shell' });
+    if (split && this.tab === 'note') this.tab = 'tasks';
     const head = c.createDiv({ cls: 'wr-sp-head' });
     const left = head.createDiv({ cls: 'wr-sp-headtext' });
     left.createSpan({ cls: 'wr-sp-title', text: 'Scratchpad' });
     left.createSpan({ cls: 'wr-sp-proj', text: this.plugin.scratchLabel() });
     const btns = head.createDiv({ cls: 'wr-sp-btns' });
-    this.iconBtn(btns, 'plus', this.tab === 'tasks' ? 'Add a task' : 'Add a note', () => {
+    if (this.tab !== 'note') this.iconBtn(btns, 'plus', this.tab === 'tasks' ? 'Add a task' : 'Add a note', () => {
       if (this.tab === 'tasks') this.focusAdd(); else if (this.tab === 'comments') new Notice('Select text in a note and use the bubble'); else { this.composing = true; this.render(); }
     });
+    this.iconBtn(btns, split ? 'panel-top' : 'rows-2', split ? 'Research note: back to its own tab' : 'Research note: show it under the tabs (split)', () => { this.plugin.settings.researchSplit = !split; this.plugin.saveSettings(); this.plugin.scratchUIs().forEach((u) => u.render()); });
     this.iconBtn(btns, 'file-text', 'Open the scratchpad file as a note', () => this.openFile());
 
     const tabs = c.createDiv({ cls: 'wr-sp-tabs' });
-    for (const [k, label, n] of [['tasks', 'Tasks', m.tasks.filter((t) => !t.done).length + m.comments.filter((x) => x.kind === 'task').length], ['notes', 'Notes', m.notes.length], ['comments', 'Comments', m.comments.filter((x) => x.kind === 'comment').length]]) {
+    for (const [k, label, n] of [['tasks', 'Tasks', m.tasks.filter((t) => !t.done).length + m.comments.filter((x) => x.kind === 'task').length], ['notes', 'Notes', m.notes.length], ['comments', 'Comments', m.comments.filter((x) => x.kind === 'comment').length], ...(split ? [] : [['note', 'Note', 0]])]) {
       const b = tabs.createEl('button', { cls: 'wr-sp-tab' + (this.tab === k ? ' is-active' : ''), text: label + (n ? ' ' + n : '') });
       b.addEventListener('click', () => { this.tab = k; this.render(); });
     }
-    if (this.tab === 'tasks') this.renderTasks(c); else if (this.tab === 'comments') this.renderComments(c); else this.renderNotes(c);
+    const body = split ? c.createDiv({ cls: 'wr-sp-top' }) : c;
+    if (this.tab === 'tasks') this.renderTasks(body); else if (this.tab === 'comments') this.renderComments(body); else if (this.tab === 'note') this.renderResearch(c); else this.renderNotes(body);
+    if (split) this.renderResearch(c.createDiv({ cls: 'wr-sp-bottom' }));
+  }
+
+  // The research note: read-only, rendered like reading view. Chosen per project.
+  renderResearch(c) {
+    const p = this.plugin, f = p.researchFile();
+    const bar = c.createDiv({ cls: 'wr-rs-bar' });
+    bar.createSpan({ cls: 'wr-rs-title', text: f ? f.basename : 'Research note' });
+    const bb = bar.createDiv({ cls: 'wr-sp-btns' });
+    this.iconBtn(bb, 'search', f ? 'Choose another note' : 'Choose a note', () => this.pickResearch());
+    if (f) this.iconBtn(bb, 'external-link', 'Open it in a pane to edit', () => this.app.workspace.getLeaf('tab').openFile(f));
+    const box = c.createDiv({ cls: 'wr-rs-body markdown-rendered' });
+    if (!f) {
+      box.createDiv({ cls: 'wr-sp-empty', text: 'No research note for this project yet.' });
+      const b = box.createEl('button', { cls: 'mod-cta', text: 'Choose a note' });
+      b.addEventListener('click', () => this.pickResearch());
+      return;
+    }
+    this.app.vault.cachedRead(f).then((txt) => {
+      box.empty();
+      const md = txt.replace(/^---\n[\s\S]*?\n---\n?/, '');
+      MarkdownRenderer.render(this.app, md, box, f.path, this.comp);
+      box.querySelectorAll('a.internal-link').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); this.app.workspace.openLinkText(a.getAttribute('data-href') || a.getAttribute('href'), f.path, e.metaKey || e.ctrlKey); }));
+    });
+  }
+  pickResearch() {
+    this.editing = true;
+    new NotePicker(this.app, (f) => this.plugin.setResearch(f), () => { this.editing = false; }).open();
   }
 
   // Drag to reorder inside the panel. A note is also plain text, so dropping it into a note inserts it there.
@@ -3465,10 +3509,16 @@ module.exports = class WritingRoom extends Plugin {
     this.addCommand({ id: 'toggle-room', name: 'Writer’s Den on/off', callback: () => this.toggleRoom() });
     // Right-click a tab: switch the Den on or off for that tab.
     this.registerEvent(this.app.workspace.on('file-menu', (menu, file, source, leaf) => {
+      if (file instanceof TFile && file.extension === 'md' && !file.name.startsWith('_')) {
+        menu.addItem((it) => it.setTitle('Use as research note (Writer’s Den)').setIcon('book-open').onClick(() => this.setResearch(file)));
+      }
       if (source !== 'tab-header' || !leaf || !(leaf.view instanceof MarkdownView)) return;
       const on = this.active && this.targetLeaves().includes(leaf);
       menu.addItem((it) => it.setTitle(on ? 'Take out of Writer’s Den' : 'Pin to Writer’s Den').setIcon('wd-quill').onClick(() => this.toggleTab(leaf)));
     }));
+    this.registerEvent(this.app.vault.on('modify', (f) => { if (f && f.path && Object.values(this.settings.research || {}).includes(f.path)) { clearTimeout(this._rsT); this._rsT = setTimeout(() => this.scratchUIs().forEach((u) => u.render()), 600); } }));
+    this.addCommand({ id: 'research-set', name: 'Use the current note as the research note', callback: () => { const f = this.app.workspace.getActiveFile(); if (f) this.setResearch(f); else new Notice('Open a note first.'); } });
+    this.addCommand({ id: 'research-split', name: 'Research note: split / own tab', callback: () => { this.settings.researchSplit = !this.settings.researchSplit; this.saveSettings(); this.scratchUIs().forEach((u) => u.render()); } });
     this.addCommand({ id: 'pin-pane', name: 'Pin this pane as the writing pane', callback: () => this.pinCurrent() });
     this.addCommand({ id: 'compile-export', name: 'Compile / export the project (Word, PDF, ePub, Markdown, text)', callback: () => this.openCompile() });
     this.addCommand({ id: 'toggle-focus', name: 'Focus view on/off (paper in the middle, rest dimmed)', callback: () => this.toggleFocus() });
@@ -3914,6 +3964,19 @@ module.exports = class WritingRoom extends Plugin {
   sendToScratch(text) {
     if (this.settings.askComment) new CommentModal(this.app, text, (c) => this.scratchAddNote(text, c)).open();
     else this.scratchAddNote(text, '');
+  }
+  researchKey() { const pf = this.projectFolder(this.contextFile()); return pf ? pf.path : ''; }
+  researchFile() {
+    const path = (this.settings.research || {})[this.researchKey()];
+    const f = path && this.app.vault.getAbstractFileByPath(path);
+    return f instanceof TFile ? f : null;
+  }
+  setResearch(f) {
+    if (!this.settings.research) this.settings.research = {};
+    this.settings.research[this.researchKey()] = f.path;
+    this.saveSettings();
+    this.scratchUIs().forEach((u) => { if (!this.settings.researchSplit) u.tab = 'note'; u.render(); });
+    new Notice('Research note: ' + f.basename + '. Hover the right edge to read it.');
   }
   scratchUIs() {
     const out = [];
