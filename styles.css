@@ -609,3 +609,10 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-bar-sep { width: 1px; height: 12px; background: var(--background-modifier-border); flex: none; }
 .wr-bar-right { margin-left: auto; display: flex; gap: 14px; align-items: center; flex: none; }
 .wr-denbar .status-bar-item { padding: 0; margin: 0; background: none; box-shadow: none; }
+
+/* Inside the Den, bold/italic/code/quote/link follow the Writer’s Den theme’s colors (Style Settings) when the pane’s paper matches the app’s mode. */
+body.theme-dark:not(.wd-library) .wr-on.wr-paper-lamplight,
+body.theme-dark.wd-library .wr-on.wr-paper-library,
+body.theme-light .wr-on.wr-paper-parchment {
+  --wr-bold: var(--wd-bold); --wr-em: var(--wd-em); --wr-code: var(--wd-code); --wr-quote: var(--wd-quote); --wr-link: var(--wd-accent);
+}
