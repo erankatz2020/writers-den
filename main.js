@@ -5153,12 +5153,12 @@ module.exports = class WritingRoom extends Plugin {
       chip('Hemingway', this.hemingway, 'Hemingway on/off', () => this.toggleHemingway());
       chip(this.proseChipText(), s.prose.on, 'Prose check on/off (right-click: what the colors mean)', () => this.toggleProse()).addEventListener('contextmenu', (e) => { e.preventDefault(); new ProseLegend(this.app).open(); });
     }
+    if (on) {
+      sep();
+      chip('Focus', !!this.focus, 'Focus view: this note on a paper in the middle, everything else dimmed', () => this.toggleFocus());
+      chip('Zen', this.zen, 'Zen on/off', () => this.toggleZen());
+    }
     const right = bar.createDiv({ cls: 'wr-bar-right' });
-    const rchip = (...a) => this.makeChip(right, ...a);
-    rchip('Drawer', ws.getLeavesOfType(DR_VIEW).length > 0, 'Drawer show/hide', () => this.toggleDrawer());
-    rchip('Pad', ws.getLeavesOfType(SP_VIEW).length > 0 || !!(this.spOverlay && this.spOverlay.panel.classList.contains('is-open')), 'Scratchpad show/hide', () => this.toggleScratch());
-    rchip('Focus', !!this.focus, 'Focus view: this note on a paper in the middle, everything else dimmed', () => this.toggleFocus());
-    rchip('Zen', this.zen, 'Zen on/off', () => this.toggleZen());
     this.placeSession(right);
   }
 
