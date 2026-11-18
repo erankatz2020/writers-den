@@ -601,3 +601,5 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-on.wr-syn[class*="wr-paper-"] .cm-inline-code, .wr-on.wr-syn[class*="wr-paper-"] .markdown-preview-view code { color: var(--wr-code) !important; }
 .wr-on.wr-syn[class*="wr-paper-"] .cm-quote, .wr-on.wr-syn[class*="wr-paper-"] .markdown-preview-view blockquote { color: var(--wr-quote) !important; }
 .wr-on.wr-syn[class*="wr-paper-"] .cm-link, .wr-on.wr-syn[class*="wr-paper-"] .cm-url, .wr-on.wr-syn[class*="wr-paper-"] .cm-hmd-internal-link, .wr-on.wr-syn[class*="wr-paper-"] a { color: var(--wr-link) !important; }
+
+.wr-sp .wr-sp-btn.is-active { color: var(--interactive-accent); }

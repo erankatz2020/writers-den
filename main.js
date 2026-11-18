@@ -264,6 +264,11 @@ class ScratchUI {
     });
     this.iconBtn(btns, split ? 'panel-top' : 'rows-2', split ? 'Research note: back to its own tab' : 'Research note: show it under the tabs (split)', () => { this.plugin.settings.researchSplit = !split; this.plugin.saveSettings(); this.plugin.scratchUIs().forEach((u) => u.render()); });
     this.iconBtn(btns, 'file-text', 'Open the scratchpad file as a note', () => this.openFile());
+    const ov = this.plugin.spOverlay;
+    if (ov && ov.ui === this) {
+      const pb = this.iconBtn(btns, ov.pinned ? 'pin-off' : 'pin', ov.pinned ? 'Unpin: let the panel slide away again' : 'Pin: keep the panel open', () => { ov.pinned = !ov.pinned; this.plugin.scratchUIs().forEach((u) => u.render()); });
+      if (ov.pinned) pb.addClass('is-active');
+    }
 
     const tabs = c.createDiv({ cls: 'wr-sp-tabs' });
     for (const [k, label, n] of [['tasks', 'Tasks', m.tasks.filter((t) => !t.done).length + m.comments.filter((x) => x.kind === 'task').length], ['notes', 'Notes', m.notes.length], ['comments', 'Comments', m.comments.filter((x) => x.kind === 'comment').length], ...(split ? [] : [['note', 'Note', 0]])]) {
@@ -4982,8 +4987,9 @@ module.exports = class WritingRoom extends Plugin {
     const ui = new ScratchUI(this, panel);
     let tIn = null, tOut = null;
     const open = () => { clearTimeout(tOut); panel.classList.add('is-open'); ui.reload(true); };
-    const forceClose = () => { clearTimeout(tIn); clearTimeout(tOut); ui.editing = false; panel.classList.remove('is-open'); };
+    const forceClose = () => { clearTimeout(tIn); clearTimeout(tOut); ui.editing = false; if (this.spOverlay) this.spOverlay.pinned = false; panel.classList.remove('is-open'); };
     const softClose = () => {
+      if (this.spOverlay && this.spOverlay.pinned) return;
       const a = document.activeElement;
       if (ui.editing || (a && panel.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName))) return;
       panel.classList.remove('is-open');
