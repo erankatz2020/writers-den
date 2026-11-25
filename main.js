@@ -576,17 +576,18 @@ const KINDS = [
   ['manuscript', 'Manuscript', 'book-open', ''],
   ['outline', 'Outline', 'list-tree', '# Act One\n\n## Chapter one\n'],
   ['wiki', 'Wiki', 'users', '## Role\n\n## Notes\n'],
-  ['cards', 'Cards', 'layout-grid', '## Section\n\n### Card\n'],
+  ['cards', 'Cards', 'layout-grid', '## Section 1\n'],
   ['plot', 'Plot map', 'network', ''],
   ['chapters', 'Chapter canvas', 'layout-dashboard', ''],
   ['grid', 'Blank canvas', 'layout-dashboard', ''],
 ];
 class NewFileModal extends Modal {
-  constructor(app, folder, onCreate) { super(app); this.folder = folder; this.onCreate = onCreate; this.kind = 'text'; }
+  constructor(app, folder, onCreate, kind, locked) { super(app); this.folder = folder; this.onCreate = onCreate; this.kind = kind || 'text'; this.locked = !!locked; }
   onOpen() {
     const c = this.contentEl;
-    c.createEl('h3', { text: 'New file' });
-    const kinds = c.createDiv({ cls: 'wr-dr-kinds' });
+    const kdef = KINDS.find((x) => x[0] === this.kind);
+    c.createEl('h3', { text: this.locked && kdef ? 'New ' + (this.kind === 'text' ? 'chapter' : kdef[1].toLowerCase()) : 'New file' });
+    const kinds = this.locked ? createDiv() : c.createDiv({ cls: 'wr-dr-kinds' });
     const draw = () => {
       kinds.empty();
       for (const [k, label, icon] of KINDS) {
@@ -599,10 +600,12 @@ class NewFileModal extends Modal {
     draw();
     c.createDiv({ cls: 'wr-sp-hint', text: 'Creating in: ' + (this.folder.path === '/' ? 'Main' : this.folder.path) });
     this.name = c.createEl('input', { cls: 'wr-dr-name', attr: { type: 'text', placeholder: 'Name', dir: 'auto' } });
-    this.desc = c.createEl('input', { cls: 'wr-dr-name', attr: { type: 'text', placeholder: 'Description (optional)', dir: 'auto' } });
+    this.desc = c.createEl('textarea', { cls: 'wr-dr-name wr-dr-desc', attr: { rows: '4', maxlength: '200', placeholder: 'Description (optional)', dir: 'auto' } });
+    const count = c.createDiv({ cls: 'wr-sp-hint wr-dr-desc-count', text: '0 / 200' });
+    this.desc.addEventListener('input', () => count.setText(this.desc.value.length + ' / 200'));
     this.tags = c.createEl('input', { cls: 'wr-dr-name', attr: { type: 'text', placeholder: 'Tags, separated by commas (optional)', dir: 'auto' } });
     const row = c.createDiv({ cls: 'wr-sp-modal-row' });
-    row.createEl('span', { cls: 'wr-sp-hint', text: 'Enter to create' });
+    row.createEl('span', { cls: 'wr-sp-hint', text: 'Enter to create (Cmd/Ctrl+Enter in the description)' });
     const b = row.createEl('button', { text: 'Create', cls: 'mod-cta' });
     const go = () => {
       const n = this.name.value.trim();
@@ -611,7 +614,7 @@ class NewFileModal extends Modal {
       this.onCreate({ kind: this.kind, name: n, desc: this.desc.value.trim(), tags: this.tags.value.split(/[,\s]+/).map((x) => x.replace(/^#/, '').trim()).filter(Boolean) });
     };
     b.addEventListener('click', go);
-    for (const i of [this.name, this.desc, this.tags]) i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+    for (const i of [this.name, this.desc, this.tags]) i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (i !== this.desc || e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } });
     setTimeout(() => this.name.focus(), 0);
   }
   onClose() { this.contentEl.empty(); }
@@ -1128,19 +1131,34 @@ const FolderSuggest = AbstractInputSuggest ? class extends AbstractInputSuggest 
   renderSuggestion(f, el) { el.setText(f.path); }
   selectSuggestion(f) { this.inputEl.value = f.path; this.inputEl.dispatchEvent(new Event('input')); this.close(); }
 } : null;
-// New project: a folder with _project.md and a first chapter.
+// New project wizard: asks a few questions, then scaffolds a folder with everything the Den tools need
+// (_project.md, Outline, _order.md, first chapter and the extras you tick).
 class NewProjectModal extends Modal {
   constructor(plugin) { super(plugin.app); this.plugin = plugin; }
   onOpen() {
     const p = this.plugin, c = this.contentEl;
-    this.titleEl.setText('New project');
+    this.titleEl.setText('New Project');
     c.addClass('wr-ex');
     const row = (l) => { const r = c.createDiv({ cls: 'wr-ex-row' }); r.createSpan({ cls: 'wr-ex-lab', text: l }); return r; };
     const name = row('Name').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto', placeholder: 'My Book' } });
     const loc = row('Location').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', placeholder: '(vault root)' } });
     if (FolderSuggest) new FolderSuggest(p.app, loc);
     loc.value = p.settings.projectFolder || '';
-    c.createDiv({ cls: 'wr-ex-status', text: 'The project is a new folder inside the location. Start typing to pick an existing folder, or enter a new path (it will be created). The default location is in the plugin settings.' });
+    const sel = (l, opts) => { const s = row(l).createEl('select', { cls: 'dropdown' }); for (const [v, t] of opts) s.createEl('option', { value: v, text: t }); return s; };
+    const lang = sel('Language', [['en', 'English (left to right)'], ['he', 'Hebrew (right to left)'], ['auto', 'Mixed / decide per line']]);
+    const structure = sel('Structure', [['chapters', 'Chapters'], ['acts', 'Three acts, with chapters'], ['blank', 'Blank (one chapter)']]);
+    const count = row('Planned chapters').createEl('input', { cls: 'wr-ex-in', attr: { type: 'number', min: '1', max: '60' } });
+    count.value = '10';
+    const target = row('Target words').createEl('input', { cls: 'wr-ex-in', attr: { type: 'number', min: '0', step: '1000', placeholder: 'optional, e.g. 80000' } });
+    structure.addEventListener('change', () => { count.disabled = structure.value === 'blank'; });
+    const chk = (l, on) => { const r = c.createDiv({ cls: 'wr-ex-row' }); const lb = r.createEl('label'); const i = lb.createEl('input', { attr: { type: 'checkbox' } }); i.checked = !!on; lb.createSpan({ text: ' ' + l }); return i; };
+    c.createDiv({ cls: 'wr-ex-status', text: 'Extras' });
+    const ex = {
+      canvas: chk('Chapter canvas (a card per chapter, kept up to date)', true),
+      wiki: chk('Wiki starter page (rename it to your main character)', false),
+    };
+    const den = chk('Turn the Den on in the first chapter', true);
+    c.createDiv({ cls: 'wr-ex-status', text: 'The project is a new folder inside the location. Start typing to pick an existing folder, or enter a new path (it will be created). Planned chapters appear in the Outline; Chapter 1 is created for you and the others become files from the Outline with one click.' });
     const foot = c.createDiv({ cls: 'wr-ex-foot' });
     const status = foot.createSpan({ cls: 'wr-ex-status' });
     const cancel = foot.createEl('button', { text: 'Cancel' }), go = foot.createEl('button', { text: 'Create', cls: 'mod-cta' });
@@ -1150,7 +1168,12 @@ class NewProjectModal extends Modal {
       if (!n) { status.setText('Give the project a name.'); return; }
       if (/[\\/:*?"<>|]/.test(n)) { status.setText('The name cannot contain \\ / : * ? " < > |'); return; }
       go.disabled = true;
-      try { const ok = await p.createProject(n, loc.value); if (ok) this.close(); else go.disabled = false; }
+      const o = {
+        name: n, location: loc.value, lang: lang.value, structure: structure.value,
+        count: parseInt(count.value, 10) || 1, target: parseInt(target.value, 10) || 0, den: den.checked,
+        extras: { canvas: ex.canvas.checked, wiki: ex.wiki.checked },
+      };
+      try { const ok = await p.createProject(o); if (ok) this.close(); else go.disabled = false; }
       catch (e) { console.error(e); status.setText('Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
     };
     go.addEventListener('click', run);
@@ -1158,6 +1181,532 @@ class NewProjectModal extends Modal {
     setTimeout(() => name.focus(), 30);
   }
   onClose() { this.contentEl.empty(); }
+}
+// ---------------------------------------------------------------------------------------------
+// Project home: a tab with two levels, like Studio's. "Projects" lists every project (with a
+// Continue writing card); a project opens its dashboard: create tiles, recent files, writing log.
+// ---------------------------------------------------------------------------------------------
+const HM_VIEW = 'writing-den-home';
+class HomeView extends ItemView {
+  constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.projectPath = null; this._t = null; }
+  getViewType() { return HM_VIEW; }
+  getDisplayText() { return this.projectPath ? this.projectPath.split('/').pop() : 'Writing Projects'; }
+  getIcon() { return 'home'; }
+  getState() { return { project: this.projectPath }; }
+  async setState(state, result) {
+    this.projectPath = state && state.project ? state.project : null;
+    await super.setState(state, result);
+    await this.draw();
+  }
+  async onOpen() {
+    this.contentEl.addClass('wr-home');
+    const later = () => { clearTimeout(this._t); this._t = setTimeout(() => { if (this.contentEl.isConnected) this.draw(); }, 800); };
+    for (const ev of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(ev, later));
+    this.registerEvent(this.app.workspace.on('active-leaf-change', (l) => { if (l === this.leaf) later(); }));
+    await this.draw();
+  }
+  async onClose() { clearTimeout(this._t); }
+  // ---- data ----
+  files(path) {
+    return this.app.vault.getFiles().filter((f) => f.path.startsWith(path + '/') && (f.extension === 'md' || f.extension === 'canvas') && !f.path.slice(path.length + 1).split('/').some((s) => s.startsWith('_') || s.startsWith('.')));
+  }
+  fmType(f) { const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter; return fm && fm.type ? String(fm.type) : ''; }
+  isChapter(f) { return f.extension === 'md' && ['', 'chapter', 'manuscript', 'scene'].includes(this.fmType(f)); }
+  iconOf(f) { return f.extension === 'canvas' ? 'layout-dashboard' : (TYPE_ICONS[this.fmType(f)] || 'file-text'); }
+  newest(list) { return list.slice().sort((a, b) => b.stat.mtime - a.stat.mtime); }
+  when(ms) { return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+  mins(m) { m = Math.round(m); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; }
+  // Open a file in this tab (like navigating), with the Den on for chapters.
+  async openFile(f) {
+    const p = this.plugin;
+    const pf = p.projectFolder(f);
+    const marker = pf && this.app.vault.getAbstractFileByPath(normalizePath(pf.path + '/_project.md'));
+    if (marker instanceof TFile) p.ctxFile = f;
+    await this.leaf.openFile(f);
+    if (f.extension === 'md' && this.isChapter(f) && this.leaf.view instanceof MarkdownView) p.addToDen(this.leaf);
+  }
+  projectTo(path) {
+    this.projectPath = path;
+    if (this.leaf.updateHeader) this.leaf.updateHeader();
+    this.draw();
+  }
+  btn(parent, icon, label, tip, fn) {
+    const b = parent.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': tip || label } });
+    if (icon) setIcon(b.createSpan({ cls: 'wr-hm-btn-icon' }), icon);
+    if (label) b.createSpan({ text: label });
+    b.addEventListener('click', fn);
+    return b;
+  }
+  // ---- drawing ----
+  syncTitle() {
+    const t = this.getDisplayText();
+    if (this.titleEl && this.titleEl.setText) this.titleEl.setText(t);
+    if (this.leaf.updateHeader) this.leaf.updateHeader();
+  }
+  async draw() {
+    const c = this.contentEl;
+    c.empty();
+    if (this.projectPath && !(this.app.vault.getAbstractFileByPath(normalizePath(this.projectPath + '/_project.md')) instanceof TFile)) this.projectPath = null;
+    this.syncTitle();
+    if (this.projectPath) await this.drawProject(c); else await this.drawProjects(c);
+  }
+  async drawProjects(c) {
+    const p = this.plugin;
+    const top = c.createDiv({ cls: 'wr-hm-top' });
+    top.createEl('h2', { text: 'Writing Projects' });
+    this.btn(top, 'plus', '', 'New Project', () => new NewProjectModal(p).open());
+    const projects = p.allProjects().map((pr) => { const fs = this.files(pr.path); return Object.assign({ fs }, pr, { last: fs.length ? Math.max(...fs.map((f) => f.stat.mtime)) : 0 }); }).sort((a, b) => b.last - a.last);
+    if (!projects.length) { c.createDiv({ cls: 'wr-hm-empty', text: 'No projects yet. Click + to create one.' }); return; }
+    const all = [];
+    for (const pr of projects) for (const f of pr.fs) if (this.isChapter(f)) all.push({ f, project: pr.name });
+    const best = all.sort((a, b) => b.f.stat.mtime - a.f.stat.mtime)[0];
+    if (best) {
+      const card = c.createDiv({ cls: 'wr-hm-continue' });
+      setIcon(card.createDiv({ cls: 'wr-hm-continue-icon' }), this.iconOf(best.f));
+      const tx = card.createDiv({ cls: 'wr-hm-continue-text' });
+      tx.createDiv({ cls: 'wr-hm-eyebrow', text: 'Continue writing' });
+      tx.createDiv({ cls: 'wr-hm-continue-title', text: best.f.basename }).setAttribute('dir', 'auto');
+      tx.createDiv({ cls: 'wr-hm-sub', text: best.project + ' · edited on ' + this.when(best.f.stat.mtime) });
+      setIcon(card.createDiv({ cls: 'wr-hm-continue-go' }), 'arrow-right');
+      card.addEventListener('click', () => this.openFile(best.f));
+    }
+    const grid = c.createDiv({ cls: 'wr-hm-cards' });
+    for (const pr of projects) {
+      const card = grid.createDiv({ cls: 'wr-hm-card' });
+      setIcon(card.createDiv({ cls: 'wr-hm-card-icon' }), 'book-open');
+      const nm = card.createDiv({ cls: 'wr-hm-card-name', text: pr.name }); nm.setAttribute('dir', 'auto');
+      const ch = pr.fs.filter((f) => this.isChapter(f)).length;
+      card.createDiv({ cls: 'wr-hm-sub', text: ch + (ch === 1 ? ' chapter' : ' chapters') + (pr.last ? ' · edited ' + this.when(pr.last) : '') });
+      card.addEventListener('click', () => this.projectTo(pr.path));
+    }
+    await this.drawTotals(c);
+  }
+  // Writing log across all projects: totals, streaks and a calendar of the last 16 weeks.
+  async drawTotals(c) {
+    const p = this.plugin;
+    let srcs = [];
+    try { srcs = (await p.logSources()).filter((x) => x.key !== 'general'); } catch (e) { console.error(e); }
+    const byDay = new Map();
+    for (const x of srcs) for (const [d, r] of x.rows) { const e = byDay.get(d) || { added: 0, mins: 0, projects: [] }; e.added += r.added || 0; e.mins += r.mins || 0; if ((r.added || 0) > 0 || (r.mins || 0) > 0) e.projects.push({ name: x.name, added: r.added || 0 }); byDay.set(d, e); }
+    const wrote = (d) => { const e = byDay.get(d); return !!e && (e.added > 0 || e.mins > 0); };
+    const ymd = (d) => d.toLocaleDateString('en-CA');
+    const today = new Date(); today.setHours(12, 0, 0, 0);
+    const day = (n) => { const d = new Date(today); d.setDate(d.getDate() + n); return ymd(d); };
+    let cur = 0, k = wrote(day(0)) ? 0 : -1;
+    while (wrote(day(k))) { cur++; k--; }
+    const dates = [...byDay.keys()].filter(wrote).sort();
+    let best = 0, run = 0, prev = null;
+    for (const d of dates) { run = prev && (Date.parse(d) - Date.parse(prev)) / 86400000 === 1 ? run + 1 : 1; if (run > best) best = run; prev = d; }
+    let words = 0, mins = 0, max = 0;
+    for (const e of byDay.values()) { words += e.added; mins += e.mins; if (e.added > max) max = e.added; }
+    const sec = c.createDiv({ cls: 'wr-hm-totals' });
+    sec.createDiv({ cls: 'wr-hm-eyebrow', text: 'Writing log · all projects' });
+    const stats = sec.createDiv({ cls: 'wr-hm-stats wr-hm-stats-wide' });
+    const dn = (n) => n + (n === 1 ? ' day' : ' days');
+    for (const [big, small] of [[String(dates.length), 'days written'], [words.toLocaleString(), 'words written'], [this.mins(mins), 'writing time'], [dn(cur), 'current streak'], [dn(best), 'longest streak']]) {
+      const st = stats.createDiv({ cls: 'wr-hm-stat' }); st.createDiv({ cls: 'wr-hm-stat-big', text: big }); st.createDiv({ cls: 'wr-hm-sub', text: small });
+    }
+    const weeks = 16, start = -(today.getDay() + (weeks - 1) * 7);
+    const heat = sec.createDiv({ cls: 'wr-hm-heat' });
+    for (let i = 0; i < weeks * 7; i++) {
+      const n = start + i, d = day(n), e = byDay.get(d);
+      const lvl = !e ? 0 : e.added > 0 ? Math.min(4, Math.max(1, Math.ceil(e.added / (max || 1) * 4))) : (e.mins > 0 ? 1 : 0);
+      const cell = heat.createDiv({ cls: 'wr-hm-cell lv' + lvl + (n > 0 ? ' is-future' : '') + (n === 0 ? ' is-today' : '') });
+      const dmy = d.split('-').reverse().join('-');
+      cell.setAttribute('aria-label', dmy + (e && (e.added > 0 || e.mins > 0) ? ': ' + e.added.toLocaleString() + ' words, ' + this.mins(e.mins) + ' · ' + e.projects.sort((a, b) => b.added - a.added).map((q) => q.name + ' (' + q.added.toLocaleString() + ')').join(', ') : ''));
+    }
+  }
+  async drawProject(c) {
+    const p = this.plugin, v = this.app.vault;
+    const path = this.projectPath, name = path.split('/').pop();
+    const folder = v.getAbstractFileByPath(path);
+    const marker = v.getAbstractFileByPath(normalizePath(path + '/_project.md'));
+    p.ctxFile = marker; p.checkScratchContext(); p.followDrawer();
+    const top = c.createDiv({ cls: 'wr-hm-top' });
+    this.btn(top, 'chevron-left', '', 'Back to Writing Projects', () => this.projectTo(null));
+    const crumb = top.createEl('h2'); crumb.createSpan({ cls: 'wr-hm-crumb', text: 'Writing Projects / ' }); crumb.createSpan({ text: name }).setAttribute('dir', 'auto');
+    const h = new Date().getHours();
+    c.createEl('h1', { cls: 'wr-hm-greet', text: h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' });
+    c.createDiv({ cls: 'wr-hm-ask', text: 'What would you like to work on today?' });
+    const tiles = c.createDiv({ cls: 'wr-hm-tiles' });
+    for (const [k, label, icon] of KINDS) {
+      if (k === 'manuscript') continue;
+      const t = tiles.createDiv({ cls: 'wr-hm-tile' });
+      setIcon(t.createDiv({ cls: 'wr-hm-tile-icon' }), icon);
+      t.createDiv({ text: k === 'text' ? 'Chapter' : label });
+      t.addEventListener('click', () => {
+        if (k === 'wiki') { p.openWiki(path); return; }
+        new NewFileModal(this.app, folder, async (o) => { const f = await p.createKindFile(folder, o); if (f) { if (k === 'outline') await p.openOutline(f); else if (k === 'cards') await p.openCardstack(f); else await this.openFile(f); } }, k, true).open();
+      });
+    }
+    const pfm = (this.app.metadataCache.getFileCache(marker) || {}).frontmatter || {};
+    const target = Number(pfm.target) || 0;
+    let words = 0;
+    for (const f of this.files(path)) if (this.isChapter(f)) { try { words += p.countWords(await v.cachedRead(f)); } catch (e) { /* skip */ } }
+    const prog = c.createDiv({ cls: 'wr-hm-progress' });
+    prog.createDiv({ cls: 'wr-hm-eyebrow', text: 'Manuscript' });
+    const pct = target ? Math.round(words / target * 100) : 0;
+    prog.createDiv({ cls: 'wr-hm-progress-text', text: words.toLocaleString() + (target ? ' of ' + target.toLocaleString() + ' words · ' + pct + '%' : ' words') });
+    if (target) prog.createDiv({ cls: 'wr-hm-bar' }).createDiv({ cls: 'wr-hm-bar-fill' }).style.width = Math.min(100, pct) + '%';
+    else prog.createDiv({ cls: 'wr-hm-sub', text: 'Add target: 80000 (your goal) to _project.md to track progress.' });
+    const cols = c.createDiv({ cls: 'wr-hm-cols' });
+    const left = cols.createDiv({ cls: 'wr-hm-col' }), right = cols.createDiv({ cls: 'wr-hm-col' });
+    left.createDiv({ cls: 'wr-hm-eyebrow', text: 'Recent' });
+    const recent = this.newest(this.files(path)).slice(0, 6);
+    if (!recent.length) left.createDiv({ cls: 'wr-hm-sub', text: 'Nothing here yet. Create something above.' });
+    for (const f of recent) {
+      const r = left.createDiv({ cls: 'wr-hm-recent' });
+      setIcon(r.createDiv({ cls: 'wr-hm-recent-icon' }), this.iconOf(f));
+      const tx = r.createDiv();
+      tx.createDiv({ cls: 'wr-hm-recent-title', text: f.basename }).setAttribute('dir', 'auto');
+      tx.createDiv({ cls: 'wr-hm-sub', text: this.when(f.stat.mtime) });
+      r.addEventListener('click', () => this.openFile(f));
+    }
+    right.createDiv({ cls: 'wr-hm-eyebrow', text: 'Writing log' });
+    let rows = new Map();
+    try { await p.flushLog(); const lf = v.getAbstractFileByPath(normalizePath(path + '/_writing-log.md')); if (lf instanceof TFile) rows = parseLog(await v.read(lf)); } catch (e) { console.error(e); }
+    let days = 0, mins = 0, typed = 0;
+    for (const r of rows.values()) { if (r.mins > 0 || r.added > 0) days++; mins += r.mins; typed += r.added; }
+    const stats = right.createDiv({ cls: 'wr-hm-stats' });
+    for (const [big, small] of [[String(days), 'days written'], [this.mins(mins), 'writing time'], [typed.toLocaleString(), 'words typed']]) {
+      const s = stats.createDiv({ cls: 'wr-hm-stat' }); s.createDiv({ cls: 'wr-hm-stat-big', text: big }); s.createDiv({ cls: 'wr-hm-sub', text: small });
+    }
+    this.btn(right, 'arrow-right', 'Open your writing log', 'Open the writing history tab', () => p.openHistory());
+    right.createDiv({ cls: 'wr-hm-eyebrow wr-hm-gap', text: 'Tools' });
+    const tools = right.createDiv({ cls: 'wr-hm-tools' });
+    this.btn(tools, 'list-tree', 'Outline', 'Open the outline', () => p.openOutline());
+    this.btn(tools, 'layout-grid', 'Corkboard', 'Open the corkboard', () => p.openCorkboard());
+    this.btn(tools, 'table', 'Organizer', 'Open the organizer', () => p.openOrganizer());
+    this.btn(tools, 'users', 'Wiki', 'Open the wiki', () => p.openWiki(path));
+    this.btn(tools, 'library', 'Drawer', 'Show the drawer', () => p.toggleDrawer());
+    this.btn(tools, 'clipboard-list', 'Scratchpad', 'Show the scratchpad', () => p.toggleScratch());
+  }
+}
+// ---------------------------------------------------------------------------------------------
+// Wiki tab: the story bible of one project. An index on the left (entries = notes with
+// type: wiki, categories = subfolders of the project's Wiki folder, drag to move) and the
+// selected entry on the right. Everything lives in the notes: title = file name, aliases and
+// quick facts = frontmatter, body = plain markdown.
+// ---------------------------------------------------------------------------------------------
+const WK_VIEW = 'writing-den-wiki';
+const WK_RESERVED = new Set(['type', 'aliases', 'alias', 'tags', 'description', 'cssclasses', 'detect', 'flag', 'target', 'favorite', 'created']);
+class WikiView extends ItemView {
+  constructor(leaf, plugin) {
+    super(leaf); this.plugin = plugin; this.projectPath = null; this.sel = null; this.q = ''; this.collapsed = new Set(); this.curFolder = null; this.drag = null; this._t = null; this._save = null;
+  }
+  getViewType() { return WK_VIEW; }
+  getDisplayText() { return this.projectPath ? 'Wiki · ' + this.projectPath.split('/').pop() : 'Wiki'; }
+  getIcon() { return 'users'; }
+  getState() { return { project: this.projectPath, sel: this.sel }; }
+  async setState(state, result) {
+    await this.flushBody();
+    this.projectPath = state && state.project ? state.project : null;
+    this.sel = state && state.sel ? state.sel : null;
+    await super.setState(state, result);
+    await this.draw();
+  }
+  async onOpen() {
+    this.contentEl.addClass('wr-wk');
+    const later = () => { clearTimeout(this._t); this._t = setTimeout(() => { if (this.contentEl.isConnected && !this.contentEl.querySelector('textarea:focus, input:focus')) this.draw(); }, 600); };
+    for (const ev of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(ev, later));
+    this.registerEvent(this.app.metadataCache.on('changed', later));
+    await this.draw();
+  }
+  async onClose() { clearTimeout(this._t); await this.flushBody(); }
+  // ---- data ----
+  get root() { return this.projectPath + '/Wiki'; }
+  fmOf(f) { return (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {}; }
+  entries() {
+    const p = this.projectPath + '/';
+    return this.app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(p) && !f.name.startsWith('_') && this.fmOf(f).type === 'wiki').sort((a, b) => a.basename.localeCompare(b.basename));
+  }
+  aliasesOf(f) { let al = this.fmOf(f).aliases || this.fmOf(f).alias || []; if (typeof al === 'string') al = al.split(','); return al.map((x) => String(x).trim()).filter(Boolean); }
+  // The index as a tree keyed by real folder path; the Wiki folder (or the project root) is the top level.
+  buildTree() {
+    const root = { path: this.root, name: '', cats: new Map(), entries: [] }, nodes = new Map([[this.root, root], [this.projectPath, root]]);
+    const nodeFor = (path) => {
+      if (nodes.has(path)) return nodes.get(path);
+      const parent = nodeFor(path.slice(0, path.lastIndexOf('/')));
+      const n = { path, name: path.split('/').pop(), cats: new Map(), entries: [] };
+      parent.cats.set(path, n); nodes.set(path, n); return n;
+    };
+    const rf = this.app.vault.getAbstractFileByPath(this.root);
+    const walk = (fo) => { for (const ch of fo.children || []) if (ch.children && !ch.name.startsWith('_') && !ch.name.startsWith('.')) { nodeFor(ch.path); walk(ch); } };
+    if (rf && rf.children) walk(rf);
+    for (const f of this.entries()) nodeFor(f.parent.path).entries.push(f);
+    return root;
+  }
+  count(n) { let c = n.entries.length; for (const k of n.cats.values()) c += this.count(k); return c; }
+  // ---- drawing ----
+  async draw() {
+    const c = this.contentEl;
+    c.empty();
+    if (!this.projectPath) { c.createDiv({ cls: 'wr-hm-empty', text: 'Open the wiki from a project (Writing Projects, then a project, then Wiki).' }); return; }
+    if (!this.curFolder) this.curFolder = this.root;
+    const p = this.plugin;
+    const top = c.createDiv({ cls: 'wr-hm-top' });
+    const back = top.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': 'Back to Writing Projects' } });
+    setIcon(back.createSpan({ cls: 'wr-hm-btn-icon' }), 'chevron-left'); back.createSpan({ text: 'Writing Projects' });
+    back.addEventListener('click', () => p.goProjects(p.leafOf(c)));
+    const h = top.createEl('h2'); h.createSpan({ cls: 'wr-hm-crumb', text: this.projectPath.split('/').pop() + ' / ' }); h.createSpan({ text: 'Wiki' });
+    const body = c.createDiv({ cls: 'wr-wk-body' });
+    const side = body.createDiv({ cls: 'wr-wk-side' }), main = body.createDiv({ cls: 'wr-wk-main' });
+    this.drawIndex(side);
+    const f = this.sel && this.app.vault.getAbstractFileByPath(this.sel);
+    if (f instanceof TFile && this.fmOf(f).type === 'wiki') await this.drawEntry(main, f);
+    else { this.sel = null; this.drawEmpty(main); }
+  }
+  drawEmpty(m) {
+    const box = m.createDiv({ cls: 'wr-wk-empty' });
+    box.createEl('h3', { text: 'Your story bible' });
+    box.createDiv({ cls: 'wr-hm-sub', text: 'Keep characters, places, objects and terms here. Their names are underlined in your chapters, and Cmd/Ctrl+click opens the entry. Categories are optional: a flat list of entries is a perfectly good wiki.' });
+    const row = box.createDiv({ cls: 'wr-wk-empty-btns' });
+    const a = row.createEl('button', { cls: 'mod-cta', text: '+ Add an entry' }); a.addEventListener('click', () => this.newEntry());
+    const b = row.createEl('button', { text: 'Add a category' }); b.addEventListener('click', () => this.newCategory());
+    box.createDiv({ cls: 'wr-hm-sub', text: 'Drag rows in the index to move them. Right-click for rename and more.' });
+  }
+  drawIndex(side) {
+    const q = side.createEl('input', { cls: 'wr-wk-search', attr: { type: 'search', placeholder: 'Search wiki…', dir: 'auto' } });
+    q.value = this.q;
+    const list = side.createDiv({ cls: 'wr-wk-list' });
+    const fill = () => {
+      list.empty();
+      const needle = this.q.trim().toLowerCase();
+      if (needle) {
+        const hits = this.entries().filter((f) => (f.basename + ' ' + this.aliasesOf(f).join(' ')).toLowerCase().includes(needle));
+        if (!hits.length) list.createDiv({ cls: 'wr-hm-sub wr-wk-none', text: 'No matches.' });
+        for (const f of hits) this.entryRow(list, f, 0);
+        return;
+      }
+      const root = this.buildTree();
+      if (!this.count(root) && !root.cats.size) list.createDiv({ cls: 'wr-hm-sub wr-wk-none', text: 'Nothing here yet.' });
+      this.drawNode(list, root, 0);
+      list.addEventListener('dragover', (e) => { if (this.drag && e.target === list) { e.preventDefault(); list.addClass('is-drop'); } });
+      list.addEventListener('dragleave', (e) => { if (e.target === list) list.removeClass('is-drop'); });
+      list.addEventListener('drop', (e) => { if (this.drag && e.target === list) { e.preventDefault(); list.removeClass('is-drop'); this.moveTo(this.root); } });
+    };
+    q.addEventListener('input', () => { this.q = q.value; fill(); });
+    fill();
+    const foot = side.createDiv({ cls: 'wr-wk-foot' });
+    const ne = foot.createEl('button', { cls: 'wr-hm-btn' }); setIcon(ne.createSpan({ cls: 'wr-hm-btn-icon' }), 'plus'); ne.createSpan({ text: 'New entry' }); ne.addEventListener('click', () => this.newEntry());
+    const nc = foot.createEl('button', { cls: 'wr-hm-btn' }); setIcon(nc.createSpan({ cls: 'wr-hm-btn-icon' }), 'folder-plus'); nc.createSpan({ text: 'New category' }); nc.addEventListener('click', () => this.newCategory());
+  }
+  drawNode(list, node, depth) {
+    for (const cat of [...node.cats.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+      const open = !this.collapsed.has(cat.path);
+      const row = list.createDiv({ cls: 'wr-wk-row wr-wk-cat' + (this.curFolder === cat.path ? ' is-cur' : '') });
+      row.style.paddingInlineStart = (8 + depth * 16) + 'px';
+      setIcon(row.createSpan({ cls: 'wr-wk-ico' }), open ? 'chevron-down' : 'chevron-right');
+      setIcon(row.createSpan({ cls: 'wr-wk-ico' }), 'folder');
+      row.createSpan({ cls: 'wr-wk-name', text: cat.name }).setAttribute('dir', 'auto');
+      row.createSpan({ cls: 'wr-wk-count', text: String(this.count(cat)) });
+      row.setAttribute('draggable', 'true');
+      row.addEventListener('click', () => { this.curFolder = cat.path; if (open) this.collapsed.add(cat.path); else this.collapsed.delete(cat.path); this.draw(); });
+      row.addEventListener('contextmenu', (e) => this.catMenu(e, cat));
+      row.addEventListener('dragstart', (e) => { this.drag = cat.path; e.dataTransfer.setData('text/plain', cat.path); });
+      row.addEventListener('dragend', () => { this.drag = null; });
+      row.addEventListener('dragover', (e) => { if (this.drag) { e.preventDefault(); row.addClass('is-drop'); } });
+      row.addEventListener('dragleave', () => row.removeClass('is-drop'));
+      row.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); row.removeClass('is-drop'); this.moveTo(cat.path); });
+      if (open) this.drawNode(list, cat, depth + 1);
+    }
+    for (const f of node.entries) this.entryRow(list, f, depth);
+  }
+  entryRow(list, f, depth) {
+    const row = list.createDiv({ cls: 'wr-wk-row' + (this.sel === f.path ? ' is-sel' : '') });
+    row.style.paddingInlineStart = (8 + depth * 16 + 18) + 'px';
+    setIcon(row.createSpan({ cls: 'wr-wk-ico' }), 'file-text');
+    row.createSpan({ cls: 'wr-wk-name', text: f.basename }).setAttribute('dir', 'auto');
+    row.setAttribute('draggable', 'true');
+    row.addEventListener('click', async () => { await this.flushBody(); this.sel = f.path; this.curFolder = f.parent.path.startsWith(this.root) ? f.parent.path : this.root; this.draw(); });
+    row.addEventListener('contextmenu', (e) => this.entryMenu(e, f));
+    row.addEventListener('dragstart', (e) => { this.drag = f.path; e.dataTransfer.setData('text/plain', f.path); });
+    row.addEventListener('dragend', () => { this.drag = null; });
+  }
+  // ---- actions ----
+  async ensureRoot() {
+    if (!this.app.vault.getAbstractFileByPath(this.root)) await this.app.vault.createFolder(this.root);
+    return this.app.vault.getAbstractFileByPath(this.root);
+  }
+  async newEntry() {
+    await this.ensureRoot();
+    const folder = this.app.vault.getAbstractFileByPath(this.curFolder || this.root) || await this.ensureRoot();
+    new NewFileModal(this.app, folder, async (o) => { const f = await this.plugin.createKindFile(folder, o); if (f) { this.sel = f.path; this.draw(); } }, 'wiki', true).open();
+  }
+  newCategory() {
+    new NameModal(this.app, 'New category', '', async (v) => {
+      await this.ensureRoot();
+      const parent = this.curFolder || this.root, path = parent + '/' + v;
+      if (this.app.vault.getAbstractFileByPath(path)) { new Notice('That name is taken.'); return; }
+      await this.app.vault.createFolder(path);
+      this.curFolder = path; this.draw();
+    }).open();
+  }
+  async moveTo(folderPath) {
+    const src = this.drag; this.drag = null;
+    const f = src && this.app.vault.getAbstractFileByPath(src);
+    if (!f) return;
+    if (f.parent && f.parent.path === folderPath) return;
+    if (f.children && (folderPath === f.path || folderPath.startsWith(f.path + '/'))) { new Notice('A category cannot go inside itself.'); return; }
+    const to = folderPath + '/' + f.name;
+    if (this.app.vault.getAbstractFileByPath(to)) { new Notice('"' + f.name + '" already exists there.'); return; }
+    await this.ensureRoot();
+    await this.app.fileManager.renameFile(f, to);
+    if (this.sel === src) this.sel = to;
+    this.draw();
+  }
+  entryMenu(e, f) {
+    e.preventDefault();
+    const m = new Menu();
+    m.addItem((i) => i.setTitle('Open in editor').setIcon('file-text').onClick(() => this.openNote(f)));
+    m.addItem((i) => i.setTitle('Delete').setIcon('trash').onClick(async () => { await this.app.fileManager.trashFile(f); if (this.sel === f.path) this.sel = null; this.draw(); }));
+    m.showAtMouseEvent(e);
+  }
+  catMenu(e, cat) {
+    e.preventDefault();
+    const m = new Menu();
+    m.addItem((i) => i.setTitle('Rename').setIcon('pencil').onClick(() => {
+      new NameModal(this.app, 'Rename category', cat.name, async (v) => {
+        const to = cat.path.slice(0, cat.path.lastIndexOf('/') + 1) + v;
+        if (this.app.vault.getAbstractFileByPath(to)) { new Notice('That name is taken.'); return; }
+        const fo = this.app.vault.getAbstractFileByPath(cat.path);
+        if (fo) { await this.app.fileManager.renameFile(fo, to); if (this.sel && this.sel.startsWith(cat.path + '/')) this.sel = to + this.sel.slice(cat.path.length); this.curFolder = this.root; this.draw(); }
+      }).open();
+    }));
+    m.addItem((i) => i.setTitle('Delete category and its entries').setIcon('trash').onClick(async () => { const fo = this.app.vault.getAbstractFileByPath(cat.path); if (fo) { await this.app.fileManager.trashFile(fo); this.curFolder = this.root; this.draw(); } }));
+    m.showAtMouseEvent(e);
+  }
+  async openNote(f) {
+    const leaf = this.app.workspace.getLeaf('tab');
+    await leaf.openFile(f);
+    if (leaf.view instanceof MarkdownView) this.plugin.addToDen(leaf);
+  }
+  async setFm(f, fn) { await this.flushBody(); await this.app.fileManager.processFrontMatter(f, fn); }
+  // ---- the entry ----
+  async drawEntry(m, f) {
+    const fm = this.fmOf(f);
+    const head = m.createDiv({ cls: 'wr-wk-head' });
+    const title = head.createEl('input', { cls: 'wr-wk-title', attr: { type: 'text', dir: 'auto', 'aria-label': 'Entry name' } });
+    title.value = f.basename;
+    title.addEventListener('change', async () => {
+      const v = title.value.trim();
+      if (!v || v === f.basename) { title.value = f.basename; return; }
+      if (/[\\/:*?"<>|]/.test(v)) { new Notice('The name cannot contain \\ / : * ? " < > |'); title.value = f.basename; return; }
+      const to = f.parent.path + '/' + v + '.md';
+      if (this.app.vault.getAbstractFileByPath(to)) { new Notice('That name is taken.'); title.value = f.basename; return; }
+      await this.flushBody(); await this.app.fileManager.renameFile(f, to); this.sel = to; this.draw();
+    });
+    const rel = f.parent.path === this.projectPath || f.parent.path === this.root ? '' : f.parent.path.startsWith(this.root + '/') ? f.parent.path.slice(this.root.length + 1) : f.parent.path.slice(this.projectPath.length + 1);
+    head.createDiv({ cls: 'wr-hm-sub', text: rel ? 'in ' + rel : 'top level' });
+    const open = head.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': 'Open this note in the editor' } });
+    setIcon(open.createSpan({ cls: 'wr-hm-btn-icon' }), 'external-link'); open.createSpan({ text: 'Open in editor' });
+    open.addEventListener('click', () => this.openNote(f));
+    const desc = m.createEl('input', { cls: 'wr-wk-desc', attr: { type: 'text', dir: 'auto', placeholder: 'Description (optional)', maxlength: '200' } });
+    desc.value = fm.description ? String(fm.description) : '';
+    desc.addEventListener('change', () => this.setFm(f, (x) => { const v = desc.value.trim(); if (v) x.description = v; else delete x.description; }));
+    // aliases
+    const al = m.createDiv({ cls: 'wr-wk-aliases' });
+    al.createSpan({ cls: 'wr-wk-lab', text: 'Aliases' });
+    for (const a of this.aliasesOf(f)) {
+      const chip = al.createSpan({ cls: 'wr-wk-chip' }); chip.createSpan({ text: a }).setAttribute('dir', 'auto');
+      const x = chip.createSpan({ cls: 'wr-wk-chip-x', text: '×', attr: { 'aria-label': 'Remove alias' } });
+      x.addEventListener('click', () => this.setFm(f, (y) => { const cur = this.aliasesOf(f).filter((z) => z !== a); if (cur.length) { y.aliases = cur; delete y.alias; } else { delete y.aliases; delete y.alias; } }));
+    }
+    const add = al.createEl('input', { cls: 'wr-wk-chip-in', attr: { type: 'text', dir: 'auto', placeholder: '+ Add alias' } });
+    add.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const v = add.value.trim(); if (!v) return;
+      this.setFm(f, (y) => { const cur = this.aliasesOf(f); if (!cur.includes(v)) cur.push(v); y.aliases = cur; delete y.alias; });
+    });
+    // quick facts
+    const qf = m.createDiv({ cls: 'wr-wk-facts' });
+    qf.createDiv({ cls: 'wr-hm-eyebrow', text: 'Quick facts' });
+    const facts = Object.keys(fm).filter((k) => !WK_RESERVED.has(k) && ['string', 'number', 'boolean'].includes(typeof fm[k]));
+    for (const k of facts) this.factRow(qf, f, k, String(fm[k]));
+    const addf = qf.createEl('button', { cls: 'wr-hm-btn', text: '+ Add a fact' });
+    addf.addEventListener('click', () => { addf.remove(); this.factRow(qf, f, '', '', true); });
+    // body
+    const raw = await this.app.vault.read(f);
+    const mm = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/.exec(raw);
+    const bodyText = (mm ? raw.slice(mm[0].length) : raw).replace(/^\s*\n/, '');
+    const ta = m.createEl('textarea', { cls: 'wr-wk-text', attr: { dir: 'auto', placeholder: 'Write about this entry…', spellcheck: 'true' } });
+    ta.value = bodyText;
+    this._ta = { f, ta };
+    ta.addEventListener('input', () => { clearTimeout(this._save); this._save = setTimeout(() => this.flushBody(), 700); });
+    ta.addEventListener('blur', () => this.flushBody());
+    // links
+    const linked = [];
+    const rl = this.app.metadataCache.resolvedLinks;
+    for (const src of Object.keys(rl)) if (src !== f.path && rl[src][f.path]) { const sf = this.app.vault.getAbstractFileByPath(src); if (sf instanceof TFile) linked.push(sf); }
+    this.refList(m, 'Linked from', linked);
+    const mentioned = this.refList(m, 'Mentioned in', []);
+    this.findMentions(f).then((hits) => mentioned.set(hits));
+    // detect
+    const dt = m.createEl('label', { cls: 'wr-wk-detect' });
+    const cb = dt.createEl('input', { attr: { type: 'checkbox' } }); cb.checked = fm.detect !== false;
+    dt.createSpan({ text: ' Underline this name in chapters' });
+    cb.addEventListener('change', () => this.setFm(f, (y) => { if (cb.checked) delete y.detect; else y.detect = false; }));
+  }
+  factRow(parent, f, key, val, focus) {
+    const row = parent.createDiv({ cls: 'wr-wk-fact' });
+    const k = row.createEl('input', { cls: 'wr-wk-fact-k', attr: { type: 'text', placeholder: 'Fact', dir: 'auto' } }); k.value = key;
+    const v = row.createEl('input', { cls: 'wr-wk-fact-v', attr: { type: 'text', placeholder: 'Value', dir: 'auto' } }); v.value = val;
+    const x = row.createSpan({ cls: 'wr-wk-chip-x', text: '×', attr: { 'aria-label': 'Remove fact' } });
+    let cur = key;
+    const save = async () => {
+      const nk = k.value.trim(), nv = v.value.trim();
+      if (!nk) return;
+      if (WK_RESERVED.has(nk.toLowerCase())) { new Notice('"' + nk + '" is used by Writer’s Den. Pick another fact name.'); return; }
+      await this.setFm(f, (y) => { if (cur && cur !== nk) delete y[cur]; y[nk] = nv; });
+      cur = nk;
+    };
+    k.addEventListener('change', save); v.addEventListener('change', save);
+    x.addEventListener('click', () => { if (!cur) { row.remove(); return; } this.setFm(f, (y) => { delete y[cur]; }); });
+    if (focus) setTimeout(() => k.focus(), 0);
+  }
+  // A collapsible list of notes; returns {set(items)} where an item is a file or {f, n}.
+  refList(m, label, files) {
+    const det = m.createEl('details', { cls: 'wr-wk-refs' });
+    const sum = det.createEl('summary', { text: label + ' ' + files.length });
+    const body = det.createDiv();
+    const set = (items) => {
+      sum.setText(label + ' ' + items.length); body.empty();
+      for (const it of items) {
+        const f = it.f || it, r = body.createDiv({ cls: 'wr-wk-ref' });
+        r.createSpan({ text: f.basename }).setAttribute('dir', 'auto');
+        if (it.n) r.createSpan({ cls: 'wr-hm-sub', text: ' · ' + it.n + (it.n === 1 ? ' time' : ' times') });
+        r.addEventListener('click', async () => { const leaf = this.app.workspace.getLeaf('tab'); await leaf.openFile(f); if (leaf.view instanceof MarkdownView) this.plugin.addToDen(leaf); });
+      }
+    };
+    set(files);
+    return { set };
+  }
+  async findMentions(f) {
+    const regs = wikiRegexes(this.plugin.wikiNamesOf(f)), out = [];
+    if (!regs.length) return out;
+    for (const c of this.app.vault.getMarkdownFiles()) {
+      if (!c.path.startsWith(this.projectPath + '/') || c.name.startsWith('_') || c === f) continue;
+      if (['wiki', 'outline', 'cards', 'project', 'order'].includes(this.fmOf(c).type)) continue;
+      let text = ''; try { text = await this.app.vault.cachedRead(c); } catch (e) { continue; }
+      const n = wikiMatches(text, regs).length;
+      if (n) out.push({ f: c, n });
+    }
+    return out.sort((a, b) => b.n - a.n);
+  }
+  // Saves the body textarea back into the note, keeping its frontmatter as it is on disk.
+  async flushBody() {
+    clearTimeout(this._save); this._save = null;
+    const t = this._ta; if (!t || !t.ta.isConnected) { this._ta = null; return; }
+    const val = t.ta.value;
+    await this.app.vault.process(t.f, (raw) => {
+      const mm = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/.exec(raw);
+      const head = mm ? mm[0] : '';
+      const cur = (mm ? raw.slice(head.length) : raw).replace(/^\s*\n/, '');
+      if (cur === val) return raw;
+      return head + (head ? '\n' : '') + val;
+    });
+  }
 }
 class DrawerUI {
   constructor(plugin, contentEl) {
@@ -1365,7 +1914,7 @@ class DrawerUI {
     const ib = (parent, icon, label, fn, extra) => { const b = parent.createDiv({ cls: 'clickable-icon wr-sp-btn' + (extra ? ' ' + extra : ''), attr: { 'aria-label': label } }); setIcon(b, icon); b.addEventListener('click', fn); return b; };
     ib(btns, 'file-plus', 'New file', () => this.newFile(folder));
     ib(btns, 'folder-plus', 'New folder', () => this.newFolder(folder));
-    ib(btns, 'book-plus', 'New project', () => new NewProjectModal(this.plugin).open());
+    ib(btns, 'book-plus', 'New Project', () => new NewProjectModal(this.plugin).open());
     ib(btns, 'upload', 'Import .md, .txt, .docx, .rtf or .pdf files', () => this.importFiles(folder));
     ib(btns, 'file-output', 'Compile / export this project', () => this.plugin.openCompile(rootObj && rootObj.children ? rootObj : null));
     const nextView = DR_VIEWS[(DR_VIEWS.indexOf(view) + 1) % DR_VIEWS.length];
@@ -1585,6 +2134,9 @@ class DrawerUI {
   // ---- open ----
   openItem(f, newTab) {
     if (f.children) { this.cwd = f.path; this.query = ''; this.show = 'all'; this.render(); return; }
+    const fmc = f.extension === 'md' && this.app.metadataCache.getFileCache(f);
+    if (fmc && fmc.frontmatter && fmc.frontmatter.type === 'outline') { this.plugin.openOutline(f); if (this.onPicked) this.onPicked(); return; }
+    if (fmc && fmc.frontmatter && fmc.frontmatter.type === 'cards') { this.plugin.openCardstack(f); if (this.onPicked) this.onPicked(); return; }
     const ws = this.app.workspace;
     let leaf;
     if (newTab) leaf = ws.getLeaf('tab');
@@ -1840,31 +2392,7 @@ class DrawerUI {
 
   // ---- creating and importing ----
   newFile(folder) {
-    new NewFileModal(this.app, folder, async (o) => {
-      const dir = folder.path && folder.path !== '/' ? folder.path + '/' : '';
-      const ext = o.kind === 'grid' || o.kind === 'plot' || o.kind === 'chapters' ? 'canvas' : 'md';
-      let path = dir + o.name + '.' + ext, n = 1;
-      while (this.app.vault.getAbstractFileByPath(path)) path = dir + o.name + ' ' + (++n) + '.' + ext;
-      let f;
-      if (o.kind === 'grid') f = await this.app.vault.create(path, '{"nodes":[],"edges":[]}');
-      else if (o.kind === 'plot') f = await this.app.vault.create(path, plotTemplate(o.name));
-      else if (o.kind === 'chapters') {
-        f = await this.app.vault.create(path, '{"nodes":[],"edges":[]}');
-        this.plugin.settings.chapterCanvases[f.path] = folder.path;
-        await this.plugin.saveSettings();
-        await this.plugin.syncChapterCanvas(f.path);
-      }
-      else {
-        const kind = KINDS.find((x) => x[0] === o.kind);
-        const fm = [];
-        if (o.kind !== 'text') fm.push('type: ' + o.kind);
-        if (o.desc) fm.push('description: "' + o.desc.replace(/"/g, '\\"') + '"');
-        if (o.tags.length) fm.push('tags:\n' + o.tags.map((t) => '  - ' + t).join('\n'));
-        const text = (fm.length ? '---\n' + fm.join('\n') + '\n---\n\n' : '') + (kind ? kind[3] : '');
-        f = await this.app.vault.create(path, text);
-      }
-      this.openItem(f, false);
-    }).open();
+    new NewFileModal(this.app, folder, async (o) => { const f = await this.plugin.createKindFile(folder, o); if (f) { if (o.kind === 'outline') this.plugin.openOutline(f); else if (o.kind === 'cards') this.plugin.openCardstack(f); else this.openItem(f, false); } }).open();
   }
   newFolder(folder) {
     new NameModal(this.app, 'New folder', '', async (v) => {
@@ -2170,6 +2698,8 @@ class HistoryUI {
 
     // tabs and navigation
     const bar = c.createDiv({ cls: 'wr-hi-bar' });
+    const back = bar.createEl('button', { attr: { 'aria-label': 'Back to Writing Projects' } }); setIcon(back.createSpan(), 'chevron-left'); back.createSpan({ text: ' Writing Projects' });
+    back.addEventListener('click', () => this.plugin.goProjects(this.plugin.leafOf(c)));
     const seg = bar.createDiv({ cls: 'wr-log-seg' });
     for (const [k, l] of [['daily', 'Daily'], ['monthly', 'Monthly'], ['yearly', 'Yearly'], ['calendar', 'Calendar']]) {
       const b = seg.createEl('button', { text: l, cls: this.tab === k ? 'is-active' : '' });
@@ -2538,6 +3068,7 @@ class OrganizerUI {
     head.createSpan({ cls: 'wr-og-sub', text: fmtN(t.words) + ' words · ' + t.notes + ' notes · ' + t.others + ' other files' });
 
     const tb = c.createDiv({ cls: 'wr-og-bar' });
+    this.btn(tb, 'chevron-left', 'Writing Projects', 'Back to Writing Projects', () => this.plugin.goProjects(this.plugin.leafOf(c)));
     this.btn(tb, 'arrow-up-down', 'Sort', 'Sort', (e) => this.sortMenu(e));
     const fb = this.btn(tb, 'filter', 'Filter', 'Filter by flag', (e) => this.filterMenu(e)); if (this.flagFilter.size) fb.addClass('is-on');
     this.btn(tb, 'table-properties', 'Properties', 'Choose columns', (e) => this.propsMenu(e));
@@ -2866,6 +3397,7 @@ class CorkboardUI extends OrganizerUI {
     });
 
     const tb = c.createDiv({ cls: 'wr-og-bar' });
+    this.btn(tb, 'chevron-left', 'Writing Projects', 'Back to Writing Projects', () => this.plugin.goProjects(this.plugin.leafOf(c)));
     this.btn(tb, 'plus', 'New note', 'New note in this folder', () => this.newNote());
     const fb = this.btn(tb, 'filter', 'Filter', 'Filter by flag', (e) => this.filterMenu(e)); if (this.flagFilter.size) fb.addClass('is-on');
     const ub = this.btn(tb, 'undo-2', '', 'Undo (Cmd+Z)', () => this.doUndo()); if (!this.undo.length) ub.disabled = true;
@@ -3040,7 +3572,7 @@ class OutlineUI {
   constructor(plugin, el) {
     this.plugin = plugin; this.app = plugin.app; this.contentEl = el;
     this.scope = ''; this.manual = false; this.filePath = null;
-    this.collapsed = new Set(); this.drag = null; this.cur = null; this.model = null; this.file = null; this.msg = '';
+    this.collapsed = new Set(); this.details = true; this.drag = null; this.cur = null; this.model = null; this.file = null; this.msg = '';
   }
   fmOf(f) { const c = this.app.metadataCache.getFileCache(f); return (c && c.frontmatter) || {}; }
   async wordsOf(f) {
@@ -3076,7 +3608,7 @@ class OutlineUI {
         }
         if (!c.isConnected) return;
         this.render();
-        const w = c.querySelector('.wr-ol-wrap'); if (w) w.scrollTop = st;
+        const w = c.querySelector('.wr-ol-wrap'); if (w) { w.scrollTop = st; if (this.cur && !c.querySelector('input, textarea')) w.focus({ preventScroll: true }); }
       } while (this._again);
     } finally { this._busy = false; }
   }
@@ -3107,13 +3639,29 @@ class OutlineUI {
     for (const a of acts) for (const ch of a.chapters) { if (ch.file) { written++; words += ch.words; } else planned++; }
     head.createSpan({ cls: 'wr-og-sub', text: written + ' written · ' + planned + ' planned · ' + fmtN(words) + ' words' });
     const tb = c.createDiv({ cls: 'wr-og-bar' });
+    this.btn(tb, 'chevron-left', 'Writing Projects', 'Back to Writing Projects', () => this.plugin.goProjects(this.plugin.leafOf(c)));
     this.btn(tb, 'plus', 'Add act', 'Add an act (# heading)', () => this.addAct());
+    this.btn(tb, 'undo-2', '', 'Undo (Ctrl/Cmd+Z)', () => this.step(-1));
+    this.btn(tb, 'redo-2', '', 'Redo (Ctrl/Cmd+Shift+Z)', () => this.step(1));
+    const db = this.btn(tb, 'align-left', 'Details', 'Show or hide the details under each chapter', () => { this.details = !this.details; this.render(); });
+    if (this.details) db.addClass('is-on');
     this.btn(tb, 'file-text', 'Edit as text', 'Open the outline note', () => p.app.workspace.getLeaf('tab').openFile(this.file));
     this.statusEl = tb.createSpan({ cls: 'wr-og-status', text: this.msg });
     tb.createSpan({ cls: 'wr-ol-hint', text: p.settings.outlineOwnsOrder ? 'The outline sets the chapter order.' : 'Chapter order is not synced (turn it on in settings).' });
 
     const wrap = c.createDiv({ cls: 'wr-ol-wrap' });
-    if (!acts.length) wrap.createDiv({ cls: 'wr-og-empty', text: 'The outline is empty. Add an act, or write # and ## headings in the note.' });
+    wrap.tabIndex = 0;
+    wrap.addEventListener('keydown', (e) => this.onKey(e));
+    if (!acts.length) {
+      const es = wrap.createDiv({ cls: 'wr-ol-empty' });
+      const ic = es.createDiv({ cls: 'wr-ol-empty-ic' }); setIcon(ic, 'list-tree');
+      es.createDiv({ cls: 'wr-ol-empty-t', text: 'Start your outline' });
+      es.createDiv({ cls: 'wr-ol-empty-s', text: 'Acts hold chapters, and chapters can hold details. Plan first, create the files when you are ready.' });
+      const eb = es.createEl('button', { text: 'Add your first act', cls: 'mod-cta' });
+      eb.addEventListener('click', () => this.addAct());
+      const hints = es.createDiv({ cls: 'wr-ol-empty-h' });
+      for (const [k, t] of [['Enter', 'new chapter below'], ['Tab', 'make it a detail of the chapter above'], ['Alt + ↑ ↓', 'move a chapter'], ['Ctrl/Cmd + Z', 'undo']]) { const r = hints.createDiv(); r.createEl('kbd', { text: k }); r.createSpan({ text: ' ' + t }); }
+    }
     acts.forEach((a, ai) => this.drawAct(wrap, a, ai));
   }
   btn(parent, icon, text, title, cb) {
@@ -3183,7 +3731,7 @@ class OutlineUI {
       if (dt) desc.setText(dt); else { desc.setText('No description – double-click to add one'); desc.addClass('is-empty'); }
       desc.addEventListener('dblclick', (e) => { e.stopPropagation(); this.editDesc(desc, ch.file); });
     } else if (ch.link) main.createDiv({ cls: 'wr-ol-desc is-empty', text: 'The link has no file yet' });
-    if (ch.body.length) main.createDiv({ cls: 'wr-ol-body', text: ch.body.map((x) => x.replace(/^\s*[-*]\s+/, '• ')).join('\n'), attr: { dir: 'auto' } });
+    if (this.details && ch.body.length) main.createDiv({ cls: 'wr-ol-body', text: ch.body.map((x) => x.replace(/^\s*[-*]\s+/, '• ')).join('\n'), attr: { dir: 'auto' } });
     const side = row.createDiv({ cls: 'wr-ol-side' });
     if (ch.file) side.createSpan({ cls: 'wr-ol-words', text: fmtN(ch.words) });
     else { const cb = side.createEl('button', { text: 'Create file' }); cb.addEventListener('click', (e) => { e.stopPropagation(); this.createFile(ai, ci); }); }
@@ -3207,9 +3755,44 @@ class OutlineUI {
   // ---- changing the outline ----
   async mutate(fn) {
     if (!this.file) return;
-    await this.app.vault.process(this.file, (t) => { const m = parseOutline(t); fn(m); return serializeOutline(m); });
+    const h = this.hist();
+    await this.app.vault.process(this.file, (t) => { const m = parseOutline(t); fn(m); const out = serializeOutline(m); if (out !== t) { h.undo.push(t); if (h.undo.length > 50) h.undo.shift(); h.redo.length = 0; } return out; });
     await this.plugin.syncOutlineOrder(this.file);
     this.draw();
+  }
+  hist() {
+    const all = this.plugin.olHist || (this.plugin.olHist = new Map());
+    if (!all.has(this.file.path)) all.set(this.file.path, { undo: [], redo: [] });
+    return all.get(this.file.path);
+  }
+  async step(dir) {
+    if (!this.file) return;
+    const h = this.hist(), from = dir < 0 ? h.undo : h.redo, to = dir < 0 ? h.redo : h.undo;
+    if (!from.length) return;
+    const cur = await this.app.vault.read(this.file);
+    const t = from.pop(); to.push(cur);
+    await this.app.vault.modify(this.file, t);
+    await this.plugin.syncOutlineOrder(this.file);
+    this.draw();
+  }
+  // keyboard: Enter = new chapter after the selected one, Alt+Up/Down = move, Tab = make it a detail of the chapter above
+  onKey(e) {
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); this.step(e.shiftKey ? 1 : -1); return; }
+    if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); this.step(1); return; }
+    const sel = (this.cur || '').split(':').map(Number);
+    if (!this.model || sel.length !== 2 || isNaN(sel[0])) return;
+    const [ai, ci] = sel, act = this.model.acts[ai]; if (!act || !act.chapters[ci]) return;
+    const pick = (a, c) => { this.cur = a + ':' + c; };
+    if (e.key === 'Enter') { e.preventDefault(); pick(ai, ci + 1); this.addChapter(ai, ci + 1); }
+    else if (e.altKey && e.key === 'ArrowUp') { e.preventDefault(); if (ci > 0) { pick(ai, ci - 1); this.moveChapter({ a: ai, c: ci }, ai, ci - 1); } }
+    else if (e.altKey && e.key === 'ArrowDown') { e.preventDefault(); if (ci < act.chapters.length - 1) { pick(ai, ci + 1); this.moveChapter({ a: ai, c: ci }, ai, ci + 2); } }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); if (ci > 0) { pick(ai, ci - 1); this.render(); } }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); if (ci < act.chapters.length - 1) { pick(ai, ci + 1); this.render(); } }
+    else if (e.key === 'Tab' && !e.shiftKey && ci > 0) {
+      e.preventDefault(); pick(ai, ci - 1);
+      this.mutate((m) => { const [x] = m.acts[ai].chapters.splice(ci, 1); const prev = m.acts[ai].chapters[ci - 1]; prev.body.push('- ' + x.text.replace(/^\[\[|\]\]$/g, '')); x.body.forEach((l) => prev.body.push('  ' + l.trim().replace(/^[-*]\s*/, '- '))); });
+    }
   }
   moveChapter(d, toAct, toIdx) {
     this.mutate((m) => {
@@ -3221,8 +3804,11 @@ class OutlineUI {
   addAct() {
     new NameModal(this.app, 'New act', '', (v) => this.mutate((m) => { m.acts.push({ raw: '# ' + v, title: v, notes: [], chapters: [] }); })).open();
   }
-  addChapter(ai) {
-    new NameModal(this.app, 'New chapter (planned, no file yet)', '', (v) => this.mutate((m) => { m.acts[ai].chapters.push(makeChapter('## ' + v, v)); })).open();
+  addChapter(ai, at) {
+    new NameModal(this.app, 'New chapter (planned, no file yet)', '', (v) => this.mutate((m) => { const l = m.acts[ai].chapters; l.splice(at == null ? l.length : at, 0, makeChapter('## ' + v, v)); })).open();
+  }
+  addDetail(ai, ci) {
+    new NameModal(this.app, 'New detail', '', (v) => this.mutate((m) => { m.acts[ai].chapters[ci].body.push('- ' + v); })).open();
   }
   async createFile(ai, ci) {
     const ch = this.model.acts[ai].chapters[ci];
@@ -3266,6 +3852,7 @@ class OutlineUI {
       for (const [k, l] of [['', 'No flag'], ['draft', 'Flag: Draft'], ['revise', 'Flag: Revise'], ['done', 'Flag: Done']]) m.addItem((i) => i.setTitle(l).setIcon('flag').onClick(async () => { await this.app.fileManager.processFrontMatter(ch.file, (fm) => { if (k) fm.flag = k; else delete fm.flag; }); setTimeout(() => this.draw(), 150); }));
     } else m.addItem((i) => i.setTitle('Create file').setIcon('file-plus').onClick(() => this.createFile(ai, ci)));
     m.addSeparator();
+    m.addItem((i) => i.setTitle('Add detail').setIcon('list-plus').onClick(() => this.addDetail(ai, ci)));
     if (!ch.file) m.addItem((i) => i.setTitle('Rename').setIcon('pencil').onClick(() => new NameModal(this.app, 'Rename chapter', ch.text, (v) => this.mutate((mm) => { const c = mm.acts[ai].chapters[ci]; c.raw = '## ' + v; c.text = v; c.link = null; })).open()));
     m.addItem((i) => i.setTitle('Move up').setIcon('arrow-up').onClick(() => { if (ci > 0) this.moveChapter({ a: ai, c: ci }, ai, ci - 1); else if (ai > 0) this.moveChapter({ a: ai, c: ci }, ai - 1, this.model.acts[ai - 1].chapters.length); }));
     m.addItem((i) => i.setTitle('Move down').setIcon('arrow-down').onClick(() => { const n = this.model.acts[ai].chapters.length; if (ci < n - 1) this.moveChapter({ a: ai, c: ci }, ai, ci + 2); else if (ai < this.model.acts.length - 1) this.moveChapter({ a: ai, c: ci }, ai + 1, 0); }));
@@ -3281,6 +3868,229 @@ class OutlineUI {
     m.addSeparator();
     m.addItem((i) => i.setTitle('Remove act and its chapter lines').setIcon('trash').onClick(() => this.mutate((mm) => { mm.acts.splice(ai, 1); })));
     m.showAtMouseEvent(e);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cardstack: a note with type: cards.   ## Section   ### Card   card text.
+// Optional hidden metadata lines: <!-- wd size=3 --> under a section, <!-- wd color=yellow --> under a card.
+// ---------------------------------------------------------------------------------------------
+const CS_VIEW = 'writing-den-cardstack';
+const CS_COLORS = { yellow: '#f1e3a0', green: '#cde6c9', blue: '#cbdff2', pink: '#f2d0d8', orange: '#f4d9bb' };
+const CS_WIDTHS = [150, 190, 240, 300, 370];
+const CS_META = /^<!--\s*wd\s+(.*?)\s*-->$/;
+function csMeta(ln, into) { const k = CS_META.exec(ln.trim()); if (!k) return false; k[1].split(/\s+/).forEach((kv) => { const [a, b] = kv.split('='); into[a] = b; }); return true; }
+function parseCards(text) {
+  const lines = String(text).split('\n');
+  const m = { pre: [], sections: [] };
+  let i = 0;
+  if (lines[0] === '---') { let j = 1; while (j < lines.length && lines[j] !== '---') j++; if (j < lines.length) { m.pre = lines.slice(0, j + 1); i = j + 1; } }
+  let sec = null, card = null;
+  for (; i < lines.length; i++) {
+    const ln = lines[i], h = /^(#{1,3})\s+(.*)$/.exec(ln);
+    if (h && h[1].length === 1 && !sec) { m.pre.push(ln); continue; }
+    if (h && h[1].length <= 2) { sec = { title: h[2].replace(/​/g, ''), lvl: h[1].length, size: 3, notes: [], cards: [] }; m.sections.push(sec); card = null; }
+    else if (h && h[1].length === 3 && sec) { card = { title: h[2].replace(/​/g, ''), color: '', lines: [] }; sec.cards.push(card); }
+    else if (card) { const o = {}; if (!card.lines.length && csMeta(ln, o)) { if (CS_COLORS[o.color]) card.color = o.color; } else card.lines.push(ln.replace(/^\\(#{1,3}\s)/, '$1')); }
+    else if (sec) { const o = {}; if (csMeta(ln, o)) { const n = parseInt(o.size, 10); if (n >= 1 && n <= 5) sec.size = n; } else sec.notes.push(ln); }
+    else m.pre.push(ln);
+  }
+  for (const s of m.sections) { s.notes = trimEnd(s.notes); for (const c of s.cards) { c.body = trimEnd(c.lines).join('\n'); delete c.lines; } }
+  m.pre = trimEnd(m.pre);
+  return m;
+}
+function serializeCards(m) {
+  const blocks = [];
+  if (m.pre.length) blocks.push(m.pre.join('\n'));
+  for (const s of m.sections) {
+    const head = ['#'.repeat(s.lvl || 2) + ' ' + (s.title || 'Untitled Section')];
+    if (s.size !== 3) head.push('<!-- wd size=' + s.size + ' -->');
+    blocks.push(head.concat(s.notes).join('\n'));
+    for (const c of s.cards) {
+      const b = ['### ' + (c.title || '​')];
+      if (c.color) b.push('<!-- wd color=' + c.color + ' -->');
+      if (c.body) b.push(c.body.split('\n').map((l) => (/^#{1,3}\s/.test(l) ? '\\' + l : l)).join('\n'));
+      blocks.push(b.join('\n'));
+    }
+  }
+  return blocks.join('\n\n') + '\n';
+}
+class CardstackView extends ItemView {
+  constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.filePath = null; this.file = null; this.model = null; this.last = ''; this.collapsed = new Set(); this.drag = null; }
+  getViewType() { return CS_VIEW; }
+  getDisplayText() { return this.file ? this.file.basename : 'Cards'; }
+  getIcon() { return 'layout-grid'; }
+  getState() { return { file: this.filePath }; }
+  async setState(state, result) {
+    if (state && state.file) { this.filePath = state.file; await this.load(); }
+    await super.setState(state, result);
+  }
+  async onOpen() {
+    this.contentEl.addClass('wr-cs-view');
+    this.registerEvent(this.app.vault.on('modify', (f) => {
+      if (!this.file || f.path !== this.file.path) return;
+      clearTimeout(this._t);
+      this._t = setTimeout(async () => {
+        const t = await this.app.vault.read(this.file);
+        if (t === this.last) return;
+        const a = document.activeElement;
+        if (a && this.contentEl.contains(a) && /INPUT|TEXTAREA/.test(a.tagName)) return;
+        this.load();
+      }, 400);
+    }));
+    this.registerEvent(this.app.vault.on('rename', (f) => { if (this.file && f === this.file) { this.filePath = f.path; this.leaf.updateHeader && this.leaf.updateHeader(); } }));
+    this.registerEvent(this.app.vault.on('delete', (f) => { if (this.file && f === this.file) this.leaf.detach(); }));
+    this.contentEl.addEventListener('keydown', (e) => {
+      if (/INPUT|TEXTAREA/.test((e.target || {}).tagName)) return;
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); this.step(e.shiftKey ? 1 : -1); }
+      else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); this.step(1); }
+    });
+    if (this.filePath && !this.model) await this.load();
+  }
+  async onClose() { clearTimeout(this._t); clearTimeout(this._save); }
+  async load() {
+    const f = this.app.vault.getAbstractFileByPath(this.filePath || '');
+    if (!f || f.children) { this.contentEl.empty(); this.contentEl.createDiv({ cls: 'wr-og-empty', text: 'This card note no longer exists.' }); return; }
+    this.file = f;
+    this.last = await this.app.vault.read(f);
+    this.model = parseCards(this.last);
+    if (this.leaf.updateHeader) this.leaf.updateHeader();
+    this.render();
+  }
+  hist() {
+    const all = this.plugin.csHist || (this.plugin.csHist = new Map());
+    if (!all.has(this.file.path)) all.set(this.file.path, { undo: [], redo: [] });
+    return all.get(this.file.path);
+  }
+  async commit(redraw, typing) {
+    if (!this.file || !this.model) return;
+    const prev = this.last, out = serializeCards(this.model);
+    if (out === prev) return;
+    if (!(typing && Date.now() - (this._ht || 0) < 3000)) { const h = this.hist(); h.undo.push(prev); if (h.undo.length > 50) h.undo.shift(); h.redo.length = 0; }
+    if (typing) this._ht = Date.now();
+    this.last = out;
+    await this.app.vault.modify(this.file, out);
+    if (redraw) this.render();
+  }
+  later() { clearTimeout(this._save); this._save = setTimeout(() => this.commit(false, true), 500); }
+  async flush() { clearTimeout(this._save); await this.commit(false, true); }
+  async step(dir) {
+    if (!this.file) return;
+    await this.flush();
+    const h = this.hist(), from = dir < 0 ? h.undo : h.redo, to = dir < 0 ? h.redo : h.undo;
+    if (!from.length) return;
+    const t = from.pop(); to.push(this.last);
+    this.last = t; this.model = parseCards(t);
+    await this.app.vault.modify(this.file, t);
+    this.render();
+  }
+  btn(parent, icon, text, title, cb) {
+    const b = parent.createEl('button', { cls: 'wr-og-btn', attr: { 'aria-label': title || text } });
+    setIcon(b.createSpan({ cls: 'wr-og-bi' }), icon);
+    if (text) b.createSpan({ text });
+    b.addEventListener('click', cb);
+    return b;
+  }
+  render() {
+    const c = this.contentEl, m = this.model; if (!m) return;
+    const st = (c.querySelector('.wr-cs-wrap') || {}).scrollTop || 0;
+    c.empty();
+    const bar = c.createDiv({ cls: 'wr-og-bar wr-cs-bar' });
+    this.btn(bar, 'chevron-left', 'Writing Projects', 'Back to Writing Projects', () => this.plugin.goProjects(this.plugin.leafOf(c)));
+    bar.createDiv({ cls: 'wr-cs-title', text: this.file.basename });
+    this.btn(bar, 'undo-2', '', 'Undo (Ctrl/Cmd+Z)', () => this.step(-1));
+    this.btn(bar, 'redo-2', '', 'Redo (Ctrl/Cmd+Shift+Z)', () => this.step(1));
+    this.btn(bar, 'plus', 'Section', 'Add a section', () => this.addSection());
+    this.btn(bar, 'file-text', '', 'Open the note as text', () => this.app.workspace.getLeaf('tab').openFile(this.file));
+    const wrap = c.createDiv({ cls: 'wr-cs-wrap' });
+    if (!m.sections.length) {
+      const es = wrap.createDiv({ cls: 'wr-ol-empty' });
+      setIcon(es.createDiv({ cls: 'wr-ol-empty-ic' }), 'layout-grid');
+      es.createDiv({ cls: 'wr-ol-empty-t', text: 'Start your cardstack' });
+      es.createDiv({ cls: 'wr-ol-empty-s', text: 'Sections hold cards: ideas, scenes, quotes, anything you want to arrange.' });
+      es.createEl('button', { text: 'Add your first section', cls: 'mod-cta' }).addEventListener('click', () => this.addSection());
+    }
+    m.sections.forEach((s, si) => this.drawSection(wrap, s, si));
+    let words = 0; for (const s of m.sections) for (const k of s.cards) words += this.plugin.countWords(k.title + ' ' + k.body);
+    c.createDiv({ cls: 'wr-cs-foot', text: fmtN(words) + ' words' });
+    wrap.scrollTop = st;
+  }
+  addSection() { this.model.sections.push({ title: 'Untitled Section', lvl: 2, size: 3, notes: [], cards: [] }); this.commit(true); }
+  async addCard(si, at) {
+    const s = this.model.sections[si]; const i = at == null ? s.cards.length : at;
+    s.cards.splice(i, 0, { title: '', color: '', body: '' });
+    this.collapsed.delete(si);
+    await this.commit(true);
+    const el = this.contentEl.querySelector('.wr-cs-card[data-s="' + si + '"][data-c="' + i + '"] input'); if (el) el.focus();
+  }
+  moveCard(d, si, idx) {
+    const [x] = this.model.sections[d.s].cards.splice(d.c, 1);
+    if (d.s === si && d.c < idx) idx--;
+    this.model.sections[si].cards.splice(idx, 0, x);
+    this.commit(true);
+  }
+  clearDrop() { this.contentEl.querySelectorAll('.is-drop-before, .is-drop-after, .is-drop-into').forEach((x) => x.removeClasses(['is-drop-before', 'is-drop-after', 'is-drop-into'])); }
+  drawSection(wrap, s, si) {
+    const m = this.model, closed = this.collapsed.has(si);
+    const box = wrap.createDiv({ cls: 'wr-cs-sec' });
+    const h = box.createDiv({ cls: 'wr-cs-sech' });
+    const chev = h.createSpan({ cls: 'wr-og-chev' }); setIcon(chev, closed ? 'chevron-right' : 'chevron-down');
+    chev.addEventListener('click', () => { if (closed) this.collapsed.delete(si); else this.collapsed.add(si); this.render(); });
+    const mv = (icon, label, dis, fn) => { const b = h.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': label } }); setIcon(b, icon); if (dis) b.disabled = true; else b.addEventListener('click', fn); };
+    mv('arrow-up', 'Move section up', si === 0, () => { const [x] = m.sections.splice(si, 1); m.sections.splice(si - 1, 0, x); this.commit(true); });
+    mv('arrow-down', 'Move section down', si === m.sections.length - 1, () => { const [x] = m.sections.splice(si, 1); m.sections.splice(si + 1, 0, x); this.commit(true); });
+    const ti = h.createEl('input', { cls: 'wr-cs-sect', attr: { type: 'text', placeholder: 'Untitled Section', dir: 'auto' } });
+    ti.value = s.title;
+    ti.addEventListener('input', () => { s.title = ti.value; this.later(); });
+    ti.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ti.blur(); } });
+    ti.addEventListener('blur', () => this.flush());
+    h.createDiv({ cls: 'wr-cs-sp' });
+    const add = h.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': 'Add a card' } }); setIcon(add, 'copy-plus');
+    add.addEventListener('click', () => this.addCard(si));
+    const sz = h.createDiv({ cls: 'wr-cs-size' });
+    const sb = (icon, label, delta) => { const b = sz.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': label } }); setIcon(b, icon); b.addEventListener('click', () => { const n = Math.max(1, Math.min(5, s.size + delta)); if (n !== s.size) { s.size = n; this.commit(true); } }); };
+    sb('minus', 'Smaller cards', -1);
+    const dots = sz.createSpan({ cls: 'wr-cs-dots', text: '▪'.repeat(s.size) });
+    sb('plus', 'Larger cards', 1);
+    const del = h.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': 'Delete section' } }); setIcon(del, 'trash-2');
+    del.addEventListener('click', () => { m.sections.splice(si, 1); this.commit(true); });
+    if (closed) return;
+    const grid = box.createDiv({ cls: 'wr-cs-grid' });
+    grid.style.setProperty('--cs-w', CS_WIDTHS[s.size - 1] + 'px');
+    s.cards.forEach((k, ci) => this.drawCard(grid, s, si, k, ci));
+    if (!s.cards.length) grid.createDiv({ cls: 'wr-cs-hint', text: 'Drag cards here or use the + button to create new cards' });
+    box.addEventListener('dragover', (e) => { if (!this.drag) return; e.preventDefault(); this.clearDrop(); grid.addClass('is-drop-into'); });
+    box.addEventListener('drop', (e) => { if (!this.drag) return; e.preventDefault(); const d = this.drag; this.drag = null; this.clearDrop(); this.moveCard(d, si, s.cards.length); });
+  }
+  drawCard(grid, s, si, k, ci) {
+    const card = grid.createDiv({ cls: 'wr-cs-card', attr: { 'data-s': String(si), 'data-c': String(ci) } });
+    if (k.color) card.style.background = CS_COLORS[k.color];
+    const tb = card.createDiv({ cls: 'wr-cs-tools' });
+    const tool = (icon, label, fn) => { const b = tb.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': label } }); setIcon(b, icon); b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); }); return b; };
+    const pal = tb.createDiv({ cls: 'wr-cs-pal' });
+    for (const col of ['', ...Object.keys(CS_COLORS)]) {
+      const sw = pal.createEl('button', { cls: 'wr-cs-sw' + (k.color === col ? ' is-on' : ''), attr: { 'aria-label': col || 'No colour' } });
+      sw.style.background = col ? CS_COLORS[col] : 'var(--background-primary)';
+      sw.addEventListener('click', (e) => { e.stopPropagation(); k.color = col; this.commit(true); });
+    }
+    tool('palette', 'Colour', () => pal.toggleClass('is-open', !pal.hasClass('is-open')));
+    tool('copy-plus', 'Duplicate', () => { s.cards.splice(ci + 1, 0, { title: k.title, color: k.color, body: k.body }); this.commit(true); });
+    tool('clipboard', 'Copy text', () => { navigator.clipboard.writeText((k.title ? k.title + '\n\n' : '') + k.body); new Notice('Card copied'); });
+    tool('trash-2', 'Delete card', () => { s.cards.splice(ci, 1); this.commit(true); });
+    const grip = card.createDiv({ cls: 'wr-cs-grip', attr: { 'aria-label': 'Drag to move' } }); setIcon(grip, 'grip-horizontal');
+    grip.addEventListener('mousedown', () => { card.draggable = true; });
+    document.addEventListener('mouseup', () => { card.draggable = false; }, { once: true });
+    const ti = card.createEl('input', { cls: 'wr-cs-ct', attr: { type: 'text', placeholder: 'Title', dir: 'auto' } }); ti.value = k.title;
+    const ta = card.createEl('textarea', { cls: 'wr-cs-cb', attr: { placeholder: 'Content', dir: 'auto' } }); ta.value = k.body;
+    ti.addEventListener('input', () => { k.title = ti.value; this.later(); });
+    ta.addEventListener('input', () => { k.body = ta.value; this.later(); });
+    ti.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ta.focus(); } });
+    ti.addEventListener('blur', () => this.flush()); ta.addEventListener('blur', () => this.flush());
+    card.addEventListener('dragstart', (e) => { this.drag = { s: si, c: ci }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', k.title); setTimeout(() => card.addClass('is-dragging'), 0); });
+    card.addEventListener('dragend', () => { this.drag = null; card.draggable = false; card.removeClass('is-dragging'); this.clearDrop(); });
+    card.addEventListener('dragover', (e) => { if (!this.drag) return; e.preventDefault(); e.stopPropagation(); const r = card.getBoundingClientRect(); this.clearDrop(); card.addClass(e.clientX > r.left + r.width / 2 ? 'is-drop-after' : 'is-drop-before'); });
+    card.addEventListener('drop', (e) => { if (!this.drag) return; e.preventDefault(); e.stopPropagation(); const r = card.getBoundingClientRect(), after = e.clientX > r.left + r.width / 2, d = this.drag; this.drag = null; this.clearDrop(); this.moveCard(d, si, ci + (after ? 1 : 0)); });
   }
 }
 
@@ -3592,7 +4402,14 @@ module.exports = class WritingRoom extends Plugin {
     this.registerView(OG_VIEW, (leaf) => new OrganizerView(leaf, this));
     this.registerView(CB_VIEW, (leaf) => new CorkboardView(leaf, this));
     this.registerView(OL_VIEW, (leaf) => new OutlineView(leaf, this));
+    this.registerView(CS_VIEW, (leaf) => new CardstackView(leaf, this));
     this.registerView(DR_VIEW, (leaf) => new DrawerView(leaf, this));
+    this.registerView(HM_VIEW, (leaf) => new HomeView(leaf, this));
+    this.registerView(WK_VIEW, (leaf) => new WikiView(leaf, this));
+    this.addRibbonIcon('home', 'Writing Projects', () => this.openHome(null));
+    this.addCommand({ id: 'project-home', name: 'Project Home', callback: () => this.openHome() });
+    this.addCommand({ id: 'wiki-open', name: 'Wiki', callback: () => this.openWiki() });
+    this.addCommand({ id: 'projects-list', name: 'Writing Projects', callback: () => this.openHome(null) });
     this.addRibbonIcon('library', 'Drawer', () => this.toggleDrawer());
     this.initSessions();
     this.initOutline();
@@ -3638,7 +4455,7 @@ module.exports = class WritingRoom extends Plugin {
     this.registerDomEvent(document, 'keydown', (e) => this.onKeySound(e), true);
     this.addCommand({ id: 'scratch-slide', name: 'Scratchpad: slide in/out', callback: () => this.slideScratch() });
     this.app.workspace.onLayoutReady(() => { if (this.settings.slideEdge) this.makeOverlay(); if (this.settings.drawerEdge) this.makeDrawerOverlay(); });
-    this.addCommand({ id: 'new-project', name: 'New project\u2026 (folder, project marker and first chapter)', callback: () => new NewProjectModal(this).open() });
+    this.addCommand({ id: 'new-project', name: 'New Project', callback: () => new NewProjectModal(this).open() });
     this.addCommand({ id: 'make-project', name: 'Make this note\'s folder a project (own scratchpad)', callback: () => this.makeProject() });
     this.registerEvent(this.app.workspace.on('editor-menu', (menu, editor) => {
       const t = editor.getSelection();
@@ -3661,11 +4478,18 @@ module.exports = class WritingRoom extends Plugin {
   }
 
   onunload() {
+    try { this.unloadAll(); } catch (e) { console.error('Writer’s Den unload', e); }
+    // Always remove our status-bar items, even if the cleanup above failed part-way (otherwise a copy piles up on every reload).
+    for (const el of [this.sessionEl, this.statusEl]) { try { if (el) el.remove(); } catch (e) { /* ignore */ } }
+    document.querySelectorAll('.wr-session-chip').forEach((n) => n.remove());
+  }
+  unloadAll() {
     this.endFocus();
     document.body.classList.remove('wd-library');
     this.destroyOverlay();
     this.destroyDrawerOverlay();
     this.closeSessionPanel();
+    this.hideWikiCard();
     this.flushLog();
     if (this._ac) { try { this._ac.close(); } catch (e) { /* ignore */ } this._ac = null; }
     this.active = false;
@@ -3826,7 +4650,7 @@ module.exports = class WritingRoom extends Plugin {
   // This only clears the classes that older versions put on them.
   paintSidePanes() {
     for (const p of ['lamplight', 'parchment', 'library']) document.body.classList.remove('wr-hp-' + p);
-    for (const t of [SP_VIEW, DR_VIEW, LG_VIEW, HI_VIEW, OG_VIEW, CB_VIEW, OL_VIEW]) for (const leaf of this.app.workspace.getLeavesOfType(t)) {
+    for (const t of [SP_VIEW, DR_VIEW, LG_VIEW, HI_VIEW, OG_VIEW, CB_VIEW, OL_VIEW, CS_VIEW]) for (const leaf of this.app.workspace.getLeavesOfType(t)) {
       const el = leaf.view && leaf.view.containerEl; if (!el) continue;
       el.classList.remove('wr-side', 'wr-paper-lamplight', 'wr-paper-parchment', 'wr-paper-library');
     }
@@ -3978,18 +4802,53 @@ module.exports = class WritingRoom extends Plugin {
     const p = this.scratchPath();
     if (p !== this._spPath) { this._spPath = p; this.reloadScratchViews(true); }
   }
-  async createProject(name, location) {
+  async createProject(o) {
     const v = this.app.vault;
-    const base = normalizePath((location || '').trim() || '/').replace(/^\/+|\/+$/g, '');
-    const folder = base ? base + '/' + name : name;
+    const base = normalizePath((o.location || '').trim() || '/').replace(/^\/+|\/+$/g, '');
+    const folder = base ? base + '/' + o.name : o.name;
     if (v.getAbstractFileByPath(folder)) { new Notice('"' + folder + '" already exists. Pick another name or location.'); return false; }
     let dir = '';
     for (const part of folder.split('/')) { dir = dir ? dir + '/' + part : part; if (!v.getAbstractFileByPath(dir)) await v.createFolder(dir); }
-    await v.create(folder + '/_project.md', '---\ntype: project\n---\n\nThis file marks the folder as a project. Its scratchpad is _scratchpad.md.\n');
-    const first = await v.create(folder + '/Chapter 1.md', '');
-    await this.app.workspace.getLeaf(false).openFile(first);
+    const he = o.lang === 'he';
+    const word = he ? 'פרק' : 'Chapter';
+    const actNames = he ? ['מערכה ראשונה', 'מערכה שנייה', 'מערכה שלישית'] : ['Act One', 'Act Two', 'Act Three'];
+    const n = o.structure === 'blank' ? 1 : Math.max(1, Math.min(60, o.count || 1));
+    const chap = (i) => word + ' ' + i;
+    // Outline: planned chapters as ## [[links]]; only the first becomes a file now.
+    const link = (i) => '## [[' + chap(i) + ']]';
+    let body;
+    if (o.structure === 'acts' && n >= 3) {
+      const c1 = Math.max(1, Math.round(n / 4)), c2 = Math.max(1, Math.min(Math.round(n / 2), n - c1 - 1)), c3 = n - c1 - c2;
+      const spans = [[1, c1], [c1 + 1, c1 + c2], [c1 + c2 + 1, c1 + c2 + c3]];
+      body = spans.map(([a, b], k) => '# ' + actNames[k] + '\n\n' + Array.from({ length: b - a + 1 }, (_, j) => link(a + j)).join('\n\n')).join('\n\n');
+    } else body = Array.from({ length: n }, (_, i) => link(i + 1)).join('\n\n');
+    const today = new Date().toISOString().slice(0, 10);
+    const pfm = ['type: project', 'title: "' + o.name.replace(/"/g, '\\"') + '"', 'language: ' + (o.lang === 'auto' ? 'auto' : o.lang), 'direction: ' + (he ? 'rtl' : o.lang === 'auto' ? 'auto' : 'ltr')];
+    if (o.target) pfm.push('target: ' + o.target);
+    pfm.push('created: ' + today);
+    await v.create(folder + '/_project.md', '---\n' + pfm.join('\n') + '\n---\n\nThis file marks the folder as a project. Its scratchpad is _scratchpad.md.\n');
+    await v.create(folder + '/Outline.md', '---\ntype: outline\n---\n\n' + body + '\n');
+    const cfm = ['flag: draft'];
+    if (o.target) cfm.push('target: ' + Math.max(100, Math.round(o.target / n / 100) * 100));
+    if (he) cfm.push('cssclasses:\n  - wr-rtl');
+    const first = await v.create(folder + '/' + chap(1) + '.md', '---\n' + cfm.join('\n') + '\n---\n');
+    const order = ['Outline.md', chap(1) + '.md'];
+    const ex = o.extras || {};
+    if (ex.wiki) { await v.createFolder(folder + '/Wiki'); await v.create(folder + '/Wiki/Main character.md', '---\ntype: wiki\n---\n\n## Role\n\n## Notes\n'); }
+    if (ex.canvas) {
+      const cp = folder + '/Chapter canvas.canvas';
+      const cf = await v.create(cp, '{"nodes":[],"edges":[]}');
+      this.settings.chapterCanvases[cf.path] = folder;
+      await this.saveSettings();
+      await this.syncChapterCanvas(cf.path);
+      order.push('Chapter canvas.canvas');
+    }
+    await v.create(folder + '/_order.md', '---\ntype: order\n---\n\nManual order of the Drawer. Edited by dragging tiles; indented lines are nested under the line above.\n\n' + order.map((x) => '- ' + x).join('\n') + '\n');
+    const leaf = this.app.workspace.getLeaf(false);
+    await leaf.openFile(first);
+    if (o.den !== false) this.addToDen(leaf);
     this.checkScratchContext();
-    new Notice('Project "' + name + '" created in ' + (base || 'the vault root') + '.');
+    new Notice('Project "' + o.name + '" created in ' + (base || 'the vault root') + '.');
     return true;
   }
   async makeProject() {
@@ -4177,11 +5036,73 @@ module.exports = class WritingRoom extends Plugin {
       new Notice(changed ? 'Chapter order updated from the outline.' : 'The chapters already follow the outline.');
     } });
   }
-  async openOutline() {
+  // Create a file of a New file kind (text, outline, wiki, cards, canvases) in a folder; returns it.
+  async createKindFile(folder, o) {
+    const v = this.app.vault;
+    const dir = folder.path && folder.path !== '/' ? folder.path + '/' : '';
+    const ext = o.kind === 'grid' || o.kind === 'plot' || o.kind === 'chapters' ? 'canvas' : 'md';
+    let path = dir + o.name + '.' + ext, n = 1;
+    while (v.getAbstractFileByPath(path)) path = dir + o.name + ' ' + (++n) + '.' + ext;
+    let f;
+    if (o.kind === 'grid') f = await v.create(path, '{"nodes":[],"edges":[]}');
+    else if (o.kind === 'plot') f = await v.create(path, plotTemplate(o.name));
+    else if (o.kind === 'chapters') {
+      f = await v.create(path, '{"nodes":[],"edges":[]}');
+      this.settings.chapterCanvases[f.path] = folder.path;
+      await this.saveSettings();
+      await this.syncChapterCanvas(f.path);
+    } else {
+      const kind = KINDS.find((x) => x[0] === o.kind);
+      const fm = [];
+      if (o.kind !== 'text') fm.push('type: ' + o.kind);
+      if (o.desc) fm.push('description: "' + o.desc.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '\\n') + '"');
+      if (o.tags.length) fm.push('tags:\n' + o.tags.map((t) => '  - ' + t).join('\n'));
+      const text = (fm.length ? '---\n' + fm.join('\n') + '\n---\n\n' : '') + (kind ? kind[3] : '');
+      f = await v.create(path, text);
+    }
+    return f;
+  }
+  // The leaf (tab) that shows this element, or null.
+  leafOf(el) { let out = null; this.app.workspace.iterateAllLeaves((l) => { if (!out && l.view && l.view.containerEl && l.view.containerEl.contains(el)) out = l; }); return out; }
+  // Back to the Writing Projects list: this tab becomes the list, or, if the list is already open elsewhere, go there and close this tool tab.
+  async goProjects(leaf) {
+    const ws = this.app.workspace;
+    const ex = ws.getLeavesOfType(HM_VIEW)[0];
+    if (ex && ex !== leaf) { await this.openHome(null); if (leaf && leaf.getRoot && leaf.getRoot() === ws.rootSplit) leaf.detach(); return; }
+    const l = leaf || ws.getLeaf('tab');
+    await l.setViewState({ type: HM_VIEW, active: true, state: { project: null } });
+    ws.revealLeaf(l);
+  }
+  async openWiki(projectPath, sel) {
+    const ws = this.app.workspace;
+    if (!projectPath) { const pf = this.projectFolder(this.contextFile()); projectPath = pf ? pf.path : (this.allProjects()[0] || {}).path || null; }
+    if (!projectPath) { new Notice('Create a project first (Writing Projects, then +).'); return; }
+    let leaf = ws.getLeavesOfType(WK_VIEW)[0];
+    if (!leaf) leaf = ws.getLeaf('tab');
+    await leaf.setViewState({ type: WK_VIEW, active: true, state: { project: projectPath, sel: sel || null } });
+    ws.revealLeaf(leaf);
+  }
+  async openHome(projectPath) {
+    const ws = this.app.workspace;
+    if (projectPath === undefined) { const pf = this.projectFolder(this.contextFile()); projectPath = pf ? pf.path : null; }
+    let leaf = ws.getLeavesOfType(HM_VIEW)[0];
+    if (!leaf) leaf = ws.getLeaf('tab');
+    await leaf.setViewState({ type: HM_VIEW, active: true, state: { project: projectPath } });
+    ws.revealLeaf(leaf);
+  }
+  async openCardstack(file) {
+    const ws = this.app.workspace;
+    let leaf = ws.getLeavesOfType(CS_VIEW).find((l) => l.view && l.view.filePath === file.path);
+    if (!leaf) { leaf = ws.getLeaf('tab'); await leaf.setViewState({ type: CS_VIEW, state: { file: file.path }, active: true }); }
+    ws.revealLeaf(leaf);
+  }
+  async openOutline(file) {
     const ws = this.app.workspace;
     let leaf = ws.getLeavesOfType(OL_VIEW)[0];
     if (!leaf) { leaf = ws.getLeaf('tab'); await leaf.setViewState({ type: OL_VIEW, active: true }); }
     ws.revealLeaf(leaf);
+    const ui = leaf.view && leaf.view.ui;
+    if (file && ui) { ui.manual = true; ui.scope = file.parent.path; ui.filePath = file.path; await ui.draw(); }
   }
   // ---- prose check ----
   proseExtension() {
@@ -4260,12 +5181,83 @@ module.exports = class WritingRoom extends Plugin {
     for (const f of this.app.vault.getMarkdownFiles()) {
       if (proj && !f.path.startsWith(proj.path + '/')) continue;
       const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
-      if (!fm || fm.type !== 'wiki') continue;
+      if (!fm || fm.type !== 'wiki' || fm.detect === false) continue;
       for (const n of this.wikiNamesOf(f)) { if (!byName.has(n.toLowerCase())) { byName.set(n.toLowerCase(), f); names.push(n); } }
     }
     const val = { ver: this.wikiVer, byName, regs: names.length ? wikiRegexes(names) : [] };
     this._wk.set(key, val);
     return val;
+  }
+  // ---- hover preview: rest the mouse on an underlined wiki name to see its entry in a small card ----
+  initWikiHover() {
+    const over = (e) => {
+      if (this.settings.wiki.hover === false) return;
+      const t = e.target, el = t && t.closest ? t.closest('.wr-wiki') : null;
+      if (el) {
+        clearTimeout(this._whHide);
+        if (this._whFor === el) return;
+        clearTimeout(this._whT);
+        this._whT = setTimeout(() => this.showWikiCard(el), 350);
+        return;
+      }
+      if (t && t.closest && t.closest('.wr-wiki-card')) { clearTimeout(this._whHide); return; }
+      clearTimeout(this._whT);
+      if (this._whCard) { clearTimeout(this._whHide); this._whHide = setTimeout(() => this.hideWikiCard(), 250); }
+    };
+    this.registerDomEvent(document, 'mouseover', over);
+    this.registerDomEvent(document, 'keydown', (e) => { if (e.key === 'Escape') this.hideWikiCard(); });
+    this.registerDomEvent(document, 'scroll', (e) => { if (!(e.target && e.target.closest && e.target.closest('.wr-wiki-card'))) this.hideWikiCard(); }, true);
+    this.addCommand({ id: 'wiki-hover-toggle', name: 'Wiki hover preview: on/off', callback: async () => {
+      this.settings.wiki.hover = this.settings.wiki.hover === false;
+      await this.saveSettings();
+      if (this.settings.wiki.hover === false) this.hideWikiCard();
+      new Notice('Wiki hover preview ' + (this.settings.wiki.hover === false ? 'off' : 'on'));
+    } });
+  }
+  async showWikiCard(el) {
+    const f = this.app.vault.getAbstractFileByPath(el.getAttribute('data-wiki'));
+    if (!(f instanceof TFile) || !el.isConnected) return;
+    this.hideWikiCard();
+    this._whFor = el;
+    const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {};
+    const card = document.body.createDiv({ cls: 'wr-wiki-card' });
+    this._whCard = card;
+    const head = card.createDiv({ cls: 'wr-wiki-card-head' });
+    const title = head.createDiv({ cls: 'wr-wiki-card-title', text: f.basename }); title.setAttribute('dir', 'auto');
+    title.addEventListener('click', () => { this.hideWikiCard(); this.app.workspace.getLeaf('tab').openFile(f); });
+    let al = fm.aliases || fm.alias || []; if (typeof al === 'string') al = al.split(',');
+    al = al.map((x) => String(x).trim()).filter(Boolean);
+    if (al.length) card.createDiv({ cls: 'wr-wiki-card-sub', text: 'Also: ' + al.join(', ') }).setAttribute('dir', 'auto');
+    if (fm.description) card.createDiv({ cls: 'wr-wiki-card-desc', text: String(fm.description) }).setAttribute('dir', 'auto');
+    const skip = new Set(['type', 'aliases', 'alias', 'tags', 'description', 'cssclasses', 'detect', 'flag', 'target', 'favorite', 'created']);
+    const facts = Object.keys(fm).filter((k) => !skip.has(k) && ['string', 'number', 'boolean'].includes(typeof fm[k]));
+    if (facts.length) {
+      const fb = card.createDiv({ cls: 'wr-wiki-card-facts' });
+      for (const k of facts) { const r = fb.createDiv(); r.createSpan({ cls: 'wr-wiki-card-k', text: k + ': ' }); r.createSpan({ text: String(fm[k]) }).setAttribute('dir', 'auto'); }
+    }
+    let raw = '';
+    try { raw = await this.app.vault.cachedRead(f); } catch (e) { /* ignore */ }
+    if (this._whCard !== card) return;
+    const body = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').trim();
+    if (body) {
+      const box = card.createDiv({ cls: 'wr-wiki-card-body markdown-rendered' });
+      this._whComp = new Component(); this._whComp.load();
+      try { await MarkdownRenderer.render(this.app, body.slice(0, 1500), box, f.path, this._whComp); } catch (e) { box.setText(body.slice(0, 600)); }
+      if (this._whCard !== card) return;
+    }
+    card.createDiv({ cls: 'wr-wiki-card-foot', text: 'Cmd/Ctrl+click the name to open' });
+    const r = el.getBoundingClientRect(), cw = Math.min(card.offsetWidth || 380, window.innerWidth - 16), ch = card.offsetHeight;
+    let left = Math.max(8, Math.min(r.left, window.innerWidth - cw - 8));
+    let top = r.bottom + 6;
+    if (top + ch > window.innerHeight - 8) top = Math.max(8, r.top - ch - 6);
+    card.style.left = left + 'px'; card.style.top = top + 'px';
+    card.addClass('is-shown');
+  }
+  hideWikiCard() {
+    clearTimeout(this._whT); clearTimeout(this._whHide);
+    this._whFor = null;
+    if (this._whCard) { this._whCard.remove(); this._whCard = null; }
+    if (this._whComp) { try { this._whComp.unload(); } catch (e) { /* ignore */ } this._whComp = null; }
   }
   wikiExtension() {
     const plugin = this;
@@ -4291,7 +5283,7 @@ module.exports = class WritingRoom extends Plugin {
               for (const [a, b, txt] of wikiMatches(line.text, w.regs)) {
                 const target = w.byName.get(txt.toLowerCase());
                 if (!target || target === file) continue;
-                out.push(Decoration.mark({ class: 'wr-wiki', attributes: { 'data-wiki': target.path, title: 'Wiki: ' + target.basename + ' (Cmd/Ctrl+click to open)' } }).range(line.from + a, line.from + b));
+                out.push(Decoration.mark({ class: 'wr-wiki', attributes: { 'data-wiki': target.path } }).range(line.from + a, line.from + b));
               }
             }
             pos = line.to + 1;
@@ -4323,6 +5315,7 @@ module.exports = class WritingRoom extends Plugin {
     }
   }
   initWiki() {
+    this.initWikiHover();
     this.wikiVer = 0;
     let t = null;
     const bump = () => { clearTimeout(t); t = setTimeout(() => { this.wikiVer++; this.refreshWiki(); }, 600); };
@@ -4509,6 +5502,7 @@ module.exports = class WritingRoom extends Plugin {
   today() { return new Date().toLocaleDateString('en-CA'); }
   initSessions() {
     this.ss = { words: 0, last: new Map(), goalHit: false, timer: { running: false, startedAt: 0, elapsed: 0, duration: (this.settings.timerMinutes || 0) * 60000 } };
+    document.querySelectorAll('.wr-session-chip').forEach((n) => n.remove());   // leftovers from earlier loads
     this.sessionEl = this.addStatusBarItem();
     this.sessionEl.addClass('wr-session-chip');
     this.sessionEl.addEventListener('click', () => this.toggleSessionPanel());
@@ -4533,7 +5527,7 @@ module.exports = class WritingRoom extends Plugin {
   }
   onWords(ed, info) {
     const f = info && info.file;
-    if (!f) return;
+    if (!f || !this.projectFolder(f)) return;   // only notes inside a Writer’s Den project are counted or logged
     this._ew = { ed, f };
     clearTimeout(this._wt);
     this._wt = setTimeout(() => {
