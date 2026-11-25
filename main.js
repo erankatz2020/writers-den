@@ -1211,7 +1211,7 @@ class HomeView extends ItemView {
     return this.app.vault.getFiles().filter((f) => f.path.startsWith(path + '/') && (f.extension === 'md' || f.extension === 'canvas') && !f.path.slice(path.length + 1).split('/').some((s) => s.startsWith('_') || s.startsWith('.')));
   }
   fmType(f) { const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter; return fm && fm.type ? String(fm.type) : ''; }
-  isChapter(f) { return f.extension === 'md' && ['', 'chapter', 'manuscript', 'scene'].includes(this.fmType(f)); }
+  isChapter(f) { return f.extension === 'md' && ['', 'chapter', 'scene'].includes(this.fmType(f)); }
   iconOf(f) { return f.extension === 'canvas' ? 'layout-dashboard' : (TYPE_ICONS[this.fmType(f)] || 'file-text'); }
   newest(list) { return list.slice().sort((a, b) => b.stat.mtime - a.stat.mtime); }
   when(ms) { return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
@@ -1324,19 +1324,19 @@ class HomeView extends ItemView {
     p.ctxFile = marker; p.checkScratchContext(); p.followDrawer();
     const top = c.createDiv({ cls: 'wr-hm-top' });
     this.btn(top, 'chevron-left', '', 'Back to Writing Projects', () => this.projectTo(null));
-    const crumb = top.createEl('h2'); crumb.createSpan({ cls: 'wr-hm-crumb', text: 'Writing Projects / ' }); crumb.createSpan({ text: name }).setAttribute('dir', 'auto');
+    const crumb = top.createEl('h2'); const cl = crumb.createSpan({ cls: 'wr-hm-crumb is-link', text: 'Writing Projects / ' }); cl.addEventListener('click', () => this.projectTo(null)); crumb.createSpan({ text: name }).setAttribute('dir', 'auto');
     const h = new Date().getHours();
     c.createEl('h1', { cls: 'wr-hm-greet', text: h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' });
     c.createDiv({ cls: 'wr-hm-ask', text: 'What would you like to work on today?' });
     const tiles = c.createDiv({ cls: 'wr-hm-tiles' });
     for (const [k, label, icon] of KINDS) {
-      if (k === 'manuscript') continue;
       const t = tiles.createDiv({ cls: 'wr-hm-tile' });
       setIcon(t.createDiv({ cls: 'wr-hm-tile-icon' }), icon);
       t.createDiv({ text: k === 'text' ? 'Chapter' : label });
       t.addEventListener('click', () => {
         if (k === 'wiki') { p.openWiki(path); return; }
-        new NewFileModal(this.app, folder, async (o) => { const f = await p.createKindFile(folder, o); if (f) { if (k === 'outline') await p.openOutline(f); else if (k === 'cards') await p.openCardstack(f); else await this.openFile(f); } }, k, true).open();
+        if (k === 'manuscript') { const ms = p.findManuscripts(folder); if (ms.length) { p.openManuscript(ms[0]); return; } }
+        new NewFileModal(this.app, folder, async (o) => { const f = await p.createKindFile(folder, o); if (f) { if (k === 'outline') await p.openOutline(f); else if (k === 'cards') await p.openCardstack(f); else if (k === 'manuscript') await p.openManuscript(f); else await this.openFile(f); } }, k, true).open();
       });
     }
     const pfm = (this.app.metadataCache.getFileCache(marker) || {}).frontmatter || {};
@@ -1445,10 +1445,10 @@ class WikiView extends ItemView {
     if (!this.curFolder) this.curFolder = this.root;
     const p = this.plugin;
     const top = c.createDiv({ cls: 'wr-hm-top' });
-    const back = top.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': 'Back to Writing Projects' } });
-    setIcon(back.createSpan({ cls: 'wr-hm-btn-icon' }), 'chevron-left'); back.createSpan({ text: 'Writing Projects' });
-    back.addEventListener('click', () => p.goProjects(p.leafOf(c)));
-    const h = top.createEl('h2'); h.createSpan({ cls: 'wr-hm-crumb', text: this.projectPath.split('/').pop() + ' / ' }); h.createSpan({ text: 'Wiki' });
+    const back = top.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': 'Back to the project' } });
+    setIcon(back.createSpan({ cls: 'wr-hm-btn-icon' }), 'chevron-left'); back.createSpan({ text: p.backLabel(this.projectPath) });
+    back.addEventListener('click', () => p.goProject(p.leafOf(c), this.projectPath));
+    const h = top.createEl('h2'); const hl = h.createSpan({ cls: 'wr-hm-crumb is-link', text: this.projectPath.split('/').pop() + ' / ' }); hl.addEventListener('click', () => p.goProject(p.leafOf(c), this.projectPath)); h.createSpan({ text: 'Wiki' });
     const body = c.createDiv({ cls: 'wr-wk-body' });
     const side = body.createDiv({ cls: 'wr-wk-side' }), main = body.createDiv({ cls: 'wr-wk-main' });
     this.drawIndex(side);
@@ -2132,9 +2132,13 @@ class DrawerUI {
   }
 
   // ---- open ----
-  openItem(f, newTab) {
+  openItem(f, newTab, plain) {
     if (f.children) { this.cwd = f.path; this.query = ''; this.show = 'all'; this.render(); return; }
-    const fmc = f.extension === 'md' && this.app.metadataCache.getFileCache(f);
+    const fmc = !plain && f.extension === 'md' && this.app.metadataCache.getFileCache(f);
+    if (fmc && fmc.frontmatter && fmc.frontmatter.type === 'manuscript') {
+      this.app.vault.cachedRead(f).then((t) => { if (t.replace(MS_FM, '').split('\n').every((l) => !l.trim() || MS_LINK.test(l))) { this.plugin.openManuscript(f); if (this.onPicked) this.onPicked(); } else this.openItem(f, newTab, true); });
+      return;
+    }
     if (fmc && fmc.frontmatter && fmc.frontmatter.type === 'outline') { this.plugin.openOutline(f); if (this.onPicked) this.onPicked(); return; }
     if (fmc && fmc.frontmatter && fmc.frontmatter.type === 'cards') { this.plugin.openCardstack(f); if (this.onPicked) this.onPicked(); return; }
     const ws = this.app.workspace;
@@ -2392,7 +2396,7 @@ class DrawerUI {
 
   // ---- creating and importing ----
   newFile(folder) {
-    new NewFileModal(this.app, folder, async (o) => { const f = await this.plugin.createKindFile(folder, o); if (f) { if (o.kind === 'outline') this.plugin.openOutline(f); else if (o.kind === 'cards') this.plugin.openCardstack(f); else this.openItem(f, false); } }).open();
+    new NewFileModal(this.app, folder, async (o) => { const f = await this.plugin.createKindFile(folder, o); if (f) { if (o.kind === 'outline') this.plugin.openOutline(f); else if (o.kind === 'cards') this.plugin.openCardstack(f); else if (o.kind === 'manuscript') this.plugin.openManuscript(f); else this.openItem(f, false); } }).open();
   }
   newFolder(folder) {
     new NameModal(this.app, 'New folder', '', async (v) => {
@@ -2698,8 +2702,9 @@ class HistoryUI {
 
     // tabs and navigation
     const bar = c.createDiv({ cls: 'wr-hi-bar' });
-    const back = bar.createEl('button', { attr: { 'aria-label': 'Back to Writing Projects' } }); setIcon(back.createSpan(), 'chevron-left'); back.createSpan({ text: ' Writing Projects' });
-    back.addEventListener('click', () => this.plugin.goProjects(this.plugin.leafOf(c)));
+    const hp = this.scope && this.scope !== 'all' ? this.scope : '';
+    const back = bar.createEl('button', { attr: { 'aria-label': 'Back to the project' } }); setIcon(back.createSpan(), 'chevron-left'); back.createSpan({ text: ' ' + this.plugin.backLabel(hp) });
+    back.addEventListener('click', () => this.plugin.goProject(this.plugin.leafOf(c), hp));
     const seg = bar.createDiv({ cls: 'wr-log-seg' });
     for (const [k, l] of [['daily', 'Daily'], ['monthly', 'Monthly'], ['yearly', 'Yearly'], ['calendar', 'Calendar']]) {
       const b = seg.createEl('button', { text: l, cls: this.tab === k ? 'is-active' : '' });
@@ -3068,7 +3073,7 @@ class OrganizerUI {
     head.createSpan({ cls: 'wr-og-sub', text: fmtN(t.words) + ' words · ' + t.notes + ' notes · ' + t.others + ' other files' });
 
     const tb = c.createDiv({ cls: 'wr-og-bar' });
-    this.btn(tb, 'chevron-left', 'Writing Projects', 'Back to Writing Projects', () => this.plugin.goProjects(this.plugin.leafOf(c)));
+    this.btn(tb, 'chevron-left', this.plugin.backLabel(this.scope), 'Back to the project', () => this.plugin.goProject(this.plugin.leafOf(c), this.scope));
     this.btn(tb, 'arrow-up-down', 'Sort', 'Sort', (e) => this.sortMenu(e));
     const fb = this.btn(tb, 'filter', 'Filter', 'Filter by flag', (e) => this.filterMenu(e)); if (this.flagFilter.size) fb.addClass('is-on');
     this.btn(tb, 'table-properties', 'Properties', 'Choose columns', (e) => this.propsMenu(e));
@@ -3397,7 +3402,7 @@ class CorkboardUI extends OrganizerUI {
     });
 
     const tb = c.createDiv({ cls: 'wr-og-bar' });
-    this.btn(tb, 'chevron-left', 'Writing Projects', 'Back to Writing Projects', () => this.plugin.goProjects(this.plugin.leafOf(c)));
+    this.btn(tb, 'chevron-left', this.plugin.backLabel(this.scope), 'Back to the project', () => this.plugin.goProject(this.plugin.leafOf(c), this.scope));
     this.btn(tb, 'plus', 'New note', 'New note in this folder', () => this.newNote());
     const fb = this.btn(tb, 'filter', 'Filter', 'Filter by flag', (e) => this.filterMenu(e)); if (this.flagFilter.size) fb.addClass('is-on');
     const ub = this.btn(tb, 'undo-2', '', 'Undo (Cmd+Z)', () => this.doUndo()); if (!this.undo.length) ub.disabled = true;
@@ -3639,13 +3644,13 @@ class OutlineUI {
     for (const a of acts) for (const ch of a.chapters) { if (ch.file) { written++; words += ch.words; } else planned++; }
     head.createSpan({ cls: 'wr-og-sub', text: written + ' written · ' + planned + ' planned · ' + fmtN(words) + ' words' });
     const tb = c.createDiv({ cls: 'wr-og-bar' });
-    this.btn(tb, 'chevron-left', 'Writing Projects', 'Back to Writing Projects', () => this.plugin.goProjects(this.plugin.leafOf(c)));
+    this.btn(tb, 'chevron-left', this.plugin.backLabel((this.folder ? this.folder.path : '')), 'Back to the project', () => this.plugin.goProject(this.plugin.leafOf(c), (this.folder ? this.folder.path : '')));
     this.btn(tb, 'plus', 'Add act', 'Add an act (# heading)', () => this.addAct());
     this.btn(tb, 'undo-2', '', 'Undo (Ctrl/Cmd+Z)', () => this.step(-1));
     this.btn(tb, 'redo-2', '', 'Redo (Ctrl/Cmd+Shift+Z)', () => this.step(1));
     const db = this.btn(tb, 'align-left', 'Details', 'Show or hide the details under each chapter', () => { this.details = !this.details; this.render(); });
     if (this.details) db.addClass('is-on');
-    this.btn(tb, 'file-text', 'Edit as text', 'Open the outline note', () => p.app.workspace.getLeaf('tab').openFile(this.file));
+    this.btn(tb, 'file-text', 'Edit as text', 'Open the outline note', () => p.openRaw(this.file));
     this.statusEl = tb.createSpan({ cls: 'wr-og-status', text: this.msg });
     tb.createSpan({ cls: 'wr-ol-hint', text: p.settings.outlineOwnsOrder ? 'The outline sets the chapter order.' : 'Chapter order is not synced (turn it on in settings).' });
 
@@ -3997,12 +4002,12 @@ class CardstackView extends ItemView {
     const st = (c.querySelector('.wr-cs-wrap') || {}).scrollTop || 0;
     c.empty();
     const bar = c.createDiv({ cls: 'wr-og-bar wr-cs-bar' });
-    this.btn(bar, 'chevron-left', 'Writing Projects', 'Back to Writing Projects', () => this.plugin.goProjects(this.plugin.leafOf(c)));
+    this.btn(bar, 'chevron-left', this.plugin.backLabel(((this.plugin.projectFolder(this.file) || {}).path || '')), 'Back to the project', () => this.plugin.goProject(this.plugin.leafOf(c), ((this.plugin.projectFolder(this.file) || {}).path || '')));
     bar.createDiv({ cls: 'wr-cs-title', text: this.file.basename });
     this.btn(bar, 'undo-2', '', 'Undo (Ctrl/Cmd+Z)', () => this.step(-1));
     this.btn(bar, 'redo-2', '', 'Redo (Ctrl/Cmd+Shift+Z)', () => this.step(1));
     this.btn(bar, 'plus', 'Section', 'Add a section', () => this.addSection());
-    this.btn(bar, 'file-text', '', 'Open the note as text', () => this.app.workspace.getLeaf('tab').openFile(this.file));
+    this.btn(bar, 'file-text', '', 'Open the note as text', () => this.plugin.openRaw(this.file));
     const wrap = c.createDiv({ cls: 'wr-cs-wrap' });
     if (!m.sections.length) {
       const es = wrap.createDiv({ cls: 'wr-ol-empty' });
@@ -4091,6 +4096,298 @@ class CardstackView extends ItemView {
     card.addEventListener('dragend', () => { this.drag = null; card.draggable = false; card.removeClass('is-dragging'); this.clearDrop(); });
     card.addEventListener('dragover', (e) => { if (!this.drag) return; e.preventDefault(); e.stopPropagation(); const r = card.getBoundingClientRect(); this.clearDrop(); card.addClass(e.clientX > r.left + r.width / 2 ? 'is-drop-after' : 'is-drop-before'); });
     card.addEventListener('drop', (e) => { if (!this.drag) return; e.preventDefault(); e.stopPropagation(); const r = card.getBoundingClientRect(), after = e.clientX > r.left + r.width / 2, d = this.drag; this.drag = null; this.clearDrop(); this.moveCard(d, si, ci + (after ? 1 : 0)); });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Manuscript: a note with type: manuscript that lists chapter files in order (- [[Chapter]]).
+// Its view shows those files as one continuous page you can write in. Comments live in the chapter
+// files as ==selected text==%%💬 comment%% (plain Obsidian highlight + comment markup).
+// ---------------------------------------------------------------------------------------------
+const MS_VIEW = 'writing-den-manuscript';
+const MS_LINK = /^\s*[-*]\s*\[\[([^\]|#]+)(?:\|[^\]]*)?\]\]\s*$/;
+const MS_FM = /^---\n[\s\S]*?\n---\n?/;
+const msCmt = () => /==([^=\n][\s\S]*?)==%%💬 ([\s\S]*?)%%/g;
+function parseManuscript(text) {
+  const lines = String(text).split('\n');
+  const m = { pre: [], items: [], extra: [] };
+  let i = 0;
+  if (lines[0] === '---') { let j = 1; while (j < lines.length && lines[j] !== '---') j++; if (j < lines.length) { m.pre = lines.slice(0, j + 1); i = j + 1; } }
+  for (; i < lines.length; i++) { const k = MS_LINK.exec(lines[i]); if (k) m.items.push(k[1].trim()); else m.extra.push(lines[i]); }
+  while (m.extra.length && !m.extra[0].trim()) m.extra.shift();
+  m.extra = trimEnd(m.extra);
+  return m;
+}
+function serializeManuscript(m) {
+  const blocks = [];
+  if (m.pre.length) blocks.push(m.pre.join('\n'));
+  if (m.items.length) blocks.push(m.items.map((x) => '- [[' + x + ']]').join('\n'));
+  if (m.extra.length) blocks.push(m.extra.join('\n'));
+  return blocks.join('\n\n') + '\n';
+}
+class MsAddModal extends Modal {
+  constructor(app, files, onDone) { super(app); this.files = files; this.onDone = onDone; this.picked = new Set(); }
+  onOpen() {
+    const c = this.contentEl; c.empty(); this.titleEl.setText('Add existing files');
+    c.createDiv({ cls: 'wr-ms-sub', text: 'Adding to this manuscript' });
+    const q = c.createEl('input', { type: 'text', placeholder: 'Search files to add…', cls: 'wr-ms-q' });
+    const list = c.createDiv({ cls: 'wr-ms-pick' });
+    const foot = c.createDiv({ cls: 'modal-button-container' });
+    const cancel = foot.createEl('button', { text: 'Cancel' }); cancel.addEventListener('click', () => this.close());
+    const ok = foot.createEl('button', { text: 'Add files', cls: 'mod-cta' });
+    ok.addEventListener('click', () => { const out = this.files.filter((f) => this.picked.has(f.path)); this.close(); if (out.length) this.onDone(out); });
+    const draw = () => {
+      list.empty(); const t = q.value.trim().toLowerCase();
+      const shown = this.files.filter((f) => !t || f.basename.toLowerCase().includes(t));
+      if (!shown.length) list.createDiv({ cls: 'wr-og-empty', text: this.files.length ? 'No match' : 'No other files in this project.' });
+      for (const f of shown) {
+        const row = list.createEl('label', { cls: 'wr-ms-prow' });
+        const cb = row.createEl('input', { type: 'checkbox' }); cb.checked = this.picked.has(f.path);
+        cb.addEventListener('change', () => { if (cb.checked) this.picked.add(f.path); else this.picked.delete(f.path); ok.setText(this.picked.size ? 'Add ' + this.picked.size + ' file' + (this.picked.size > 1 ? 's' : '') : 'Add files'); });
+        const tx = row.createDiv(); tx.createDiv({ text: f.basename, cls: 'wr-ms-pn' }); tx.createDiv({ text: f.parent ? f.parent.name : '', cls: 'wr-ms-pf' });
+      }
+    };
+    q.addEventListener('input', draw); draw(); q.focus();
+  }
+}
+class MsCommentModal extends Modal {
+  constructor(app, quote, onDone) { super(app); this.quote = quote; this.onDone = onDone; }
+  onOpen() {
+    const c = this.contentEl; c.empty(); this.titleEl.setText('Add comment');
+    c.createDiv({ cls: 'wr-ms-cm-q', text: this.quote.length > 140 ? this.quote.slice(0, 140) + '…' : this.quote });
+    const ta = c.createEl('textarea', { cls: 'wr-ms-cm-new', attr: { rows: '7', placeholder: 'Write your comment…', dir: 'auto' } });
+    const foot = c.createDiv({ cls: 'modal-button-container' });
+    foot.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
+    const ok = foot.createEl('button', { text: 'Comment', cls: 'mod-cta' });
+    const go = () => { const v = ta.value; this.close(); this.onDone(v); };
+    ok.addEventListener('click', go);
+    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } });
+    setTimeout(() => ta.focus(), 30);
+  }
+}
+class ManuscriptView extends ItemView {
+  constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.filePath = null; this.file = null; this.model = null; this.last = ''; this.chs = []; this.showOutline = true; this.showComments = false; }
+  getViewType() { return MS_VIEW; }
+  getDisplayText() { return this.file ? this.file.basename : 'Manuscript'; }
+  getIcon() { return 'book-open'; }
+  getState() { return { file: this.filePath }; }
+  async setState(state, result) {
+    if (state && state.file) { this.filePath = state.file; await this.load(); }
+    await super.setState(state, result);
+  }
+  async onOpen() {
+    this.contentEl.addClass('wr-ms-view');
+    this.registerEvent(this.app.vault.on('modify', (f) => {
+      clearTimeout(this._t);
+      this._t = setTimeout(() => this.external(f), 400);
+    }));
+    this.registerEvent(this.app.vault.on('delete', (f) => { if (this.file && f === this.file) this.leaf.detach(); }));
+    this.registerEvent(this.app.vault.on('rename', (f) => { if (this.file && f === this.file) { this.filePath = f.path; if (this.leaf.updateHeader) this.leaf.updateHeader(); } }));
+    document.addEventListener('mousedown', this._hide = (e) => { if (this.tip && !this.tip.contains(e.target)) this.hideTip(); });
+    if (this.filePath && !this.model) await this.load();
+  }
+  async onClose() { clearTimeout(this._t); document.removeEventListener('mousedown', this._hide); this.hideTip(); for (const ch of this.chs) { clearTimeout(ch.timer); } }
+  async external(f) {
+    if (!this.file) return;
+    const a = document.activeElement, typing = a && this.contentEl.contains(a) && /INPUT|TEXTAREA/.test(a.tagName);
+    if (f === this.file) { const t = await this.app.vault.read(f); if (t !== this.last && !typing) this.load(); return; }
+    const ch = this.chs.find((x) => x.file === f); if (!ch) return;
+    const t = await this.app.vault.read(f);
+    if (t === ch.last || a === ch.ta) return;
+    ch.last = t; const m = MS_FM.exec(t); ch.body = t.replace(MS_FM, ''); ch.ta.value = ch.body; this.fit(ch.ta); this.refreshCounts();
+  }
+  async load() {
+    const f = this.app.vault.getAbstractFileByPath(this.filePath || '');
+    if (!f || f.children) { this.contentEl.empty(); this.contentEl.createDiv({ cls: 'wr-og-empty', text: 'This manuscript note no longer exists.' }); return; }
+    this.file = f; this.last = await this.app.vault.read(f); this.model = parseManuscript(this.last);
+    this.chs = [];
+    for (const name of this.model.items) {
+      const cf = this.app.metadataCache.getFirstLinkpathDest(name, f.path);
+      if (!cf || cf.extension !== 'md') { this.chs.push({ name, file: null, body: '', last: '' }); continue; }
+      const t = await this.app.vault.read(cf);
+      this.chs.push({ name, file: cf, body: t.replace(MS_FM, ''), last: t });
+    }
+    if (this.leaf.updateHeader) this.leaf.updateHeader();
+    this.render();
+  }
+  async commit(redraw) {
+    const out = serializeManuscript(this.model); if (out === this.last) return;
+    this.last = out; await this.app.vault.modify(this.file, out);
+    if (redraw) await this.load();
+  }
+  linkFor(f) { const d = this.app.metadataCache.getFirstLinkpathDest(f.basename, ''); return d === f ? f.basename : f.path.replace(/\.md$/, ''); }
+  candidates() {
+    const folder = this.plugin.projectFolder(this.file) || this.file.parent, out = [], have = new Set(this.chs.filter((c) => c.file).map((c) => c.file.path));
+    const skip = new Set(['wiki', 'outline', 'cards', 'manuscript', 'order', 'project']);
+    const walk = (fo) => { for (const c of fo.children) { if (c.children) { if (!c.name.startsWith('.')) walk(c); } else if (c.extension === 'md' && !c.name.startsWith('_') && !have.has(c.path)) { const fm = (this.app.metadataCache.getFileCache(c) || {}).frontmatter; if (!(fm && skip.has(fm.type))) out.push(c); } } };
+    walk(folder); return out;
+  }
+  addExisting() { new MsAddModal(this.app, this.candidates(), async (fs) => { for (const f of fs) this.model.items.push(this.linkFor(f)); await this.commit(true); }).open(); }
+  addNew() {
+    const folder = this.plugin.projectFolder(this.file) || this.file.parent;
+    new NewFileModal(this.app, folder, async (o) => { const f = await this.plugin.createKindFile(folder, o); if (f) { this.model.items.push(this.linkFor(f)); await this.commit(true); } }, 'text', true).open();
+  }
+  btn(parent, icon, text, title, cb) {
+    const b = parent.createEl('button', { cls: 'wr-og-btn', attr: { 'aria-label': title || text } });
+    setIcon(b.createSpan({ cls: 'wr-og-bi' }), icon);
+    if (text) b.createSpan({ text });
+    b.addEventListener('click', cb); return b;
+  }
+  fit(ta) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
+  comments() { const out = []; this.chs.forEach((ch, i) => { let m; const re = msCmt(); let n = 0; while ((m = re.exec(ch.body))) out.push({ ch, i, n: n++, sel: m[1], text: m[2] }); }); return out; }
+  refreshCounts() {
+    let total = 0;
+    this.chs.forEach((ch, i) => { const w = ch.file ? this.plugin.countWords(ch.body) : 0; total += w; if (ch.wEl) ch.wEl.setText(fmtN(w) + ' words'); if (ch.oEl) ch.oEl.setText(fmtN(w)); });
+    if (this.foot) this.foot.setText(fmtN(total) + ' words');
+  }
+  render() {
+    const c = this.contentEl, m = this.model; if (!m) return;
+    this.hideTip();
+    const st = (c.querySelector('.wr-ms-wrap') || {}).scrollTop || 0;
+    c.empty();
+    const bar = c.createDiv({ cls: 'wr-og-bar wr-cs-bar' });
+    this.btn(bar, 'chevron-left', this.plugin.backLabel(((this.plugin.projectFolder(this.file) || {}).path || '')), 'Back to the project', () => this.plugin.goProject(this.plugin.leafOf(c), ((this.plugin.projectFolder(this.file) || {}).path || '')));
+    const pfold = this.plugin.projectFolder(this.file) || this.file.parent, all = this.plugin.findManuscripts(pfold);
+    if (all.length > 1) {
+      const sw = bar.createEl('select', { cls: 'dropdown wr-ms-sw' });
+      for (const f of all) { const o = sw.createEl('option', { text: f.basename, value: f.path }); if (f === this.file) o.selected = true; }
+      sw.addEventListener('change', async () => { this.filePath = sw.value; await this.load(); this.app.workspace.requestSaveLayout(); });
+      bar.createDiv({ cls: 'wr-cs-sp' });
+    } else bar.createDiv({ cls: 'wr-cs-title', text: this.file.basename });
+    this.btn(bar, 'book-plus', 'New manuscript', 'Create another manuscript in this project', () => new NewFileModal(this.app, pfold, async (o) => { const f = await this.plugin.createKindFile(pfold, o); if (f) await this.plugin.openManuscript(f); }, 'manuscript', true).open());
+    this.btn(bar, 'list', '', 'Show or hide the outline', () => { this.showOutline = !this.showOutline; this.render(); });
+    this.btn(bar, 'file-plus', '', 'Add existing file', () => this.addExisting());
+    this.btn(bar, 'plus', 'New file', 'Create a new file in this manuscript', () => this.addNew());
+    this.btn(bar, 'file-text', '', 'Open the note as text', () => this.plugin.openRaw(this.file));
+    const cmts = this.comments();
+    if (!this.chs.length) {
+      const es = c.createDiv({ cls: 'wr-ol-empty' });
+      setIcon(es.createDiv({ cls: 'wr-ol-empty-ic' }), 'book-open');
+      es.createDiv({ cls: 'wr-ol-empty-t', text: 'Start your manuscript' });
+      es.createDiv({ cls: 'wr-ol-empty-s', text: 'Gather chapters into one continuous page you can read and write in.' });
+      const row = es.createDiv({ cls: 'wr-ms-btns' });
+      this.btn(row, 'file-plus', 'Add existing file', '', () => this.addExisting());
+      this.btn(row, 'plus', 'Create new file', '', () => this.addNew());
+      return;
+    }
+    const lay = c.createDiv({ cls: 'wr-ms-layout' });
+    if (this.showOutline) {
+      const side = lay.createDiv({ cls: 'wr-ms-outline' });
+      const oh = side.createDiv({ cls: 'wr-ms-ch-h' });
+      oh.createSpan({ text: 'OUTLINE' }); oh.createSpan({ cls: 'wr-ms-ol-w', text: String(this.chs.length) });
+      const ox = oh.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': 'Fold outline' } }); setIcon(ox, 'panel-left-close');
+      ox.addEventListener('click', () => { this.showOutline = false; this.render(); });
+      this.chs.forEach((ch, i) => {
+        const r = side.createDiv({ cls: 'wr-ms-ol-i' + (ch.file ? '' : ' is-missing') });
+        r.draggable = true; setIcon(r.createSpan({ cls: 'wr-ms-ol-g' }), 'grip-vertical');
+        r.createSpan({ cls: 'wr-ms-ol-t', text: ch.file ? ch.file.basename : ch.name + ' (missing)' });
+        r.addEventListener('dragstart', (e) => { this.drag = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.textContent); setTimeout(() => r.addClass('is-dragging'), 0); });
+        r.addEventListener('dragend', () => { this.drag = null; r.removeClass('is-dragging'); this.contentEl.querySelectorAll('.is-drop-before, .is-drop-after').forEach((x) => x.removeClasses(['is-drop-before', 'is-drop-after'])); });
+        r.addEventListener('click', () => { const el = c.querySelector('.wr-ms-ch[data-i="' + i + '"]'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+      });
+      const clear = () => side.querySelectorAll('.is-drop-before, .is-drop-after').forEach((x) => x.removeClasses(['is-drop-before', 'is-drop-after']));
+      const slot = (y) => { const rows = Array.from(side.querySelectorAll('.wr-ms-ol-i')); let to = 0; rows.forEach((r) => { const b = r.getBoundingClientRect(); if (y > b.top + b.height / 2) to++; }); return { rows, to }; };
+      side.addEventListener('dragover', (e) => {
+        if (this.drag == null) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; clear();
+        const { rows, to } = slot(e.clientY); if (!rows.length) return;
+        if (to < rows.length) rows[to].addClass('is-drop-before'); else rows[rows.length - 1].addClass('is-drop-after');
+      });
+      side.addEventListener('drop', async (e) => {
+        if (this.drag == null) return; e.preventDefault(); clear();
+        const from = this.drag; this.drag = null;
+        let { to } = slot(e.clientY); const a = this.model.items;
+        try { const [x] = a.splice(from, 1); if (from < to) to--; a.splice(to, 0, x); await this.commit(true); } catch (err) { console.error(err); new Notice('Could not reorder: ' + err.message); }
+      });
+    }
+    else {
+      const ob = lay.createEl('button', { cls: 'wr-ms-obadge', attr: { 'aria-label': 'Show outline' } });
+      setIcon(ob.createSpan(), 'list'); ob.createSpan({ text: 'Outline' }); setIcon(ob.createSpan(), 'chevron-right');
+      ob.addEventListener('click', () => { this.showOutline = true; this.render(); });
+    }
+    const wrap = lay.createDiv({ cls: 'wr-ms-wrap' });
+    this.chs.forEach((ch, i) => this.drawChapter(wrap, ch, i));
+    if (this.showComments) {
+      const pn = lay.createDiv({ cls: 'wr-ms-comments' });
+      const h = pn.createDiv({ cls: 'wr-ms-ch-h' });
+      h.createSpan({ text: 'COMMENTS' }); h.createSpan({ cls: 'wr-ms-ol-w', text: String(cmts.length) });
+      const x = h.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': 'Fold comments' } }); setIcon(x, 'panel-right-close');
+      x.addEventListener('click', () => { this.showComments = false; this.render(); });
+      if (!cmts.length) pn.createDiv({ cls: 'wr-cs-hint', text: 'Select text in a chapter and choose Comment.' });
+      for (const cm of cmts) this.drawComment(pn, cm);
+    } else if (cmts.length) {
+      const b = lay.createEl('button', { cls: 'wr-ms-badge', attr: { 'aria-label': 'Show comments' } });
+      setIcon(b.createSpan(), 'message-square'); b.createSpan({ cls: 'wr-ms-badge-n', text: String(cmts.length) });
+      b.addEventListener('click', () => { this.showComments = true; this.render(); });
+    }
+    this.foot = c.createDiv({ cls: 'wr-cs-foot' });
+    this.refreshCounts();
+    wrap.scrollTop = st;
+    for (const ch of this.chs) if (ch.ta) this.fit(ch.ta);
+  }
+  drawChapter(wrap, ch, i) {
+    const box = wrap.createDiv({ cls: 'wr-ms-ch', attr: { 'data-i': String(i) } });
+    const h = box.createDiv({ cls: 'wr-ms-chh' });
+    h.createDiv({ cls: 'wr-ms-cht', text: ch.file ? ch.file.basename : ch.name });
+    ch.wEl = h.createSpan({ cls: 'wr-ms-ol-w' });
+    const more = h.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': 'More' } }); setIcon(more, 'more-horizontal');
+    more.addEventListener('click', (e) => {
+      const mn = new Menu();
+      if (ch.file) mn.addItem((it) => it.setTitle('Open note').setIcon('file-text').onClick(() => this.app.workspace.getLeaf('tab').openFile(ch.file)));
+      if (i > 0) mn.addItem((it) => it.setTitle('Move up').setIcon('arrow-up').onClick(async () => { const a = this.model.items; [a[i - 1], a[i]] = [a[i], a[i - 1]]; await this.commit(true); }));
+      if (i < this.chs.length - 1) mn.addItem((it) => it.setTitle('Move down').setIcon('arrow-down').onClick(async () => { const a = this.model.items; [a[i + 1], a[i]] = [a[i], a[i + 1]]; await this.commit(true); }));
+      mn.addItem((it) => it.setTitle('Remove from manuscript').setIcon('trash').onClick(async () => { this.model.items.splice(i, 1); await this.commit(true); }));
+      mn.showAtMouseEvent(e);
+    });
+    if (!ch.file) { box.createDiv({ cls: 'wr-cs-hint', text: 'This link has no file.' }); return; }
+    const ta = box.createEl('textarea', { cls: 'wr-ms-ta', attr: { dir: 'auto', placeholder: 'Start writing…', spellcheck: 'true' } });
+    ta.value = ch.body; ch.ta = ta;
+    ta.addEventListener('input', () => { ch.body = ta.value; this.fit(ta); clearTimeout(ch.timer); ch.timer = setTimeout(() => this.saveChapter(ch), 600); this.refreshCounts(); });
+    ta.addEventListener('blur', () => { clearTimeout(ch.timer); this.saveChapter(ch); });
+    ta.addEventListener('mouseup', (e) => this.maybeTip(ch, ta, e));
+    ta.addEventListener('keyup', (e) => { if (e.shiftKey) this.maybeTip(ch, ta, null); });
+  }
+  async saveChapter(ch) {
+    if (!ch.file) return;
+    await this.app.vault.process(ch.file, (t) => { const m = MS_FM.exec(t); const out = (m ? m[0] : '') + ch.body; ch.last = out; return out; });
+  }
+  hideTip() { if (this.tip) { this.tip.remove(); this.tip = null; } }
+  maybeTip(ch, ta, e) {
+    setTimeout(() => {
+      const a = ta.selectionStart, b = ta.selectionEnd;
+      if (a === b) { this.hideTip(); return; }
+      this.hideTip();
+      const tip = document.body.createDiv({ cls: 'wr-ms-tip' }); this.tip = tip;
+      const r = ta.getBoundingClientRect();
+      tip.style.left = Math.max(8, (e ? e.clientX : r.left + 40) - 90) + 'px';
+      tip.style.top = Math.max(8, (e ? e.clientY : r.top + 40) - 52) + 'px';
+      tip.addEventListener('mousedown', (ev) => ev.preventDefault());
+      const mk = (icon, text, fn) => { const bt = tip.createEl('button', { cls: 'wr-ms-tipb' }); setIcon(bt.createSpan(), icon); bt.createSpan({ text }); bt.addEventListener('click', fn); };
+      mk('sticky-note', 'Scratchpad', () => { const sel = ta.value.slice(a, b); this.hideTip(); this.plugin.sendToScratch(sel); });
+      mk('message-square', 'Comment', () => {
+        const sel = ta.value.slice(a, b); this.hideTip();
+        new MsCommentModal(this.app, sel, (v) => {
+          const text = v.replace(/%%/g, '').replace(/\n+/g, ' ').trim(); if (!text) return;
+          ch.body = ta.value.slice(0, a) + '==' + sel.replace(/==/g, '') + '==%%💬 ' + text + '%%' + ta.value.slice(b);
+          ta.value = ch.body; this.saveChapter(ch).then(() => { this.showComments = true; this.render(); });
+        }).open();
+      });
+    }, 0);
+  }
+  editComment(ch, n, fn) {
+    let k = 0; ch.body = ch.body.replace(msCmt(), (all, sel, c) => (k++ === n ? fn(sel, c) : all));
+    if (ch.ta) ch.ta.value = ch.body;
+    return this.saveChapter(ch);
+  }
+  drawComment(pn, cm) {
+    const card = pn.createDiv({ cls: 'wr-ms-cm' });
+    card.createDiv({ cls: 'wr-ms-cm-ch', text: cm.ch.file.basename });
+    const q = card.createDiv({ cls: 'wr-ms-cm-q', text: cm.sel.length > 90 ? cm.sel.slice(0, 90) + '…' : cm.sel });
+    q.addEventListener('click', () => { const el = this.contentEl.querySelector('.wr-ms-ch[data-i="' + cm.i + '"]'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+    const ta = card.createEl('textarea', { cls: 'wr-ms-cm-t', attr: { dir: 'auto' } }); ta.value = cm.text; setTimeout(() => this.fit(ta), 0);
+    ta.addEventListener('input', () => this.fit(ta));
+    ta.addEventListener('blur', () => { const v = ta.value.replace(/%%/g, '').replace(/\n+/g, ' ').trim(); if (v !== cm.text) this.editComment(cm.ch, cm.n, (sel) => '==' + sel + '==%%💬 ' + v + '%%'); });
+    const del = card.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': 'Delete comment' } }); setIcon(del, 'trash-2');
+    del.addEventListener('click', async () => { await this.editComment(cm.ch, cm.n, (sel) => sel); this.render(); });
   }
 }
 
@@ -4403,6 +4700,9 @@ module.exports = class WritingRoom extends Plugin {
     this.registerView(CB_VIEW, (leaf) => new CorkboardView(leaf, this));
     this.registerView(OL_VIEW, (leaf) => new OutlineView(leaf, this));
     this.registerView(CS_VIEW, (leaf) => new CardstackView(leaf, this));
+    this.registerView(MS_VIEW, (leaf) => new ManuscriptView(leaf, this));
+    this.allowRaw = new Set();
+    this.registerEvent(this.app.workspace.on('file-open', (file) => { if (file && file.extension === 'md') setTimeout(() => this.routeFormatted(file), 0); }));
     this.registerView(DR_VIEW, (leaf) => new DrawerView(leaf, this));
     this.registerView(HM_VIEW, (leaf) => new HomeView(leaf, this));
     this.registerView(WK_VIEW, (leaf) => new WikiView(leaf, this));
@@ -4650,7 +4950,7 @@ module.exports = class WritingRoom extends Plugin {
   // This only clears the classes that older versions put on them.
   paintSidePanes() {
     for (const p of ['lamplight', 'parchment', 'library']) document.body.classList.remove('wr-hp-' + p);
-    for (const t of [SP_VIEW, DR_VIEW, LG_VIEW, HI_VIEW, OG_VIEW, CB_VIEW, OL_VIEW, CS_VIEW]) for (const leaf of this.app.workspace.getLeavesOfType(t)) {
+    for (const t of [SP_VIEW, DR_VIEW, LG_VIEW, HI_VIEW, OG_VIEW, CB_VIEW, OL_VIEW, CS_VIEW, MS_VIEW]) for (const leaf of this.app.workspace.getLeavesOfType(t)) {
       const el = leaf.view && leaf.view.containerEl; if (!el) continue;
       el.classList.remove('wr-side', 'wr-paper-lamplight', 'wr-paper-parchment', 'wr-paper-library');
     }
@@ -5065,6 +5365,21 @@ module.exports = class WritingRoom extends Plugin {
   // The leaf (tab) that shows this element, or null.
   leafOf(el) { let out = null; this.app.workspace.iterateAllLeaves((l) => { if (!out && l.view && l.view.containerEl && l.view.containerEl.contains(el)) out = l; }); return out; }
   // Back to the Writing Projects list: this tab becomes the list, or, if the list is already open elsewhere, go there and close this tool tab.
+  backLabel(path) { return path && path !== 'all' ? path.split('/').pop() : 'Writing Projects'; }
+  async goProject(leaf, path) {
+    if (!path || path === 'all') return this.goProjects(leaf);
+    const ws = this.app.workspace, ex = ws.getLeavesOfType(HM_VIEW)[0];
+    if (ex && ex !== leaf) { await this.openHome(path); if (leaf && leaf.getRoot && leaf.getRoot() === ws.rootSplit) leaf.detach(); return; }
+    const l = leaf || ws.getLeaf('tab');
+    await l.setViewState({ type: HM_VIEW, active: true, state: { project: path } });
+    ws.revealLeaf(l);
+  }
+  findManuscripts(folder) {
+    const out = [];
+    const walk = (fo) => { for (const c of fo.children) { if (c.children) { if (!c.name.startsWith('.')) walk(c); } else if (c.extension === 'md') { const fm = (this.app.metadataCache.getFileCache(c) || {}).frontmatter; if (fm && fm.type === 'manuscript') out.push(c); } } };
+    if (folder && folder.children) walk(folder);
+    return out.sort((a, b) => b.stat.mtime - a.stat.mtime);
+  }
   async goProjects(leaf) {
     const ws = this.app.workspace;
     const ex = ws.getLeavesOfType(HM_VIEW)[0];
@@ -5088,6 +5403,33 @@ module.exports = class WritingRoom extends Plugin {
     let leaf = ws.getLeavesOfType(HM_VIEW)[0];
     if (!leaf) leaf = ws.getLeaf('tab');
     await leaf.setViewState({ type: HM_VIEW, active: true, state: { project: projectPath } });
+    ws.revealLeaf(leaf);
+  }
+  // Notes of type outline / cards / manuscript always open in their formatted view, whichever way they are opened
+  async openRaw(file) {
+    this.allowRaw.add(file.path);
+    await this.app.workspace.getLeaf('tab').openFile(file);
+    setTimeout(() => this.allowRaw.delete(file.path), 2000);
+  }
+  async routeFormatted(file) {
+    if (this.allowRaw.has(file.path)) return;
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view || view.file !== file) return;
+    const text = await this.app.vault.cachedRead(file);
+    const m = /^---\n([\s\S]*?)\n---/.exec(text), t = m && /^type:\s*["']?(\w+)/m.exec(m[1]);
+    const type = t && t[1], leaf = view.leaf;
+    if (type === 'cards') await leaf.setViewState({ type: CS_VIEW, state: { file: file.path }, active: true });
+    else if (type === 'manuscript' && text.replace(MS_FM, '').split('\n').every((l) => !l.trim() || MS_LINK.test(l))) await leaf.setViewState({ type: MS_VIEW, state: { file: file.path }, active: true });
+    else if (type === 'outline') {
+      await leaf.setViewState({ type: OL_VIEW, active: true });
+      const ui = leaf.view && leaf.view.ui;
+      if (ui) { ui.manual = true; ui.scope = file.parent.path; ui.filePath = file.path; await ui.draw(); }
+    }
+  }
+  async openManuscript(file) {
+    const ws = this.app.workspace;
+    let leaf = ws.getLeavesOfType(MS_VIEW).find((l) => l.view && l.view.filePath === file.path);
+    if (!leaf) { leaf = ws.getLeaf('tab'); await leaf.setViewState({ type: MS_VIEW, state: { file: file.path }, active: true }); }
     ws.revealLeaf(leaf);
   }
   async openCardstack(file) {
@@ -5636,7 +5978,7 @@ module.exports = class WritingRoom extends Plugin {
     this._ccT = setTimeout(() => { for (const cp of Object.keys(this.settings.chapterCanvases || {})) this.syncChapterCanvas(cp); }, 1200);
   }
   async exCollect(folder) {
-    const order = await this.folderOrder(folder), out = [], okType = new Set(['', 'chapter', 'manuscript', 'scene']);
+    const order = await this.folderOrder(folder), out = [], okType = new Set(['', 'chapter', 'scene']);
     for (const e of order) {
       const f = folder.children.find((x) => x.name === e.name);
       if (!(f instanceof TFile) || f.extension !== 'md') continue;
