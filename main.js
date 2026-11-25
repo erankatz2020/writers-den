@@ -819,7 +819,7 @@ function exInline(src) {
 }
 // Front matter and %%comments%% never reach the book.
 function exStrip(text) {
-  return String(text).replace(/\r\n?/g, '\n').replace(/^---\n[\s\S]*?\n---\n?/, '').replace(/^[ \t]*%%[\s\S]*?%%[ \t]*\n/gm, '').replace(/%%[\s\S]*?%%/g, '').replace(/<!--[\s\S]*?-->/g, '');
+  return String(text).replace(/\r\n?/g, '\n').replace(/^---\n[\s\S]*?\n---\n?/, '').replace(/==([^=\n][\s\S]*?)==%%💬[\s\S]*?%%/g, '$1').replace(/^[ \t]*%%[\s\S]*?%%[ \t]*\n/gm, '').replace(/%%[\s\S]*?%%/g, '').replace(/<!--[\s\S]*?-->/g, '');
 }
 // Markdown -> blocks: {t:'h'|'p'|'quote'|'li'|'hr', runs, rtl}. Lines of one paragraph are joined with a space.
 function exBlocks(md) {
@@ -4258,6 +4258,10 @@ class ManuscriptView extends ItemView {
     this.btn(bar, 'list', '', 'Show or hide the outline', () => { this.showOutline = !this.showOutline; this.render(); });
     this.btn(bar, 'file-plus', '', 'Add existing file', () => this.addExisting());
     this.btn(bar, 'plus', 'New file', 'Create a new file in this manuscript', () => this.addNew());
+    this.btn(bar, 'download', 'Export', 'Export this manuscript (Word, PDF, ePub, Markdown, text)', async () => {
+      for (const ch of this.chs) { clearTimeout(ch.timer); await this.saveChapter(ch); }
+      await this.plugin.openCompile(pfold, await this.plugin.msCollect(this.file));
+    });
     this.btn(bar, 'file-text', '', 'Open the note as text', () => this.plugin.openRaw(this.file));
     const cmts = this.comments();
     if (!this.chs.length) {
@@ -5977,6 +5981,17 @@ module.exports = class WritingRoom extends Plugin {
     clearTimeout(this._ccT);
     this._ccT = setTimeout(() => { for (const cp of Object.keys(this.settings.chapterCanvases || {})) this.syncChapterCanvas(cp); }, 1200);
   }
+  // The chapters listed in a manuscript note, in its order
+  async msCollect(msFile) {
+    const m = parseManuscript(await this.app.vault.read(msFile)), out = [];
+    for (const name of m.items) {
+      const f = this.app.metadataCache.getFirstLinkpathDest(name, msFile.path);
+      if (!(f instanceof TFile) || f.extension !== 'md') continue;
+      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {};
+      out.push({ file: f, name: f.basename, words: this.countWords(exStrip(await this.app.vault.cachedRead(f))), flag: String(fm.flag || '').toLowerCase() });
+    }
+    return out;
+  }
   async exCollect(folder) {
     const order = await this.folderOrder(folder), out = [], okType = new Set(['', 'chapter', 'scene']);
     for (const e of order) {
@@ -5989,15 +6004,15 @@ module.exports = class WritingRoom extends Plugin {
     }
     return out;
   }
-  async openCompile(folder) {
+  async openCompile(folder, only) {
     if (!folder) {
       folder = this.projectFolder(this.contextFile());
       if (!folder) { const ps = this.allProjects(); if (ps.length) folder = this.app.vault.getAbstractFileByPath(ps[0].path); }
       if (!folder) { const f = this.contextFile(); folder = f && f.parent; }
     }
     if (!folder) { new Notice('Open a note inside a project first.'); return; }
-    const chapters = await this.exCollect(folder);
-    if (!chapters.length) { new Notice('No chapters found in ' + folder.name + '. Chapters are the notes directly in the project folder (not outlines, wiki notes or files starting with _).'); return; }
+    const chapters = only || await this.exCollect(folder);
+    if (!chapters.length) { new Notice(only ? 'This manuscript has no chapters yet.' : 'No chapters found in ' + folder.name + '. Chapters are the notes directly in the project folder (not outlines, wiki notes or files starting with _).'); return; }
     new CompileModal(this, folder, chapters).open();
   }
   // PDF: print the page with Obsidian's own Chromium. If that is not available, the HTML file is kept so it can be printed to PDF by hand.
