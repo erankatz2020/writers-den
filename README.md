@@ -1,25 +1,50 @@
 # Writer’s Den
 
-A writing environment for [Obsidian](https://obsidian.md), built on plain markdown: one file per chapter, English and Hebrew (right-to-left) side by side. It aims for the feel of a book-writing app such as Scrivener while every note stays an ordinary `.md` file you can open anywhere.
+A writing room for [Obsidian](https://obsidian.md), built on plain markdown. One file per chapter, English and Hebrew (right-to-left) side by side, and every note stays an ordinary `.md` file you can open anywhere. It aims for the feel of a book-writing app such as Scrivener, without leaving your vault.
 
 Plain JavaScript, no build step, no dependencies, no network access. Desktop only. Work in progress (v0.1).
 
+## The idea
+
+Writing a book in Obsidian means a lot of files and a lot of distraction. Writer’s Den does two jobs:
+
+1. **A quiet room for the page.** Turn the Den on and the tab you are writing in becomes a writing room: a pool of light on the line you are on, the line kept mid-screen, the rest of the app out of the way.
+2. **A book’s worth of structure.** A project drawer, outline, corkboard, chapter canvas, scratchpad and research note keep the whole manuscript within reach, without a database or a proprietary format.
+
+## How it works
+
+- **Den on/off** (ribbon icon, command, or the chip in the Den bar). Writer’s Den only touches the tabs you add to it: the active tab when you switch it on, and any others via right-click on a tab, the `+ Pane` chip, or the command *Add this tab to Writer’s Den*.
+- **The Den bar** sits at the bottom of the writing pane. Left: Den on/off, then (when on) Band, Glow, Type, Look, Page, `+ Pane`, Hemingway, Prose, Focus, Zen and the Session chip.
+- **Everything is a toggle** with a tooltip, and every feature has a command in the palette.
+
 ## What it does
 
-**Writing**
-- Focus band, typewriter scrolling, paper / sepia / night looks and an outlined "page" look, scoped to the writing pane.
-- Zen mode (hides the window chrome), per-pane text size, optional soft typing sounds.
-- Hemingway lock mode (draft only goes forward), with separate locks per key.
-- Prose check: highlights long sentences, adverbs, passive voice, filler words and doubled words (English); long sentences and doubled words (Hebrew). Reading grade in the status bar.
-- Wiki underline: names and aliases of notes with `type: wiki` are underlined in your chapters; Cmd/Ctrl+click opens the page. Hebrew prefixes are handled.
+**Writing aids**
+- **Band and glow:** a focus band and soft lamp glow follow the line you are writing.
+- **Typewriter scrolling:** the active line stays mid-screen.
+- **Looks:** Lamplight, Parchment, Library (or auto / off), plus an outlined **Page** look with adjustable width and optional justification.
+- **Coloured markdown:** bold, italic, code, quotes and links get their own colours (follows the Writer’s Den theme when it is active).
+- **Focus view:** your note on a paper in the middle of the window, everything else dimmed, with your research pane still open beside it.
+- **Zen:** hides Obsidian’s window chrome. Per-pane text size and optional soft typing sounds.
+- **Hemingway:** draft-only-forward mode.
+- **Prose check:** highlights long sentences, adverbs, passive voice, filler and doubled words (English); long sentences and doubled words (Hebrew). Right-click the chip for what the colours mean.
+- **Wiki underline:** names and aliases of notes with `type: wiki` are underlined in your chapters; Cmd/Ctrl+click opens the page. Hebrew prefixes are handled.
 
 **Project tools**
-- Drawer: a file browser (grid, list, details) with manual order, nesting, colors, tags, favorites and descriptions. Docks in the sidebar or slides in from the left.
-- Organizer tab: a table of notes with live words, target %, read time, flag, description and any frontmatter property; sort, filter, bulk edit, undo.
-- Corkboard tab: notes as index cards; drag to reorder.
-- Outline tab: one markdown note (`# Act`, `## [[Chapter]]`) that owns the chapter order; planned chapters become files with one click.
-- Scratchpad: per-project tasks and notes with comments, slide-in from the right.
-- Writing sessions (timer, word goal), writing log and History tab (daily / monthly / yearly / calendar, words added and deleted).
+- **Drawer:** a file browser (grid, list, details) with manual order, nesting, colours, tags, favourites and descriptions. Docks in the sidebar or slides in from the left. *New file* can create text, manuscript, outline, wiki, cards, plot map, chapter canvas or blank canvas.
+- **Organizer:** a table of notes with live words, target %, read time, flag, description and any frontmatter property; sort, filter, bulk edit, undo.
+- **Corkboard:** notes as index cards; drag to reorder.
+- **Outline:** one markdown note (`# Act`, `## [[Chapter]]`) that owns the chapter order; planned chapters become files with one click.
+- **Chapter canvas:** a canvas of your chapters that adds a card for each new chapter automatically (command: *Canvas: add new chapters to this canvas*).
+- **Scratchpad:** per-project tasks and notes with comments, sliding in from the right, pinnable open, with tooltips on every control.
+- **Research note:** keep any note open beside your draft in the hover panel (or its own tab); it remembers where you scrolled, and you can drag a note in.
+- **Writing sessions:** timer and word goal, a writing log and a History tab (daily / monthly / yearly / calendar, words added and deleted).
+- **Compile / export:** export the project to Word, PDF, ePub, Markdown or plain text.
+- **New project:** creates a folder, project marker and first chapter.
+
+## The theme
+
+The companion **Writer’s Den theme** (separate repo, `theme/`) is a warm walnut / parchment / library-green theme with colour, heading, font and callout controls through the Style Settings plugin. The plugin works with any theme; when the Writer’s Den theme is active, the Den follows its colours.
 
 ## Conventions
 
@@ -33,14 +58,15 @@ Plain JavaScript, no build step, no dependencies, no network access. Desktop onl
 2. Copy `main.js`, `manifest.json` and `styles.css` into it.
 3. Reload Obsidian and enable **Writer’s Den** under Settings, Community plugins.
 
-Commands are in the command palette under their feature names (for example "Organizer: open in a tab", "Prose check: on/off").
+## Developing
+
+Edit `main.js` / `styles.css` directly. With the Hot-Reload plugin and an empty `.hotreload` file in the plugin folder, changes reload on save. Use a test vault, not your working vault.
 
 ## Known limits
 
 - Tested by hand in a single test vault; no automated tests yet.
 - Added/deleted word counts are the net change per short interval, not an exact diff.
 - The outline sets chapter order one way (outline to `_order.md`); reordering in the Drawer does not update the outline.
-- Export is not part of this plugin.
 
 ## License
 
