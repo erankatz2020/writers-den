@@ -2,7 +2,7 @@
 
 A writing room for [Obsidian](https://obsidian.md), built on plain markdown. One file per chapter, English and Hebrew (right-to-left) side by side, and every note stays an ordinary `.md` file you can open anywhere. It aims for the feel of a book-writing app such as Scrivener, without leaving your vault.
 
-Plain JavaScript, no build step, no dependencies, no network access. Desktop only. Work in progress (v0.1).
+Plain JavaScript, no build step, no dependencies, no network access. Desktop only. Work in progress (v0.2).
 
 ## The idea
 
@@ -24,7 +24,7 @@ Writing a book in Obsidian means a lot of files and a lot of distraction. Writer
 - **Band and glow:** a focus band and soft lamp glow follow the line you are writing.
 - **Typewriter scrolling:** the active line stays mid-screen.
 - **Looks:** the paper for the writing pane: Lamplight, Parchment or Library (or auto / off), plus an outlined **Page** look with adjustable width and optional justification. Setting *Den paper: dark look* picks the dark paper (Lamplight or Library).
-- **Text formatting** (colours of text, headings, links, bold, italic, callouts) comes from your theme. The plugin only sets the paper (background, caret, selection) and its own features. With the Writer’s Den theme, Style Settings controls the text colours and the theme’s *Color the markdown* switch.
+- **Text formatting** (colours of text, headings, links, bold, italic, callouts) comes from your theme. The plugin only sets the paper (background, caret, selection) and its own features. With the Writer’s Nook theme, Style Settings controls the text colours and the theme’s *Color the markdown* switch.
 - **Focus view:** your note on a paper in the middle of the window, everything else dimmed, with your research pane still open beside it.
 - **Zen:** hides Obsidian’s window chrome. Per-pane text size and optional soft typing sounds.
 - **Hemingway:** draft-only-forward mode.
@@ -50,7 +50,7 @@ Writing a book in Obsidian means a lot of files and a lot of distraction. Writer
 
 ## The theme
 
-The **Writer’s Den theme** is a separate folder (`theme/`) and works without this plugin. It owns all text formatting: colours of text, headings, bold, italic, links, callouts, tags, properties and the other interface parts. The plugin owns the paper, focus, the writing tools and its own panes (the cards, outline, drawer and scratchpad colours). Changing theme changes how text looks in the Den.
+The **Writer’s Nook theme** (with its Blue Writer variant) is a separate folder (`Writer's Nook/`) and works without this plugin. It owns all text formatting: colours of text, headings, bold, italic, links, callouts, tags, properties and the other interface parts. The plugin owns the paper, focus, the writing tools and its own panes (the cards, outline, drawer and scratchpad colours). Changing theme changes how text looks in the Den.
 
 ## Conventions
 
