@@ -13,7 +13,8 @@ Writing a book in Obsidian means a lot of files and a lot of distraction. Writer
 
 ## How it works
 
-- **Den on/off** (ribbon icon, command, or the chip in the Den bar). Writer’s Den only touches the tabs you add to it: the active tab when you switch it on, and any others via right-click on a tab, the `+ Pane` chip, or the command *Add this tab to Writer’s Den*.
+- **Ribbon group:** under a separator, Writing Projects (Home) at the top, then Den on/off.
+- **Den on/off** (ribbon icon, command, or the chip in the Den bar). The Drawer stays in the left sidebar and the Scratchpad in the right sidebar while the plugin is on; the Den does not move them. Writer’s Den only touches the tabs you add to it: the active tab when you switch it on, and any others via right-click on a tab, the `+ Pane` chip, or the command *Add this tab to Writer’s Den*.
 - **The Den bar** sits at the bottom of the writing pane. Left: Den on/off, then (when on) Band, Glow, Type, Look, Page, `+ Pane`, Hemingway, Prose, Focus, Zen and the Session chip.
 - **Everything is a toggle** with a tooltip, and every feature has a command in the palette.
 
@@ -22,8 +23,8 @@ Writing a book in Obsidian means a lot of files and a lot of distraction. Writer
 **Writing aids**
 - **Band and glow:** a focus band and soft lamp glow follow the line you are writing.
 - **Typewriter scrolling:** the active line stays mid-screen.
-- **Looks:** Lamplight, Parchment, Library (or auto / off), plus an outlined **Page** look with adjustable width and optional justification.
-- **Coloured markdown:** bold, italic, code, quotes and links get their own colours (follows the Writer’s Den theme when it is active).
+- **Looks:** the paper for the writing pane: Lamplight, Parchment or Library (or auto / off), plus an outlined **Page** look with adjustable width and optional justification. Setting *Den paper: dark look* picks the dark paper (Lamplight or Library).
+- **Text formatting** (colours of text, headings, links, bold, italic, callouts) comes from your theme. The plugin only sets the paper (background, caret, selection) and its own features. With the Writer’s Den theme, Style Settings controls the text colours and the theme’s *Color the markdown* switch.
 - **Focus view:** your note on a paper in the middle of the window, everything else dimmed, with your research pane still open beside it.
 - **Zen:** hides Obsidian’s window chrome. Per-pane text size and optional soft typing sounds.
 - **Hemingway:** draft-only-forward mode.
@@ -31,7 +32,7 @@ Writing a book in Obsidian means a lot of files and a lot of distraction. Writer
 - **Wiki underline:** names and aliases of notes with `type: wiki` are underlined in your chapters; Cmd/Ctrl+click opens the page. Hebrew prefixes are handled. Rest the mouse on an underlined name for a small card with its aliases, description, quick facts and text (command *Wiki hover preview: on/off*).
 
 **Project tools**
-- **Project Home** (ribbon icon or command): a tab with two levels. *Writing Projects* lists every project with a *Continue writing* card; below them is a writing log for all projects together (days and words written, writing time, current and longest streak, and a 16-week calendar); opening a project shows its dashboard with progress toward the project's `target` words, a tile for each kind of file you can create, Recent files, the writing log summary and shortcuts to the Outline, Corkboard, Organizer, Drawer and Scratchpad. Opening a chapter from here turns the Den on.
+- **Project Home** (ribbon icon or command): a tab with two levels. *Writing Projects* lists every project with a *Continue writing* card; below them is a writing log for all projects together (days and words written, writing time, current and longest streak, and a 16-week calendar); opening a project shows its dashboard with progress toward the project's `target` words, a tile for each kind of file you can create, Recent files, the writing log summary and shortcuts to the Outline, Corkboard, Organizer, Wiki, Drawer and Scratchpad. Opening a chapter from here turns the Den on.
 - **Wiki tab** (Project Home, then Wiki; or the command *Wiki*): the project's story bible. An index with search and drag-and-drop categories (subfolders of the project's `Wiki` folder) on the left; the selected entry on the right with its aliases, optional quick facts (frontmatter properties), a plain-text body, *Linked from*, *Mentioned in* and a switch to turn off underlining for that entry (`detect: false`).
 - **Drawer:** a file browser (grid, list, details) with manual order, nesting, colours, tags, favourites and descriptions. Docks in the sidebar or slides in from the left. *New file* can create text, manuscript, outline, wiki, cards, plot map, chapter canvas or blank canvas.
 - **Organizer:** a table of notes with live words, target %, read time, flag, description and any frontmatter property; sort, filter, bulk edit, undo.
@@ -49,7 +50,7 @@ Writing a book in Obsidian means a lot of files and a lot of distraction. Writer
 
 ## The theme
 
-The companion **Writer’s Den theme** (separate repo, `theme/`) is a warm walnut / parchment / library-green theme with colour, heading, font and callout controls through the Style Settings plugin. The plugin works with any theme; when the Writer’s Den theme is active, the Den follows its colours.
+The **Writer’s Den theme** is a separate folder (`theme/`) and works without this plugin. It owns all text formatting: colours of text, headings, bold, italic, links, callouts, tags, properties and the other interface parts. The plugin owns the paper, focus, the writing tools and its own panes (the cards, outline, drawer and scratchpad colours). Changing theme changes how text looks in the Den.
 
 ## Conventions
 

@@ -54,21 +54,15 @@
 /* Den looks. Variables are set on the pane only, so the rest of Obsidian is untouched. */
 .wr-on.wr-paper-lamplight {
   --background-primary: #2a1f18; --background-secondary: #211812; --background-modifier-border: #3a2d24;
-  --text-normal: #eadcc6; --text-muted: #ab9b84; --text-faint: #8a7b66;
-  --wr-bold: #ef6f5c; --wr-em: #5fb8d4; --wr-code: #d9b46a; --wr-quote: #b9a78a; --wr-link: #e8a34a;
-  --caret-color: #e8a34a; --text-accent: #e8a34a; --text-selection: rgba(232, 163, 74, 0.28); --text-highlight-bg: rgba(232, 163, 74, 0.30);
+  --caret-color: #e8a34a; --text-selection: rgba(232, 163, 74, 0.28);
 }
 .wr-on.wr-paper-parchment {
   --background-primary: #f8f1e1; --background-secondary: #efe5d0; --background-modifier-border: #d6c8ab;
-  --text-normal: #3a2c20; --text-muted: #6c5b49; --text-faint: #9a8a74;
-  --wr-bold: #b3362a; --wr-em: #1b6a88; --wr-code: #8a5a14; --wr-quote: #6c5b49; --wr-link: #9a4f1c;
-  --caret-color: #9a4f1c; --text-accent: #9a4f1c; --text-selection: rgba(255, 200, 40, 0.35); --text-highlight-bg: rgba(255, 200, 40, 0.38);
+  --caret-color: #9a4f1c; --text-selection: rgba(255, 200, 40, 0.35);
 }
 .wr-on.wr-paper-library {
   --background-primary: #182a22; --background-secondary: #13221c; --background-modifier-border: #25392f;
-  --text-normal: #e3e0cf; --text-muted: #8fa396; --text-faint: #6f8478;
-  --wr-bold: #e8836a; --wr-em: #7cc4b4; --wr-code: #d6b86a; --wr-quote: #9fb3a6; --wr-link: #c9a14a;
-  --caret-color: #c9a14a; --text-accent: #c9a14a; --text-selection: rgba(201, 161, 74, 0.28); --text-highlight-bg: rgba(201, 161, 74, 0.28);
+  --caret-color: #c9a14a; --text-selection: rgba(201, 161, 74, 0.28);
 }
 .wr-on[class*="wr-paper-"] .cm-editor,
 .wr-on[class*="wr-paper-"] .cm-scroller,
@@ -76,22 +70,16 @@
 .wr-on[class*="wr-paper-"] .markdown-preview-view {
   background: var(--background-primary);
 }
-.wr-on[class*="wr-paper-"] .cm-content,
-.wr-on[class*="wr-paper-"] .cm-line { color: var(--text-normal); }
 .wr-on[class*="wr-paper-"] .cm-cursor { border-left-color: var(--caret-color) !important; }
 /* The note title, the top bar and headings follow the paper look too (a theme can set them to its own colors). */
 .wr-on[class*="wr-paper-"] {
-  --inline-title-color: var(--text-normal);
   --icon-color: var(--text-muted);
   --icon-color-hover: var(--text-normal);
 }
-.wr-on[class*="wr-paper-"] .inline-title { color: var(--text-normal) !important; }
 .wr-on[class*="wr-paper-"] .view-header { background: var(--background-primary); border-bottom-color: var(--background-modifier-border); }
 .wr-on[class*="wr-paper-"] .view-header-title,
 .wr-on[class*="wr-paper-"] .view-header-breadcrumb { color: var(--text-muted); }
 .wr-on[class*="wr-paper-"] .view-header-title-parent .view-header-breadcrumb-separator { color: var(--text-faint); }
-.wr-on.wr-paper-lamplight, .wr-on.wr-paper-library { --h1-color: var(--text-normal); --h2-color: var(--text-normal); --h3-color: var(--text-normal); --h4-color: var(--text-normal); --h5-color: var(--text-normal); --h6-color: var(--text-normal); }
-.wr-on.wr-paper-lamplight .cm-header, .wr-on.wr-paper-lamplight .HyperMD-header, .wr-on.wr-paper-library .cm-header, .wr-on.wr-paper-library .HyperMD-header { color: var(--text-normal) !important; }
 
 /* The Den bar: the writing chips, docked at the bottom of each writing pane. */
 .wr-denbar { display: flex; gap: 14px; align-items: center; flex: none; height: 28px; padding: 0 14px; font-size: var(--font-ui-smaller); background: var(--background-secondary); border-top: 1px solid var(--background-modifier-border); color: var(--text-muted); overflow-x: auto; }
@@ -595,13 +583,6 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 
 .wr-sp-zone.is-drag { width: 120px; }
 
-/* Colored Markdown formatting in the Den looks (setting: Color bold, italic, ...) */
-.wr-on.wr-syn[class*="wr-paper-"] .cm-strong, .wr-on.wr-syn[class*="wr-paper-"] .markdown-preview-view strong { color: var(--wr-bold) !important; }
-.wr-on.wr-syn[class*="wr-paper-"] .cm-em, .wr-on.wr-syn[class*="wr-paper-"] .markdown-preview-view em { color: var(--wr-em) !important; }
-.wr-on.wr-syn[class*="wr-paper-"] .cm-strong.cm-em { color: var(--wr-bold) !important; }
-.wr-on.wr-syn[class*="wr-paper-"] .cm-inline-code, .wr-on.wr-syn[class*="wr-paper-"] .markdown-preview-view code { color: var(--wr-code) !important; }
-.wr-on.wr-syn[class*="wr-paper-"] .cm-quote, .wr-on.wr-syn[class*="wr-paper-"] .markdown-preview-view blockquote { color: var(--wr-quote) !important; }
-.wr-on.wr-syn[class*="wr-paper-"] .cm-link, .wr-on.wr-syn[class*="wr-paper-"] .cm-url, .wr-on.wr-syn[class*="wr-paper-"] .cm-hmd-internal-link, .wr-on.wr-syn[class*="wr-paper-"] a { color: var(--wr-link) !important; }
 
 .wr-sp .wr-sp-btn.is-active { color: var(--interactive-accent); }
 
@@ -610,12 +591,6 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-bar-right { margin-left: auto; display: flex; gap: 14px; align-items: center; flex: none; }
 .wr-denbar .status-bar-item { padding: 0; margin: 0; background: none; box-shadow: none; }
 
-/* Inside the Den, bold/italic/code/quote/link follow the Writer’s Den theme’s colors (Style Settings) when the pane’s paper matches the app’s mode. */
-body.theme-dark:not(.wd-library) .wr-on.wr-paper-lamplight,
-body.theme-dark.wd-library .wr-on.wr-paper-library,
-body.theme-light .wr-on.wr-paper-parchment {
-  --wr-bold: var(--wd-bold); --wr-em: var(--wd-em); --wr-code: var(--wd-code); --wr-quote: var(--wd-quote); --wr-link: var(--wd-accent);
-}
 
 /* Right-to-left chapters: set by the New project wizard through cssclasses */
 .wr-rtl .cm-content, .markdown-preview-view.wr-rtl { direction: rtl; }
@@ -836,3 +811,30 @@ body.theme-light .wr-on.wr-paper-parchment {
 .wr-hm-crumb.is-link:hover { text-decoration: underline; }
 .wr-ms-sw { flex: 1; max-width: 320px; margin: 0 auto; }
 .wr-og-btn span:not(.wr-og-bi) { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.wr-ol-num { color: var(--text-faint); font-variant-numeric: tabular-nums; min-width: 1.6em; }
+
+/* Writer’s Den ribbon group: a separator above Home; Home, the Den switch, the Drawer and the Scratchpad sit under it. */
+.side-dock-ribbon-action.wr-ribbon-start { position: relative; }
+.side-dock-ribbon-action.wr-ribbon-start::before { content: ''; position: absolute; top: -6px; left: 20%; width: 60%; height: 1px; background: var(--background-modifier-border); }
+
+/* Drawer and scratchpad: the edge they slide in from (Settings > Drawer opens from / Scratchpad opens from). Left and right are the default rules above. */
+.wr-dr-zone.wr-side-right { top: 0; left: auto; right: 0; bottom: 0; width: 6px; }
+.wr-dr-zone.wr-side-top { top: 0; left: 0; right: 0; bottom: auto; width: auto; height: 6px; }
+.wr-dr-zone.wr-side-bottom { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 6px; }
+.wr-dr-overlay.wr-side-right { left: auto; right: 0; border-right: none; border-left: 1px solid var(--background-modifier-border); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.18); transform: translateX(105%); }
+.wr-dr-overlay.wr-side-top { top: 0; left: 0; right: 0; bottom: auto; width: auto; height: 40vh; border-right: none; border-bottom: 1px solid var(--background-modifier-border); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); transform: translateY(-105%); }
+.wr-dr-overlay.wr-side-bottom { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 40vh; border-right: none; border-top: 1px solid var(--background-modifier-border); box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.18); transform: translateY(105%); }
+
+.wr-sp-zone.wr-side-left { top: 0; left: 0; right: auto; bottom: 0; width: 6px; }
+.wr-sp-zone.wr-side-top { top: 0; left: 0; right: 0; bottom: auto; width: auto; height: 6px; }
+.wr-sp-zone.wr-side-bottom { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 6px; }
+.wr-sp-overlay.wr-side-left { left: 0; right: auto; border-left: none; border-right: 1px solid var(--background-modifier-border); box-shadow: 8px 0 24px rgba(0, 0, 0, 0.18); transform: translateX(-105%); }
+.wr-sp-overlay.wr-side-top { top: 0; left: 0; right: 0; bottom: auto; width: auto; height: 40vh; border-left: none; border-bottom: 1px solid var(--background-modifier-border); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); transform: translateY(-105%); }
+.wr-sp-overlay.wr-side-bottom { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 40vh; border-left: none; border-top: 1px solid var(--background-modifier-border); box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.18); transform: translateY(105%); }
+.wr-sp-zone.wr-side-left.is-drag { width: 120px; }
+.wr-sp-zone.wr-side-top.is-drag, .wr-sp-zone.wr-side-bottom.is-drag { width: auto; height: 120px; }
+
+/* Open panels: no transform, whichever edge they came from. */
+.wr-dr-overlay.wr-side-right.is-open, .wr-dr-overlay.wr-side-top.is-open, .wr-dr-overlay.wr-side-bottom.is-open,
+.wr-sp-overlay.wr-side-left.is-open, .wr-sp-overlay.wr-side-top.is-open, .wr-sp-overlay.wr-side-bottom.is-open { transform: none; }

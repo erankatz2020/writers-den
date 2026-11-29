@@ -14,7 +14,7 @@ const DEFAULTS = {
   glow: { on: true, strength: 50, size: 50, vignette: true },   // lamp glow around the focus band, and a soft shadow at the pane edges
   frame: true,          // focus band
   typewriter: true,     // keep the line you are typing in the middle
-  denDark: 'lamplight',  // dark variant of the Writer’s Den theme: 'lamplight' | 'library'
+  denDark: 'lamplight',  // dark paper look of the Den pane: 'lamplight' | 'library'
   paper: 'auto',        // 'off' | 'auto' (Lamplight in dark mode, Parchment in light) | 'lamplight' | 'parchment' | 'library'
   bandLines: 9,         // lines visible inside the band
   dim: 0.9,             // how strongly text outside the band is covered (1 = hidden, 0 = fully visible)
@@ -39,12 +39,13 @@ const DEFAULTS = {
   daily: { date: '', words: 0 },
   drawerView: 'grid',             // 'grid' | 'list' | 'details'
   drawerColors: {},               // folder path -> color
-  drawerEdge: true,               // hover the left screen edge to slide the drawer in
+  drawerEdge: true,               // hover the drawer's edge to slide it in
+  drawerSide: 'left',             // the edge the drawer slides in from: 'left' | 'right' | 'top' | 'bottom'
   drawerSort: 'manual',           // 'manual' | 'name' | 'recent'
-  slideEdge: true,                // hover the right screen edge to slide the scratchpad in (also outside Zen)
+  slideEdge: true,                // hover the scratchpad's edge to slide it in (also outside Zen)
+  slideSide: 'right',             // the edge the scratchpad slides in from: 'left' | 'right' | 'top' | 'bottom'
   askComment: true,               // ask for a comment when sending a selection to the scratchpad
   pageJustify: false,  // Page look: justify the text like a printed page
-  synColor: true,      // color bold, italic, code, quotes and links in the Den looks
   pageLook: false,     // text sits on an outlined page over a darker ground
   grips: 'visible',     // resize handles: 'visible' | 'hover' | 'off'
   textWidth: 680,       // px
@@ -535,6 +536,20 @@ class FolderPicker extends FuzzySuggestModal {
   constructor(app, onChoose) { super(app); this.onChoose = onChoose; this.setPlaceholder('Move to which folder?'); }
   getItems() { return this.app.vault.getAllLoadedFiles().filter((f) => f.children && !f.path.startsWith('.')); }
   getItemText(f) { return f.path === '/' ? '/ (vault root)' : f.path; }
+  onChooseItem(f) { this.onChoose(f); }
+}
+
+// Pick an existing file in the outline's folder to link to a planned chapter.
+class ChapterFilePicker extends FuzzySuggestModal {
+  constructor(app, folder, taken, onChoose) { super(app); this.folder = folder; this.taken = taken; this.onChoose = onChoose; this.setPlaceholder('Link which file to this chapter?'); }
+  getItems() {
+    return this.app.vault.getMarkdownFiles().filter((f) => {
+      if (f.name.startsWith('_') || f.parent !== this.folder || this.taken.has(f.basename)) return false;
+      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
+      return !(fm && ['outline', 'wiki', 'cards'].includes(fm.type));
+    });
+  }
+  getItemText(f) { return f.basename; }
   onChooseItem(f) { this.onChoose(f); }
 }
 
@@ -3725,6 +3740,7 @@ class OutlineUI {
     const grip = row.createDiv({ cls: 'wr-ol-grip' }); setIcon(grip, 'grip-vertical');
     const main = row.createDiv({ cls: 'wr-ol-main' });
     const tl = main.createDiv({ cls: 'wr-ol-titleline' });
+    tl.createSpan({ cls: 'wr-ol-num', text: String(this.chapterNumber(ai, ci)), attr: { 'aria-label': 'Chapter number, from the outline order' } });
     const shown = ch.link ? (ch.link.alias || ch.link.target.split('/').pop()) : ch.text;
     tl.createSpan({ cls: 'wr-ol-title', text: shown, attr: { dir: 'auto' } });
     const extra = ch.link ? ch.text.replace(OL_LINK, '').replace(/^[\s\-–—:]+/, '').trim() : '';
@@ -3739,7 +3755,10 @@ class OutlineUI {
     if (this.details && ch.body.length) main.createDiv({ cls: 'wr-ol-body', text: ch.body.map((x) => x.replace(/^\s*[-*]\s+/, '• ')).join('\n'), attr: { dir: 'auto' } });
     const side = row.createDiv({ cls: 'wr-ol-side' });
     if (ch.file) side.createSpan({ cls: 'wr-ol-words', text: fmtN(ch.words) });
-    else { const cb = side.createEl('button', { text: 'Create file' }); cb.addEventListener('click', (e) => { e.stopPropagation(); this.createFile(ai, ci); }); }
+    else {
+      const lb = side.createEl('button', { text: 'Link file' }); lb.addEventListener('click', (e) => { e.stopPropagation(); this.linkFile(ai, ci); });
+      const cb = side.createEl('button', { text: 'Create file' }); cb.addEventListener('click', (e) => { e.stopPropagation(); this.createFile(ai, ci); });
+    }
     const more = side.createSpan({ cls: 'wr-ol-iconbtn', attr: { 'aria-label': 'More' } }); setIcon(more, 'more-horizontal');
     more.addEventListener('click', (e) => { e.stopPropagation(); this.chapterMenu(e, ai, ci, ch); });
     row.addEventListener('click', () => { this.cur = ai + ':' + ci; this.contentEl.querySelectorAll('.wr-ol-ch.is-selected').forEach((x) => x.removeClass('is-selected')); row.addClass('is-selected'); });
@@ -3763,6 +3782,7 @@ class OutlineUI {
     const h = this.hist();
     await this.app.vault.process(this.file, (t) => { const m = parseOutline(t); fn(m); const out = serializeOutline(m); if (out !== t) { h.undo.push(t); if (h.undo.length > 50) h.undo.shift(); h.redo.length = 0; } return out; });
     await this.plugin.syncOutlineOrder(this.file);
+    await this.plugin.syncChapterNumbers(this.file);
     this.draw();
   }
   hist() {
@@ -3778,6 +3798,7 @@ class OutlineUI {
     const t = from.pop(); to.push(cur);
     await this.app.vault.modify(this.file, t);
     await this.plugin.syncOutlineOrder(this.file);
+    await this.plugin.syncChapterNumbers(this.file);
     this.draw();
   }
   // keyboard: Enter = new chapter after the selected one, Alt+Up/Down = move, Tab = make it a detail of the chapter above
@@ -3814,6 +3835,19 @@ class OutlineUI {
   }
   addDetail(ai, ci) {
     new NameModal(this.app, 'New detail', '', (v) => this.mutate((m) => { m.acts[ai].chapters[ci].body.push('- ' + v); })).open();
+  }
+  linkFile(ai, ci) {
+    const taken = new Set();
+    for (const a of this.model.acts) for (const c of a.chapters) if (c.link) taken.add(c.link.target.split('/').pop());
+    new ChapterFilePicker(this.app, this.file.parent, taken, (f) => this.mutate((m) => {
+      const c = m.acts[ai].chapters[ci]; c.raw = '## [[' + f.basename + ']]'; c.text = '[[' + f.basename + ']]'; c.link = { target: f.basename, alias: '' };
+    })).open();
+  }
+  // Position in the outline, counted across acts; shown in the row, never part of a file name.
+  chapterNumber(ai, ci) {
+    let n = ci + 1;
+    for (let k = 0; k < ai; k++) n += this.model.acts[k].chapters.length;
+    return n;
   }
   async createFile(ai, ci) {
     const ch = this.model.acts[ai].chapters[ci];
@@ -3855,7 +3889,10 @@ class OutlineUI {
       m.addItem((i) => i.setTitle('Open in new tab').setIcon('file-plus').onClick(() => this.open(ch.file, true)));
       m.addSeparator();
       for (const [k, l] of [['', 'No flag'], ['draft', 'Flag: Draft'], ['revise', 'Flag: Revise'], ['done', 'Flag: Done']]) m.addItem((i) => i.setTitle(l).setIcon('flag').onClick(async () => { await this.app.fileManager.processFrontMatter(ch.file, (fm) => { if (k) fm.flag = k; else delete fm.flag; }); setTimeout(() => this.draw(), 150); }));
-    } else m.addItem((i) => i.setTitle('Create file').setIcon('file-plus').onClick(() => this.createFile(ai, ci)));
+    } else {
+      m.addItem((i) => i.setTitle('Link existing file').setIcon('link').onClick(() => this.linkFile(ai, ci)));
+      m.addItem((i) => i.setTitle('Create file').setIcon('file-plus').onClick(() => this.createFile(ai, ci)));
+    }
     m.addSeparator();
     m.addItem((i) => i.setTitle('Add detail').setIcon('list-plus').onClick(() => this.addDetail(ai, ci)));
     if (!ch.file) m.addItem((i) => i.setTitle('Rename').setIcon('pencil').onClick(() => new NameModal(this.app, 'Rename chapter', ch.text, (v) => this.mutate((mm) => { const c = mm.acts[ai].chapters[ci]; c.raw = '## ' + v; c.text = v; c.link = null; })).open()));
@@ -4662,7 +4699,6 @@ module.exports = class WritingRoom extends Plugin {
     this.updateStatus();
 
     addIcon('wd-quill', '<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M83 17C50 17 29 38 29 67l-13 17"/><path d="M83 17c0 33-21 54-50 54"/><path d="M37 62h25"/></g>');
-    this.ribbonEl = this.addRibbonIcon('wd-quill', 'Writer’s Den: on/off', () => this.toggleRoom());
 
     this.addCommand({ id: 'toggle-room', name: 'Writer’s Den on/off', callback: () => this.toggleRoom() });
     // Right-click a tab: switch the Den on or off for that tab.
@@ -4710,11 +4746,13 @@ module.exports = class WritingRoom extends Plugin {
     this.registerView(DR_VIEW, (leaf) => new DrawerView(leaf, this));
     this.registerView(HM_VIEW, (leaf) => new HomeView(leaf, this));
     this.registerView(WK_VIEW, (leaf) => new WikiView(leaf, this));
-    this.addRibbonIcon('home', 'Writing Projects', () => this.openHome(null));
+    // Writer’s Den ribbon group: Home, then the Den switch, under a separator (styles.css).
+    this.homeRibbonEl = this.addRibbonIcon('home', 'Writing Projects', () => this.openHome(null));
+    this.homeRibbonEl.addClass('wr-ribbon-start');
+    this.ribbonEl = this.addRibbonIcon('wd-quill', 'Writer’s Den: on/off', () => this.toggleRoom());
     this.addCommand({ id: 'project-home', name: 'Project Home', callback: () => this.openHome() });
     this.addCommand({ id: 'wiki-open', name: 'Wiki', callback: () => this.openWiki() });
     this.addCommand({ id: 'projects-list', name: 'Writing Projects', callback: () => this.openHome(null) });
-    this.addRibbonIcon('library', 'Drawer', () => this.toggleDrawer());
     this.initSessions();
     this.initOutline();
     this.initWiki();
@@ -4737,7 +4775,9 @@ module.exports = class WritingRoom extends Plugin {
     }));
     this.addCommand({ id: 'drawer-slide', name: 'Drawer: slide in/out', callback: () => this.slideDrawer() });
     this.addCommand({ id: 'toggle-drawer', name: 'Drawer show/hide', callback: () => this.toggleDrawer() });
-    this.addRibbonIcon('clipboard-list', 'Scratchpad', () => this.toggleScratch());
+    // Put the Writer’s Den ribbon icons in order, even if Obsidian placed them differently.
+    this.orderRibbon();
+    this.app.workspace.onLayoutReady(() => this.orderRibbon());
     this.addCommand({ id: 'toggle-scratchpad', name: 'Scratchpad show/hide', callback: () => this.toggleScratch() });
     this.addCommand({ id: 'scratch-add-task', name: 'Scratchpad: add a task', callback: () => this.openScratch('tasks', true) });
     this.addCommand({
@@ -4758,7 +4798,7 @@ module.exports = class WritingRoom extends Plugin {
     } });
     this.registerDomEvent(document, 'keydown', (e) => this.onKeySound(e), true);
     this.addCommand({ id: 'scratch-slide', name: 'Scratchpad: slide in/out', callback: () => this.slideScratch() });
-    this.app.workspace.onLayoutReady(() => { if (this.settings.slideEdge) this.makeOverlay(); if (this.settings.drawerEdge) this.makeDrawerOverlay(); });
+    this.app.workspace.onLayoutReady(() => { if (this.settings.slideEdge) this.makeOverlay(); if (this.settings.drawerEdge) this.makeDrawerOverlay(); this.ensurePanels(); });
     this.addCommand({ id: 'new-project', name: 'New Project', callback: () => new NewProjectModal(this).open() });
     this.addCommand({ id: 'make-project', name: 'Make this note\'s folder a project (own scratchpad)', callback: () => this.makeProject() });
     this.registerEvent(this.app.workspace.on('editor-menu', (menu, editor) => {
@@ -4832,6 +4872,23 @@ module.exports = class WritingRoom extends Plugin {
     new Notice('Writer’s Den ' + (this.active ? 'on' : 'off'));
   }
 
+  // The Drawer lives in the left sidebar and the Scratchpad in the right sidebar while the plugin is on. The Den does not move them.
+  async ensurePanels() {
+    if (this.zen) return;
+    const ws = this.app.workspace;
+    if (!ws.getLeavesOfType(DR_VIEW).length) {
+      const l = ws.getLeftLeaf(false);
+      if (l) await l.setViewState({ type: DR_VIEW, active: false });
+    }
+    if (!ws.getLeavesOfType(SP_VIEW).length) {
+      const r = ws.getRightLeaf(false);
+      if (r) await r.setViewState({ type: SP_VIEW, active: false });
+    }
+    this.updateStatus();
+  }
+
+
+
   // The Den is on in the tabs you add: turning it on adds the tab you're in; "Add to Writer’s Den" (tab right-click, the + Pane chip, or the command) adds more.
   toggleTab(leaf) { if (this.active && this.targetLeaves().includes(leaf)) this.removeFromDen(leaf); else this.addToDen(leaf); }
   addToDen(leaf) {
@@ -4869,6 +4926,11 @@ module.exports = class WritingRoom extends Plugin {
     } else if (!quiet) {
       new Notice('Click into a note first.');
     }
+  }
+
+  orderRibbon() {
+    const group = [this.homeRibbonEl, this.ribbonEl].filter(Boolean);
+    for (const el of group) if (el.parentElement) el.parentElement.appendChild(el);
   }
 
   flip(key) {
@@ -5282,6 +5344,26 @@ module.exports = class WritingRoom extends Plugin {
     return items.map((f, i) => { let d = dep.get(f.name) || 0; d = Math.min(d, i === 0 ? 0 : prev + 1); prev = d; return { name: f.name, depth: d }; });
   }
   // Put the chapters the outline links to into the outline's order. Everything else keeps its place.
+  // Chapter number = position in the outline, written to each linked chapter's frontmatter as `chapter`.
+  async syncChapterNumbers(file) {
+    if (!file) return;
+    const model = parseOutline(await this.app.vault.read(file));
+    const want = new Map();
+    let n = 0;
+    for (const a of model.acts) for (const ch of a.chapters) {
+      n++;
+      if (!ch.link) continue;
+      const d = this.app.metadataCache.getFirstLinkpathDest(ch.link.target, file.path);
+      if (d instanceof TFile && d.extension === 'md' && !want.has(d.path)) want.set(d.path, n);
+    }
+    for (const [path, num] of want) {
+      const f = this.app.vault.getAbstractFileByPath(path);
+      if (!(f instanceof TFile)) continue;
+      const cur = (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {};
+      if (cur.chapter === num) continue;
+      await this.app.fileManager.processFrontMatter(f, (fm) => { fm.chapter = num; });
+    }
+  }
   async syncOutlineOrder(file, force) {
     if (!file || !file.parent || (!force && !this.settings.outlineOwnsOrder)) return false;
     const model = parseOutline(await this.app.vault.read(file));
@@ -6313,7 +6395,7 @@ module.exports = class WritingRoom extends Plugin {
     await this.openScratch();
   }
 
-  async openScratch(tab, focusAdd) {
+  async openScratch(tab, focusAdd, quiet) {
     if (this.zen) {
       this.makeOverlay();
       const o = this.spOverlay;
@@ -6326,7 +6408,7 @@ module.exports = class WritingRoom extends Plugin {
     let leaf = ws.getLeavesOfType(SP_VIEW)[0];
     if (!leaf) {
       leaf = ws.getRightLeaf(false);
-      if (!leaf) { new Notice('No right sidebar to open the Scratchpad in.'); return; }
+      if (!leaf) { if (!quiet) new Notice('No right sidebar to open the Scratchpad in.'); return; }
       await leaf.setViewState({ type: SP_VIEW, active: true });
     }
     ws.revealLeaf(leaf);
@@ -6344,6 +6426,8 @@ module.exports = class WritingRoom extends Plugin {
     if (this.spOverlay) return;
     const zone = document.body.createDiv({ cls: 'wr-sp-zone' });
     const panel = document.body.createDiv({ cls: 'wr-sp-overlay wr-sp' });
+    const side = this.settings.slideSide || 'right';
+    zone.addClass('wr-side-' + side); panel.addClass('wr-side-' + side);
     const ui = new ScratchUI(this, panel);
     let tIn = null, tOut = null;
     const open = () => { clearTimeout(tOut); panel.classList.add('is-open'); ui.reload(true); };
@@ -6383,6 +6467,8 @@ module.exports = class WritingRoom extends Plugin {
     if (this.drOverlay) return;
     const zone = document.body.createDiv({ cls: 'wr-dr-zone' });
     const panel = document.body.createDiv({ cls: 'wr-dr-overlay wr-dr' });
+    const dside = this.settings.drawerSide || 'left';
+    zone.addClass('wr-side-' + dside); panel.addClass('wr-side-' + dside);
     const ui = new DrawerUI(this, panel);
     let tIn = null, tOut = null;
     const open = () => { clearTimeout(tOut); panel.classList.add('is-open'); ui.followContext(); };
@@ -6526,7 +6612,6 @@ module.exports = class WritingRoom extends Plugin {
     el.style.setProperty('--wr-glow', String(s.glow.strength / 100));
     el.classList.toggle('wr-page', !!s.pageLook);
     el.classList.toggle('wr-just', !!(s.pageLook && s.pageJustify));
-    el.classList.toggle('wr-syn', !!s.synColor);
     el.classList.toggle('wr-grips-hover', s.grips === 'hover');
     el.classList.toggle('wr-grips-off', s.grips === 'off');
     { const now = this.lookNow(); for (const p of ['lamplight', 'parchment', 'library']) el.classList.toggle('wr-paper-' + p, now === p); }
@@ -6589,7 +6674,7 @@ module.exports = class WritingRoom extends Plugin {
     const view = leaf.view;
     if (!(view instanceof MarkdownView)) return;
     const el = view.containerEl;
-    el.classList.remove('wr-on', 'wr-syn', 'wr-just', 'wr-focus', 'wr-tw', 'wr-tw-top', 'wr-page', 'wr-noframe', 'wr-grips-hover', 'wr-grips-off', 'wr-noglow', 'wr-novig', 'wr-paper-lamplight', 'wr-paper-parchment', 'wr-paper-library');
+    el.classList.remove('wr-on', 'wr-just', 'wr-focus', 'wr-tw', 'wr-tw-top', 'wr-page', 'wr-noframe', 'wr-grips-hover', 'wr-grips-off', 'wr-noglow', 'wr-novig', 'wr-paper-lamplight', 'wr-paper-parchment', 'wr-paper-library');
     el.querySelectorAll(':scope > .wr-denbar').forEach((n) => n.remove());
     if (leaf.tabHeaderEl) leaf.tabHeaderEl.querySelectorAll('.wr-tab-icon').forEach((n) => n.remove());
     for (const v of ['--wr-glow', '--file-line-width', '--line-height-normal', '--wr-dim', '--wr-pad', '--font-text', '--font-text-size', '--wr-fs']) el.style.removeProperty(v);
@@ -6723,7 +6808,7 @@ class WritingRoomSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Glow size').addSlider((sl) => sl.setLimits(0, 100, 5).setValue(s.glow.size).setDynamicTooltip().onChange(async (v) => { s.glow.size = v; await save(); }));
     new Setting(containerEl).setName('Edge shadow').setDesc('The edges of the writing pane fall softly into shadow.')
       .addToggle((t) => t.setValue(s.glow.vignette).onChange(async (v) => { s.glow.vignette = v; await save(); }));
-    new Setting(containerEl).setName('Writer’s Den theme: dark variant').setDesc('The Writer’s Den theme (Settings, Appearance, Themes) is Lamplight in dark mode and Parchment in light mode. Pick Library to make its dark mode deep green with brass instead.')
+    new Setting(containerEl).setName('Den paper: dark look').setDesc('The dark paper for the Den pane: Lamplight (walnut and amber) or Library (deep green and brass). Text colours come from your theme.')
       .addDropdown((d) => d.addOption('lamplight', 'Lamplight (walnut and amber)').addOption('library', 'Library (deep green and brass)').setValue(s.denDark).onChange(async (v) => { s.denDark = v; await save(); p.applyDenTheme(); }));
     new Setting(containerEl).setName('Den look').setDesc('Colors for the writing pane only, whatever Obsidian\u2019s own light or dark mode is. Auto follows it: Lamplight when Obsidian is dark, Parchment when light. Your theme stays everywhere else.')
       .addDropdown((d) => d.addOption('auto', 'Auto: Lamplight in dark mode, Parchment in light mode').addOption('lamplight', 'Lamplight (dark, amber)').addOption('parchment', 'Parchment (light, cream)').addOption('library', 'Library (dark green, brass)').addOption('off', 'Off (use my theme)')
@@ -6732,8 +6817,6 @@ class WritingRoomSettings extends PluginSettingTab {
       .addToggle((t) => t.setValue(s.pageLook).onChange(async (v) => { s.pageLook = v; await save(); }));
     new Setting(containerEl).setName('Justify text on the page').setDesc('Page look only: even left and right edges, like a printed page.')
       .addToggle((t) => t.setValue(s.pageJustify).onChange(async (v) => { s.pageJustify = v; await save(); }));
-    new Setting(containerEl).setName('Color bold, italic, code, quotes and links').setDesc('In the Den looks, give Markdown formatting its own colors instead of the plain text color.')
-      .addToggle((t) => t.setValue(s.synColor).onChange(async (v) => { s.synColor = v; await save(); }));
     new Setting(containerEl).setName('Text and font').setHeading();
     new Setting(containerEl).setName('Text size (px)').setDesc('Only the writing pane, not the interface. 0 = Obsidian\'s own size. Commands: "Text size: bigger / smaller / reset" (give them hotkeys in Settings > Hotkeys).')
       .addSlider((sl) => sl.setLimits(0, 40, 1).setValue(s.fontSize).setDynamicTooltip().onChange(async (v) => { s.fontSize = v < 10 ? 0 : v; await save(); }));
@@ -6759,11 +6842,15 @@ class WritingRoomSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Flash when a key is blocked').setDesc('A brief flash around the pane.')
       .addToggle((t) => t.setValue(s.hemFlash).onChange(async (v) => { s.hemFlash = v; await p.saveSettings(); }));
 
-    new Setting(containerEl).setName('Scratchpad').setHeading();
-    new Setting(containerEl).setName('Slide the drawer in from the left edge').setDesc('Rest the mouse on the left screen edge (below the window buttons) to slide the Drawer in, in any mode. Command: "Drawer: slide in/out".')
+    new Setting(containerEl).setName('Scratchpad and Drawer').setHeading();
+    new Setting(containerEl).setName('Slide the drawer in from its edge').setDesc('Rest the mouse on the edge chosen below to slide the Drawer in, in any mode. Command: "Drawer: slide in/out".')
       .addToggle((t) => t.setValue(s.drawerEdge).onChange(async (v) => { s.drawerEdge = v; await p.saveSettings(); if (v) p.makeDrawerOverlay(); else p.destroyDrawerOverlay(); }));
-    new Setting(containerEl).setName('Slide the scratchpad in from the right edge').setDesc('Rest the mouse on the right screen edge to slide it in, in any mode. The command "Scratchpad: slide in/out" does the same; give it a hotkey in Settings > Hotkeys.')
+    new Setting(containerEl).setName('Drawer opens from').setDesc('The screen edge the Drawer slides in from.')
+      .addDropdown((d) => d.addOption('left', 'Left').addOption('right', 'Right').addOption('top', 'Top').addOption('bottom', 'Bottom').setValue(s.drawerSide).onChange(async (v) => { s.drawerSide = v; await p.saveSettings(); p.destroyDrawerOverlay(); if (s.drawerEdge) p.makeDrawerOverlay(); }));
+    new Setting(containerEl).setName('Slide the scratchpad in from its edge').setDesc('Rest the mouse on the edge chosen below to slide it in, in any mode. The command "Scratchpad: slide in/out" does the same; give it a hotkey in Settings > Hotkeys.')
       .addToggle((t) => t.setValue(s.slideEdge).onChange(async (v) => { s.slideEdge = v; await p.saveSettings(); if (v) p.makeOverlay(); else if (!p.zen) p.destroyOverlay(); }));
+    new Setting(containerEl).setName('Scratchpad opens from').setDesc('The screen edge the Scratchpad slides in from. Put it on a different edge from the Drawer, or the two will overlap.')
+      .addDropdown((d) => d.addOption('left', 'Left').addOption('right', 'Right').addOption('top', 'Top').addOption('bottom', 'Bottom').setValue(s.slideSide).onChange(async (v) => { s.slideSide = v; await p.saveSettings(); if (!p.zen) p.destroyOverlay(); if (s.slideEdge) p.makeOverlay(); }));
     new Setting(containerEl).setName('Ask for a comment when sending a selection').setDesc('A small box to say why you are keeping it. You can skip it.')
       .addToggle((t) => t.setValue(s.askComment).onChange(async (v) => { s.askComment = v; await p.saveSettings(); }));
     new Setting(containerEl).setName('General scratchpad file').setDesc('Used when the note you are in is not inside a project. A project is a folder containing a _project.md file (command: "Make this note\'s folder a project"); it gets its own _scratchpad.md.')

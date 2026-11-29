@@ -1,7 +1,7 @@
 {
   "id": "writing-den",
   "name": "Writer’s Den",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minAppVersion": "1.5.0",
   "description": "A writing environment on plain markdown: focus and typewriter modes, a project drawer, organizer, corkboard and outline, writing log, prose check and wiki underline. English and Hebrew.",
   "author": "Eran Katz",
