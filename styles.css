@@ -55,14 +55,20 @@
 .wr-on.wr-paper-lamplight {
   --background-primary: #2a1f18; --background-secondary: #211812; --background-modifier-border: #3a2d24;
   --caret-color: #e8a34a; --text-selection: rgba(232, 163, 74, 0.28);
+  --text-normal: #ecdcc4; --text-muted: #b9a68c; --text-faint: #8a7a64;
+  --h1-color: #f3e3c8; --h2-color: #f3e3c8; --h3-color: #f3e3c8; --h4-color: #f3e3c8; --h5-color: #f3e3c8; --h6-color: #f3e3c8; --inline-title-color: #f3e3c8;
 }
 .wr-on.wr-paper-parchment {
   --background-primary: #f8f1e1; --background-secondary: #efe5d0; --background-modifier-border: #d6c8ab;
   --caret-color: #9a4f1c; --text-selection: rgba(255, 200, 40, 0.35);
+  --text-normal: #2b2118; --text-muted: #6b5a48; --text-faint: #9a8a74;
+  --h1-color: #2b2118; --h2-color: #2b2118; --h3-color: #2b2118; --h4-color: #2b2118; --h5-color: #2b2118; --h6-color: #2b2118; --inline-title-color: #2b2118;
 }
 .wr-on.wr-paper-library {
   --background-primary: #182a22; --background-secondary: #13221c; --background-modifier-border: #25392f;
   --caret-color: #c9a14a; --text-selection: rgba(201, 161, 74, 0.28);
+  --text-normal: #d9e6d6; --text-muted: #9fb3a2; --text-faint: #6f8577;
+  --h1-color: #e6efe2; --h2-color: #e6efe2; --h3-color: #e6efe2; --h4-color: #e6efe2; --h5-color: #e6efe2; --h6-color: #e6efe2; --inline-title-color: #e6efe2;
 }
 .wr-on[class*="wr-paper-"] .cm-editor,
 .wr-on[class*="wr-paper-"] .cm-scroller,
@@ -99,6 +105,16 @@ body.wr-zen .wr-on .view-header { display: none; }
 .wr-on.wr-page .cm-scroller,
 .wr-on.wr-page .view-content { background: var(--wr-ground) !important; }
 .wr-on.wr-page .cm-content {
+  background: var(--background-primary);
+  box-shadow: 0 0 36px rgba(0, 0, 0, 0.28);
+  padding-left: clamp(28px, 7%, 76px) !important;
+  padding-right: clamp(28px, 7%, 76px) !important;
+  box-sizing: border-box;
+}
+/* Reading view gets the same sheet, so page settings apply in both modes (reading stays read-only).
+   The pane is the ground; the centred column (the sizer) is the sheet. */
+.wr-on.wr-page .markdown-preview-view { background: var(--wr-ground) !important; }
+.wr-on.wr-page .markdown-preview-sizer {
   background: var(--background-primary);
   box-shadow: 0 0 36px rgba(0, 0, 0, 0.28);
   padding-left: clamp(28px, 7%, 76px) !important;
@@ -928,3 +944,16 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-hp-left .wr-dk-p { max-height: 5em; }
 .wr-hp-left .wr-dk-p > *:first-child { margin-top: 0; }
 .wr-hp-left .wr-dk-p > *:last-child { margin-bottom: 0; }
+
+/* Chapter files not yet in the outline */
+.wr-ol-unlisted { margin: 16px 0; padding-top: 8px; border-top: 1px dashed var(--background-modifier-border); }
+.wr-ol-unrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.wr-ol-unhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* Chapter buttons sit under the title, so the page text starts right after them */
+.wr-sp-actions { margin-top: 0; padding-top: 0; margin-bottom: 12px; }
+
+/* Long books: the open book keeps a fixed height and each page scrolls inside it, so the buttons under it stay in view */
+.wr-sp-book { height: 72vh; min-height: 420px; }
+.wr-sp-page { min-height: 0; overflow-y: auto; }
+.wr-sp-book { flex-wrap: nowrap; }
