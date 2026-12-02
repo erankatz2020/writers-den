@@ -7,7 +7,7 @@ const { EditorView, Decoration, ViewPlugin } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
 
 const DEFAULTS = {
-  bubble: true,                   // selection bubble (comment, task, scratchpad, link, highlight)
+  bubble: true,                   // selection bubble (comment, task, notepad, link, highlight)
   wiki: { on: true },             // underline wiki names in chapters
   prose: { on: false, seen: false, long: true, longN: 20, vlong: 30, adv: true, pas: true, fill: true, dup: true },   // Prose check
   scope: 'pinned',      // 'pinned' = only the pinned writing pane, 'all' = every note pane
@@ -21,7 +21,7 @@ const DEFAULTS = {
   hemFlash: true,       // flash the pane briefly when a locked key is pressed
   hem: { backspace: true, undo: true, cut: true, paste: false, nav: true, selectAll: true, mouse: true },
   twTopSpace: false,    // typewriter: leave empty room above the first line (so the first lines can reach the middle)
-  scratchPath: 'Scratchpad.md',   // the general scratchpad (used outside any project)
+  notepadPath: 'Notepad.md',   // the general notepad (used outside any project)
   keySound: 'off',                // 'off' | 'soft' | 'typewriter': typing sounds in Writer’s Den panes
   keyLast: 'soft',
   soundFolder: 'Typewriter sounds',   // vault folder with typewriter recordings (used by the Typewriter sound)
@@ -37,14 +37,14 @@ const DEFAULTS = {
   goalWords: 0,                   // 0 = no goal
   goalScope: 'day',               // 'day' | 'session'
   daily: { date: '', words: 0 },
-  drawerView: 'grid',             // 'grid' | 'list' | 'details'
-  drawerColors: {},               // folder path -> color
-  drawerEdge: true,               // hover the drawer's edge to slide it in
-  drawerSide: 'left',             // the edge the drawer slides in from: 'left' | 'right' | 'top' | 'bottom'
-  drawerSort: 'manual',           // 'manual' | 'name' | 'recent'
-  slideEdge: true,                // hover the scratchpad's edge to slide it in (also outside Zen)
-  slideSide: 'right',             // the edge the scratchpad slides in from: 'left' | 'right' | 'top' | 'bottom'
-  askComment: true,               // ask for a comment when sending a selection to the scratchpad
+  shelfView: 'grid',             // 'grid' | 'list' | 'details'
+  shelfColors: {},               // folder path -> color
+  shelfEdge: true,               // hover the shelf's edge to slide it in
+  shelfSide: 'left',             // the edge the shelf slides in from: 'left' | 'right' | 'top' | 'bottom'
+  shelfSort: 'manual',           // 'manual' | 'name' | 'recent'
+  slideEdge: true,                // hover the notepad's edge to slide it in (also outside Zen)
+  slideSide: 'right',             // the edge the notepad slides in from: 'left' | 'right' | 'top' | 'bottom'
+  askComment: true,               // ask for a comment when sending a selection to the notepad
   pageJustify: false,  // Page look: justify the text like a printed page
   pageLook: false,     // text sits on an outlined page over a darker ground
   grips: 'visible',     // resize handles: 'visible' | 'hover' | 'off'
@@ -70,17 +70,17 @@ const DEFAULTS = {
 
 
 // ---------------------------------------------------------------------------------------------
-// Scratchpad: one plain markdown file per project. "## Tasks" holds "- [ ] task" lines, "## Notes" holds
+// Notepad: one plain markdown file per project. "## Tasks" holds "- [ ] task" lines, "## Notes" holds
 // "- note" lines. Extra lines of a note are indented by two spaces; a pinned note starts with a pin emoji;
 // a comment on a note is indented lines starting with a speech-balloon emoji. Anything else in the file is kept.
-// A project is a folder that contains a file called _project.md; its scratchpad is _scratchpad.md in that folder.
+// A project is a folder that contains a file called _project.md; its notepad is _notepad.md in that folder.
 // ---------------------------------------------------------------------------------------------
-const SP_VIEW = 'writing-den-scratchpad';
+const NP_VIEW = 'writing-den-notepad';
 const PIN = '\u{1F4CC} ';
 const CMT = '\u{1F4AC} ';
 const DOC = '\u{1F4C4} ';
 
-function parseScratch(text) {
+function parseNotepad(text) {
   const blocks = [];
   let cur = { head: null, lines: [] };
   blocks.push(cur);
@@ -127,7 +127,7 @@ function parseScratch(text) {
   return model;
 }
 
-function serializeScratch(m) {
+function serializeNotepad(m) {
   const taskLines = () => ['## Tasks', '', ...m.tasks.map((t) => '- [' + (t.done ? 'x' : ' ') + '] ' + t.text.replace(/\n/g, ' '))];
   const noteLines = () => {
     const out = ['## Notes', ''];
@@ -165,17 +165,17 @@ function serializeScratch(m) {
   return parts.join('\n\n') + '\n';
 }
 
-// Asks for an optional comment when you send a selection to the scratchpad.
+// Asks for an optional comment when you send a selection to the notepad.
 class CommentModal extends Modal {
   constructor(app, text, onSubmit) { super(app); this.text = text; this.onSubmit = onSubmit; }
   onOpen() {
     const c = this.contentEl;
-    c.createEl('h3', { text: 'Send to Scratchpad' });
-    const quote = c.createDiv({ cls: 'wr-sp-modal-quote', text: this.text.length > 300 ? this.text.slice(0, 300) + '…' : this.text });
+    c.createEl('h3', { text: 'Send to Notepad' });
+    const quote = c.createDiv({ cls: 'wr-np-modal-quote', text: this.text.length > 300 ? this.text.slice(0, 300) + '…' : this.text });
     quote.setAttribute('dir', 'auto');
-    this.ta = c.createEl('textarea', { cls: 'wr-sp-edit-area', attr: { rows: '3', placeholder: 'Comment (optional): why you are keeping this', dir: 'auto' } });
-    const row = c.createDiv({ cls: 'wr-sp-modal-row' });
-    row.createEl('span', { cls: 'wr-sp-hint', text: 'Cmd+Enter to send, Esc to cancel' });
+    this.ta = c.createEl('textarea', { cls: 'wr-np-edit-area', attr: { rows: '3', placeholder: 'Comment (optional): why you are keeping this', dir: 'auto' } });
+    const row = c.createDiv({ cls: 'wr-np-modal-row' });
+    row.createEl('span', { cls: 'wr-np-hint', text: 'Cmd+Enter to send, Esc to cancel' });
     const btn = row.createEl('button', { text: 'Send', cls: 'mod-cta' });
     btn.addEventListener('click', () => this.submit());
     this.ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); this.submit(); } });
@@ -185,7 +185,7 @@ class CommentModal extends Modal {
   onClose() { this.contentEl.empty(); }
 }
 
-// The scratchpad's screen. It draws into any element, so the sidebar view and the Zen slide-in panel share it.
+// The notepad's screen. It draws into any element, so the sidebar view and the Zen slide-in panel share it.
 class NotePicker extends FuzzySuggestModal {
   constructor(app, onChoose, onDone) { super(app); this.onChoose = onChoose; this.onDone = onDone; this.setPlaceholder('Choose the research note'); }
   getItems() { return this.app.vault.getMarkdownFiles().filter((f) => !f.name.startsWith('_')); }
@@ -194,7 +194,7 @@ class NotePicker extends FuzzySuggestModal {
   onClose() { super.onClose(); setTimeout(() => this.onDone && this.onDone(), 0); }
 }
 
-class ScratchUI {
+class NotepadUI {
   constructor(plugin, contentEl) {
     this.plugin = plugin;
     this.app = plugin.app;
@@ -216,7 +216,7 @@ class ScratchUI {
     el.addEventListener('drop', (e) => { el.removeClass('wr-rs-drop'); if (this.dragIdx != null) return; const f = this.dragNote(e); if (f) { e.preventDefault(); e.stopPropagation(); this.plugin.setResearch(f); } });
   }
 
-  // Which note is being dragged? From the Drawer, the file explorer or a tab; or a [[link]] dropped as text.
+  // Which note is being dragged? From the Shelf, the file explorer or a tab; or a [[link]] dropped as text.
   dragNote(e) {
     const p = this.plugin, ws = this.app;
     let f = p.dragFile ? ws.vault.getAbstractFileByPath(p.dragFile) : null;
@@ -232,55 +232,55 @@ class ScratchUI {
 
   async reload(force) {
     if (this.editing && !force) return;
-    try { this.model = parseScratch(await this.plugin.scratchRead()); }
-    catch (e) { this.contentEl.setText('Could not read the scratchpad file.'); return; }
+    try { this.model = parseNotepad(await this.plugin.notepadRead()); }
+    catch (e) { this.contentEl.setText('Could not read the notepad file.'); return; }
     this.render();
   }
-  async mutate(fn) { await this.plugin.scratchUpdate(fn); await this.reload(true); }
-  focusAdd() { const i = this.contentEl.querySelector('.wr-sp-add'); if (i) i.focus(); }
+  async mutate(fn) { await this.plugin.notepadUpdate(fn); await this.reload(true); }
+  focusAdd() { const i = this.contentEl.querySelector('.wr-np-add'); if (i) i.focus(); }
 
   iconBtn(parent, icon, label, fn, extra) {
-    const b = parent.createDiv({ cls: 'clickable-icon wr-sp-btn' + (extra ? ' ' + extra : ''), attr: { 'aria-label': label } });
+    const b = parent.createDiv({ cls: 'clickable-icon wr-np-btn' + (extra ? ' ' + extra : ''), attr: { 'aria-label': label } });
     setIcon(b, icon);
     b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
     return b;
   }
 
   async openFile() {
-    const f = await this.plugin.scratchFile();
+    const f = await this.plugin.notepadFile();
     await this.app.workspace.getLeaf('tab').openFile(f);
   }
 
   render() {
     const m = this.model, split = !!this.plugin.settings.researchSplit;
     this.contentEl.empty();
-    const c = this.contentEl.createDiv({ cls: 'wr-sp-shell' });
+    const c = this.contentEl.createDiv({ cls: 'wr-np-shell' });
     if (split && this.tab === 'note') this.tab = 'tasks';
-    const head = c.createDiv({ cls: 'wr-sp-head' });
-    const left = head.createDiv({ cls: 'wr-sp-headtext' });
-    left.createSpan({ cls: 'wr-sp-title', text: 'Scratchpad' });
-    left.createSpan({ cls: 'wr-sp-proj', text: this.plugin.scratchLabel() });
-    const btns = head.createDiv({ cls: 'wr-sp-btns' });
+    const head = c.createDiv({ cls: 'wr-np-head' });
+    const left = head.createDiv({ cls: 'wr-np-headtext' });
+    left.createSpan({ cls: 'wr-np-title', text: 'Notepad' });
+    left.createSpan({ cls: 'wr-np-proj', text: this.plugin.notepadLabel() });
+    const btns = head.createDiv({ cls: 'wr-np-btns' });
     if (this.tab !== 'note') this.iconBtn(btns, 'plus', this.tab === 'tasks' ? 'Add a task' : 'Add a note', () => {
       if (this.tab === 'tasks') this.focusAdd(); else if (this.tab === 'comments') new Notice('Select text in a note and use the bubble'); else { this.composing = true; this.render(); }
     });
-    this.iconBtn(btns, split ? 'panel-top' : 'rows-2', split ? 'Research note: back to its own tab' : 'Research note: show it under the tabs (split)', () => { this.plugin.settings.researchSplit = !split; this.plugin.saveSettings(); this.plugin.scratchUIs().forEach((u) => u.render()); });
-    this.iconBtn(btns, 'file-text', 'Open the scratchpad file as a note', () => this.openFile());
+    this.iconBtn(btns, split ? 'panel-top' : 'rows-2', split ? 'Research note: back to its own tab' : 'Research note: show it under the tabs (split)', () => { this.plugin.settings.researchSplit = !split; this.plugin.saveSettings(); this.plugin.notepadUIs().forEach((u) => u.render()); });
+    this.iconBtn(btns, 'file-text', 'Open the notepad file as a note', () => this.openFile());
     const ov = this.plugin.spOverlay;
     if (ov && ov.ui === this) {
-      const pb = this.iconBtn(btns, ov.pinned ? 'pin-off' : 'pin', ov.pinned ? 'Unpin: let the panel slide away again' : 'Pin: keep the panel open', () => { ov.pinned = !ov.pinned; this.plugin.scratchUIs().forEach((u) => u.render()); });
+      const pb = this.iconBtn(btns, ov.pinned ? 'pin-off' : 'pin', ov.pinned ? 'Unpin: let the panel slide away again' : 'Pin: keep the panel open', () => { ov.pinned = !ov.pinned; this.plugin.notepadUIs().forEach((u) => u.render()); });
       if (ov.pinned) pb.addClass('is-active');
     }
 
-    const tabs = c.createDiv({ cls: 'wr-sp-tabs' });
+    const tabs = c.createDiv({ cls: 'wr-np-tabs' });
     for (const [k, label, n] of [['tasks', 'Tasks', m.tasks.filter((t) => !t.done).length + m.comments.filter((x) => x.kind === 'task').length], ['notes', 'Notes', m.notes.length], ['comments', 'Comments', m.comments.filter((x) => x.kind === 'comment').length], ...(split ? [] : [['note', 'Note', 0]])]) {
-      const b = tabs.createEl('button', { cls: 'wr-sp-tab' + (this.tab === k ? ' is-active' : ''), text: label + (n ? ' ' + n : '') });
+      const b = tabs.createEl('button', { cls: 'wr-np-tab' + (this.tab === k ? ' is-active' : ''), text: label + (n ? ' ' + n : '') });
       b.setAttribute('aria-label', { tasks: 'Tasks: your to-do list and tasks sent from a selection', notes: 'Notes: snippets you sent here from your writing', comments: 'Comments: remarks attached to passages', note: 'The research note for this project' }[k]);
       b.addEventListener('click', () => { this.tab = k; this.render(); });
     }
-    const body = split ? c.createDiv({ cls: 'wr-sp-top' }) : c;
+    const body = split ? c.createDiv({ cls: 'wr-np-top' }) : c;
     if (this.tab === 'tasks') this.renderTasks(body); else if (this.tab === 'comments') this.renderComments(body); else if (this.tab === 'note') this.renderResearch(c); else this.renderNotes(body);
-    if (split) this.renderResearch(c.createDiv({ cls: 'wr-sp-bottom' }));
+    if (split) this.renderResearch(c.createDiv({ cls: 'wr-np-bottom' }));
   }
 
   // The research note: read-only, rendered like reading view. Chosen per project.
@@ -288,12 +288,12 @@ class ScratchUI {
     const p = this.plugin, f = p.researchFile();
     const bar = c.createDiv({ cls: 'wr-rs-bar' });
     bar.createSpan({ cls: 'wr-rs-title', text: f ? f.basename : 'Research note' });
-    const bb = bar.createDiv({ cls: 'wr-sp-btns' });
+    const bb = bar.createDiv({ cls: 'wr-np-btns' });
     this.iconBtn(bb, 'search', f ? 'Choose another note' : 'Choose a note', () => this.pickResearch());
     if (f) this.iconBtn(bb, 'external-link', 'Open it in a pane to edit', () => this.app.workspace.getLeaf('tab').openFile(f));
     const box = c.createDiv({ cls: 'wr-rs-body markdown-rendered' });
     if (!f) {
-      box.createDiv({ cls: 'wr-sp-empty', text: 'No research note for this project yet.' });
+      box.createDiv({ cls: 'wr-np-empty', text: 'No research note for this project yet.' });
       const b = box.createEl('button', { cls: 'mod-cta', text: 'Choose a note', attr: { 'aria-label': 'Search your notes and pick the research note (or drag a note here)' } });
       b.addEventListener('click', () => this.pickResearch());
       return;
@@ -343,7 +343,7 @@ class ScratchUI {
 
   renderTasks(c) {
     const m = this.model;
-    const add = c.createEl('input', { cls: 'wr-sp-add', attr: { type: 'text', placeholder: 'Add a task and press Enter', dir: 'auto', 'aria-label': 'Type a task and press Enter' } });
+    const add = c.createEl('input', { cls: 'wr-np-add', attr: { type: 'text', placeholder: 'Add a task and press Enter', dir: 'auto', 'aria-label': 'Type a task and press Enter' } });
     add.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && add.value.trim()) {
         const v = add.value.trim();
@@ -351,42 +351,42 @@ class ScratchUI {
         this.mutate((mm) => { mm.tasks.push({ done: false, text: v }); });
       }
     });
-    const list = c.createDiv({ cls: 'wr-sp-list' });
+    const list = c.createDiv({ cls: 'wr-np-list' });
     m.tasks.forEach((t, i) => {
-      const row = list.createDiv({ cls: 'wr-sp-task' + (t.done ? ' is-done' : '') });
+      const row = list.createDiv({ cls: 'wr-np-task' + (t.done ? ' is-done' : '') });
       row.draggable = true;
       const cb = row.createEl('input', { attr: { type: 'checkbox', 'aria-label': t.done ? 'Mark as not done' : 'Mark as done' } });
       cb.checked = t.done;
       cb.addEventListener('change', () => this.mutate((mm) => { if (mm.tasks[i]) mm.tasks[i].done = cb.checked; }));
-      const txt = row.createDiv({ cls: 'wr-sp-task-text', text: t.text });
+      const txt = row.createDiv({ cls: 'wr-np-task-text', text: t.text });
       txt.setAttribute('dir', 'auto');
       txt.setAttribute('aria-label', 'Click to edit, drag to reorder');
       txt.addEventListener('click', () => this.editTask(row, txt, i, t));
-      this.iconBtn(row, 'x', 'Delete', () => this.mutate((mm) => { mm.tasks.splice(i, 1); }), 'wr-sp-del');
+      this.iconBtn(row, 'x', 'Delete', () => this.mutate((mm) => { mm.tasks.splice(i, 1); }), 'wr-np-del');
       this.dnd(row, i, 'tasks');
     });
     // Tasks added from a selection: same list, with the passage underneath; click to jump to it.
     m.comments.forEach((cm, i) => {
       if (cm.kind === 'comment') return;
-      const row = list.createDiv({ cls: 'wr-sp-task wr-cm-task' + (cm.kind === 'done' ? ' is-done' : '') });
+      const row = list.createDiv({ cls: 'wr-np-task wr-cm-task' + (cm.kind === 'done' ? ' is-done' : '') });
       const cb = row.createEl('input', { attr: { type: 'checkbox', 'aria-label': cm.kind === 'done' ? 'Mark as not done' : 'Mark as done' } });
       cb.checked = cm.kind === 'done';
       cb.addEventListener('change', () => this.mutate((mm) => { if (mm.comments[i]) mm.comments[i].kind = cb.checked ? 'done' : 'task'; }));
-      const box = row.createDiv({ cls: 'wr-sp-task-text' });
+      const box = row.createDiv({ cls: 'wr-np-task-text' });
       box.createDiv({ text: cm.text }).setAttribute('dir', 'auto');
       box.createDiv({ cls: 'wr-cm-meta', text: '\u201c' + (cm.passage.length > 70 ? cm.passage.slice(0, 70) + '\u2026' : cm.passage) + '\u201d \u00b7 ' + cm.path.split('/').pop().replace(/\.md$/, '') }).setAttribute('dir', 'auto');
       box.setAttribute('aria-label', 'Jump to this passage in the note');
       box.addEventListener('click', () => this.plugin.jumpToPassage(cm));
-      this.iconBtn(row, 'x', 'Delete', () => this.mutate((mm) => { mm.comments.splice(i, 1); }), 'wr-sp-del');
+      this.iconBtn(row, 'x', 'Delete', () => this.mutate((mm) => { mm.comments.splice(i, 1); }), 'wr-np-del');
     });
-    if (!m.tasks.length && !m.comments.some((x) => x.kind !== 'comment')) list.createDiv({ cls: 'wr-sp-empty', text: 'No tasks yet.' });
+    if (!m.tasks.length && !m.comments.some((x) => x.kind !== 'comment')) list.createDiv({ cls: 'wr-np-empty', text: 'No tasks yet.' });
     if (this._refocusAdd) { this._refocusAdd = false; add.focus(); }
   }
 
   editTask(row, txt, i, t) {
     this.editing = true; row.draggable = false;
     const inp = document.createElement('input');
-    inp.type = 'text'; inp.value = t.text; inp.className = 'wr-sp-edit'; inp.setAttribute('dir', 'auto');
+    inp.type = 'text'; inp.value = t.text; inp.className = 'wr-np-edit'; inp.setAttribute('dir', 'auto');
     txt.replaceWith(inp); inp.focus(); inp.select();
     let done = false;
     const finish = (save) => {
@@ -404,33 +404,33 @@ class ScratchUI {
     const m = this.model, p = this.plugin;
     const cur = p.contextFile();
     const bar = c.createDiv({ cls: 'wr-cm-bar' });
-    const mk = (k, label) => { const b = bar.createEl('button', { cls: 'wr-sp-tab' + (this.cmScope === k ? ' is-active' : ''), text: label, attr: { 'aria-label': k === 'note' ? 'Only the comments in the open note' : 'Comments from every note' } }); b.addEventListener('click', () => { this.cmScope = k; this.render(); }); };
+    const mk = (k, label) => { const b = bar.createEl('button', { cls: 'wr-np-tab' + (this.cmScope === k ? ' is-active' : ''), text: label, attr: { 'aria-label': k === 'note' ? 'Only the comments in the open note' : 'Comments from every note' } }); b.addEventListener('click', () => { this.cmScope = k; this.render(); }); };
     mk('note', 'This note'); mk('all', 'All');
     const idx = m.comments.map((x, i) => i).filter((i) => m.comments[i].kind === 'comment' && (this.cmScope === 'all' || !cur || m.comments[i].path === cur.path));
-    const list = c.createDiv({ cls: 'wr-sp-list' });
+    const list = c.createDiv({ cls: 'wr-np-list' });
     for (const i of idx) {
       const cm = m.comments[i];
-      const card = list.createDiv({ cls: 'wr-sp-card wr-cm-card is-' + cm.kind });
-      const main = card.createDiv({ cls: 'wr-sp-card-main' });
+      const card = list.createDiv({ cls: 'wr-np-card wr-cm-card is-' + cm.kind });
+      const main = card.createDiv({ cls: 'wr-np-card-main' });
       main.createDiv({ cls: 'wr-cm-passage', text: cm.passage.length > 160 ? cm.passage.slice(0, 160) + '…' : cm.passage }).setAttribute('dir', 'auto');
       if (cm.text) main.createDiv({ cls: 'wr-cm-text', text: cm.text }).setAttribute('dir', 'auto');
       const base = cm.path.split('/').pop().replace(/\.md$/, '');
       main.createDiv({ cls: 'wr-cm-meta', text: (cm.kind === 'comment' ? '💬 ' : '☑ ') + base + ' · ' + cm.date });
       main.setAttribute('aria-label', 'Jump to this passage in the note');
       main.addEventListener('click', () => p.jumpToPassage(cm));
-      const act = card.createDiv({ cls: 'wr-sp-card-bar' });
+      const act = card.createDiv({ cls: 'wr-np-card-bar' });
       if (cm.kind !== 'comment') this.iconBtn(act, cm.kind === 'done' ? 'square' : 'check-square', cm.kind === 'done' ? 'Mark open again' : 'Mark done', () => this.mutate((mm) => { const x = mm.comments[i]; if (x) x.kind = x.kind === 'done' ? 'task' : 'done'; }));
       this.iconBtn(act, 'pencil', 'Edit', () => new TextModal(this.app, cm.kind === 'comment' ? 'Edit comment' : 'Edit task', cm.passage, cm.text, 'Save', (v) => this.mutate((mm) => { if (mm.comments[i]) mm.comments[i].text = v; })).open());
       this.iconBtn(act, 'trash-2', cm.kind === 'comment' ? 'Resolve: remove the comment and its highlight' : 'Delete', () => this.mutate((mm) => { mm.comments.splice(i, 1); }));
     }
-    if (!idx.length) list.createDiv({ cls: 'wr-sp-empty', text: 'No comments yet. Select text in a note and use the speech-bubble or checkbox button.' });
+    if (!idx.length) list.createDiv({ cls: 'wr-np-empty', text: 'No comments yet. Select text in a note and use the speech-bubble or checkbox button.' });
   }
 
   renderNotes(c) {
     const m = this.model;
-    const list = c.createDiv({ cls: 'wr-sp-list wr-sp-notes' });
+    const list = c.createDiv({ cls: 'wr-np-list wr-np-notes' });
     if (this.composing) {
-      const card = list.createDiv({ cls: 'wr-sp-card' });
+      const card = list.createDiv({ cls: 'wr-np-card' });
       const ed = this.noteEditor({ text: '', comment: '' },
         (t, cm) => { this.composing = false; if (t) this.mutate((mm) => { mm.notes.unshift({ text: t, comment: cm, pinned: false }); }); else this.render(); },
         () => { this.composing = false; this.render(); });
@@ -440,31 +440,31 @@ class ScratchUI {
     const order = m.notes.map((_, i) => i).sort((a, b) => (m.notes[b].pinned ? 1 : 0) - (m.notes[a].pinned ? 1 : 0) || a - b);
     for (const i of order) {
       const n = m.notes[i];
-      const card = list.createDiv({ cls: 'wr-sp-card' + (n.pinned ? ' is-pinned' : '') });
+      const card = list.createDiv({ cls: 'wr-np-card' + (n.pinned ? ' is-pinned' : '') });
       card.draggable = true;
-      const main = card.createDiv({ cls: 'wr-sp-card-main' });
-      const body = main.createDiv({ cls: 'wr-sp-card-text', text: n.text || 'Empty note' });
+      const main = card.createDiv({ cls: 'wr-np-card-main' });
+      const body = main.createDiv({ cls: 'wr-np-card-text', text: n.text || 'Empty note' });
       body.setAttribute('dir', 'auto');
-      if (n.comment) { const cm = main.createDiv({ cls: 'wr-sp-card-comment', text: n.comment }); cm.setAttribute('dir', 'auto'); }
+      if (n.comment) { const cm = main.createDiv({ cls: 'wr-np-card-comment', text: n.comment }); cm.setAttribute('dir', 'auto'); }
       main.setAttribute('aria-label', 'Click to edit, drag to reorder or drop into a note');
       main.addEventListener('click', () => this.editNote(card, main, i, n));
-      const bar = card.createDiv({ cls: 'wr-sp-card-bar' });
+      const bar = card.createDiv({ cls: 'wr-np-card-bar' });
       this.iconBtn(bar, n.pinned ? 'pin-off' : 'pin', n.pinned ? 'Unpin' : 'Pin to the top', () => this.mutate((mm) => { if (mm.notes[i]) mm.notes[i].pinned = !mm.notes[i].pinned; }));
       this.iconBtn(bar, 'corner-down-left', 'Insert at the cursor in your note', () => this.plugin.insertIntoNote(n.text));
       this.iconBtn(bar, 'copy', 'Copy', () => { navigator.clipboard.writeText(n.text); new Notice('Copied'); });
       this.iconBtn(bar, 'trash-2', 'Delete', () => this.mutate((mm) => { mm.notes.splice(i, 1); }));
       this.dnd(card, i, 'notes');
     }
-    if (!m.notes.length && !this.composing) list.createDiv({ cls: 'wr-sp-empty', text: 'No notes yet. Select text in a note and run "Scratchpad: send selection to notes", or press +.' });
+    if (!m.notes.length && !this.composing) list.createDiv({ cls: 'wr-np-empty', text: 'No notes yet. Select text in a note and run "Notepad: send selection to notes", or press +.' });
   }
 
   // Two boxes: the note and an optional comment. Saves when you click away or press Cmd+Enter; Esc cancels.
   noteEditor(n, onSave, onCancel) {
     this.editing = true;
-    const wrap = createDiv({ cls: 'wr-sp-editor' });
-    const ta = wrap.createEl('textarea', { cls: 'wr-sp-edit-area', attr: { dir: 'auto', placeholder: 'Note' } });
+    const wrap = createDiv({ cls: 'wr-np-editor' });
+    const ta = wrap.createEl('textarea', { cls: 'wr-np-edit-area', attr: { dir: 'auto', placeholder: 'Note' } });
     ta.value = n.text; ta.rows = Math.max(3, String(n.text).split('\n').length + 1);
-    const cm = wrap.createEl('textarea', { cls: 'wr-sp-edit-area wr-sp-comment-edit', attr: { rows: '2', dir: 'auto', placeholder: 'Comment (optional)' } });
+    const cm = wrap.createEl('textarea', { cls: 'wr-np-edit-area wr-np-comment-edit', attr: { rows: '2', dir: 'auto', placeholder: 'Comment (optional)' } });
     cm.value = n.comment || '';
     let done = false;
     const finish = (save) => {
@@ -493,25 +493,25 @@ class ScratchUI {
   }
 }
 
-// The scratchpad in the sidebar: a thin view around ScratchUI.
-class ScratchpadView extends ItemView {
+// The notepad in the sidebar: a thin view around NotepadUI.
+class NotepadView extends ItemView {
   constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.ui = null; }
-  getViewType() { return SP_VIEW; }
-  getDisplayText() { return 'Scratchpad'; }
+  getViewType() { return NP_VIEW; }
+  getDisplayText() { return 'Notepad'; }
   getIcon() { return 'clipboard-list'; }
   async onOpen() {
-    this.contentEl.addClass('wr-sp');
-    this.ui = new ScratchUI(this.plugin, this.contentEl);
+    this.contentEl.addClass('wr-np');
+    this.ui = new NotepadUI(this.plugin, this.contentEl);
     await this.ui.reload(true);
   }
   async onClose() { this.ui = null; }
 }
 
 // ---------------------------------------------------------------------------------------------
-// Drawer: the files of a project as icon tiles. A project is a folder containing _project.md.
+// Shelf: the files of a project as icon tiles. A project is a folder containing _project.md.
 // Files starting with "_" are hidden here. Manual order is kept in a plain file, _order.md, in each folder.
 // ---------------------------------------------------------------------------------------------
-const DR_VIEW = 'writing-den-drawer';
+const SH_VIEW = 'writing-den-shelf';
 const TYPE_ICONS = { manuscript: 'book-open', outline: 'list-tree', wiki: 'users', cards: 'layout-grid', grid: 'layout-dashboard', text: 'file-text' };
 
 class NameModal extends Modal {
@@ -519,10 +519,10 @@ class NameModal extends Modal {
   onOpen() {
     const c = this.contentEl;
     c.createEl('h3', { text: this.title });
-    this.inp = c.createEl('input', { cls: 'wr-dr-name', attr: { type: 'text', dir: 'auto' } });
+    this.inp = c.createEl('input', { cls: 'wr-sh-name', attr: { type: 'text', dir: 'auto' } });
     this.inp.value = this.value;
-    const row = c.createDiv({ cls: 'wr-sp-modal-row' });
-    row.createEl('span', { cls: 'wr-sp-hint', text: 'Enter to confirm, Esc to cancel' });
+    const row = c.createDiv({ cls: 'wr-np-modal-row' });
+    row.createEl('span', { cls: 'wr-np-hint', text: 'Enter to confirm, Esc to cancel' });
     const b = row.createEl('button', { text: 'OK', cls: 'mod-cta' });
     const go = () => { const v = this.inp.value.trim(); this.close(); if (v || this.allowEmpty) this.onSubmit(v); };
     b.addEventListener('click', go);
@@ -602,25 +602,25 @@ class NewFileModal extends Modal {
     const c = this.contentEl;
     const kdef = KINDS.find((x) => x[0] === this.kind);
     c.createEl('h3', { text: this.locked && kdef ? 'New ' + (this.kind === 'text' ? 'chapter' : kdef[1].toLowerCase()) : 'New file' });
-    const kinds = this.locked ? createDiv() : c.createDiv({ cls: 'wr-dr-kinds' });
+    const kinds = this.locked ? createDiv() : c.createDiv({ cls: 'wr-sh-kinds' });
     const draw = () => {
       kinds.empty();
       for (const [k, label, icon] of KINDS) {
-        const b = kinds.createDiv({ cls: 'wr-dr-kind' + (this.kind === k ? ' is-active' : '') });
-        setIcon(b.createDiv({ cls: 'wr-dr-kind-icon' }), icon);
+        const b = kinds.createDiv({ cls: 'wr-sh-kind' + (this.kind === k ? ' is-active' : '') });
+        setIcon(b.createDiv({ cls: 'wr-sh-kind-icon' }), icon);
         b.createDiv({ text: label });
         b.addEventListener('click', () => { this.kind = k; draw(); });
       }
     };
     draw();
-    c.createDiv({ cls: 'wr-sp-hint', text: 'Creating in: ' + (this.folder.path === '/' ? 'Main' : this.folder.path) });
-    this.name = c.createEl('input', { cls: 'wr-dr-name', attr: { type: 'text', placeholder: 'Name', dir: 'auto' } });
-    this.desc = c.createEl('textarea', { cls: 'wr-dr-name wr-dr-desc', attr: { rows: '4', maxlength: '200', placeholder: 'Description (optional)', dir: 'auto' } });
-    const count = c.createDiv({ cls: 'wr-sp-hint wr-dr-desc-count', text: '0 / 200' });
+    c.createDiv({ cls: 'wr-np-hint', text: 'Creating in: ' + (this.folder.path === '/' ? 'Main' : this.folder.path) });
+    this.name = c.createEl('input', { cls: 'wr-sh-name', attr: { type: 'text', placeholder: 'Name', dir: 'auto' } });
+    this.desc = c.createEl('textarea', { cls: 'wr-sh-name wr-sh-desc', attr: { rows: '4', maxlength: '200', placeholder: 'Description (optional)', dir: 'auto' } });
+    const count = c.createDiv({ cls: 'wr-np-hint wr-sh-desc-count', text: '0 / 200' });
     this.desc.addEventListener('input', () => count.setText(this.desc.value.length + ' / 200'));
-    this.tags = c.createEl('input', { cls: 'wr-dr-name', attr: { type: 'text', placeholder: 'Tags, separated by commas (optional)', dir: 'auto' } });
-    const row = c.createDiv({ cls: 'wr-sp-modal-row' });
-    row.createEl('span', { cls: 'wr-sp-hint', text: 'Enter to create (Cmd/Ctrl+Enter in the description)' });
+    this.tags = c.createEl('input', { cls: 'wr-sh-name', attr: { type: 'text', placeholder: 'Tags, separated by commas (optional)', dir: 'auto' } });
+    const row = c.createDiv({ cls: 'wr-np-modal-row' });
+    row.createEl('span', { cls: 'wr-np-hint', text: 'Enter to create (Cmd/Ctrl+Enter in the description)' });
     const b = row.createEl('button', { text: 'Create', cls: 'mod-cta' });
     const go = () => {
       const n = this.name.value.trim();
@@ -635,8 +635,11 @@ class NewFileModal extends Modal {
   onClose() { this.contentEl.empty(); }
 }
 
-const DR_COLORS = [['Red', '#e5534b'], ['Orange', '#e08a2c'], ['Yellow', '#c9a227'], ['Green', '#3fa55b'], ['Teal', '#2a9d9d'], ['Blue', '#3b82f6'], ['Purple', '#8b5cf6'], ['Pink', '#ec4899'], ['Gray', '#8a8f98']];
-const DR_VIEWS = ['grid', 'list', 'details'];
+const SH_COLORS = [['Red', '#e5534b'], ['Orange', '#e08a2c'], ['Yellow', '#c9a227'], ['Green', '#3fa55b'], ['Teal', '#2a9d9d'], ['Blue', '#3b82f6'], ['Purple', '#8b5cf6'], ['Pink', '#ec4899'], ['Gray', '#8a8f98']];
+const SH_VIEWS = ['grid', 'list', 'details'];
+// Reference files the Shelf shows next to notes and canvases (Obsidian opens all of these itself).
+const SHELF_REF_EXT = new Set(['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'bmp', 'mp3', 'wav', 'ogg', 'm4a', 'flac', 'webm', 'mp4', 'mov', 'mkv', 'ogv']);
+const SHELF_REF_ICONS = { pdf: 'wd-pdf', png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image', svg: 'image', avif: 'image', bmp: 'image', mp3: 'music', wav: 'music', ogg: 'music', m4a: 'music', flac: 'music', webm: 'film', mp4: 'film', mov: 'film', mkv: 'film', ogv: 'film' };
 
 // ---- import: Word (.docx) and RTF to markdown, without any library ----
 const ZIP_MAX = 64 * 1024 * 1024;   // refuse to unpack more than this from one zip entry
@@ -891,7 +894,7 @@ function exChapter(name, text) {
   for (const b of blocks) if (b.t === 'h') b.level = Math.min(4, Math.max(2, b.level));
   return { title, blocks, rtl: exIsRtl(title + ' ' + blocks.map((b) => b.runs ? exRunsText(b.runs) : '').join(' ').slice(0, 4000)) };
 }
-// Scratchpad comments and tasks for one chapter, as small paragraphs at the end of it.
+// Notepad comments and tasks for one chapter, as small paragraphs at the end of it.
 function exNotes(entries, opt) {
   const cut = (s) => { const w = String(s).trim().split(/\s+/); return w.length > 14 ? w.slice(0, 14).join(' ') + '…' : w.join(' '); };
   const rows = entries.filter((e) => (e.kind === 'comment' ? opt.comments : opt.tasks));
@@ -1112,7 +1115,7 @@ class CompileModal extends Modal {
     chk('Page numbers (Word and PDF)', 'exportPageNumbers');
     chk('Skip chapters flagged Draft', 'exportSkipDrafts', () => this.drawList());
     chk('Add my comments (as notes at the end of each chapter)', 'exportComments');
-    chk('Add my tasks (as notes at the end of each chapter, plus open Scratchpad tasks)', 'exportTasks');
+    chk('Add my tasks (as notes at the end of each chapter, plus open Notepad tasks)', 'exportTasks');
 
     const head = c.createDiv({ cls: 'wr-ex-head' });
     this.count = head.createSpan({ cls: 'wr-ex-count' });
@@ -1397,7 +1400,7 @@ class HomeView extends ItemView {
       cell.setAttribute('aria-label', dmy + (e && (e.added > 0 || e.mins > 0) ? ': ' + e.added.toLocaleString() + ' words, ' + this.mins(e.mins) + ' · ' + e.projects.sort((a, b) => b.added - a.added).map((q) => q.name + ' (' + q.added.toLocaleString() + ')').join(', ') : ''));
     }
   }
-  // Chapters of a project in the Drawer's order: _order.md first, then folders before files, then names (numeric).
+  // Chapters of a project in the Shelf's order: _order.md first, then folders before files, then names (numeric).
   async orderedChapters(folder) {
     const v = this.app.vault, out = [];
     const walk = async (fo) => {
@@ -1439,7 +1442,7 @@ class HomeView extends ItemView {
     const path = this.projectPath, name = path.split('/').pop();
     const folder = v.getAbstractFileByPath(path);
     const marker = v.getAbstractFileByPath(normalizePath(path + '/_project.md'));
-    p.ctxFile = marker; p.checkScratchContext(); p.followDrawer();
+    p.ctxFile = marker; p.checkNotepadContext(); p.followShelf();
     const top = c.createDiv({ cls: 'wr-hm-top' });
     this.btn(top, 'chevron-left', '', 'Back to Writing Projects', () => this.projectTo(null));
     const crumb = top.createEl('h2'); const cl = crumb.createSpan({ cls: 'wr-hm-crumb is-link', text: 'Writing Projects / ' }); cl.addEventListener('click', () => this.projectTo(null)); crumb.createSpan({ text: name }).setAttribute('dir', 'auto');
@@ -1473,44 +1476,44 @@ class HomeView extends ItemView {
     }).addClass('is-new');
     // the open book: contents on the left page, the last lines of the selected chapter on the right
     const mid = desk.createDiv({ cls: 'wr-dk-mid' });
-    const book = mid.createDiv({ cls: 'wr-sp-book' });
-    const lp = book.createDiv({ cls: 'wr-sp-page wr-sp-left' });
-    const rp = book.createDiv({ cls: 'wr-sp-page wr-sp-right' });
+    const book = mid.createDiv({ cls: 'wr-np-book' });
+    const lp = book.createDiv({ cls: 'wr-np-page wr-np-left' });
+    const rp = book.createDiv({ cls: 'wr-np-page wr-np-right' });
     const wc = new Map(); let words = 0;
     for (const f of chapters) { let n = 0; try { n = p.countWords(await v.cachedRead(f)); } catch (e) { /* skip */ } wc.set(f.path, n); words += n; }
-    lp.createDiv({ cls: 'wr-sp-eyebrow', text: 'CONTENTS' });
-    lp.createEl('h1', { cls: 'wr-sp-title', text: name }).setAttribute('dir', 'auto');
+    lp.createDiv({ cls: 'wr-np-eyebrow', text: 'CONTENTS' });
+    lp.createEl('h1', { cls: 'wr-np-title', text: name }).setAttribute('dir', 'auto');
     if (!chapters.length) lp.createDiv({ cls: 'wr-hm-sub', text: 'No chapters yet.' });
     chapters.forEach((f, i) => {
-      const r = lp.createDiv({ cls: 'wr-sp-ch' + (f === sel ? ' is-sel' : ''), attr: { role: 'button', tabindex: '0' } });
-      r.createSpan({ cls: 'wr-sp-num', text: String(i + 1).padStart(2, '0') });
-      r.createSpan({ cls: 'wr-sp-chname', text: f.basename }).setAttribute('dir', 'auto');
-      if (f === latest) setIcon(r.createSpan({ cls: 'wr-sp-here', attr: { 'aria-label': 'Last edited' } }), 'bookmark');
-      r.createSpan({ cls: 'wr-sp-dots' });
-      r.createSpan({ cls: 'wr-sp-words', text: (wc.get(f.path) || 0).toLocaleString() });
+      const r = lp.createDiv({ cls: 'wr-np-ch' + (f === sel ? ' is-sel' : ''), attr: { role: 'button', tabindex: '0' } });
+      r.createSpan({ cls: 'wr-np-num', text: String(i + 1).padStart(2, '0') });
+      r.createSpan({ cls: 'wr-np-chname', text: f.basename }).setAttribute('dir', 'auto');
+      if (f === latest) setIcon(r.createSpan({ cls: 'wr-np-here', attr: { 'aria-label': 'Last edited' } }), 'bookmark');
+      r.createSpan({ cls: 'wr-np-dots' });
+      r.createSpan({ cls: 'wr-np-words', text: (wc.get(f.path) || 0).toLocaleString() });
       r.addEventListener('click', () => show(f));
       r.addEventListener('dblclick', () => this.openFile(f));
       r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(f); } });
     });
-    const nc = lp.createEl('button', { cls: 'wr-sp-new', text: '+ New chapter' });
+    const nc = lp.createEl('button', { cls: 'wr-np-new', text: '+ New chapter' });
     nc.addEventListener('click', () => this.createKind('text', folder, path));
     if (!sel) {
-      rp.createDiv({ cls: 'wr-sp-eyebrow', text: 'CHAPTER 1' });
+      rp.createDiv({ cls: 'wr-np-eyebrow', text: 'CHAPTER 1' });
       rp.createDiv({ cls: 'wr-dk-empty', text: 'Nothing written here yet.' });
       rp.createEl('button', { cls: 'mod-cta', text: 'Start the first chapter' }).addEventListener('click', () => this.createKind('text', folder, path));
     } else {
-      rp.createDiv({ cls: 'wr-sp-ribbon' });
-      rp.createDiv({ cls: 'wr-sp-eyebrow', text: 'CHAPTER ' + (chapters.indexOf(sel) + 1) });
-      rp.createEl('h2', { cls: 'wr-sp-ctitle', text: sel.basename }).setAttribute('dir', 'auto');
+      rp.createDiv({ cls: 'wr-np-ribbon' });
+      rp.createDiv({ cls: 'wr-np-eyebrow', text: 'CHAPTER ' + (chapters.indexOf(sel) + 1) });
+      rp.createEl('h2', { cls: 'wr-np-ctitle', text: sel.basename }).setAttribute('dir', 'auto');
       let raw = '';
       try { raw = await v.cachedRead(sel); } catch (e) { /* unreadable */ }
       const paras = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean).slice(-3);
       if (this._spComp) this.removeChild(this._spComp);
       this._spComp = new Component(); this.addChild(this._spComp);
-      const act = rp.createDiv({ cls: 'wr-sp-actions' });
+      const act = rp.createDiv({ cls: 'wr-np-actions' });
       act.createEl('button', { cls: 'mod-cta', text: 'Pick up here' }).addEventListener('click', () => this.pickUp(sel));
       act.createEl('button', { cls: 'wr-dk-link', text: 'Open full chapter' }).addEventListener('click', () => this.openFile(sel));
-      const lines = rp.createDiv({ cls: 'wr-dk-lines wr-sp-lines markdown-rendered' });
+      const lines = rp.createDiv({ cls: 'wr-dk-lines wr-np-lines markdown-rendered' });
       if (!paras.length) lines.createDiv({ cls: 'wr-dk-empty', text: 'Empty so far. Pick up here to begin.' });
       for (let i2 = 0; i2 < paras.length; i2++) {
         const fade = paras.length - 1 - i2;
@@ -1526,16 +1529,16 @@ class HomeView extends ItemView {
     try { await p.flushLog(); const lf = v.getAbstractFileByPath(normalizePath(path + '/_writing-log.md')); if (lf instanceof TFile) rows = parseLog(await v.read(lf)); } catch (e) { console.error(e); }
     let days = 0, mins = 0;
     for (const r of rows.values()) { if (r.mins > 0 || r.added > 0) days++; mins += r.mins; }
-    const foot = mid.createDiv({ cls: 'wr-sp-foot' });
+    const foot = mid.createDiv({ cls: 'wr-np-foot' });
     foot.createSpan({ text: words.toLocaleString() + ' words so far' });
     if (days) { foot.createSpan({ text: days + (days === 1 ? ' day' : ' days') + ' written' }); foot.createSpan({ text: this.mins(mins) + ' at the desk' }); }
     foot.createEl('button', { cls: 'wr-dk-link', text: 'Writing log ›' }).addEventListener('click', () => p.openHistory());
     const others = this.newest(this.files(path).filter((f) => !this.isChapter(f))).slice(0, 4);
     if (others.length) {
-      const al = mid.createDiv({ cls: 'wr-sp-foot wr-sp-also' });
+      const al = mid.createDiv({ cls: 'wr-np-foot wr-np-also' });
             for (const f of others) {
-        const b = al.createEl('button', { cls: 'wr-sp-alsob', attr: { 'aria-label': f.basename } });
-        setIcon(b.createSpan({ cls: 'wr-sp-alsoi' }), this.iconOf(f));
+        const b = al.createEl('button', { cls: 'wr-np-alsob', attr: { 'aria-label': f.basename } });
+        setIcon(b.createSpan({ cls: 'wr-np-alsoi' }), this.iconOf(f));
         b.createSpan({ text: f.basename }).setAttribute('dir', 'auto');
         b.addEventListener('click', () => this.openFile(f));
       }
@@ -1868,7 +1871,33 @@ class WikiView extends ItemView {
     });
   }
 }
-class DrawerUI {
+// Files dropped from outside Obsidian become project files. Notes, Word and RTF files are brought in as notes
+// (like Import); PDFs, images, audio and video are copied as they are, so Obsidian opens them natively.
+async function addFilesToFolder(app, files, destPath) {
+  const dir = destPath && destPath !== '/' ? destPath + '/' : '';
+  let added = 0; const failed = [];
+  for (const file of files) {
+    try {
+      const dot = file.name.lastIndexOf('.');
+      const ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase() : '';
+      const base = (dot > 0 ? file.name.slice(0, dot) : file.name).replace(/[\\/:*?"<>|#^\[\]]/g, ' ').replace(/\s+/g, ' ').trim() || 'Imported';
+      const asNote = ['md', 'markdown', 'txt', 'docx', 'rtf'].includes(ext);
+      if (!asNote && !SHELF_REF_EXT.has(ext)) { failed.push(file.name); continue; }
+      const outExt = asNote ? 'md' : ext;
+      let path = dir + base + '.' + outExt, n = 1;
+      while (app.vault.getAbstractFileByPath(path)) path = dir + base + ' ' + (++n) + '.' + outExt;
+      if (!asNote) await app.vault.createBinary(path, await file.arrayBuffer());
+      else if (ext === 'docx') await app.vault.create(path, await docxToMarkdown(await file.arrayBuffer()));
+      else if (ext === 'rtf') await app.vault.create(path, rtfToText(await file.text()));
+      else await app.vault.create(path, await file.text());
+      added++;
+    } catch (err) { console.error('Writer\u2019s Den drop', err); failed.push(file.name); }
+  }
+  if (added || failed.length) new Notice((added ? 'Added ' + added + (added === 1 ? ' file' : ' files') + ' to ' + (destPath ? destPath.split('/').pop() : 'the project') + '.' : 'Nothing added.') + (failed.length ? ' Could not add: ' + failed.join(', ') + ' (type not supported, or a folder).' : ''));
+  return added;
+}
+
+class ShelfUI {
   constructor(plugin, contentEl) {
     this.plugin = plugin;
     this.app = plugin.app;
@@ -1892,9 +1921,9 @@ class DrawerUI {
 
   async start() {
     try {
-      this.contentEl.addClass('wr-dr');
+      this.contentEl.addClass('wr-sh');
       this.contentEl.tabIndex = -1;
-      this.contentEl.setText('Loading drawer...');
+      this.contentEl.setText('Loading shelf...');
       const v = this.app.vault;
       const again = () => { if (!this.contentEl.isConnected) return; clearTimeout(this._t); this._t = setTimeout(() => this.render(), 150); };
       this.plugin.registerEvent(v.on('create', again));
@@ -1902,7 +1931,7 @@ class DrawerUI {
       this.plugin.registerEvent(v.on('rename', again));
       this.plugin.registerEvent(this.app.metadataCache.on('changed', again));
       this.contentEl.addEventListener('keydown', (e) => this.onKey(e));
-      const onItem = (e) => e.target.closest && e.target.closest('.wr-dr-tile, input, select, button, .clickable-icon, .wr-dr-crumb');
+      const onItem = (e) => e.target.closest && e.target.closest('.wr-sh-tile, input, select, button, .clickable-icon, .wr-sh-crumb');
       this.contentEl.addEventListener('contextmenu', (e) => { if (onItem(e)) return; this.bgMenu(e, this.folder(this.cwd) || this.app.vault.getRoot()); });
       // dropping on the empty space below the list puts the item at the very end, at the top level
       const ce = this.contentEl;
@@ -1916,31 +1945,54 @@ class DrawerUI {
         await this.dropAtEnd(paths);
       });
       ce.addEventListener('dragend', () => ce.removeClass('is-drop-end'));
+      // files dragged in from Finder / the desktop: dropped on a folder they go into it, anywhere else into the folder you are in
+      const outside = (e) => !this.dragPaths && this.show !== 'trash' && e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+      const dropFolder = (e) => {
+        const tile = e.target.closest && e.target.closest('.wr-sh-tile');
+        const f = tile && tile.dataset.path ? this.app.vault.getAbstractFileByPath(tile.dataset.path) : null;
+        return f && f.children ? { path: f.path, tile } : { path: this.cwd, tile: null };
+      };
+      const clearFiles = () => { ce.removeClass('is-drop-files'); ce.querySelectorAll('.wr-sh-tile.is-drop-files').forEach((x) => x.removeClass('is-drop-files')); };
+      ce.addEventListener('dragover', (e) => {
+        if (!outside(e)) return;
+        e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy';
+        clearFiles();
+        const d = dropFolder(e);
+        if (d.tile) d.tile.addClass('is-drop-files'); else ce.addClass('is-drop-files');
+      });
+      ce.addEventListener('dragleave', (e) => { if (!ce.contains(e.relatedTarget)) clearFiles(); });
+      ce.addEventListener('drop', async (e) => {
+        if (!outside(e)) return;
+        e.preventDefault(); e.stopPropagation();
+        const d = dropFolder(e);
+        clearFiles();
+        await this.addOutsideFiles(Array.from(e.dataTransfer.files || []), d.path);
+      });
       this.contentEl.addEventListener('click', (e) => { if (!onItem(e) && this.sel.size) { this.sel.clear(); this.refreshSel(); } });
       this.syncRoot(true);
       await this.render();
     } catch (e) {
-      console.error('Writer’s Den drawer open', e);
+      console.error('Writer’s Den shelf open', e);
       this.contentEl.empty();
-      this.contentEl.createDiv({ text: 'Drawer open error: ' + (e && e.message ? e.message : e) + '\n' + String(e && e.stack || '').split('\n').slice(0, 3).join('\n'), attr: { style: 'white-space: pre-wrap; padding: 10px; color: var(--text-error); font-size: 12px;' } });
+      this.contentEl.createDiv({ text: 'Shelf open error: ' + (e && e.message ? e.message : e) + '\n' + String(e && e.stack || '').split('\n').slice(0, 3).join('\n'), attr: { style: 'white-space: pre-wrap; padding: 10px; color: var(--text-error); font-size: 12px;' } });
     }
   }
 
-  // The drawer follows the project of the note you are in.
+  // The shelf follows the project of the note you are in.
   syncRoot(force) {
     const proj = this.plugin.projectFolder(this.plugin.contextFile());
     const root = proj ? proj.path : '';
     if (force || root !== this.rootPath) { this.rootPath = root; this.cwd = root; this.show = 'all'; this.tagSel.clear(); this.sel.clear(); }
   }
   followContext() { const before = this.rootPath; this.syncRoot(false); if (this.rootPath !== before) this.render(); else this.refreshCurrent(); }
-  refreshCurrent() { const f = this.plugin.contextFile(); this.contentEl.querySelectorAll('.wr-dr-tile').forEach((t) => t.toggleClass('is-current', !!f && t.dataset.path === f.path)); }
-  refreshSel() { this.contentEl.querySelectorAll('.wr-dr-tile').forEach((t) => t.toggleClass('is-selected', this.sel.has(t.dataset.path))); }
+  refreshCurrent() { const f = this.plugin.contextFile(); this.contentEl.querySelectorAll('.wr-sh-tile').forEach((t) => t.toggleClass('is-current', !!f && t.dataset.path === f.path)); }
+  refreshSel() { this.contentEl.querySelectorAll('.wr-sh-tile').forEach((t) => t.toggleClass('is-selected', this.sel.has(t.dataset.path))); }
 
   folder(path) { const f = path ? this.app.vault.getAbstractFileByPath(path) : this.app.vault.getRoot(); return f && f.children ? f : null; }
   visible(f) {
     if (f.name.startsWith('_') || f.name.startsWith('.')) return false;
     if (f.children) return true;
-    return f.extension === 'md' || f.extension === 'canvas';
+    return f.extension === 'md' || f.extension === 'canvas' || SHELF_REF_EXT.has(String(f.extension).toLowerCase());
   }
   allFiles(folder, out) {
     for (const c of folder.children) { if (!this.visible(c)) continue; if (c.children) this.allFiles(c, out); else out.push(c); }
@@ -1957,75 +2009,53 @@ class DrawerUI {
     return [...set].sort((a, b) => a.localeCompare(b));
   }
 
-  // _order.md: "- name" lines; two spaces of indent = nested under the line above.
+  // _order.md: "- name" lines, one per file (the Shelf is a flat list).
   async readOrder(folder) {
     const f = this.app.vault.getAbstractFileByPath((folder.path && folder.path !== '/' ? folder.path + '/' : '') + '_order.md');
     if (!(f instanceof TFile)) return [];
     const t = await this.app.vault.read(f);
-    return t.split('\n').map((l) => /^( *)- (.+)$/.exec(l)).filter(Boolean).map((m) => ({ name: m[2].trim(), depth: Math.floor(m[1].length / 2) }));
+    return t.split('\n').map((l) => /^ *- (.+)$/.exec(l)).filter(Boolean).map((m) => ({ name: m[1].trim() }));
   }
   async writeOrder(folder, entries) {
     const path = (folder.path && folder.path !== '/' ? folder.path + '/' : '') + '_order.md';
-    const text = '---\ntype: order\n---\n\nManual order of the Drawer. Edited by dragging tiles; indented lines are nested under the line above.\n\n' + entries.map((e) => '  '.repeat(e.depth || 0) + '- ' + e.name).join('\n') + '\n';
+    const text = '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + entries.map((e) => '- ' + e.name).join('\n') + '\n';
     const f = this.app.vault.getAbstractFileByPath(path);
     if (f instanceof TFile) await this.app.vault.process(f, () => text); else await this.app.vault.create(path, text);
   }
   async sorted(folder, items) {
     const s = this.plugin.settings;
-    this.depthOf = new Map();
     const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
     const folderFirst = (a, b) => (a.children ? 0 : 1) - (b.children ? 0 : 1);
-    if (s.drawerSort === 'name') return items.sort((a, b) => folderFirst(a, b) || byName(a, b));
-    if (s.drawerSort === 'recent') return items.sort((a, b) => folderFirst(a, b) || ((b.stat ? b.stat.mtime : 0) - (a.stat ? a.stat.mtime : 0)));
+    if (s.shelfSort === 'name') return items.sort((a, b) => folderFirst(a, b) || byName(a, b));
+    if (s.shelfSort === 'recent') return items.sort((a, b) => folderFirst(a, b) || ((b.stat ? b.stat.mtime : 0) - (a.stat ? a.stat.mtime : 0)));
     const order = await this.readOrder(folder);
     const idx = new Map(order.map((e, i) => [e.name, i]));
-    const dep = new Map(order.map((e) => [e.name, e.depth]));
     const pos = (f) => (idx.has(f.name) ? idx.get(f.name) : 1e9);
-    const out = items.sort((a, b) => pos(a) - pos(b) || folderFirst(a, b) || byName(a, b));
-    let prev = -1;
-    out.forEach((f, i) => { let d = dep.get(f.name) || 0; d = Math.min(d, i === 0 ? 0 : prev + 1); this.depthOf.set(f.path, d); prev = d; });
-    return out;
+    return items.sort((a, b) => pos(a) - pos(b) || folderFirst(a, b) || byName(a, b));
   }
   async entriesOf(folder) {
     const cur = await this.sorted(folder, folder.children.filter((c) => this.visible(c)));
-    return cur.map((c) => ({ name: c.name, depth: this.depthOf.get(c.path) || 0 }));
-  }
-  // Nest a file under the one above it (delta 1) or bring it back out (delta -1). Its children follow.
-  async indent(f, delta) {
-    const folder = f.parent;
-    if (!folder || this.flat || this.plugin.settings.drawerSort !== 'manual') { new Notice('Indenting works with Manual sort, inside a folder.'); return; }
-    const entries = await this.entriesOf(folder);
-    const i = entries.findIndex((e) => e.name === f.name);
-    if (i < 0) return;
-    const prev = i > 0 ? entries[i - 1].depth : -1;
-    const old = entries[i].depth;
-    const d = Math.max(0, Math.min(old + delta, prev + 1));
-    if (d === old) return;
-    entries[i].depth = d;
-    for (let j = i + 1; j < entries.length && entries[j].depth > old; j++) entries[j].depth += d - old;
-    await this.writeOrder(folder, entries);
-    this.render();
+    return cur.map((c) => ({ name: c.name }));
   }
   async duplicate(files) {
     for (const x of files) {
       const nf = await this.copyFile(x, x.parent);
-      if (this.plugin.settings.drawerSort === 'manual' && !this.flat && x.parent) await this.placeAfter(x.parent, nf, x);
+      if (this.plugin.settings.shelfSort === 'manual' && !this.flat && x.parent) await this.placeAfter(x.parent, nf, x);
     }
   }
-  // A duplicate lands nested under its original.
+  // A duplicate lands right after its original.
   async placeAfter(folder, nf, orig) {
     const entries = (await this.entriesOf(folder)).filter((e) => e.name !== nf.name);
     const oi = entries.findIndex((e) => e.name === orig.name);
     if (oi < 0) return;
-    let j = oi + 1;
-    while (j < entries.length && entries[j].depth > entries[oi].depth) j++;
-    entries.splice(j, 0, { name: nf.name, depth: entries[oi].depth + 1 });
+    entries.splice(oi + 1, 0, { name: nf.name });
     await this.writeOrder(folder, entries);
     this.render();
   }
   iconFor(f) {
     if (f.children) return 'folder';
     if (f.extension === 'canvas') return 'layout-dashboard';
+    if (SHELF_REF_ICONS[String(f.extension).toLowerCase()]) return SHELF_REF_ICONS[String(f.extension).toLowerCase()];
     const t = this.fmOf(f).type;
     return TYPE_ICONS[t] || 'file-text';
   }
@@ -2033,16 +2063,16 @@ class DrawerUI {
   async render() {
     try { await this.draw(); }
     catch (e) {
-      console.error('Writer’s Den drawer', e);
+      console.error('Writer’s Den shelf', e);
       this.contentEl.empty();
-      this.contentEl.createDiv({ text: 'Drawer error: ' + (e && e.message ? e.message : e) + (e && e.stack ? '\n' + String(e.stack).split('\n').slice(0, 3).join('\n') : ''), attr: { style: 'white-space: pre-wrap; padding: 10px; color: var(--text-error); font-size: 12px;' } });
+      this.contentEl.createDiv({ text: 'Shelf error: ' + (e && e.message ? e.message : e) + (e && e.stack ? '\n' + String(e.stack).split('\n').slice(0, 3).join('\n') : ''), attr: { style: 'white-space: pre-wrap; padding: 10px; color: var(--text-error); font-size: 12px;' } });
     }
   }
 
   async draw() {
     const el = this.contentEl, s = this.plugin.settings;
     const tok = ++this._tok;
-    const keepFocus = document.activeElement && document.activeElement.classList.contains('wr-dr-search');
+    const keepFocus = document.activeElement && document.activeElement.classList.contains('wr-sh-search');
     const folder = this.folder(this.cwd) || this.folder(this.rootPath) || this.app.vault.getRoot();
     this.cwd = folder.path === '/' ? '' : folder.path;
     const rootFolder = this.folder(this.rootPath || '') || this.app.vault.getRoot();
@@ -2062,45 +2092,45 @@ class DrawerUI {
     }
     if (tok !== this._tok) return;
     this.items = items; this.flat = flat;
-    const view = s.drawerView;
+    const view = s.shelfView;
 
     el.empty();
-    const head = el.createDiv({ cls: 'wr-sp-head' });
-    const left = head.createDiv({ cls: 'wr-sp-headtext' });
-    left.createSpan({ cls: 'wr-sp-title', text: 'Drawer' });
+    const head = el.createDiv({ cls: 'wr-np-head' });
+    const left = head.createDiv({ cls: 'wr-np-headtext' });
+    left.createSpan({ cls: 'wr-np-title', text: 'Shelf' });
     const rootObj = this.rootPath ? this.app.vault.getAbstractFileByPath(this.rootPath) : null;
-    left.createSpan({ cls: 'wr-sp-proj', text: rootObj ? rootObj.name : 'Main (no project)' });
-    const btns = head.createDiv({ cls: 'wr-sp-btns' });
-    const ib = (parent, icon, label, fn, extra) => { const b = parent.createDiv({ cls: 'clickable-icon wr-sp-btn' + (extra ? ' ' + extra : ''), attr: { 'aria-label': label } }); setIcon(b, icon); b.addEventListener('click', fn); return b; };
+    left.createSpan({ cls: 'wr-np-proj', text: rootObj ? rootObj.name : 'Main (no project)' });
+    const btns = head.createDiv({ cls: 'wr-np-btns' });
+    const ib = (parent, icon, label, fn, extra) => { const b = parent.createDiv({ cls: 'clickable-icon wr-np-btn' + (extra ? ' ' + extra : ''), attr: { 'aria-label': label } }); setIcon(b, icon); b.addEventListener('click', fn); return b; };
     ib(btns, 'file-plus', 'New file', () => this.newFile(folder));
     ib(btns, 'folder-plus', 'New folder', () => this.newFolder(folder));
     ib(btns, 'book-plus', 'New Project', () => new NewProjectModal(this.plugin).open());
     ib(btns, 'upload', 'Import .md, .txt, .docx, .rtf or .pdf files', () => this.importFiles(folder));
     ib(btns, 'file-output', 'Compile / export this project', () => this.plugin.openCompile(rootObj && rootObj.children ? rootObj : null));
-    const nextView = DR_VIEWS[(DR_VIEWS.indexOf(view) + 1) % DR_VIEWS.length];
-    ib(btns, { grid: 'list', list: 'table', details: 'layout-grid' }[view] || 'list', 'View: ' + view + ' (click for ' + nextView + ')', async () => { s.drawerView = nextView; await this.plugin.saveSettings(); this.render(); });
+    const nextView = SH_VIEWS[(SH_VIEWS.indexOf(view) + 1) % SH_VIEWS.length];
+    ib(btns, { grid: 'list', list: 'table', details: 'layout-grid' }[view] || 'list', 'View: ' + view + ' (click for ' + nextView + ')', async () => { s.shelfView = nextView; await this.plugin.saveSettings(); this.render(); });
 
-    const bar = el.createDiv({ cls: 'wr-dr-bar' });
-    const search = bar.createEl('input', { cls: 'wr-dr-search', attr: { type: 'text', placeholder: 'Search by name', dir: 'auto', 'aria-label': 'Search files by name' } });
+    const bar = el.createDiv({ cls: 'wr-sh-bar' });
+    const search = bar.createEl('input', { cls: 'wr-sh-search', attr: { type: 'text', placeholder: 'Search by name', dir: 'auto', 'aria-label': 'Search files by name' } });
     search.value = this.query;
     search.addEventListener('input', () => { this.query = search.value; clearTimeout(this._q); this._q = setTimeout(() => this.render(), 120); });
     search.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); this.focusList(); } });
-    const sort = bar.createEl('select', { cls: 'dropdown wr-dr-sort', attr: { 'aria-label': 'Sort: manual order, by name, or most recently edited' } });
-    for (const [k, l] of [['manual', 'Manual'], ['name', 'Name'], ['recent', 'Recent']]) { const o = sort.createEl('option', { text: l, value: k }); if (s.drawerSort === k) o.selected = true; }
-    sort.addEventListener('change', async () => { s.drawerSort = sort.value; await this.plugin.saveSettings(); this.render(); });
+    const sort = bar.createEl('select', { cls: 'dropdown wr-sh-sort', attr: { 'aria-label': 'Sort: manual order, by name, or most recently edited' } });
+    for (const [k, l] of [['manual', 'Manual'], ['name', 'Name'], ['recent', 'Recent']]) { const o = sort.createEl('option', { text: l, value: k }); if (s.shelfSort === k) o.selected = true; }
+    sort.addEventListener('change', async () => { s.shelfSort = sort.value; await this.plugin.saveSettings(); this.render(); });
 
-    const filters = el.createDiv({ cls: 'wr-dr-filters' });
-    filters.createSpan({ cls: 'wr-dr-filters-label', text: 'Show' });
+    const filters = el.createDiv({ cls: 'wr-sh-filters' });
+    filters.createSpan({ cls: 'wr-sh-filters-label', text: 'Show' });
     for (const [k, icon, label] of [['fav', 'star', 'Favorites'], ['tags', 'tag', 'Tags'], ['recent', 'clock', 'Recent'], ['trash', 'trash-2', 'Trash']]) {
       const b = ib(filters, icon, label, (e) => {
         if (k === 'tags') { this.tagMenu(e); return; }
         this.show = this.show === k ? 'all' : k; this.render();
       }, this.show === k ? 'is-active' : '');
-      if (k === 'tags' && this.tagSel.size) b.createSpan({ cls: 'wr-dr-badge', text: String(this.tagSel.size) });
+      if (k === 'tags' && this.tagSel.size) b.createSpan({ cls: 'wr-sh-badge', text: String(this.tagSel.size) });
     }
-    if (this.show !== 'all') filters.createSpan({ cls: 'wr-dr-filters-label', text: { fav: 'Favorites', tags: this.tagSel.size ? [...this.tagSel].map((t) => '#' + t).join(' ') : 'Tagged', recent: 'Recently edited', trash: 'Trash (right-click to restore)' }[this.show] });
+    if (this.show !== 'all') filters.createSpan({ cls: 'wr-sh-filters-label', text: { fav: 'Favorites', tags: this.tagSel.size ? [...this.tagSel].map((t) => '#' + t).join(' ') : 'Tagged', recent: 'Recently edited', trash: 'Trash (right-click to restore)' }[this.show] });
 
-    const crumbs = el.createDiv({ cls: 'wr-dr-crumbs' });
+    const crumbs = el.createDiv({ cls: 'wr-sh-crumbs' });
     const rootName = this.rootPath ? this.rootPath.split('/').pop() : 'Main';
     const parts = [{ name: rootName, path: this.rootPath || '' }];
     if (this.cwd !== (this.rootPath || '')) {
@@ -2109,39 +2139,37 @@ class DrawerUI {
       for (const p of rel) { acc = acc ? acc + '/' + p : p; parts.push({ name: p, path: acc }); }
     }
     parts.forEach((p, i) => {
-      if (i) crumbs.createSpan({ cls: 'wr-dr-sep', text: '›' });
-      const c = crumbs.createSpan({ cls: 'wr-dr-crumb' + (i === parts.length - 1 ? ' is-last' : ''), text: p.name });
+      if (i) crumbs.createSpan({ cls: 'wr-sh-sep', text: '›' });
+      const c = crumbs.createSpan({ cls: 'wr-sh-crumb' + (i === parts.length - 1 ? ' is-last' : ''), text: p.name });
       c.setAttribute('dir', 'auto');
       c.setAttribute('aria-label', 'Go to this folder');
       c.addEventListener('click', () => { this.cwd = p.path; this.query = ''; this.show = 'all'; this.render(); });
       this.dropOn(c, p.path);
     });
 
-    const grid = el.createDiv({ cls: 'wr-dr-items is-' + view });
+    const grid = el.createDiv({ cls: 'wr-sh-items is-' + view });
     const cur = this.plugin.contextFile();
     for (const f of items) {
-      const t = grid.createDiv({ cls: 'wr-dr-tile' + (cur && f.path === cur.path ? ' is-current' : '') + (this.sel.has(f.path) ? ' is-selected' : ''), attr: { 'data-path': f.path } });
-      const ic = t.createDiv({ cls: 'wr-dr-icon' });
+      const t = grid.createDiv({ cls: 'wr-sh-tile' + (cur && f.path === cur.path ? ' is-current' : '') + (this.sel.has(f.path) ? ' is-selected' : ''), attr: { 'data-path': f.path } });
+      const ic = t.createDiv({ cls: 'wr-sh-icon' });
       setIcon(ic, this.iconFor(f));
-      const col = f.children && s.drawerColors ? s.drawerColors[f.path] : null;
+      const col = f.children && s.shelfColors ? s.shelfColors[f.path] : null;
       if (col) { ic.style.color = col; const sv = ic.querySelector('svg'); if (sv) { sv.style.color = col; sv.style.stroke = col; sv.style.fill = col + '33'; } }
-      const dep = !flat && this.depthOf ? (this.depthOf.get(f.path) || 0) : 0;
-      if (dep && view !== 'grid') t.style.marginInlineStart = (dep * 18) + 'px';
-      const label = t.createDiv({ cls: 'wr-dr-label' });
-      const nm = label.createDiv({ cls: 'wr-dr-name-text', text: f.children ? f.name : f.basename });
+      const label = t.createDiv({ cls: 'wr-sh-label' });
+      const nm = label.createDiv({ cls: 'wr-sh-name-text', text: f.children ? f.name : f.basename });
       nm.setAttribute('dir', 'auto');
-      if (flat && f.parent && f.parent.path !== (this.rootPath || '')) label.createDiv({ cls: 'wr-dr-sub', text: f.parent.path });
+      if (flat && f.parent && f.parent.path !== (this.rootPath || '')) label.createDiv({ cls: 'wr-sh-sub', text: f.parent.path });
       if (view === 'details' && !f.children) {
         const tg = this.tagsOf(f);
-        if (tg.length) { const row = label.createDiv({ cls: 'wr-dr-tags' }); for (const x of tg) row.createSpan({ cls: 'wr-dr-tag', text: '#' + x }); }
-        const d = t.createDiv({ cls: 'wr-dr-desc', text: this.descOf(f) || '—' });
+        if (tg.length) { const row = label.createDiv({ cls: 'wr-sh-tags' }); for (const x of tg) row.createSpan({ cls: 'wr-sh-tag', text: '#' + x }); }
+        const d = t.createDiv({ cls: 'wr-sh-desc', text: this.descOf(f) || '—' });
         d.setAttribute('dir', 'auto');
-        d.addEventListener('click', (e) => { e.stopPropagation(); this.editDesc(f); });
-        t.createDiv({ cls: 'wr-dr-date', text: f.stat ? new Date(f.stat.mtime).toLocaleDateString() : '', attr: { title: f.stat ? 'Created ' + new Date(f.stat.ctime).toLocaleDateString() : '' } });
+        if (f.extension === 'md') d.addEventListener('click', (e) => { e.stopPropagation(); this.editDesc(f); });
+        t.createDiv({ cls: 'wr-sh-date', text: f.stat ? new Date(f.stat.mtime).toLocaleDateString() : '', attr: { title: f.stat ? 'Created ' + new Date(f.stat.ctime).toLocaleDateString() : '' } });
       }
-      if (!f.children) {
+      if (!f.children && f.extension === 'md') {
         const fav = this.isFav(f);
-        const star = t.createDiv({ cls: 'wr-dr-star' + (fav ? ' is-fav' : ''), attr: { 'aria-label': fav ? 'Remove from favorites' : 'Favorite' } });
+        const star = t.createDiv({ cls: 'wr-sh-star' + (fav ? ' is-fav' : ''), attr: { 'aria-label': fav ? 'Remove from favorites' : 'Favorite' } });
         setIcon(star, 'star');
         star.addEventListener('click', (e) => { e.stopPropagation(); this.toggleFav([f]); });
       }
@@ -2149,9 +2177,9 @@ class DrawerUI {
       t.addEventListener('contextmenu', (e) => this.menu(e, f, folder));
       this.dnd(t, f, folder, flat);
     }
-    if (this.show === 'trash' && items.length) { const eb = el.createEl('button', { cls: 'wr-dr-empty-trash', text: 'Empty trash', attr: { 'aria-label': 'Delete everything in the trash for good' } }); eb.addEventListener('click', () => this.deleteFiles(items, true)); el.insertBefore(eb, grid); }
-    if (!items.length) grid.createDiv({ cls: 'wr-sp-empty', text: this.show === 'trash' ? 'The trash is empty.' : flat ? 'Nothing here.' : 'Empty. Use the buttons above to add a file or folder.' });
-    if (keepFocus) { const i = el.querySelector('.wr-dr-search'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+    if (this.show === 'trash' && items.length) { const eb = el.createEl('button', { cls: 'wr-sh-empty-trash', text: 'Empty trash', attr: { 'aria-label': 'Delete everything in the trash for good' } }); eb.addEventListener('click', () => this.deleteFiles(items, true)); el.insertBefore(eb, grid); }
+    if (!items.length) grid.createDiv({ cls: 'wr-np-empty', text: this.show === 'trash' ? 'The trash is empty.' : flat ? 'Nothing here.' : 'Empty. Use the buttons above to add a file or folder, or drop files here.' });
+    if (keepFocus) { const i = el.querySelector('.wr-sh-search'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
     this.applyFocus(false);
   }
 
@@ -2190,6 +2218,8 @@ class DrawerUI {
       await this.moveMany(paths, destPath);
     });
   }
+  // Files dropped from outside Obsidian become project files (see addFilesToFolder).
+  async addOutsideFiles(files, destPath) { await addFilesToFolder(this.app, files, destPath); }
   async moveMany(paths, destPath) {
     for (const p of paths) await this.moveInto(this.app.vault.getAbstractFileByPath(p), destPath);
   }
@@ -2216,15 +2246,14 @@ class DrawerUI {
       t.addClass('is-dragging');
     });
     t.addEventListener('dragend', () => { this.dragPaths = null; this.plugin.dragFile = null; t.removeClass('is-dragging'); });
-    // Where would a drop land? Top half = before this row, bottom half = after it; nudged to the right = nested under it.
+    // Where would a drop land? Top half = before this row, bottom half = after it.
     const where = (e) => {
       if (f.children) return 'into';
       const r = t.getBoundingClientRect();
       const after = (e.clientY - r.top) > r.height / 2;
-      const nest = this.plugin.settings.drawerView !== 'grid' && after && (e.clientX - r.left) > 56;
-      return after ? (nest ? 'nest' : 'after') : 'before';
+      return after ? 'after' : 'before';
     };
-    const clear = () => { for (const c of ['is-into', 'is-drop-before', 'is-drop-after', 'is-drop-nest']) t.removeClass(c); };
+    const clear = () => { for (const c of ['is-into', 'is-drop-before', 'is-drop-after']) t.removeClass(c); };
     t.addEventListener('dragover', (e) => {
       if (!this.dragPaths || this.dragPaths.includes(f.path)) return;
       e.preventDefault();
@@ -2241,32 +2270,14 @@ class DrawerUI {
       if (f.children) { await this.moveMany(paths, f.path); return; }
       const srcs = paths.map((p) => this.app.vault.getAbstractFileByPath(p)).filter(Boolean);
       if (flat || srcs.some((x) => !x.parent || x.parent.path !== folder.path)) { await this.moveMany(paths, this.cwd); return; }
-      if (this.plugin.settings.drawerSort !== 'manual') { new Notice('Switch to Manual sort to reorder.'); return; }
+      if (this.plugin.settings.shelfSort !== 'manual') { new Notice('Switch to Manual sort to reorder.'); return; }
       const entries = await this.entriesOf(folder);
       const names = new Set(srcs.map((x) => x.name));
-      // each dragged item brings the items nested under it
-      const blocks = [], taken = new Set();
-      entries.forEach((en, i) => {
-        if (!names.has(en.name) || taken.has(i)) return;
-        let j = i + 1;
-        while (j < entries.length && entries[j].depth > en.depth) j++;
-        const blk = entries.slice(i, j).map((x) => ({ name: x.name, depth: x.depth - en.depth }));
-        for (let k = i; k < j; k++) taken.add(k);
-        blocks.push(blk);
-      });
-      const rest = entries.filter((_, i) => !taken.has(i));
-      let ti = rest.findIndex((x) => x.name === f.name);
+      const moving = entries.filter((en) => names.has(en.name));
+      const rest = entries.filter((en) => !names.has(en.name));
+      const ti = rest.findIndex((x) => x.name === f.name);
       if (ti < 0) return;
-      const tdepth = rest[ti].depth;
-      let at = ti, base = tdepth;
-      if (pos !== 'before') {
-        at = ti + 1;
-        while (at < rest.length && rest[at].depth > tdepth) at++;
-        if (pos === 'nest') base = tdepth + 1;
-      }
-      const moving = [];
-      for (const blk of blocks) for (const x of blk) moving.push({ name: x.name, depth: base + x.depth });
-      rest.splice(at, 0, ...moving);
+      rest.splice(pos === 'before' ? ti : ti + 1, 0, ...moving);
       await this.writeOrder(folder, rest);
       this.render();
     });
@@ -2276,18 +2287,10 @@ class DrawerUI {
     const folder = this.folder(this.cwd) || this.app.vault.getRoot();
     const srcs = paths.map((p) => this.app.vault.getAbstractFileByPath(p)).filter(Boolean);
     if (this.flat || srcs.some((x) => !x.parent || x.parent.path !== folder.path)) { await this.moveMany(paths, this.cwd); return; }
-    if (this.plugin.settings.drawerSort !== 'manual') { new Notice('Switch to Manual sort to reorder.'); return; }
+    if (this.plugin.settings.shelfSort !== 'manual') { new Notice('Switch to Manual sort to reorder.'); return; }
     const entries = await this.entriesOf(folder);
     const names = new Set(srcs.map((x) => x.name));
-    const moving = [], taken = new Set();
-    entries.forEach((en, i) => {
-      if (!names.has(en.name) || taken.has(i)) return;
-      let j = i + 1;
-      while (j < entries.length && entries[j].depth > en.depth) j++;
-      for (let k = i; k < j; k++) { taken.add(k); moving.push({ name: entries[k].name, depth: entries[k].depth - en.depth }); }
-    });
-    const rest = entries.filter((_, i) => !taken.has(i));
-    await this.writeOrder(folder, rest.concat(moving));
+    await this.writeOrder(folder, entries.filter((en) => !names.has(en.name)).concat(entries.filter((en) => names.has(en.name))));
     this.render();
   }
 
@@ -2301,20 +2304,19 @@ class DrawerUI {
     }
     if (fmc && fmc.frontmatter && fmc.frontmatter.type === 'outline') { this.plugin.openOutline(f); if (this.onPicked) this.onPicked(); return; }
     if (fmc && fmc.frontmatter && fmc.frontmatter.type === 'cards') { this.plugin.openCardstack(f); if (this.onPicked) this.onPicked(); return; }
+    // Everything opened from the Shelf gets its own tab; a file that is already open in a tab is brought forward instead of opened twice.
     const ws = this.app.workspace;
-    let leaf;
-    if (newTab) leaf = ws.getLeaf('tab');
-    else {
-      const lm = this.plugin.lastMdLeaf;
-      leaf = lm && lm.view && lm.getRoot && lm.getRoot() === ws.rootSplit ? lm : ws.getLeaf(false);
-    }
+    let leaf = null;
+    ws.iterateAllLeaves((l) => { if (!leaf && l.view && l.view.file === f && l.getRoot && l.getRoot() === ws.rootSplit) leaf = l; });
+    if (leaf) { ws.setActiveLeaf(leaf, { focus: true }); if (this.onPicked) this.onPicked(); return; }
+    leaf = ws.getLeaf('tab');
     leaf.openFile(f);
     if (this.onPicked) this.onPicked();
   }
 
   // ---- keyboard ----
   cols() {
-    const tiles = this.contentEl.querySelectorAll('.wr-dr-tile');
+    const tiles = this.contentEl.querySelectorAll('.wr-sh-tile');
     if (!tiles.length) return 1;
     const top = tiles[0].offsetTop; let n = 0;
     for (const t of tiles) { if (t.offsetTop === top) n++; else break; }
@@ -2330,7 +2332,7 @@ class DrawerUI {
     this.render();
   }
   applyFocus(scroll) {
-    this.contentEl.querySelectorAll('.wr-dr-tile').forEach((t) => {
+    this.contentEl.querySelectorAll('.wr-sh-tile').forEach((t) => {
       const on = t.dataset.path === this.focusPath;
       t.toggleClass('is-focus', on);
       if (on && scroll) t.scrollIntoView({ block: 'nearest' });
@@ -2359,7 +2361,7 @@ class DrawerUI {
     const items = this.items;
     if (!items.length) return;
     const i = items.findIndex((x) => x.path === this.focusPath);
-    const grid = this.plugin.settings.drawerView === 'grid';
+    const grid = this.plugin.settings.shelfView === 'grid';
     const cols = grid ? this.cols() : 1;
     const go = (n) => { n = Math.max(0, Math.min(items.length - 1, n)); this.setFocus(items[n].path); e.preventDefault(); };
     const mod = e.metaKey || e.ctrlKey;
@@ -2368,7 +2370,6 @@ class DrawerUI {
     else if (k === 'ArrowRight') { if (grid) go(i < 0 ? 0 : i + 1); else { const f = items[i]; if (f && f.children) { this.openItem(f, false); e.preventDefault(); } } }
     else if (k === 'ArrowLeft') { if (grid) go(i < 0 ? 0 : i - 1); else { this.goUp(); e.preventDefault(); } }
     else if (k === 'Enter') { const f = items[i]; if (f) { this.openItem(f, mod || e.shiftKey); e.preventDefault(); } }
-    else if (k === 'Tab') { const f = items[i]; if (f) { this.indent(f, e.shiftKey ? -1 : 1); e.preventDefault(); } }
     else if (k.length === 1 && !mod && !e.altKey) {
       this.typed += k.toLowerCase();
       clearTimeout(this._tt); this._tt = setTimeout(() => { this.typed = ''; }, 700);
@@ -2398,7 +2399,7 @@ class DrawerUI {
     const clip = this.plugin.drClip;
     if (clip && clip.paths.length) m.addItem((i) => i.setTitle('Paste').setIcon('clipboard-paste').onClick(() => this.paste(folder)));
     m.addSeparator();
-    for (const [k, l] of [['manual', 'Manual'], ['name', 'Name'], ['recent', 'Date modified']]) m.addItem((i) => i.setTitle('Sort: ' + l).setChecked(this.plugin.settings.drawerSort === k).onClick(async () => { this.plugin.settings.drawerSort = k; await this.plugin.saveSettings(); this.render(); }));
+    for (const [k, l] of [['manual', 'Manual'], ['name', 'Name'], ['recent', 'Date modified']]) m.addItem((i) => i.setTitle('Sort: ' + l).setChecked(this.plugin.settings.shelfSort === k).onClick(async () => { this.plugin.settings.shelfSort = k; await this.plugin.saveSettings(); this.render(); }));
     m.showAtMouseEvent(e);
   }
   // ---- trash: inside a project, deleted items wait in _trash and can be restored ----
@@ -2435,7 +2436,7 @@ class DrawerUI {
     const moved = [];
     for (const x of targets) { const orig = x.path, np = this.uniquePath(dir, x.name); await this.app.fileManager.renameFile(x, np); moved.push([np.split('/').pop(), orig]); }
     await this.trashIndex((map) => { for (const [n, o] of moved) map.set(n, o); });
-    new Notice(moved.length + (moved.length === 1 ? ' item' : ' items') + ' moved to the trash (Drawer > Show > Trash)');
+    new Notice(moved.length + (moved.length === 1 ? ' item' : ' items') + ' moved to the trash (Shelf > Show > Trash)');
   }
   async restore(targets) {
     const dest = [];
@@ -2469,9 +2470,10 @@ class DrawerUI {
       m.addItem((i) => i.setTitle('Open').setIcon('file-text').onClick(() => this.openItem(f, false)));
       if (!f.children) m.addItem((i) => i.setTitle('Open in a new tab').setIcon('file-plus').onClick(() => this.openItem(f, true)));
     }
-    if (files.length) {
-      const allFav = files.every((x) => this.isFav(x));
-      m.addItem((i) => i.setTitle(allFav ? 'Remove from favorites' : 'Favorite').setIcon('star').onClick(() => this.toggleFav(files, !allFav)));
+    const noteFiles = files.filter((x) => x.extension === 'md');
+    if (noteFiles.length) {
+      const allFav = noteFiles.every((x) => this.isFav(x));
+      m.addItem((i) => i.setTitle(allFav ? 'Remove from favorites' : 'Favorite').setIcon('star').onClick(() => this.toggleFav(noteFiles, !allFav)));
     }
     m.addSeparator();
     m.addItem((i) => i.setTitle('Copy').setIcon('copy').onClick(() => { this.plugin.drClip = { mode: 'copy', paths: files.map((x) => x.path) }; new Notice('Copied ' + files.length + (files.length === 1 ? ' file' : ' files')); }));
@@ -2485,20 +2487,16 @@ class DrawerUI {
       if (this.app.vault.getAbstractFileByPath(np)) { new Notice('That name is taken.'); return; }
       await this.app.fileManager.renameFile(f, np);
     }).open()));
-    if (!many && !this.flat && this.plugin.settings.drawerSort === 'manual') {
-      m.addItem((i) => i.setTitle('Indent (nest under the item above)').setIcon('indent-increase').onClick(() => this.indent(f, 1)));
-      if ((this.depthOf && this.depthOf.get(f.path)) > 0) m.addItem((i) => i.setTitle('Outdent').setIcon('indent-decrease').onClick(() => this.indent(f, -1)));
-    }
-    if (files.length) m.addItem((i) => i.setTitle(many ? 'Add tags…' : 'Tags…').setIcon('tag').onClick(() => this.editTags(files)));
-    if (!many && !f.children) m.addItem((i) => i.setTitle('Description…').setIcon('text').onClick(() => this.editDesc(f)));
+    if (noteFiles.length) m.addItem((i) => i.setTitle(many ? 'Add tags…' : 'Tags…').setIcon('tag').onClick(() => this.editTags(noteFiles)));
+    if (!many && f.extension === 'md') m.addItem((i) => i.setTitle('Description…').setIcon('text').onClick(() => this.editDesc(f)));
     if (!many && f.children) m.addItem((i) => {
       i.setTitle('Folder color').setIcon('palette');
       let sub = null;
       try { sub = i.setSubmenu(); } catch (err) { sub = null; }
       if (sub) {
-        for (const [n, c] of DR_COLORS) sub.addItem((si) => si.setTitle(n).onClick(() => this.setColor(f, c)));
+        for (const [n, c] of SH_COLORS) sub.addItem((si) => si.setTitle(n).onClick(() => this.setColor(f, c)));
         sub.addItem((si) => si.setTitle('No color').onClick(() => this.setColor(f, null)));
-      } else i.onClick(() => { const cur = (this.plugin.settings.drawerColors || {})[f.path]; const idx = DR_COLORS.findIndex((x) => x[1] === cur); this.setColor(f, idx + 1 >= DR_COLORS.length ? null : DR_COLORS[idx + 1][1]); });
+      } else i.onClick(() => { const cur = (this.plugin.settings.shelfColors || {})[f.path]; const idx = SH_COLORS.findIndex((x) => x[1] === cur); this.setColor(f, idx + 1 >= SH_COLORS.length ? null : SH_COLORS[idx + 1][1]); });
     });
     m.addItem((i) => i.setTitle('Move to folder…').setIcon('folder-input').onClick(() => new FolderPicker(this.app, async (dest) => { for (const x of targets) await this.moveInto(x, dest.path === '/' ? '' : dest.path); }).open()));
     m.addSeparator();
@@ -2508,21 +2506,25 @@ class DrawerUI {
 
   async setColor(f, color) {
     const s = this.plugin.settings;
-    if (!s.drawerColors) s.drawerColors = {};
-    if (color) s.drawerColors[f.path] = color; else delete s.drawerColors[f.path];
+    if (!s.shelfColors) s.shelfColors = {};
+    if (color) s.shelfColors[f.path] = color; else delete s.shelfColors[f.path];
     await this.plugin.saveSettings();
     this.render();
   }
   async toggleFav(files, value) {
+    files = files.filter((x) => x.extension === 'md');
     const on = value === undefined ? !files.every((x) => this.isFav(x)) : value;
     for (const f of files) await this.app.fileManager.processFrontMatter(f, (fm) => { if (on) fm.favorite = true; else delete fm.favorite; });
   }
   editDesc(f) {
+    if (f.extension !== 'md') return;
     new NameModal(this.app, 'Description', this.descOf(f), async (v) => {
       await this.app.fileManager.processFrontMatter(f, (fm) => { if (v) fm.description = v; else delete fm.description; });
     }, true).open();
   }
   editTags(files) {
+    files = files.filter((x) => x.extension === 'md');
+    if (!files.length) return;
     const many = files.length > 1;
     const norm = (t) => Array.isArray(t) ? t.map((x) => String(x).replace(/^#/, '')) : typeof t === 'string' ? t.split(/[,\s]+/).filter(Boolean).map((x) => x.replace(/^#/, '')) : [];
     const cur = many ? '' : norm(this.fmOf(files[0]).tags).join(', ');
@@ -2591,12 +2593,12 @@ class DrawerUI {
   }
 }
 
-class DrawerView extends ItemView {
+class ShelfView extends ItemView {
   constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.ui = null; }
-  getViewType() { return DR_VIEW; }
-  getDisplayText() { return 'Drawer'; }
+  getViewType() { return SH_VIEW; }
+  getDisplayText() { return 'Shelf'; }
   getIcon() { return 'library'; }
-  async onOpen() { this.ui = new DrawerUI(this.plugin, this.contentEl); await this.ui.start(); }
+  async onOpen() { this.ui = new ShelfUI(this.plugin, this.contentEl); await this.ui.start(); }
   async onClose() { if (this.ui) clearTimeout(this.ui._t); this.ui = null; }
 }
 
@@ -2785,7 +2787,7 @@ class WritingLogUI {
     for (const h of [{ day: 'Date', week: 'Week of', month: 'Month', year: 'Year' }[this.period], 'Words', 'Minutes', this.period === 'day' ? '' : 'Days written']) hr.createEl('th', { text: h });
     const tb = tbl.createEl('tbody');
     for (const [b, r] of rows) { const tr = tb.createEl('tr'); tr.createEl('td', { text: b }); tr.createEl('td', { text: String(r.words) }); tr.createEl('td', { text: String(Math.round(r.mins * 10) / 10) }); tr.createEl('td', { text: this.period === 'day' ? '' : String(r.days) }); }
-    if (!rows.length) c.createDiv({ cls: 'wr-sp-empty', text: 'Nothing logged yet. Start writing in a note and it will appear here.' });
+    if (!rows.length) c.createDiv({ cls: 'wr-np-empty', text: 'Nothing logged yet. Start writing in a note and it will appear here.' });
   }
 }
 
@@ -3015,7 +3017,7 @@ class HistoryUI {
     }
   }
 }
-// Comments live in the scratchpad file; the text only gets a highlight, found again by its words.
+// Comments live in the notepad file; the text only gets a highlight, found again by its words.
 function passageRegex(p) {
   const w = String(p).trim().split(/\s+/).filter(Boolean);
   if (!w.length) return null;
@@ -3026,11 +3028,11 @@ class TextModal extends Modal {
   onOpen() {
     const c = this.contentEl;
     c.createEl('h3', { text: this.t });
-    if (this.q) c.createDiv({ cls: 'wr-sp-modal-quote', text: this.q.length > 300 ? this.q.slice(0, 300) + '…' : this.q }).setAttribute('dir', 'auto');
-    this.ta = c.createEl('textarea', { cls: 'wr-sp-edit-area', attr: { rows: '4', dir: 'auto' } });
+    if (this.q) c.createDiv({ cls: 'wr-np-modal-quote', text: this.q.length > 300 ? this.q.slice(0, 300) + '…' : this.q }).setAttribute('dir', 'auto');
+    this.ta = c.createEl('textarea', { cls: 'wr-np-edit-area', attr: { rows: '4', dir: 'auto' } });
     this.ta.value = this.v || '';
-    const row = c.createDiv({ cls: 'wr-sp-modal-row' });
-    row.createEl('span', { cls: 'wr-sp-hint', text: 'Cmd+Enter to save, Esc to cancel' });
+    const row = c.createDiv({ cls: 'wr-np-modal-row' });
+    row.createEl('span', { cls: 'wr-np-hint', text: 'Cmd+Enter to save, Esc to cancel' });
     row.createEl('button', { text: this.ok, cls: 'mod-cta' }).addEventListener('click', () => this.submit());
     this.ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); this.submit(); } });
     setTimeout(() => this.ta.focus(), 0);
@@ -3093,7 +3095,7 @@ class OrganizerUI {
     const f = this.app.vault.getAbstractFileByPath((folder.path && folder.path !== '/' ? folder.path + '/' : '') + '_order.md');
     if (!(f instanceof TFile)) return [];
     const t = await this.app.vault.read(f);
-    return t.split('\n').map((l) => /^( *)- (.+)$/.exec(l)).filter(Boolean).map((m) => ({ name: m[2].trim(), depth: Math.floor(m[1].length / 2) }));
+    return t.split('\n').map((l) => /^ *- (.+)$/.exec(l)).filter(Boolean).map((m) => ({ name: m[1].trim() }));
   }
   async statOf(f) {
     const cache = this.plugin.orgCache || (this.plugin.orgCache = new Map());
@@ -3105,22 +3107,19 @@ class OrganizerUI {
     cache.set(f.path, o);
     return o;
   }
-  // Nodes follow _order.md (manual order, indented = nested under the line above).
+  // Nodes follow _order.md (manual order, one line per file).
   async build(folder) {
     const kids = folder.children.filter((c) => this.visible(c));
     const order = await this.readOrder(folder);
-    const idx = new Map(order.map((e, i) => [e.name, i])), dep = new Map(order.map((e) => [e.name, e.depth]));
+    const dmap = await this.plugin.readDescs(folder);
+    const idx = new Map(order.map((e, i) => [e.name, i]));
     const pos = (f) => (idx.has(f.name) ? idx.get(f.name) : 1e9);
     const items = kids.sort((a, b) => pos(a) - pos(b) || (a.children ? 0 : 1) - (b.children ? 0 : 1) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
-    const top = [], stack = [];
-    let prev = -1;
-    for (let i = 0; i < items.length; i++) {
-      const c = items[i];
-      let d = dep.get(c.name) || 0; d = Math.min(d, i === 0 ? 0 : prev + 1); prev = d;
-      const node = { f: c, isFolder: !!c.children, children: [], nested: d > 0 };
+    const top = [];
+    for (const c of items) {
+      const node = { f: c, isFolder: !!c.children, children: [], desc: c.children || c.extension === 'md' ? '' : String(dmap[c.name] || '') };
       if (node.isFolder) node.children = await this.build(c);
-      if (d === 0) top.push(node); else stack[d - 1].children.push(node);
-      stack[d] = node; stack.length = d + 1;
+      top.push(node);
     }
     return top;
   }
@@ -3278,7 +3277,7 @@ class OrganizerUI {
       if (n.children.length) { setIcon(chev, collapsed ? 'chevron-right' : 'chevron-down'); chev.addEventListener('click', (e) => { e.stopPropagation(); if (collapsed) this.collapsed.delete(f.path); else this.collapsed.add(f.path); this.renderRows(); }); }
       const ic = nm.createSpan({ cls: 'wr-og-ic' });
       setIcon(ic, n.isFolder ? (collapsed ? 'folder' : 'folder-open') : md ? 'file-text' : 'file');
-      const col = n.isFolder && this.plugin.settings.drawerColors ? this.plugin.settings.drawerColors[f.path] : null;
+      const col = n.isFolder && this.plugin.settings.shelfColors ? this.plugin.settings.shelfColors[f.path] : null;
       if (col) { ic.style.color = col; const sv = ic.querySelector('svg'); if (sv) { sv.style.stroke = col; } }
       nm.createSpan({ cls: 'wr-og-nm', text: md ? f.basename : f.name, attr: { dir: 'auto' } });
       if (!md && !n.isFolder) nm.createSpan({ cls: 'wr-og-ext', text: (f.extension || '').toUpperCase() });
@@ -3519,7 +3518,7 @@ class OrganizerView extends ItemView {
 
 // ---------------------------------------------------------------------------------------------
 // Corkboard: the notes of a folder as index cards (title, description, words, flag). Drag cards to
-// reorder them (saved to _order.md, the same order the Drawer and Organizer use).
+// reorder them (saved to _order.md, the same order the Shelf and Organizer use).
 // ---------------------------------------------------------------------------------------------
 const CB_VIEW = 'writing-den-corkboard';
 
@@ -3531,14 +3530,13 @@ class CorkboardUI extends OrganizerUI {
     if (p === this.rootFolder.path) return this.nodes;
     const find = (list) => { for (const n of list) { if (n.isFolder && n.f.path === p) return n; const r = find(n.children); if (r) return r; } return null; };
     const fn = find(this.nodes);
-    return fn ? fn.children.filter((x) => !x.nested) : this.nodes;
+    return fn ? fn.children : this.nodes;
   }
   collect(list, depth, out) {
     for (const n of list) {
       if (!this.passes(n)) continue;
       out.push({ n, depth });
-      const kids = n.isFolder ? n.children.filter((x) => x.nested) : n.children;
-      if (kids.length) this.collect(kids, depth + 1, out);
+      if (n.isFolder && n.children.length) this.collect(n.children, depth + 1, out);
     }
   }
   render() {
@@ -3564,6 +3562,7 @@ class CorkboardUI extends OrganizerUI {
     const tb = c.createDiv({ cls: 'wr-og-bar' });
     this.btn(tb, 'chevron-left', this.plugin.backLabel(this.scope), 'Back to the project', () => this.plugin.goProject(this.plugin.leafOf(c), this.scope));
     this.btn(tb, 'plus', 'New note', 'New note in this folder', () => this.newNote());
+    this.btn(tb, 'folder-plus', 'New folder', 'New folder in this folder', () => this.newFolder());
     const fb = this.btn(tb, 'filter', 'Filter', 'Filter by flag', (e) => this.filterMenu(e)); if (this.flagFilter.size) fb.addClass('is-on');
     const ub = this.btn(tb, 'undo-2', '', 'Undo (Cmd+Z)', () => this.doUndo()); if (!this.undo.length) ub.disabled = true;
     const rb = this.btn(tb, 'redo-2', '', 'Redo (Shift+Cmd+Z)', () => this.doRedo()); if (!this.redo.length) rb.disabled = true;
@@ -3577,6 +3576,19 @@ class CorkboardUI extends OrganizerUI {
     this.updateStatus();
 
     const wrap = c.createDiv({ cls: 'wr-og-wrap wr-cb-wrap' });
+    // files dragged in from Finder or the desktop go into the folder shown (or into the folder card they are dropped on)
+    const outside = (e) => !this.drag && e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+    const folderUnder = (e) => { const card = e.target.closest && e.target.closest('.wr-cb-card.is-folder'); const row = card && this.rows.find((r) => r.el === card); return row ? row.n.f.path : this.cwdPath(); };
+    wrap.addEventListener('dragover', (e) => { if (!outside(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; wrap.addClass('is-drop-files'); });
+    wrap.addEventListener('dragleave', (e) => { if (!wrap.contains(e.relatedTarget)) wrap.removeClass('is-drop-files'); });
+    wrap.addEventListener('drop', async (e) => {
+      wrap.removeClass('is-drop-files');
+      if (!outside(e)) return;
+      e.preventDefault(); e.stopPropagation();
+      const dest = folderUnder(e);
+      await addFilesToFolder(this.app, Array.from(e.dataTransfer.files || []), dest);
+      this.draw();
+    });
     this.board = wrap.createDiv({ cls: 'wr-cb-board' });
     this.board.style.setProperty('--cb-w', (s.cardSize || 240) + 'px');
     this.renderRows();
@@ -3594,16 +3606,15 @@ class CorkboardUI extends OrganizerUI {
       const card = board.createDiv({ cls: 'wr-cb-card' + (n.isFolder ? ' is-folder' : '') + (this.sel.has(f.path) ? ' is-selected' : ''), attr: { 'data-path': f.path } });
       this.rows.push({ n, el: card });
       if (FLAGS[fl]) card.style.borderTopColor = FLAGS[fl].color;
-      else if (n.isFolder) { const col = (this.plugin.settings.drawerColors || {})[f.path]; if (col) card.style.borderTopColor = col; }
-      if (depth) card.createDiv({ cls: 'wr-cb-nest', text: '↳ ' + (depth > 1 ? depth : '') });
+      else if (n.isFolder) { const col = (this.plugin.settings.shelfColors || {})[f.path]; if (col) card.style.borderTopColor = col; }
       const top = card.createDiv({ cls: 'wr-cb-top' });
       const ic = top.createSpan({ cls: 'wr-og-ic' }); setIcon(ic, n.isFolder ? 'folder' : md ? 'file-text' : 'file');
       top.createSpan({ cls: 'wr-cb-title', text: md ? f.basename : f.name, attr: { dir: 'auto' } });
       if (md) { const fi = top.createSpan({ cls: 'wr-og-flag wr-cb-flag' }); setIcon(fi, 'pin'); if (FLAGS[fl]) this.paintFlag(fi, fl); else fi.addClass('is-empty'); fi.addEventListener('click', (e) => { e.stopPropagation(); if (!this.sel.has(f.path)) { this.sel.clear(); this.sel.add(f.path); this.anchor = f.path; this.paintSel(); } this.flagMenu(e, n); }); }
       const desc = card.createDiv({ cls: 'wr-cb-desc', attr: { dir: 'auto' } });
-      const dt = fm.description ? String(fm.description) : '';
-      if (dt) desc.setText(dt); else if (md) { desc.setText('Double-click to add a description'); desc.addClass('is-empty'); }
-      if (md) desc.addEventListener('dblclick', (e) => { e.stopPropagation(); this.editDesc(desc, n); });
+      const dt = md ? (fm.description ? String(fm.description) : '') : (n.desc || '');
+      if (dt) desc.setText(dt); else if (!n.isFolder) { desc.setText('Double-click to add a description'); desc.addClass('is-empty'); }
+      if (!n.isFolder) desc.addEventListener('dblclick', (e) => { e.stopPropagation(); this.editDesc(desc, n); });
       const foot = card.createDiv({ cls: 'wr-cb-foot' });
       if (n.isFolder) foot.createSpan({ text: a.notes + (a.notes === 1 ? ' note' : ' notes') + ' · ' + fmtN(a.words) + ' words' });
       else if (md) {
@@ -3624,32 +3635,32 @@ class CorkboardUI extends OrganizerUI {
   }
   clearDrop() { if (this.board) this.board.querySelectorAll('.is-drop-before, .is-drop-after').forEach((x) => { x.removeClass('is-drop-before'); x.removeClass('is-drop-after'); }); }
   async moveCards(set, targetPath, after) {
-    const all = this.items.map((x) => ({ path: x.n.f.path, name: x.n.f.name, depth: x.depth }));
+    const all = this.items.map((x) => ({ path: x.n.f.path, name: x.n.f.name }));
     const moving = all.filter((x) => set.has(x.path)), rest = all.filter((x) => !set.has(x.path));
     let ti = rest.findIndex((x) => x.path === targetPath);
     if (ti < 0 || !moving.length) return;
-    const tdepth = rest[ti].depth, base = moving[0].depth;
     if (after) ti++;
-    rest.splice(ti, 0, ...moving.map((m) => ({ path: m.path, name: m.name, depth: Math.max(0, tdepth + m.depth - base) })));
-    let prev = -1;
-    rest.forEach((x, i) => { x.depth = Math.min(x.depth, i === 0 ? 0 : prev + 1); prev = x.depth; });
+    rest.splice(ti, 0, ...moving);
     const here = this.cwdPath();
     const dir = here && here !== '/' ? here + '/' : '';
-    const text = '---\ntype: order\n---\n\nManual order of the Drawer. Edited by dragging tiles; indented lines are nested under the line above.\n\n' + rest.map((e) => '  '.repeat(e.depth) + '- ' + e.name).join('\n') + '\n';
+    const text = '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + rest.map((e) => '- ' + e.name).join('\n') + '\n';
     const file = this.app.vault.getAbstractFileByPath(dir + '_order.md');
     if (file instanceof TFile) await this.app.vault.process(file, () => text); else await this.app.vault.create(dir + '_order.md', text);
     this.msg = 'Moved ' + moving.length + (moving.length === 1 ? ' card' : ' cards');
     this.draw();
   }
   editDesc(el, n) {
-    const f = n.f, cur = String(this.fmOf(f).description || '');
+    const f = n.f, cur = f.extension === 'md' ? String(this.fmOf(f).description || '') : (n.desc || '');
     el.empty(); el.removeClass('is-empty');
     const ta = el.createEl('textarea', { cls: 'wr-cb-edit', attr: { dir: 'auto' } });
     ta.value = cur; ta.focus();
     let done = false;
     const finish = async (ok) => {
       if (done) return; done = true;
-      if (ok && ta.value.trim() !== cur) await this.change([f], 'description', ta.value.trim(), 'Description on 1 note');
+      if (ok && ta.value.trim() !== cur) {
+        if (f.extension === 'md') await this.change([f], 'description', ta.value.trim(), 'Description on 1 note');
+        else await this.plugin.writeDescFile(f, ta.value.trim());
+      }
       this.draw();
     };
     ta.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); finish(false); } else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); finish(true); } });
@@ -3670,6 +3681,15 @@ class CorkboardUI extends OrganizerUI {
       }
     }
     m.showAtMouseEvent(e);
+  }
+  newFolder() {
+    const here = this.cwdPath(), dir = here && here !== '/' ? here + '/' : '';
+    new NameModal(this.app, 'New folder', '', async (v) => {
+      const path = dir + v;
+      if (this.app.vault.getAbstractFileByPath(path)) { new Notice('That name is taken.'); return; }
+      await this.app.vault.createFolder(path);
+      this.draw();
+    }).open();
   }
   newNote() {
     const here = this.cwdPath(), dir = here && here !== '/' ? here + '/' : '';
@@ -3695,7 +3715,7 @@ class CorkboardView extends OrganizerView {
 //   ## [[Chapter]]   (level 2; with a link = written chapter, without = planned chapter)
 //   body lines       (notes to self under the heading above)
 // The outline owns the chapter order: whenever it changes, the linked chapters are put in the same
-// order in _order.md, which the Drawer, Organizer and Corkboard all follow.
+// order in _order.md, which the Shelf, Organizer and Corkboard all follow.
 // ---------------------------------------------------------------------------------------------
 const OL_VIEW = 'writing-den-outline';
 const OL_LINK = /\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]/;
@@ -4672,7 +4692,7 @@ class ManuscriptView extends ItemView {
       tip.style.top = Math.max(8, (e ? e.clientY : r.top + 40) - 52) + 'px';
       tip.addEventListener('mousedown', (ev) => ev.preventDefault());
       const mk = (icon, text, fn) => { const bt = tip.createEl('button', { cls: 'wr-ms-tipb' }); setIcon(bt.createSpan(), icon); bt.createSpan({ text }); bt.addEventListener('click', fn); };
-      mk('sticky-note', 'Scratchpad', () => { const sel = ta.value.slice(a, b); this.hideTip(); this.plugin.sendToScratch(sel); });
+      mk('sticky-note', 'Notepad', () => { const sel = ta.value.slice(a, b); this.hideTip(); this.plugin.sendToNotepad(sel); });
       mk('message-square', 'Comment', () => {
         const sel = ta.value.slice(a, b); this.hideTip();
         new MsCommentModal(this.app, sel, (v) => {
@@ -4751,7 +4771,7 @@ class ProseLegend extends Modal {
       ['wr-pr-dup', 'Doubled word', 'Purple wavy underline: the same word twice in a row, like "the the" (any language).'],
     ];
     for (const [cls, name, desc] of rows) { g.createSpan({ cls: 'wr-pr-sw ' + cls, text: name }); g.createSpan({ text: desc }); }
-    c.createEl('p', { cls: 'wr-sp-hint', text: 'Colors can overlap, for example an adverb inside a long sentence. A red wavy line is Obsidian\'s spellchecker; the purple wavy line is a doubled word. Hebrew gets only long sentences and doubled words. Nothing is saved into your notes.' });
+    c.createEl('p', { cls: 'wr-np-hint', text: 'Colors can overlap, for example an adverb inside a long sentence. A red wavy line is Obsidian\'s spellchecker; the purple wavy line is a doubled word. Hebrew gets only long sentences and doubled words. Nothing is saved into your notes.' });
   }
   onClose() { this.contentEl.empty(); }
 }
@@ -4850,7 +4870,7 @@ class WikiMentions extends Modal {
     const c = this.contentEl, p = this.plugin;
     c.createEl('h3', { text: 'Where "' + this.file.basename + '" appears' });
     const names = p.wikiNamesOf(this.file);
-    c.createEl('p', { cls: 'wr-sp-hint', text: 'Searching for: ' + names.join(', ') });
+    c.createEl('p', { cls: 'wr-np-hint', text: 'Searching for: ' + names.join(', ') });
     const list = c.createDiv({ cls: 'wr-wk-list' });
     list.createDiv({ cls: 'wr-og-empty', text: 'Looking…' });
     const regs = wikiRegexes(names), proj = p.projectFolder(this.file);
@@ -4879,8 +4899,15 @@ class WikiMentions extends Modal {
 
 module.exports = class WritersDen extends Plugin {
   async onload() {
+    // A document with "PDF" on it, for PDF files on the Shelf (Obsidian's icon set has none).
+    addIcon('wd-pdf', '<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M26 10 H60 L80 30 V88 Q80 92 76 92 H30 Q26 92 26 88 Z"/><path d="M60 10 V30 H80"/><path d="M34 76 V55 H40 A5.5 5.5 0 0 1 40 66 H34"/><path d="M48 55 V76 M48 55 H51 A10.5 10.5 0 0 1 51 76 H48"/><path d="M64 76 V55 H73 M64 65.5 H71"/></g>');
     const saved = (await this.loadData()) || {};
     this.settings = Object.assign({}, DEFAULTS, saved);
+    // names used before Drawer became Shelf and Scratchpad became Notepad
+    for (const [o, n] of [['drawerView', 'shelfView'], ['drawerColors', 'shelfColors'], ['drawerEdge', 'shelfEdge'], ['drawerSide', 'shelfSide'], ['drawerSort', 'shelfSort'], ['scratchPath', 'notepadPath']]) {
+      if (saved[o] !== undefined && saved[n] === undefined) this.settings[n] = saved[o];
+      delete this.settings[o];
+    }
     { const mig = { paper: 'parchment', sepia: 'parchment', night: 'lamplight' }; if (mig[this.settings.paper]) this.settings.paper = mig[this.settings.paper]; }
     this.settings.hem = Object.assign({}, DEFAULTS.hem, saved.hem || {});
     this.settings.prose = Object.assign({}, DEFAULTS.prose, saved.prose || {});
@@ -4981,7 +5008,7 @@ module.exports = class WritersDen extends Plugin {
       const on = this.active && this.targetLeaves().includes(leaf);
       menu.addItem((it) => it.setTitle(on ? 'Remove from Writer’s Den' : 'Add to Writer’s Den').setIcon('wd-quill').onClick(() => this.toggleTab(leaf)));
     }));
-    this.registerEvent(this.app.vault.on('modify', (f) => { if (f && f.path && Object.values(this.settings.research || {}).includes(f.path)) { clearTimeout(this._rsT); this._rsT = setTimeout(() => this.scratchUIs().forEach((u) => u.render()), 600); } }));
+    this.registerEvent(this.app.vault.on('modify', (f) => { if (f && f.path && Object.values(this.settings.research || {}).includes(f.path)) { clearTimeout(this._rsT); this._rsT = setTimeout(() => this.notepadUIs().forEach((u) => u.render()), 600); } }));
     // Registered after layout is ready: Obsidian fires 'create' for every existing file while the vault loads.
     this.app.workspace.onLayoutReady(() => {
       this.registerEvent(this.app.vault.on('create', (f) => { if (f instanceof TFile && f.extension === 'md' && Object.keys(this.settings.chapterCanvases || {}).length) this.syncAllChapterCanvases(); }));
@@ -4994,7 +5021,7 @@ module.exports = class WritersDen extends Plugin {
       await this.saveSettings(); await this.syncChapterCanvas(f.path); new Notice('Chapters added; this canvas now updates when you add chapters.');
     } });
     this.addCommand({ id: 'research-set', name: 'Use the current note as the research note', callback: () => { const f = this.app.workspace.getActiveFile(); if (f) this.setResearch(f); else new Notice('Open a note first.'); } });
-    this.addCommand({ id: 'research-split', name: 'Research note: split / own tab', callback: () => { this.settings.researchSplit = !this.settings.researchSplit; this.saveSettings(); this.scratchUIs().forEach((u) => u.render()); } });
+    this.addCommand({ id: 'research-split', name: 'Research note: split / own tab', callback: () => { this.settings.researchSplit = !this.settings.researchSplit; this.saveSettings(); this.notepadUIs().forEach((u) => u.render()); } });
     this.addCommand({ id: 'pin-pane', name: 'Add this tab to Writer’s Den', callback: () => { const l = this.app.workspace.getMostRecentLeaf && this.app.workspace.getMostRecentLeaf(); if (l && this.noteLeaves().includes(l)) this.addToDen(l); else new Notice('Click into a note first.'); } });
     this.addCommand({ id: 'compile-export', name: 'Compile / export the project (Word, PDF, ePub, Markdown, text)', callback: () => this.openCompile() });
     this.addCommand({ id: 'toggle-focus', name: 'Focus view on/off (paper in the middle, rest dimmed)', callback: () => this.toggleFocus() });
@@ -5005,9 +5032,11 @@ module.exports = class WritersDen extends Plugin {
     this.addCommand({ id: 'toggle-page', name: 'Page look on/off (outlined page on a darker ground)', callback: () => this.flip('pageLook') });
     this.addCommand({ id: 'cycle-paper', name: 'Cycle paper look (off, paper, sepia, night)', callback: () => this.cyclePaper() });
 
-    // Scratchpad
+    // Notepad
     this.lastMdLeaf = null;
-    this.registerView(SP_VIEW, (leaf) => new ScratchpadView(leaf, this));
+    this.app.workspace.onLayoutReady(() => this.migrateRenames());
+    this.registerEvent(this.app.vault.on('rename', (f, oldPath) => { if (f instanceof TFile && f.extension !== 'md' && !f.name.startsWith('_')) this.followDescFile(oldPath, f).catch((e) => console.error('Writer\u2019s Den description move', e)); }));
+    this.registerView(NP_VIEW, (leaf) => new NotepadView(leaf, this));
     this.registerView(LG_VIEW, (leaf) => new WritingLogView(leaf, this));
     this.registerView(HI_VIEW, (leaf) => new HistoryView(leaf, this));
     this.registerView(OG_VIEW, (leaf) => new OrganizerView(leaf, this));
@@ -5017,7 +5046,7 @@ module.exports = class WritersDen extends Plugin {
     this.registerView(MS_VIEW, (leaf) => new ManuscriptView(leaf, this));
     this.allowRaw = new Set();
     this.registerEvent(this.app.workspace.on('file-open', (file) => { if (file && file.extension === 'md') setTimeout(() => this.routeFormatted(file), 0); }));
-    this.registerView(DR_VIEW, (leaf) => new DrawerView(leaf, this));
+    this.registerView(SH_VIEW, (leaf) => new ShelfView(leaf, this));
     this.registerView(HM_VIEW, (leaf) => new HomeView(leaf, this));
     this.registerView(WK_VIEW, (leaf) => new WikiView(leaf, this));
     // Writer’s Den ribbon group: Home, then the Den switch, under a separator (styles.css).
@@ -5037,9 +5066,9 @@ module.exports = class WritersDen extends Plugin {
     this.registerEvent(this.app.workspace.on('active-leaf-change', () => this.scheduleProseStats(300)));
     this.registerEvent(this.app.workspace.on('file-open', () => this.scheduleProseStats(300)));
     this.app.workspace.onLayoutReady(() => this.scheduleProseStats(500));
-    this.addCommand({ id: 'drawer-focus', name: 'Drawer: jump to the file list (keyboard)', callback: () => this.focusDrawerList() });
+    this.addCommand({ id: 'shelf-focus', name: 'Shelf: jump to the file list (keyboard)', callback: () => this.focusShelfList() });
     this.registerEvent(this.app.vault.on('rename', (f, old) => {
-      const c = this.settings.drawerColors;
+      const c = this.settings.shelfColors;
       if (!c) return;
       let changed = false;
       for (const k of Object.keys(c)) {
@@ -5060,26 +5089,26 @@ module.exports = class WritersDen extends Plugin {
     }));
     this.registerEvent(this.app.vault.on('delete', (f) => {
       const st = this.settings; let changed = false;
-      for (const m of [st.research, st.chapterCanvases, st.drawerColors]) {
+      for (const m of [st.research, st.chapterCanvases, st.shelfColors]) {
         if (!m) continue;
-        const pathValues = m !== st.drawerColors;   // drawerColors values are colours, not paths
+        const pathValues = m !== st.shelfColors;   // shelfColors values are colours, not paths
         for (const k of Object.keys(m)) if (under(k, f.path) || (pathValues && typeof m[k] === 'string' && under(m[k], f.path))) { delete m[k]; changed = true; }
       }
       if (changed) this.saveSettings();
     }));
-    this.addCommand({ id: 'drawer-slide', name: 'Drawer: slide in/out', callback: () => this.slideDrawer() });
-    this.addCommand({ id: 'toggle-drawer', name: 'Drawer show/hide', callback: () => this.toggleDrawer() });
+    this.addCommand({ id: 'shelf-slide', name: 'Shelf: slide in/out', callback: () => this.slideShelf() });
+    this.addCommand({ id: 'toggle-shelf', name: 'Shelf show/hide', callback: () => this.toggleShelf() });
     // Put the Writer’s Den ribbon icons in order, even if Obsidian placed them differently.
     this.orderRibbon();
     this.app.workspace.onLayoutReady(() => this.orderRibbon());
-    this.addCommand({ id: 'toggle-scratchpad', name: 'Scratchpad show/hide', callback: () => this.toggleScratch() });
-    this.addCommand({ id: 'scratch-add-task', name: 'Scratchpad: add a task', callback: () => this.openScratch('tasks', true) });
+    this.addCommand({ id: 'toggle-notepad', name: 'Notepad show/hide', callback: () => this.toggleNotepad() });
+    this.addCommand({ id: 'notepad-add-task', name: 'Notepad: add a task', callback: () => this.openNotepad('tasks', true) });
     this.addCommand({
-      id: 'scratch-send', name: 'Scratchpad: send selection to notes',
+      id: 'notepad-send', name: 'Notepad: send selection to notes',
       editorCallback: (ed) => {
         const t = ed.getSelection();
         if (!t.trim()) { new Notice('Select some text first.'); return; }
-        this.sendToScratch(t);
+        this.sendToNotepad(t);
       },
     });
     this.addCommand({ id: 'font-bigger', name: 'Text size: bigger (writing pane only)', callback: () => this.bumpFont(1) });
@@ -5091,21 +5120,22 @@ module.exports = class WritersDen extends Plugin {
       new Notice('Typing sounds: ' + (this.settings.keySound === 'off' ? 'off' : this.settings.keySound));
     } });
     this.registerDomEvent(document, 'keydown', (e) => this.onKeySound(e), true);
-    this.addCommand({ id: 'scratch-slide', name: 'Scratchpad: slide in/out', callback: () => this.slideScratch() });
-    this.app.workspace.onLayoutReady(() => { if (this.settings.slideEdge) this.makeOverlay(); if (this.settings.drawerEdge) this.makeDrawerOverlay(); this.ensurePanels(); });
+    this.addCommand({ id: 'notepad-slide', name: 'Notepad: slide in/out', callback: () => this.slideNotepad() });
+    this.app.workspace.onLayoutReady(() => { if (this.settings.slideEdge) this.makeOverlay(); if (this.settings.shelfEdge) this.makeShelfOverlay(); this.ensurePanels(); });
     this.addCommand({ id: 'new-project', name: 'New Project', callback: () => new NewProjectModal(this).open() });
-    this.addCommand({ id: 'make-project', name: 'Make this note\'s folder a project (own scratchpad)', callback: () => this.makeProject() });
+    this.addCommand({ id: 'make-project', name: 'Make this note\'s folder a project (own notepad)', callback: () => this.makeProject() });
     this.registerEvent(this.app.workspace.on('editor-menu', (menu, editor) => {
       const t = editor.getSelection();
-      if (t && t.trim()) menu.addItem((it) => it.setTitle('Send to Scratchpad').setIcon('clipboard-list').onClick(() => this.sendToScratch(t)));
+      if (t && t.trim()) menu.addItem((it) => it.setTitle('Send to Notepad').setIcon('clipboard-list').onClick(() => this.sendToNotepad(t)));
     }));
-    this.registerEvent(this.app.vault.on('modify', (f) => { if (f.path === this.scratchPath()) this.reloadScratchViews(); }));
+    this.registerEvent(this.app.vault.on('modify', (f) => { if (f.path === this.notepadPath()) this.reloadNotepadViews(); }));
     this.ctxFile = null;
     this._spPath = null;
     this.registerEvent(this.app.workspace.on('active-leaf-change', (leaf) => {
-      if (leaf && leaf.view instanceof MarkdownView) { this.lastMdLeaf = leaf; if (leaf.view.file) this.ctxFile = leaf.view.file; this.checkScratchContext(); }
+      if (leaf && leaf.view instanceof MarkdownView) { this.lastMdLeaf = leaf; this.mdAt = Date.now(); if (leaf.view.file) this.ctxFile = leaf.view.file; this.checkNotepadContext(); }
+      else if (this.isProjectView(leaf)) { this.projectLeaf = leaf; this.projectAt = Date.now(); this.checkNotepadContext(); this.followShelf(); }
     }));
-    this.registerEvent(this.app.workspace.on('file-open', (f) => { if (f) { this.ctxFile = f; this.checkScratchContext(); this.followDrawer(); } }));
+    this.registerEvent(this.app.workspace.on('file-open', (f) => { if (f) { this.ctxFile = f; this.mdAt = Date.now(); this.checkNotepadContext(); this.followShelf(); } }));
 
     this.addSettingTab(new WritersDenSettings(this.app, this));
 
@@ -5125,7 +5155,7 @@ module.exports = class WritersDen extends Plugin {
     this.endFocus();
     document.body.classList.remove('wd-library');
     this.destroyOverlay();
-    this.destroyDrawerOverlay();
+    this.destroyShelfOverlay();
     this.closeSessionPanel();
     this.hideWikiCard();
     this.flushLog();
@@ -5166,17 +5196,17 @@ module.exports = class WritersDen extends Plugin {
     new Notice('Writer’s Den ' + (this.active ? 'on' : 'off'));
   }
 
-  // The Drawer lives in the left sidebar and the Scratchpad in the right sidebar while the plugin is on. The Den does not move them.
+  // The Shelf lives in the left sidebar and the Notepad in the right sidebar while the plugin is on. The Den does not move them.
   async ensurePanels() {
     if (this.zen) return;
     const ws = this.app.workspace;
-    if (!ws.getLeavesOfType(DR_VIEW).length) {
+    if (!ws.getLeavesOfType(SH_VIEW).length) {
       const l = ws.getLeftLeaf(false);
-      if (l) await l.setViewState({ type: DR_VIEW, active: false });
+      if (l) await l.setViewState({ type: SH_VIEW, active: false });
     }
-    if (!ws.getLeavesOfType(SP_VIEW).length) {
+    if (!ws.getLeavesOfType(NP_VIEW).length) {
       const r = ws.getRightLeaf(false);
-      if (r) await r.setViewState({ type: SP_VIEW, active: false });
+      if (r) await r.setViewState({ type: NP_VIEW, active: false });
     }
     this.updateStatus();
   }
@@ -5306,11 +5336,11 @@ module.exports = class WritersDen extends Plugin {
     return true;
   }
 
-  // The Drawer, Scratchpad and the other side panes (and their slide-in versions) follow Obsidian's own theme.
+  // The Shelf, Notepad and the other side panes (and their slide-in versions) follow Obsidian's own theme.
   // This only clears the classes that older versions put on them.
   paintSidePanes() {
     for (const p of ['lamplight', 'parchment', 'library']) document.body.classList.remove('wr-hp-' + p);
-    for (const t of [SP_VIEW, DR_VIEW, LG_VIEW, HI_VIEW, OG_VIEW, CB_VIEW, OL_VIEW, CS_VIEW, MS_VIEW]) for (const leaf of this.app.workspace.getLeavesOfType(t)) {
+    for (const t of [NP_VIEW, SH_VIEW, LG_VIEW, HI_VIEW, OG_VIEW, CB_VIEW, OL_VIEW, CS_VIEW, MS_VIEW]) for (const leaf of this.app.workspace.getLeavesOfType(t)) {
       const el = leaf.view && leaf.view.containerEl; if (!el) continue;
       el.classList.remove('wr-side', 'wr-paper-lamplight', 'wr-paper-parchment', 'wr-paper-library');
     }
@@ -5447,7 +5477,7 @@ module.exports = class WritersDen extends Plugin {
     this.refresh();
   }
 
-  // ---- scratchpad: which file, which project ----
+  // ---- notepad: which file, which project ----
   // The nearest folder (from the current note upwards) that contains a _project.md file.
   projectFolder(file) {
     let f = file && file.parent;
@@ -5457,19 +5487,93 @@ module.exports = class WritersDen extends Plugin {
     }
     return null;
   }
-  contextFile() { return this.ctxFile || this.app.workspace.getActiveFile(); }
-  scratchPath() {
-    const proj = this.projectFolder(this.contextFile());
-    return proj ? normalizePath(proj.path + '/_scratchpad.md') : normalizePath(this.settings.scratchPath || 'Scratchpad.md');
+  // Which note or project the Shelf, Notepad and project views follow. A Corkboard or Organizer tab counts if it was the last thing you switched to.
+  contextFile() {
+    const pl = this.projectLeaf;
+    if (this.isProjectView(pl) && (this.projectAt || 0) > (this.mdAt || 0)) return this.projectMarkerFor(pl.view.ui.rootFolder);
+    return this.ctxFile || this.app.workspace.getActiveFile();
   }
-  scratchLabel() {
+  isProjectView(leaf) { return !!(leaf && leaf.view && leaf.view.ui && leaf.view.ui.rootFolder); }
+  // The _project.md of the project a folder belongs to (or the folder itself is), so a Corkboard or Organizer tab sets the project for the Shelf and Notepad.
+  projectMarkerFor(folder) {
+    let f = folder;
+    while (f && !(f.isRoot && f.isRoot())) {
+      const m = this.app.vault.getAbstractFileByPath(normalizePath(f.path + '/_project.md'));
+      if (m) return m;
+      f = f.parent;
+    }
+    return null;
+  }
+  // Open panes and hotkeys saved under the old Drawer / Scratchpad names carry over to the Shelf and the Notepad.
+  // Descriptions of files that cannot hold frontmatter (PDFs, images, ...) live in _descriptions.json in their folder, keyed by file name.
+  descFilePath(folder) { return (folder.path && folder.path !== '/' ? folder.path + '/' : '') + '_descriptions.json'; }
+  async readDescs(folder) {
+    const f = this.app.vault.getAbstractFileByPath(this.descFilePath(folder));
+    if (!(f instanceof TFile)) return {};
+    try { return JSON.parse(await this.app.vault.read(f)) || {}; } catch (e) { return {}; }
+  }
+  async writeDescs(folder, map) {
+    const p = this.descFilePath(folder), out = JSON.stringify(map, null, 2) + '\n';
+    const ex = this.app.vault.getAbstractFileByPath(p);
+    if (ex instanceof TFile) await this.app.vault.process(ex, () => out); else await this.app.vault.create(p, out);
+  }
+  async writeDescFile(f, text) {
+    const folder = f.parent || this.app.vault.getRoot();
+    const map = await this.readDescs(folder);
+    if (text) map[f.name] = text; else delete map[f.name];
+    await this.writeDescs(folder, map);
+  }
+  // A renamed or moved file keeps its description.
+  async followDescFile(oldPath, newFile) {
+    const oi = oldPath.lastIndexOf('/');
+    const oldDir = oi < 0 ? '' : oldPath.slice(0, oi), oldName = oldPath.slice(oi + 1);
+    const od = oldDir ? this.app.vault.getAbstractFileByPath(oldDir) : this.app.vault.getRoot();
+    if (!od || !od.children) return;
+    const om = await this.readDescs(od);
+    if (om[oldName] === undefined) return;
+    const text = om[oldName]; delete om[oldName];
+    await this.writeDescs(od, om);
+    const nf = newFile.parent || this.app.vault.getRoot();
+    const nm = await this.readDescs(nf); nm[newFile.name] = text;
+    await this.writeDescs(nf, nm);
+  }
+  migrateRenames() {
+    const views = { 'writing-den-drawer': SH_VIEW, 'writing-den-scratchpad': NP_VIEW };
+    try {
+      this.app.workspace.iterateAllLeaves((leaf) => { const vs = leaf.getViewState(); if (vs && views[vs.type]) leaf.setViewState(Object.assign({}, vs, { type: views[vs.type] })); });
+    } catch (e) { console.error('Writer’s Den view migration', e); }
+    const keys = { 'toggle-drawer': 'toggle-shelf', 'drawer-focus': 'shelf-focus', 'drawer-slide': 'shelf-slide', 'toggle-scratchpad': 'toggle-notepad', 'scratch-add-task': 'notepad-add-task', 'scratch-send': 'notepad-send', 'scratch-slide': 'notepad-slide' };
+    try {
+      const hm = this.app.hotkeyManager;
+      if (hm && hm.customKeys) {
+        let changed = false;
+        for (const [o, n] of Object.entries(keys)) {
+          const ok = 'writing-den:' + o, nk = 'writing-den:' + n;
+          if (hm.customKeys[ok] && !hm.customKeys[nk]) { hm.customKeys[nk] = hm.customKeys[ok]; delete hm.customKeys[ok]; changed = true; }
+        }
+        if (changed) { if (hm.save) hm.save(); if (hm.bake) hm.bake(); }
+      }
+    } catch (e) { console.error('Writer’s Den hotkey migration', e); }
+  }
+  // A project's notepad is _notepad.md; projects made before the rename keep their existing _scratchpad.md.
+  projectNotepadPath(folderPath) {
+    const np = normalizePath(folderPath + '/_notepad.md');
+    if (this.app.vault.getAbstractFileByPath(np)) return np;
+    const old = normalizePath(folderPath + '/_scratchpad.md');
+    return this.app.vault.getAbstractFileByPath(old) ? old : np;
+  }
+  notepadPath() {
+    const proj = this.projectFolder(this.contextFile());
+    return proj ? this.projectNotepadPath(proj.path) : normalizePath(this.settings.notepadPath || 'Notepad.md');
+  }
+  notepadLabel() {
     const proj = this.projectFolder(this.contextFile());
     return proj ? proj.name : 'General (no project)';
   }
-  // The scratchpad follows the note you are in: when that moves to another project, the panel switches too.
-  checkScratchContext() {
-    const p = this.scratchPath();
-    if (p !== this._spPath) { this._spPath = p; this.reloadScratchViews(true); }
+  // The notepad follows the note you are in: when that moves to another project, the panel switches too.
+  checkNotepadContext() {
+    const p = this.notepadPath();
+    if (p !== this._spPath) { this._spPath = p; this.reloadNotepadViews(true); }
   }
   async createProject(o) {
     const v = this.app.vault;
@@ -5495,7 +5599,7 @@ module.exports = class WritersDen extends Plugin {
     const pfm = ['type: project', 'title: "' + o.name.replace(/"/g, '\\"') + '"', 'language: ' + (o.lang === 'auto' ? 'auto' : o.lang), 'direction: ' + (he ? 'rtl' : o.lang === 'auto' ? 'auto' : 'ltr')];
     if (o.target) pfm.push('target: ' + o.target);
     pfm.push('created: ' + today);
-    await v.create(folder + '/_project.md', '---\n' + pfm.join('\n') + '\n---\n\nThis file marks the folder as a project. Its scratchpad is _scratchpad.md.\n');
+    await v.create(folder + '/_project.md', '---\n' + pfm.join('\n') + '\n---\n\nThis file marks the folder as a project. Its notepad is _notepad.md.\n');
     await v.create(folder + '/Outline.md', '---\ntype: outline\n---\n\n' + body + '\n');
     const cfm = ['flag: draft'];
     if (o.target) cfm.push('target: ' + Math.max(100, Math.round(o.target / Math.max(1, n) / 100) * 100));
@@ -5512,10 +5616,10 @@ module.exports = class WritersDen extends Plugin {
       await this.syncChapterCanvas(cf.path);
       order.push('Chapter canvas.canvas');
     }
-    await v.create(folder + '/_order.md', '---\ntype: order\n---\n\nManual order of the Drawer. Edited by dragging tiles; indented lines are nested under the line above.\n\n' + order.map((x) => '- ' + x).join('\n') + '\n');
+    await v.create(folder + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + order.map((x) => '- ' + x).join('\n') + '\n');
     const leaf = this.app.workspace.getLeaf(false);
     if (first) { const fl = this.app.workspace.getLeaf(false); await fl.openFile(first); if (o.den !== false) this.addToDen(fl); } else { await this.openHome(folder); }
-    this.checkScratchContext();
+    this.checkNotepadContext();
     new Notice('Project "' + o.name + '" created in ' + (base || 'the vault root') + '.');
     return true;
   }
@@ -5524,14 +5628,14 @@ module.exports = class WritersDen extends Plugin {
     if (!f || !f.parent || (f.parent.isRoot && f.parent.isRoot())) { new Notice('Open a note that is inside a folder first.'); return; }
     const path = normalizePath(f.parent.path + '/_project.md');
     if (this.app.vault.getAbstractFileByPath(path)) { new Notice(f.parent.name + ' is already a project.'); return; }
-    await this.app.vault.create(path, '---\ntype: project\n---\n\nThis file marks the folder as a project. Its scratchpad is _scratchpad.md.\n');
-    new Notice(f.parent.name + ' is now a project with its own scratchpad.');
-    this.checkScratchContext();
+    await this.app.vault.create(path, '---\ntype: project\n---\n\nThis file marks the folder as a project. Its notepad is _notepad.md.\n');
+    new Notice(f.parent.name + ' is now a project with its own notepad.');
+    this.checkNotepadContext();
   }
 
-  // ---- scratchpad: the file ----
-  async scratchFile() {
-    const path = this.scratchPath();
+  // ---- notepad: the file ----
+  async notepadFile() {
+    const path = this.notepadPath();
     const found = this.app.vault.getAbstractFileByPath(path);
     if (found instanceof TFile) return found;
     const parts = path.split('/'); parts.pop();
@@ -5540,20 +5644,20 @@ module.exports = class WritersDen extends Plugin {
       dir = dir ? dir + '/' + p : p;
       if (!this.app.vault.getAbstractFileByPath(dir)) { try { await this.app.vault.createFolder(dir); } catch (e) { /* exists */ } }
     }
-    return await this.app.vault.create(path, serializeScratch(parseScratch('# Scratchpad\n')));
+    return await this.app.vault.create(path, serializeNotepad(parseNotepad('# Notepad\n')));
   }
-  async scratchRead() { return await this.app.vault.read(await this.scratchFile()); }
-  async scratchUpdate(fn) {
-    const f = await this.scratchFile();
-    await this.app.vault.process(f, (text) => { const m = parseScratch(text); fn(m); return serializeScratch(m); });
+  async notepadRead() { return await this.app.vault.read(await this.notepadFile()); }
+  async notepadUpdate(fn) {
+    const f = await this.notepadFile();
+    await this.app.vault.process(f, (text) => { const m = parseNotepad(text); fn(m); return serializeNotepad(m); });
   }
-  async scratchAddNote(text, comment) {
-    await this.scratchUpdate((m) => { m.notes.unshift({ text, comment: comment || '', pinned: false }); });
-    new Notice('Sent to Scratchpad (' + this.scratchLabel() + ')');
+  async notepadAddNote(text, comment) {
+    await this.notepadUpdate((m) => { m.notes.unshift({ text, comment: comment || '', pinned: false }); });
+    new Notice('Sent to Notepad (' + this.notepadLabel() + ')');
   }
-  sendToScratch(text) {
-    if (this.settings.askComment) new CommentModal(this.app, text, (c) => this.scratchAddNote(text, c)).open();
-    else this.scratchAddNote(text, '');
+  sendToNotepad(text) {
+    if (this.settings.askComment) new CommentModal(this.app, text, (c) => this.notepadAddNote(text, c)).open();
+    else this.notepadAddNote(text, '');
   }
   researchKey() { const pf = this.projectFolder(this.contextFile()); return pf ? pf.path : ''; }
   researchFile() {
@@ -5565,18 +5669,18 @@ module.exports = class WritersDen extends Plugin {
     if (!this.settings.research) this.settings.research = {};
     this.settings.research[this.researchKey()] = f.path;
     this.saveSettings();
-    this.scratchUIs().forEach((u) => { if (!this.settings.researchSplit) u.tab = 'note'; u.render(); });
+    this.notepadUIs().forEach((u) => { if (!this.settings.researchSplit) u.tab = 'note'; u.render(); });
     new Notice('Research note: ' + f.basename + '. Hover the right edge to read it.');
   }
-  scratchUIs() {
+  notepadUIs() {
     const out = [];
-    for (const l of this.app.workspace.getLeavesOfType(SP_VIEW)) if (l.view && l.view.ui) out.push(l.view.ui);
+    for (const l of this.app.workspace.getLeavesOfType(NP_VIEW)) if (l.view && l.view.ui) out.push(l.view.ui);
     if (this.spOverlay) out.push(this.spOverlay.ui);
     return out;
   }
-  reloadScratchViews(force) { for (const ui of this.scratchUIs()) ui.reload(!!force); }
+  reloadNotepadViews(force) { for (const ui of this.notepadUIs()) ui.reload(!!force); }
 
-  // ---- scratchpad: showing it ----
+  // ---- notepad: showing it ----
   // ---- writing log ----
   logScopeFor(file) {
     const proj = this.projectFolder(file);
@@ -5632,18 +5736,17 @@ module.exports = class WritersDen extends Plugin {
     walk(folder);
     return out;
   }
-  // The folder's order as the Drawer sees it: _order.md first, anything unlisted after.
+  // The folder's order as the Shelf sees it: _order.md first, anything unlisted after.
   async folderOrder(folder) {
     const vf = (c) => !c.name.startsWith('_') && !c.name.startsWith('.') && (c.children || c.extension === 'md' || c.extension === 'canvas');
     const dir = folder.path && folder.path !== '/' ? folder.path + '/' : '';
     const of = this.app.vault.getAbstractFileByPath(dir + '_order.md');
     let order = [];
-    if (of instanceof TFile) order = (await this.app.vault.read(of)).split('\n').map((l) => /^( *)- (.+)$/.exec(l)).filter(Boolean).map((m) => ({ name: m[2].trim(), depth: Math.floor(m[1].length / 2) }));
-    const idx = new Map(order.map((e, i) => [e.name, i])), dep = new Map(order.map((e) => [e.name, e.depth]));
+    if (of instanceof TFile) order = (await this.app.vault.read(of)).split('\n').map((l) => /^ *- (.+)$/.exec(l)).filter(Boolean).map((m) => ({ name: m[1].trim() }));
+    const idx = new Map(order.map((e, i) => [e.name, i]));
     const pos = (f) => (idx.has(f.name) ? idx.get(f.name) : 1e9);
     const items = folder.children.filter(vf).sort((a, b) => pos(a) - pos(b) || (a.children ? 0 : 1) - (b.children ? 0 : 1) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
-    let prev = -1;
-    return items.map((f, i) => { let d = dep.get(f.name) || 0; d = Math.min(d, i === 0 ? 0 : prev + 1); prev = d; return { name: f.name, depth: d }; });
+    return items.map((f) => ({ name: f.name }));
   }
   // Put the chapters the outline links to into the outline's order. Everything else keeps its place.
   // Chapter number = position in the outline, written to each linked chapter's frontmatter as `chapter`.
@@ -5679,14 +5782,12 @@ module.exports = class WritersDen extends Plugin {
     const cur = await this.folderOrder(file.parent);
     const have = new Set(cur.map((e) => e.name));
     const fill = names.filter((n) => have.has(n)), set = new Set(fill);
-    const next = cur.map((e) => ({ name: e.name, depth: e.depth }));
+    const next = cur.map((e) => ({ name: e.name }));
     let k = 0;
-    next.forEach((e, i) => { if (set.has(e.name)) next[i] = { name: fill[k++], depth: 0 }; });
-    let prev = -1;
-    next.forEach((e, i) => { e.depth = Math.min(e.depth, i === 0 ? 0 : prev + 1); prev = e.depth; });
+    next.forEach((e, i) => { if (set.has(e.name)) next[i] = { name: fill[k++] }; });
     if (JSON.stringify(next) === JSON.stringify(cur)) return false;
     const dir = file.parent.path && file.parent.path !== '/' ? file.parent.path + '/' : '';
-    const text = '---\ntype: order\n---\n\nManual order of the Drawer. Edited by dragging tiles; indented lines are nested under the line above.\n\n' + next.map((e) => '  '.repeat(e.depth) + '- ' + e.name).join('\n') + '\n';
+    const text = '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + next.map((e) => '- ' + e.name).join('\n') + '\n';
     const of = this.app.vault.getAbstractFileByPath(dir + '_order.md');
     if (of instanceof TFile) await this.app.vault.process(of, () => text); else await this.app.vault.create(dir + '_order.md', text);
     return true;
@@ -6073,7 +6174,7 @@ module.exports = class WritersDen extends Plugin {
     if (!leaf) { leaf = ws.getLeaf('tab'); await leaf.setViewState({ type: OG_VIEW, active: true }); }
     ws.revealLeaf(leaf);
   }
-  // ---- comments (kept in the scratchpad, highlighted in the text) and the selection bubble ----
+  // ---- comments (kept in the notepad, highlighted in the text) and the selection bubble ----
   initComments() {
     this.cmList = []; this.cmVer = 0;
     this.registerEditorExtension(this.commentExtension());
@@ -6083,13 +6184,13 @@ module.exports = class WritersDen extends Plugin {
     const load = () => this.cmLoad();
     this.registerEvent(this.app.workspace.on('active-leaf-change', load));
     this.registerEvent(this.app.workspace.on('file-open', load));
-    this.registerEvent(this.app.vault.on('modify', (f) => { if (f.path === this.scratchPath()) load(); }));
+    this.registerEvent(this.app.vault.on('modify', (f) => { if (f.path === this.notepadPath()) load(); }));
     setTimeout(load, 800);
   }
   async cmLoad() {
-    const f = this.app.vault.getAbstractFileByPath(this.scratchPath());
+    const f = this.app.vault.getAbstractFileByPath(this.notepadPath());
     let list = [];
-    if (f && f instanceof TFile) { try { list = parseScratch(await this.app.vault.cachedRead(f)).comments; } catch (e) { list = []; } }
+    if (f && f instanceof TFile) { try { list = parseNotepad(await this.app.vault.cachedRead(f)).comments; } catch (e) { list = []; } }
     this.cmList = list; this.cmVer++;
     this.app.workspace.iterateAllLeaves((l) => { if (l.view instanceof MarkdownView && l.view.editor && l.view.editor.cm) { try { l.view.editor.cm.dispatch({}); } catch (e) { /* ignore */ } } });
   }
@@ -6141,8 +6242,8 @@ module.exports = class WritersDen extends Plugin {
     const passage = sel.replace(/\s+/g, ' ').trim();
     const task = kind === 'task';
     new TextModal(this.app, task ? 'Add a task' : 'Comment', sel, '', task ? 'Add task' : 'Add comment', (v) => {
-      this.scratchUpdate((m) => { m.comments.unshift({ path: f.path, date: this.today(), kind: task ? 'task' : 'comment', passage, text: v.replace(/\n/g, '\n') }); })
-        .then(() => new Notice((task ? 'Task added (Scratchpad > Tasks)' : 'Comment added (Scratchpad > Comments)')));
+      this.notepadUpdate((m) => { m.comments.unshift({ path: f.path, date: this.today(), kind: task ? 'task' : 'comment', passage, text: v.replace(/\n/g, '\n') }); })
+        .then(() => new Notice((task ? 'Task added (Notepad > Tasks)' : 'Comment added (Notepad > Comments)')));
     }).open();
   }
   bubbleExtension() {
@@ -6172,7 +6273,7 @@ module.exports = class WritersDen extends Plugin {
         const wrap = (l, rr) => view.dispatch({ changes: [{ from: r.from, insert: l }, { from: r.to, insert: rr }], selection: { anchor: r.from + l.length, head: r.to + l.length } });
         mk('message-square', 'Comment', () => { this.hide(); const ed = plugin.editorOf(view); if (ed) plugin.addCommentTo(ed, 'comment'); });
         mk('list-checks', 'Add a task about this', () => { this.hide(); const ed = plugin.editorOf(view); if (ed) plugin.addCommentTo(ed, 'task'); });
-        mk('clipboard-list', 'Send to Scratchpad', () => { const t = txt(); this.hide(); plugin.sendToScratch(t); });
+        mk('clipboard-list', 'Send to Notepad', () => { const t = txt(); this.hide(); plugin.sendToNotepad(t); });
         mk('link', 'Make a [[link]]', () => { wrap('[[', ']]'); this.hide(); });
         mk('highlighter', 'Highlight', () => { wrap('==', '=='); this.hide(); });
         const w = 5 * 30 + 12;
@@ -6421,20 +6522,20 @@ module.exports = class WritersDen extends Plugin {
   }
   async compileBook(folder, chosen, o) {
     const ad = this.app.vault.adapter;
-    let scratch = null;
+    let notepad = null;
     if (o.comments || o.tasks) {
-      const sf = this.app.vault.getAbstractFileByPath(normalizePath(folder.path + '/_scratchpad.md'));
-      if (sf instanceof TFile) scratch = parseScratch(await this.app.vault.read(sf));
+      const sf = this.app.vault.getAbstractFileByPath(this.projectNotepadPath(folder.path));
+      if (sf instanceof TFile) notepad = parseNotepad(await this.app.vault.read(sf));
     }
     const chapters = [];
     for (const ch of chosen) {
       const text = await this.app.vault.read(ch.file);
-      const entries = scratch ? scratch.comments.filter((c) => c.path === ch.file.path) : [];
+      const entries = notepad ? notepad.comments.filter((c) => c.path === ch.file.path) : [];
       chapters.push({ name: ch.name, text, notes: exNotes(entries, o) });
     }
     const book = exBook(chapters, o);
-    if (o.tasks && scratch && scratch.tasks.length) {
-      const blocks = scratch.tasks.map((t) => ({ t: 'p', runs: [{ text: (t.done ? '☑ ' : '☐ ') + t.text, b: false, i: false }], rtl: exIsRtl(t.text), note: true }));
+    if (o.tasks && notepad && notepad.tasks.length) {
+      const blocks = notepad.tasks.map((t) => ({ t: 'p', runs: [{ text: (t.done ? '☑ ' : '☐ ') + t.text, b: false, i: false }], rtl: exIsRtl(t.text), note: true }));
       book.chapters.push({ title: 'Open tasks', blocks, rtl: false });
     }
     const dir = normalizePath(folder.path + '/_export');
@@ -6672,39 +6773,39 @@ module.exports = class WritersDen extends Plugin {
     else if (kind === 'enter') { burst(800, 0.7, 0.6, 0.12, 'lowpass'); thump(80, 1, 0.12); }
   }
 
-  followDrawer() {
-    for (const l of this.app.workspace.getLeavesOfType(DR_VIEW)) if (l.view && l.view.ui) l.view.ui.followContext();
+  followShelf() {
+    for (const l of this.app.workspace.getLeavesOfType(SH_VIEW)) if (l.view && l.view.ui) l.view.ui.followContext();
     if (this.drOverlay) this.drOverlay.ui.followContext();
   }
-  async toggleDrawer() {
+  async toggleShelf() {
     const ws = this.app.workspace;
-    const ex = ws.getLeavesOfType(DR_VIEW);
+    const ex = ws.getLeavesOfType(SH_VIEW);
     if (ex.length) { ex.forEach((l) => l.detach()); this.updateStatus(); return; }
     const leaf = ws.getLeftLeaf(false);
-    if (!leaf) { new Notice('No left sidebar to open the Drawer in.'); return; }
-    await leaf.setViewState({ type: DR_VIEW, active: true });
+    if (!leaf) { new Notice('No left sidebar to open the Shelf in.'); return; }
+    await leaf.setViewState({ type: SH_VIEW, active: true });
     ws.revealLeaf(leaf);
     this.updateStatus();
   }
 
-  slideScratch() {
+  slideNotepad() {
     this.makeOverlay();
     const o = this.spOverlay;
     if (o.panel.classList.contains('is-open')) o.forceClose(); else { o.open(); setTimeout(() => o.ui.focusAdd && 0, 0); }
   }
-  async toggleScratch() {
+  async toggleNotepad() {
     if (this.zen) {
       this.makeOverlay();
       const o = this.spOverlay;
       if (o.panel.classList.contains('is-open')) o.forceClose(); else o.open();
       return;
     }
-    const ex = this.app.workspace.getLeavesOfType(SP_VIEW);
+    const ex = this.app.workspace.getLeavesOfType(NP_VIEW);
     if (ex.length) { ex.forEach((l) => l.detach()); this.updateStatus(); return; }
-    await this.openScratch();
+    await this.openNotepad();
   }
 
-  async openScratch(tab, focusAdd, quiet) {
+  async openNotepad(tab, focusAdd, quiet) {
     if (this.zen) {
       this.makeOverlay();
       const o = this.spOverlay;
@@ -6714,11 +6815,11 @@ module.exports = class WritersDen extends Plugin {
       return;
     }
     const ws = this.app.workspace;
-    let leaf = ws.getLeavesOfType(SP_VIEW)[0];
+    let leaf = ws.getLeavesOfType(NP_VIEW)[0];
     if (!leaf) {
       leaf = ws.getRightLeaf(false);
-      if (!leaf) { if (!quiet) new Notice('No right sidebar to open the Scratchpad in.'); return; }
-      await leaf.setViewState({ type: SP_VIEW, active: true });
+      if (!leaf) { if (!quiet) new Notice('No right sidebar to open the Notepad in.'); return; }
+      await leaf.setViewState({ type: NP_VIEW, active: true });
     }
     ws.revealLeaf(leaf);
     const ui = leaf.view && leaf.view.ui;
@@ -6730,14 +6831,14 @@ module.exports = class WritersDen extends Plugin {
     this.updateStatus();
   }
 
-  // In Zen the sidebars are gone, so the scratchpad slides in from the right edge when the mouse rests there.
+  // In Zen the sidebars are gone, so the notepad slides in from the right edge when the mouse rests there.
   makeOverlay() {
     if (this.spOverlay) return;
-    const zone = document.body.createDiv({ cls: 'wr-sp-zone' });
-    const panel = document.body.createDiv({ cls: 'wr-sp-overlay wr-sp' });
+    const zone = document.body.createDiv({ cls: 'wr-np-zone' });
+    const panel = document.body.createDiv({ cls: 'wr-np-overlay wr-np' });
     const side = this.settings.slideSide || 'right';
     zone.addClass('wr-side-' + side); panel.addClass('wr-side-' + side);
-    const ui = new ScratchUI(this, panel);
+    const ui = new NotepadUI(this, panel);
     let tIn = null, tOut = null;
     const open = () => { clearTimeout(tOut); panel.classList.add('is-open'); ui.reload(true); };
     const forceClose = () => { clearTimeout(tIn); clearTimeout(tOut); ui.editing = false; if (this.spOverlay) this.spOverlay.pinned = false; panel.classList.remove('is-open'); };
@@ -6754,7 +6855,7 @@ module.exports = class WritersDen extends Plugin {
     panel.addEventListener('mouseleave', () => { tOut = setTimeout(softClose, 500); });
     // While a note is being dragged, widen the edge strip so the panel opens before Obsidian offers a new split.
     const dragOn = (e) => {
-      const t = e.target && e.target.closest ? e.target.closest('.workspace-tab-header, .nav-file-title, .wr-dr-tile') : null;
+      const t = e.target && e.target.closest ? e.target.closest('.workspace-tab-header, .nav-file-title, .wr-sh-tile') : null;
       if (!t) return;
       let path = null;
       if (t.classList.contains('nav-file-title')) path = t.getAttribute('data-path');
@@ -6771,14 +6872,14 @@ module.exports = class WritersDen extends Plugin {
     this.spOverlay = { zone, panel, ui, open, forceClose };
     ui.reload(true);
   }
-  // The Drawer also slides in from the left edge.
-  makeDrawerOverlay() {
+  // The Shelf also slides in from the left edge.
+  makeShelfOverlay() {
     if (this.drOverlay) return;
-    const zone = document.body.createDiv({ cls: 'wr-dr-zone' });
-    const panel = document.body.createDiv({ cls: 'wr-dr-overlay wr-dr' });
-    const dside = this.settings.drawerSide || 'left';
+    const zone = document.body.createDiv({ cls: 'wr-sh-zone' });
+    const panel = document.body.createDiv({ cls: 'wr-sh-overlay wr-sh' });
+    const dside = this.settings.shelfSide || 'left';
     zone.addClass('wr-side-' + dside); panel.addClass('wr-side-' + dside);
-    const ui = new DrawerUI(this, panel);
+    const ui = new ShelfUI(this, panel);
     let tIn = null, tOut = null;
     const open = () => { clearTimeout(tOut); panel.classList.add('is-open'); ui.followContext(); };
     const forceClose = () => { clearTimeout(tIn); clearTimeout(tOut); panel.classList.remove('is-open'); };
@@ -6797,22 +6898,22 @@ module.exports = class WritersDen extends Plugin {
     this.drOverlay = { zone, panel, ui, open, forceClose };
     ui.start();
   }
-  destroyDrawerOverlay() {
+  destroyShelfOverlay() {
     if (!this.drOverlay) return;
     this.drOverlay.zone.remove(); this.drOverlay.panel.remove();
     this.drOverlay = null;
   }
-  async focusDrawerList() {
+  async focusShelfList() {
     const ws = this.app.workspace;
-    const leaf = ws.getLeavesOfType(DR_VIEW)[0];
+    const leaf = ws.getLeavesOfType(SH_VIEW)[0];
     if (leaf) { ws.revealLeaf(leaf); setTimeout(() => { if (leaf.view && leaf.view.ui) leaf.view.ui.focusList(); }, 60); return; }
-    this.makeDrawerOverlay();
+    this.makeShelfOverlay();
     const o = this.drOverlay;
     o.open();
     setTimeout(() => o.ui.focusList(), 140);
   }
-  slideDrawer() {
-    this.makeDrawerOverlay();
+  slideShelf() {
+    this.makeShelfOverlay();
     const o = this.drOverlay;
     if (o.panel.classList.contains('is-open')) o.forceClose(); else o.open();
   }
@@ -6866,7 +6967,7 @@ module.exports = class WritersDen extends Plugin {
     const home = parent || this._sessHome;
     if (home && el.parentElement !== home) home.appendChild(el);
   }
-  // One bar, in the writing pane, always there: [Den | writing aids] on the left, [Drawer Pad Focus Zen | session] on the right.
+  // One bar, in the writing pane, always there: [Den | writing aids] on the left, [Shelf Pad Focus Zen | session] on the right.
   renderDenBars() {
     const s = this.settings, ws = this.app.workspace;
     const target = this.targetLeaves()[0] || this.noteLeaves()[0] || null;
@@ -7151,19 +7252,19 @@ class WritersDenSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Flash when a key is blocked').setDesc('A brief flash around the pane.')
       .addToggle((t) => t.setValue(s.hemFlash).onChange(async (v) => { s.hemFlash = v; await p.saveSettings(); }));
 
-    new Setting(containerEl).setName('Scratchpad and Drawer').setHeading();
-    new Setting(containerEl).setName('Slide the drawer in from its edge').setDesc('Rest the mouse on the edge chosen below to slide the Drawer in, in any mode. Command: "Drawer: slide in/out".')
-      .addToggle((t) => t.setValue(s.drawerEdge).onChange(async (v) => { s.drawerEdge = v; await p.saveSettings(); if (v) p.makeDrawerOverlay(); else p.destroyDrawerOverlay(); }));
-    new Setting(containerEl).setName('Drawer opens from').setDesc('The screen edge the Drawer slides in from.')
-      .addDropdown((d) => d.addOption('left', 'Left').addOption('right', 'Right').addOption('top', 'Top').addOption('bottom', 'Bottom').setValue(s.drawerSide).onChange(async (v) => { s.drawerSide = v; await p.saveSettings(); p.destroyDrawerOverlay(); if (s.drawerEdge) p.makeDrawerOverlay(); }));
-    new Setting(containerEl).setName('Slide the scratchpad in from its edge').setDesc('Rest the mouse on the edge chosen below to slide it in, in any mode. The command "Scratchpad: slide in/out" does the same; give it a hotkey in Settings > Hotkeys.')
+    new Setting(containerEl).setName('Notepad and Shelf').setHeading();
+    new Setting(containerEl).setName('Slide the shelf in from its edge').setDesc('Rest the mouse on the edge chosen below to slide the Shelf in, in any mode. Command: "Shelf: slide in/out".')
+      .addToggle((t) => t.setValue(s.shelfEdge).onChange(async (v) => { s.shelfEdge = v; await p.saveSettings(); if (v) p.makeShelfOverlay(); else p.destroyShelfOverlay(); }));
+    new Setting(containerEl).setName('Shelf opens from').setDesc('The screen edge the Shelf slides in from.')
+      .addDropdown((d) => d.addOption('left', 'Left').addOption('right', 'Right').addOption('top', 'Top').addOption('bottom', 'Bottom').setValue(s.shelfSide).onChange(async (v) => { s.shelfSide = v; await p.saveSettings(); p.destroyShelfOverlay(); if (s.shelfEdge) p.makeShelfOverlay(); }));
+    new Setting(containerEl).setName('Slide the notepad in from its edge').setDesc('Rest the mouse on the edge chosen below to slide it in, in any mode. The command "Notepad: slide in/out" does the same; give it a hotkey in Settings > Hotkeys.')
       .addToggle((t) => t.setValue(s.slideEdge).onChange(async (v) => { s.slideEdge = v; await p.saveSettings(); if (v) p.makeOverlay(); else if (!p.zen) p.destroyOverlay(); }));
-    new Setting(containerEl).setName('Scratchpad opens from').setDesc('The screen edge the Scratchpad slides in from. Put it on a different edge from the Drawer, or the two will overlap.')
+    new Setting(containerEl).setName('Notepad opens from').setDesc('The screen edge the Notepad slides in from. Put it on a different edge from the Shelf, or the two will overlap.')
       .addDropdown((d) => d.addOption('left', 'Left').addOption('right', 'Right').addOption('top', 'Top').addOption('bottom', 'Bottom').setValue(s.slideSide).onChange(async (v) => { s.slideSide = v; await p.saveSettings(); if (!p.zen) p.destroyOverlay(); if (s.slideEdge) p.makeOverlay(); }));
     new Setting(containerEl).setName('Ask for a comment when sending a selection').setDesc('A small box to say why you are keeping it. You can skip it.')
       .addToggle((t) => t.setValue(s.askComment).onChange(async (v) => { s.askComment = v; await p.saveSettings(); }));
-    new Setting(containerEl).setName('General scratchpad file').setDesc('Used when the note you are in is not inside a project. A project is a folder containing a _project.md file (command: "Make this note\'s folder a project"); it gets its own _scratchpad.md.')
-      .addText((t) => t.setPlaceholder('Scratchpad.md').setValue(s.scratchPath).onChange(async (v) => { s.scratchPath = v.trim() || 'Scratchpad.md'; await p.saveSettings(); p.reloadScratchViews(); }));
+    new Setting(containerEl).setName('General notepad file').setDesc('Used when the note you are in is not inside a project. A project is a folder containing a _project.md file (command: "Make this note\'s folder a project"); it gets its own _notepad.md.')
+      .addText((t) => t.setPlaceholder('Notepad.md').setValue(s.notepadPath).onChange(async (v) => { s.notepadPath = v.trim() || 'Notepad.md'; await p.saveSettings(); p.reloadNotepadViews(); }));
 
     new Setting(containerEl).setName('Typing sounds').setHeading();
     new Setting(containerEl).setName('Sound').setDesc('Plays while you type in a Writer’s Den pane. Soft: muted keyboard (a typewriter pack may come later). Quick toggle: command "Typing sounds on/off".')
@@ -7195,7 +7296,7 @@ class WritersDenSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Default folder for new projects').setDesc('"New project" creates the project folder here. Leave empty for the vault root. You can pick another location each time.')
       .addText((t) => { t.setPlaceholder('(vault root)').setValue(s.projectFolder).onChange(async (v) => { s.projectFolder = v.trim(); await p.saveSettings(); }); if (FolderSuggest) new FolderSuggest(p.app, t.inputEl); });
     new Setting(containerEl).setName('Selection bubble').setHeading();
-    new Setting(containerEl).setName('Show the bubble when text is selected').setDesc('Buttons: comment, task, send to Scratchpad, make a [[link]], highlight. Comments and tasks are kept in the Scratchpad (Comments tab); the passage is highlighted in the text and nothing extra is written into the note.')
+    new Setting(containerEl).setName('Show the bubble when text is selected').setDesc('Buttons: comment, task, send to Notepad, make a [[link]], highlight. Comments and tasks are kept in the Notepad (Comments tab); the passage is highlighted in the text and nothing extra is written into the note.')
       .addToggle((t) => t.setValue(s.bubble).onChange(async (v) => { s.bubble = v; await p.saveSettings(); }));
     new Setting(containerEl).setName('Prose check').setHeading();
     new Setting(containerEl).setName('What the colors mean').addButton((b) => b.setButtonText('Show legend').onClick(() => new ProseLegend(this.app).open()));
@@ -7206,7 +7307,7 @@ class WritersDenSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Long sentence from (words)').addSlider((sl) => sl.setLimits(10, 40, 1).setValue(s.prose.longN).setDynamicTooltip().onChange(async (v) => { s.prose.longN = v; await p.saveSettings(); p.refreshProse(); }));
     new Setting(containerEl).setName('Very long sentence from (words)').addSlider((sl) => sl.setLimits(20, 60, 1).setValue(s.prose.vlong).setDynamicTooltip().onChange(async (v) => { s.prose.vlong = v; await p.saveSettings(); p.refreshProse(); }));
     new Setting(containerEl).setName('Outline').setHeading();
-    new Setting(containerEl).setName('The outline sets the chapter order').setDesc('A note with type: outline lists chapters as ## [[links]]. When it changes, those chapters are put in the same order in _order.md, so the Drawer, Organizer and Corkboard follow. Other files keep their place.')
+    new Setting(containerEl).setName('The outline sets the chapter order').setDesc('A note with type: outline lists chapters as ## [[links]]. When it changes, those chapters are put in the same order in _order.md, so the Shelf, Organizer and Corkboard follow. Other files keep their place.')
       .addToggle((t) => t.setValue(s.outlineOwnsOrder).onChange(async (v) => { s.outlineOwnsOrder = v; await p.saveSettings(); }));
     new Setting(containerEl).setName('Zen').setHeading();
     new Setting(containerEl).setName('Zen hides the sidebars')

@@ -9,12 +9,12 @@ Plain JavaScript, no build step, no dependencies, no network access. Desktop onl
 Writing a book in Obsidian means a lot of files and a lot of distraction. Writer’s Den does two jobs:
 
 1. **A quiet room for the page.** Turn the Den on and the tab you are writing in becomes a writing room: a pool of light on the line you are on, the line kept mid-screen, the rest of the app out of the way.
-2. **A book’s worth of structure.** A project drawer, outline, corkboard, chapter canvas, scratchpad and research note keep the whole manuscript within reach, without a database or a proprietary format.
+2. **A book’s worth of structure.** A project shelf, outline, corkboard, chapter canvas, notepad and research note keep the whole manuscript within reach, without a database or a proprietary format.
 
 ## How it works
 
 - **Ribbon group:** under a separator, Writing Projects (Home) at the top, then Den on/off.
-- **Den on/off** (ribbon icon, command, or the chip in the Den bar). The Drawer stays in the left sidebar and the Scratchpad in the right sidebar while the plugin is on; the Den does not move them. Writer’s Den only touches the tabs you add to it: the active tab when you switch it on, and any others via right-click on a tab, the `+ Pane` chip, or the command *Add this tab to Writer’s Den*.
+- **Den on/off** (ribbon icon, command, or the chip in the Den bar). The Shelf stays in the left sidebar and the Notepad in the right sidebar while the plugin is on; the Den does not move them. Writer’s Den only touches the tabs you add to it: the active tab when you switch it on, and any others via right-click on a tab, the `+ Pane` chip, or the command *Add this tab to Writer’s Den*.
 - **The Den bar** sits at the bottom of the writing pane. Left: Den on/off, then (when on) Band, Glow, Type, Look, Page, `+ Pane`, Hemingway, Prose, Focus, Zen and the Session chip.
 - **Everything is a toggle** with a tooltip, and every feature has a command in the palette.
 
@@ -32,17 +32,17 @@ Writing a book in Obsidian means a lot of files and a lot of distraction. Writer
 - **Wiki underline:** names and aliases of notes with `type: wiki` are underlined in your chapters; Cmd/Ctrl+click opens the page. Hebrew prefixes are handled. Rest the mouse on an underlined name for a small card with its aliases, description, quick facts and text (command *Wiki hover preview: on/off*).
 
 **Project tools**
-- **Project Home** (ribbon icon or command): a tab with two levels. *Writing Projects* lists every project with a *Continue writing* card; below them is a writing log for all projects together (days and words written, writing time, current and longest streak, and a 16-week calendar); opening a project shows its dashboard with progress toward the project's `target` words, a tile for each kind of file you can create, Recent files, the writing log summary and shortcuts to the Outline, Corkboard, Organizer, Wiki, Drawer and Scratchpad. Opening a chapter from here turns the Den on.
+- **Project Home** (ribbon icon or command): a tab with two levels. *Writing Projects* lists every project with a *Continue writing* card; below them is a writing log for all projects together (days and words written, writing time, current and longest streak, and a 16-week calendar); opening a project shows its dashboard with progress toward the project's `target` words, a tile for each kind of file you can create, Recent files, the writing log summary and shortcuts to the Outline, Corkboard, Organizer, Wiki, Shelf and Notepad. Opening a chapter from here turns the Den on.
 - **Wiki tab** (Project Home, then Wiki; or the command *Wiki*): the project's story bible. An index with search and drag-and-drop categories (subfolders of the project's `Wiki` folder) on the left; the selected entry on the right with its aliases, optional quick facts (frontmatter properties), a plain-text body, *Linked from*, *Mentioned in* and a switch to turn off underlining for that entry (`detect: false`).
-- **Drawer:** a file browser (grid, list, details) with manual order, nesting, colours, tags, favourites and descriptions. Docks in the sidebar or slides in from the left. *New file* can create text, manuscript, outline, wiki, cards, plot map, chapter canvas or blank canvas.
+- **Shelf:** a file browser (grid, list, details) with manual order, colours, tags, favourites and descriptions. Docks in the sidebar or slides in from the left. *New file* can create text, manuscript, outline, wiki, cards, plot map, chapter canvas or blank canvas. It also holds reference files: drag PDFs, images, audio or video in from Finder (or the desktop) and they are copied into the project and shown as tiles. Drop them on a folder tile to file them there, or anywhere else to add them to the folder you are in. Word, RTF, text and Markdown files dropped in become notes.
 - **Organizer:** a table of notes with live words, target %, read time, flag, description and any frontmatter property; sort, filter, bulk edit, undo.
-- **Corkboard:** notes as index cards; drag to reorder.
-- **Manuscript** (`type: manuscript`): a note that lists chapters (`- [[Chapter]]`), shown as one continuous page you write in directly (each chapter auto-saves to its own file). A collapsible outline sidebar lists the chapters; drag them there to reorder. Select text for **Scratchpad** (send it there) or **Comment**: comments are stored in the chapter as `==text==%%💬 comment%%` and appear in a collapsible Comments panel. **Export** compiles exactly the manuscript's chapters, in its order, with comments removed. A project usually has one: the project's Manuscript tile opens it; **New manuscript** and a switcher appear if you make more.
+- **Corkboard:** notes and files as index cards; drag to reorder, double-click a card to add or edit its description (for PDFs and images the description is kept in `_descriptions.json` in the folder), and drag files in from Finder to add them to the folder you are in.
+- **Manuscript** (`type: manuscript`): a note that lists chapters (`- [[Chapter]]`), shown as one continuous page you write in directly (each chapter auto-saves to its own file). A collapsible outline sidebar lists the chapters; drag them there to reorder. Select text for **Notepad** (send it there) or **Comment**: comments are stored in the chapter as `==text==%%💬 comment%%` and appear in a collapsible Comments panel. **Export** compiles exactly the manuscript's chapters, in its order, with comments removed. A project usually has one: the project's Manuscript tile opens it; **New manuscript** and a switcher appear if you make more.
 - **Cardstack** (`type: cards`): a board of sections (`## Section`) holding cards (`### Card`). Type a title and text right on the card; colour, duplicate, copy or delete from the card's toolbar; drag cards (by the grip) between sections; resize a section's cards with −/+; undo/redo. Colour and size are kept in hidden comments, so the note stays plain markdown.
 - **Outline:** one markdown note (`# Act`, `## [[Chapter]]`) that owns the chapter order; planned chapters become files with one click. Lines under a chapter are its *details* (toggle with **Details**, add via the chapter menu). Select a chapter and press **Enter** (new chapter below), **Tab** (make it a detail of the chapter above), **Alt+↑/↓** (move) or **↑/↓** (select); **Ctrl/Cmd+Z** undoes and **Shift+Z** redoes (also toolbar buttons). An empty outline shows a start screen with these hints.
-- **Formatted views:** outline, cards and manuscript notes always open in their formatted view, however you open them (Drawer, Home, links, Quick Switcher). Each view's *Open as text* button shows the plain note. The back button in every tool returns to its project's home; the breadcrumb on the project home is clickable.
+- **Formatted views:** outline, cards and manuscript notes always open in their formatted view, however you open them (Shelf, Home, links, Quick Switcher). Each view's *Open as text* button shows the plain note. The back button in every tool returns to its project's home; the breadcrumb on the project home is clickable.
 - **Chapter canvas:** a canvas of your chapters that adds a card for each new chapter automatically (command: *Canvas: add new chapters to this canvas*).
-- **Scratchpad:** per-project tasks and notes with comments, sliding in from the right, pinnable open, with tooltips on every control.
+- **Notepad:** per-project tasks and notes with comments, sliding in from the right, pinnable open, with tooltips on every control.
 - **Research note:** keep any note open beside your draft in the hover panel (or its own tab); it remembers where you scrolled, and you can drag a note in.
 - **Writing sessions:** timer and word goal, a writing log and a History tab (daily / monthly / yearly / calendar, words added and deleted).
 - **Compile / export:** export the project to Word, PDF, ePub, Markdown or plain text.
@@ -50,12 +50,12 @@ Writing a book in Obsidian means a lot of files and a lot of distraction. Writer
 
 ## The theme
 
-The **Writer’s Nook theme** (with its Blue Writer variant) is a separate folder (`Writer's Nook/`) and works without this plugin. It owns all text formatting: colours of text, headings, bold, italic, links, callouts, tags, properties and the other interface parts. The plugin owns the paper, focus, the writing tools and its own panes (the cards, outline, drawer and scratchpad colours). Changing theme changes how text looks in the Den.
+The **Writer’s Nook theme** (with its Blue Writer variant) is a separate folder (`Writer's Nook/`) and works without this plugin. It owns all text formatting: colours of text, headings, bold, italic, links, callouts, tags, properties and the other interface parts. The plugin owns the paper, focus, the writing tools and its own panes (the cards, outline, shelf and notepad colours). Changing theme changes how text looks in the Den.
 
 ## Conventions
 
 - A **project** is a folder containing `_project.md`.
-- Files whose names start with `_` or `.` are plugin bookkeeping and hidden from the Drawer: `_order.md` (manual order), `_scratchpad.md`, `_writing-log.md`.
+- Files whose names start with `_` or `.` are plugin bookkeeping and hidden from the Shelf: `_order.md` (manual order), `_notepad.md` (older projects: `_scratchpad.md`), `_writing-log.md`.
 - Metadata lives in frontmatter: `type` (`manuscript`, `outline`, `wiki`, `cards`), `description`, `tags`, `favorite`, `flag` (`draft` / `revise` / `done`), `target` (words), `aliases`.
 
 ## Install (manual)
@@ -72,7 +72,7 @@ Edit `main.js` / `styles.css` directly. With the Hot-Reload plugin and an empty 
 
 - Tested by hand in a single test vault; no automated tests yet.
 - Added/deleted word counts are the net change per short interval, not an exact diff.
-- The outline sets chapter order one way (outline to `_order.md`); reordering in the Drawer does not update the outline.
+- The outline sets chapter order one way (outline to `_order.md`); reordering in the Shelf does not update the outline.
 
 ## License
 
