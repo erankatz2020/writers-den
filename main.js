@@ -7373,6 +7373,13 @@ class WritersDenSettings extends PluginSettingTab {
       .addText((t) => t.setPlaceholder('Notepad.md').setValue(s.notepadPath).onChange(async (v) => { s.notepadPath = v.trim() || 'Notepad.md'; await p.saveSettings(); p.reloadNotepadViews(); }));
 
     this.foldSections(containerEl);
+    // Support link (Ko-fi) at the bottom of the settings page
+    const kofi = containerEl.createDiv({ cls: 'wr-set-support' });
+    kofi.style.marginTop = '24px';
+    kofi.style.textAlign = 'center';
+    const kofiLink = kofi.createEl('a', { attr: { href: 'https://ko-fi.com/A1R52BO6HW', target: '_blank', rel: 'noopener' } });
+    kofiLink.createEl('img', { attr: { src: 'https://storage.ko-fi.com/cdn/kofi6.png?v=6', alt: 'Buy Me a Coffee at ko-fi.com', height: '36' } });
+
   }
   // Each heading folds the settings under it. Which sections are open is remembered.
   foldSections(root) {
