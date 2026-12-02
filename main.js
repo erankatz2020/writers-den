@@ -57,7 +57,6 @@ const DEFAULTS = {
   focusDim: 0.8,       // Focus view: how dark the rest of the window gets (0-1)
   focusWidth: 780,     // Focus view: paper width in px
   focusSize: 20,       // Focus view: text size in px
-  chapterCanvases: {},  // chapter canvases kept up to date: canvas path -> project folder path
   research: {},         // research note per project (project folder path -> note path)
   researchSplit: false, // show the research note under the tab (split) instead of as its own tab
   zenBar: 'hover',      // Den bar in Zen: 'hover' (appears when the mouse nears the bottom) | 'show' | 'hide'
@@ -553,47 +552,52 @@ class ChapterFilePicker extends FuzzySuggestModal {
   onChooseItem(f) { this.onChoose(f); }
 }
 
-// New file: choose a kind, name it, add a description and tags. Kinds other than "Text" get a frontmatter type.
-// A starter plot map as an Obsidian Canvas (plain JSON): three acts as colored groups, beat cards with arrows,
-// and loose sticky notes. Edit, rename and rearrange freely; chapters can be added as file cards.
-function plotTemplate(title) {
-  const id = () => Math.random().toString(16).slice(2, 10) + Math.random().toString(16).slice(2, 10);
-  const nodes = [], edges = [];
-  nodes.push({ id: id(), type: 'text', text: '# ' + (title || 'Plot map') + '\nDrag cards between acts, draw arrows from a card\'s edge, and drop your chapter files in as file cards.', x: 0, y: -240, width: 1000, height: 150 });
-  const acts = [
-    ['Act One', '4', ['Opening image: the normal world', 'Inciting incident', 'Point of no return']],
-    ['Act Two', '5', ['New world: promise of the premise', 'Midpoint: everything changes', 'All is lost']],
-    ['Act Three', '6', ['The plan', 'Climax', 'New normal']],
-  ];
-  const first = [], last = [];
-  acts.forEach(([label, color, beats], a) => {
-    const gx = a * 720, gw = 640, gh = 700;
-    nodes.push({ id: id(), type: 'group', label, color, x: gx, y: 0, width: gw, height: gh });
-    let prev = null;
-    beats.forEach((b, i) => {
-      const n = { id: id(), type: 'text', text: '**' + b + '**\n', x: gx + 40, y: 60 + i * 210, width: 560, height: 150 };
-      nodes.push(n);
-      if (i === 0) first.push(n.id);
-      if (i === beats.length - 1) last.push(n.id);
-      if (prev) edges.push({ id: id(), fromNode: prev, fromSide: 'bottom', toNode: n.id, toSide: 'top', toEnd: 'arrow' });
-      prev = n.id;
-    });
-  });
-  for (let a = 0; a < 2; a++) edges.push({ id: id(), fromNode: last[a], fromSide: 'right', toNode: first[a + 1], toSide: 'left', toEnd: 'arrow' });
-  nodes.push({ id: id(), type: 'text', text: 'Loose ideas\nDrop sticky notes here.', x: 0, y: 760, width: 300, height: 130, color: '3' });
-  nodes.push({ id: id(), type: 'text', text: 'Keep: the best scene. Don\'t touch.', x: 340, y: 760, width: 300, height: 130, color: '4' });
-  nodes.push({ id: id(), type: 'text', text: 'Cut or merge?', x: 680, y: 760, width: 300, height: 130, color: '1' });
-  return JSON.stringify({ nodes, edges }, null, 2);
+// Add to a canvas: lists the project's chapters, wiki entries and other files, marking the ones already on it.
+class CanvasChaptersModal extends Modal {
+  constructor(app, plugin, canvasFile, groups) { super(app); this.plugin = plugin; this.canvasFile = canvasFile; this.groups = groups; this.picked = new Set(); this.boxes = []; }
+  onOpen() {
+    const { contentEl } = this;
+    contentEl.createEl('h3', { text: 'Add to this canvas' });
+    const all = this.groups.flatMap((g) => g.items);
+    const missing = all.filter((i) => !i.onCanvas);
+    if (!missing.length) contentEl.createEl('p', { text: 'Everything in this project is already on the canvas.' });
+    const list = contentEl.createDiv({ cls: 'wr-cc-list' });
+    for (const g of this.groups) {
+      list.createDiv({ cls: 'wr-cc-head', text: g.label });
+      for (const it of g.items) {
+        const row = list.createEl('label', { cls: 'wr-cc-row' + (it.onCanvas ? ' wr-cc-on' : '') });
+        const box = row.createEl('input', { attr: { type: 'checkbox' } });
+        box.checked = false; box.disabled = it.onCanvas;
+        if (it.onCanvas) box.style.visibility = 'hidden';   // keeps the text aligned, but nothing to tick
+        row.createSpan({ text: ' ' + it.name + (it.onCanvas ? '  (already on the canvas)' : '') });
+        box.addEventListener('change', () => { if (box.checked) this.picked.add(it.file.path); else this.picked.delete(it.file.path); });
+        if (!it.onCanvas) this.boxes.push({ it, box });
+      }
+    }
+    const foot = contentEl.createDiv({ cls: 'wr-cc-foot' });
+    const btn = (t, cb, cta) => foot.createEl('button', { text: t, cls: cta ? 'mod-cta' : '' }).addEventListener('click', cb);
+    btn('Select all', () => { for (const { it, box } of this.boxes) if (!it.onCanvas) { box.checked = true; this.picked.add(it.file.path); } });
+    btn('Deselect all', () => { for (const { it, box } of this.boxes) if (!it.onCanvas) { box.checked = false; this.picked.delete(it.file.path); } });
+    btn('Add missing', () => this.run(missing.map((i) => i.file.path)));
+    btn('Add selected', () => this.run([...this.picked]), true);
+    btn('Cancel', () => this.close());
+  }
+  async run(paths) {
+    if (!paths.length) { new Notice('Nothing to add.'); return; }
+    const n = await this.plugin.addChaptersToCanvas(this.canvasFile, paths);
+    new Notice('Added ' + n + ' item' + (n === 1 ? '' : 's') + ' to the canvas.');
+    this.close();
+  }
+  onClose() { this.contentEl.empty(); }
 }
 
+// New file: choose a kind, name it, add a description and tags. Kinds other than "Text" get a frontmatter type.
 const KINDS = [
   ['text', 'Text', 'file-text', ''],
   ['manuscript', 'Manuscript', 'book-open', ''],
   ['outline', 'Outline', 'list-tree', '# Act One\n\n## Chapter one\n'],
   ['wiki', 'Wiki', 'users', '## Role\n\n## Notes\n'],
   ['cards', 'Cards', 'layout-grid', '## Section 1\n'],
-  ['plot', 'Plot map', 'network', ''],
-  ['chapters', 'Chapter canvas', 'layout-dashboard', ''],
   ['grid', 'Blank canvas', 'layout-dashboard', ''],
 ];
 class NewFileModal extends Modal {
@@ -1194,7 +1198,6 @@ class NewProjectModal extends Modal {
     const chk = (l, on) => { const r = c.createDiv({ cls: 'wr-ex-row' }); const lb = r.createEl('label'); const i = lb.createEl('input', { attr: { type: 'checkbox' } }); i.checked = !!on; lb.createSpan({ text: ' ' + l }); return i; };
     c.createDiv({ cls: 'wr-ex-status', text: 'Extras' });
     const ex = {
-      canvas: chk('Chapter canvas (a card per chapter, kept up to date)', true),
       wiki: chk('Wiki starter page (rename it to your main character)', false),
     };
     const ch1 = chk('Create Chapter 1 now and open it', false);
@@ -1212,7 +1215,7 @@ class NewProjectModal extends Modal {
       const o = {
         name: n, location: loc.value, lang: lang.value, structure: structure.value,
         count: parseInt(count.value, 10) || 0, target: parseInt(target.value, 10) || 0, den: den.checked, chapter1: ch1.checked,
-        extras: { canvas: ex.canvas.checked, wiki: ex.wiki.checked },
+        extras: { wiki: ex.wiki.checked },
       };
       try { const ok = await p.createProject(o); if (ok) this.close(); else go.disabled = false; }
       catch (e) { console.error(e); status.setText('Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
@@ -1302,8 +1305,8 @@ class HomeView extends ItemView {
       return Object.assign({ fs, chs, latest: this.newest(chs)[0] || null }, pr, { last: fs.length ? Math.max(...fs.map((f) => f.stat.mtime)) : 0 });
     }).sort((x, y) => y.last - x.last);
     if (!projects.length) {
-      this.btn(top, 'plus', '', 'New Project', () => new NewProjectModal(p).open());
-      c.createDiv({ cls: 'wr-hm-empty', text: 'No projects yet. Click + to create one.' });
+      this.btn(top, 'plus', 'New project', 'New project', () => new NewProjectModal(p).open());
+      c.createDiv({ cls: 'wr-hm-empty', text: 'No projects yet. Click New project to create one.' });
       return;
     }
     const best = projects.filter((pr) => pr.latest).map((pr) => ({ f: pr.latest, project: pr.name })).sort((x, y) => y.f.stat.mtime - x.f.stat.mtime)[0];
@@ -1361,7 +1364,7 @@ class HomeView extends ItemView {
     const qi = lab.createEl('input', { attr: { type: 'search', placeholder: 'Find a project', 'aria-label': 'Find a project' } });
     qi.value = this.shelfQ || '';
     qi.addEventListener('input', () => { this.shelfQ = qi.value; paintList(); });
-    this.btn(top, 'plus', '', 'New Project', () => new NewProjectModal(p).open());
+    this.btn(top, 'plus', 'New project', 'New project', () => new NewProjectModal(p).open());
     paintList();
     await this.drawTotals(c);
   }
@@ -1469,9 +1472,9 @@ class HomeView extends ItemView {
       const m = new Menu();
       m.addItem((i) => i.setTitle('Chapter').setIcon('file-text').onClick(() => this.createKind('text', folder, path)));
       m.addSeparator();
-      for (const [k, label, icon] of [['cards', 'Cards', 'layout-grid'], ['wiki', 'Wiki entry', 'users'], ['plot', 'Plot map', 'network']]) m.addItem((i) => i.setTitle(label).setIcon(icon).onClick(() => this.createKind(k, folder, path)));
+      for (const [k, label, icon] of [['cards', 'Cards', 'layout-grid'], ['wiki', 'Wiki entry', 'users']]) m.addItem((i) => i.setTitle(label).setIcon(icon).onClick(() => this.createKind(k, folder, path)));
       m.addSeparator();
-      for (const [k, label] of [['chapters', 'Chapter canvas'], ['grid', 'Blank canvas']]) m.addItem((i) => i.setTitle(label).setIcon('layout-dashboard').onClick(() => this.createKind(k, folder, path)));
+      for (const [k, label] of [['grid', 'Blank canvas']]) m.addItem((i) => i.setTitle(label).setIcon('layout-dashboard').onClick(() => this.createKind(k, folder, path)));
       m.showAtMouseEvent(ev);
     }).addClass('is-new');
     // the open book: contents on the left page, the last lines of the selected chapter on the right
@@ -3720,6 +3723,8 @@ class CorkboardView extends OrganizerView {
 const OL_VIEW = 'writing-den-outline';
 const OL_LINK = /\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]/;
 function trimEnd(lines) { const o = lines.slice(); while (o.length && !o[o.length - 1].trim()) o.pop(); return o; }
+// A planned chapter (no file yet) keeps its description in the outline as a '> ' line under its heading.
+function plannedDesc(ch) { const l = ch.body.find((x) => /^\s*>/.test(x)); return l ? l.replace(/^\s*>\s?/, '').trim() : ''; }
 function makeChapter(raw, text) { const m = OL_LINK.exec(text); return { raw, text, link: m ? { target: m[1].trim(), alias: m[2] ? m[2].trim() : '' } : null, body: [] }; }
 function parseOutline(text) {
   const lines = String(text).split('\n');
@@ -3942,8 +3947,14 @@ class OutlineUI {
       const dt = fm.description ? String(fm.description) : '';
       if (dt) desc.setText(dt); else { desc.setText('No description – double-click to add one'); desc.addClass('is-empty'); }
       desc.addEventListener('dblclick', (e) => { e.stopPropagation(); this.editDesc(desc, ch.file); });
-    } else if (ch.link) main.createDiv({ cls: 'wr-ol-desc is-empty', text: 'The link has no file yet' });
-    if (this.details && ch.body.length) main.createDiv({ cls: 'wr-ol-body', text: ch.body.map((x) => x.replace(/^\s*[-*]\s+/, '• ')).join('\n'), attr: { dir: 'auto' } });
+    } else {
+      const pd = plannedDesc(ch);
+      const desc = main.createDiv({ cls: 'wr-ol-desc', attr: { dir: 'auto' } });
+      if (pd) desc.setText(pd); else { desc.setText('No description – double-click to add one'); desc.addClass('is-empty'); }
+      desc.addEventListener('dblclick', (e) => { e.stopPropagation(); this.editPlannedDesc(ai, ci, ch); });
+    }
+    const details = ch.body.filter((x) => !/^\s*>/.test(x));
+    if (this.details && details.length) main.createDiv({ cls: 'wr-ol-body', text: details.map((x) => x.replace(/^\s*[-*]\s+/, '• ')).join('\n'), attr: { dir: 'auto' } });
     const side = row.createDiv({ cls: 'wr-ol-side' });
     if (ch.file) side.createSpan({ cls: 'wr-ol-words', text: fmtN(ch.words) });
     else {
@@ -4060,6 +4071,13 @@ class OutlineUI {
     for (let k = 0; k < ai; k++) n += this.model.acts[k].chapters.length;
     return n;
   }
+  editPlannedDesc(ai, ci, ch) {
+    new NameModal(this.app, 'Description', plannedDesc(ch), (v) => this.mutate((m) => {
+      const c = m.acts[ai].chapters[ci];
+      c.body = c.body.filter((x) => !/^\s*>/.test(x));
+      if (v.trim()) c.body.unshift('> ' + v.trim());
+    }), true).open();
+  }
   async createFile(ai, ci) {
     const ch = this.model.acts[ai].chapters[ci];
     const base = safeName(ch.link ? ch.link.target.split('/').pop() : ch.text) || 'Chapter';
@@ -4067,8 +4085,9 @@ class OutlineUI {
     let path = dir + base + '.md', k = 1;
     while (this.app.vault.getAbstractFileByPath(path)) path = dir + base + ' ' + (++k) + '.md';
     const f = await this.app.vault.create(path, '');
-    const name = f.basename;
-    await this.mutate((m) => { const c = m.acts[ai].chapters[ci]; c.raw = '## [[' + name + ']]'; c.text = '[[' + name + ']]'; c.link = { target: name, alias: '' }; });
+    const name = f.basename, pd = plannedDesc(ch);
+    if (pd) await this.app.fileManager.processFrontMatter(f, (fm) => { fm.description = pd; });
+    await this.mutate((m) => { const c = m.acts[ai].chapters[ci]; c.raw = '## [[' + name + ']]'; c.text = '[[' + name + ']]'; c.link = { target: name, alias: '' }; c.body = c.body.filter((x) => !/^\s*>/.test(x)); });
     this.open(f, false);
   }
   async open(f, newTab) {
@@ -5009,17 +5028,21 @@ module.exports = class WritersDen extends Plugin {
       menu.addItem((it) => it.setTitle(on ? 'Remove from Writer’s Den' : 'Add to Writer’s Den').setIcon('wd-quill').onClick(() => this.toggleTab(leaf)));
     }));
     this.registerEvent(this.app.vault.on('modify', (f) => { if (f && f.path && Object.values(this.settings.research || {}).includes(f.path)) { clearTimeout(this._rsT); this._rsT = setTimeout(() => this.notepadUIs().forEach((u) => u.render()), 600); } }));
-    // Registered after layout is ready: Obsidian fires 'create' for every existing file while the vault loads.
-    this.app.workspace.onLayoutReady(() => {
-      this.registerEvent(this.app.vault.on('create', (f) => { if (f instanceof TFile && f.extension === 'md' && Object.keys(this.settings.chapterCanvases || {}).length) this.syncAllChapterCanvases(); }));
-    });
-    this.registerEvent(this.app.vault.on('rename', (f, old) => { const m = this.settings.chapterCanvases; if (m && m[old]) { m[f.path] = m[old]; delete m[old]; this.saveSettings(); } }));
-    this.addCommand({ id: 'canvas-sync-chapters', name: 'Canvas: add new chapters to this canvas (and keep it updated)', callback: async () => {
+    this.addCommand({ id: 'canvas-add-chapters', name: 'Canvas: add chapters or project files', checkCallback: (checking) => {
       const f = this.app.workspace.getActiveFile();
-      if (!f || f.extension !== 'canvas') { new Notice('Open a canvas first.'); return; }
-      this.settings.chapterCanvases[f.path] = (this.settings.chapterCanvases[f.path]) || (this.projectFolder(f) || f.parent).path;
-      await this.saveSettings(); await this.syncChapterCanvas(f.path); new Notice('Chapters added; this canvas now updates when you add chapters.');
+      if (!f || f.extension !== 'canvas') return false;
+      if (!checking) this.openCanvasChapters(f);
+      return true;
     } });
+    // A button in the canvas header that opens the picker for chapters, wiki entries and other files.
+    const addCanvasButton = (leaf) => {
+      const v = leaf && leaf.view;
+      if (!v || !v.file || v.getViewType() !== 'canvas' || v._wrAdd || typeof v.addAction !== 'function') return;
+      v._wrAdd = v.addAction('file-plus', 'Add chapters or project files to this canvas', () => this.openCanvasChapters(v.file));
+    };
+    this.app.workspace.onLayoutReady(() => this.app.workspace.iterateAllLeaves(addCanvasButton));
+    this.registerEvent(this.app.workspace.on('active-leaf-change', addCanvasButton));
+    this.registerEvent(this.app.workspace.on('layout-change', () => this.app.workspace.iterateAllLeaves(addCanvasButton)));
     this.addCommand({ id: 'research-set', name: 'Use the current note as the research note', callback: () => { const f = this.app.workspace.getActiveFile(); if (f) this.setResearch(f); else new Notice('Open a note first.'); } });
     this.addCommand({ id: 'research-split', name: 'Research note: split / own tab', callback: () => { this.settings.researchSplit = !this.settings.researchSplit; this.saveSettings(); this.notepadUIs().forEach((u) => u.render()); } });
     this.addCommand({ id: 'pin-pane', name: 'Add this tab to Writer’s Den', callback: () => { const l = this.app.workspace.getMostRecentLeaf && this.app.workspace.getMostRecentLeaf(); if (l && this.noteLeaves().includes(l)) this.addToDen(l); else new Notice('Click into a note first.'); } });
@@ -5081,7 +5104,7 @@ module.exports = class WritersDen extends Plugin {
     this.registerEvent(this.app.vault.on('rename', (f, old) => {
       const st = this.settings; let changed = false;
       const mv = (p) => (typeof p === 'string' && under(p, old) ? (changed = true, f.path + p.slice(old.length)) : p);
-      for (const m of [st.research, st.chapterCanvases]) {
+      for (const m of [st.research]) {
         if (!m) continue;
         for (const k of Object.keys(m)) { const nk = mv(k), nv = mv(m[k]); if (nk !== k) delete m[k]; m[nk] = nv; }
       }
@@ -5089,7 +5112,7 @@ module.exports = class WritersDen extends Plugin {
     }));
     this.registerEvent(this.app.vault.on('delete', (f) => {
       const st = this.settings; let changed = false;
-      for (const m of [st.research, st.chapterCanvases, st.shelfColors]) {
+      for (const m of [st.research, st.shelfColors]) {
         if (!m) continue;
         const pathValues = m !== st.shelfColors;   // shelfColors values are colours, not paths
         for (const k of Object.keys(m)) if (under(k, f.path) || (pathValues && typeof m[k] === 'string' && under(m[k], f.path))) { delete m[k]; changed = true; }
@@ -5608,14 +5631,6 @@ module.exports = class WritersDen extends Plugin {
     const order = ['Outline.md'].concat(first ? [chap(1) + '.md'] : []);
     const ex = o.extras || {};
     if (ex.wiki) { await v.createFolder(folder + '/Wiki'); await v.create(folder + '/Wiki/Main character.md', '---\ntype: wiki\n---\n\n## Role\n\n## Notes\n'); }
-    if (ex.canvas) {
-      const cp = folder + '/Chapter canvas.canvas';
-      const cf = await v.create(cp, '{"nodes":[],"edges":[]}');
-      this.settings.chapterCanvases[cf.path] = folder;
-      await this.saveSettings();
-      await this.syncChapterCanvas(cf.path);
-      order.push('Chapter canvas.canvas');
-    }
     await v.create(folder + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + order.map((x) => '- ' + x).join('\n') + '\n');
     const leaf = this.app.workspace.getLeaf(false);
     if (first) { const fl = this.app.workspace.getLeaf(false); await fl.openFile(first); if (o.den !== false) this.addToDen(fl); } else { await this.openHome(folder); }
@@ -5829,18 +5844,12 @@ module.exports = class WritersDen extends Plugin {
   async createKindFile(folder, o) {
     const v = this.app.vault;
     const dir = folder.path && folder.path !== '/' ? folder.path + '/' : '';
-    const ext = o.kind === 'grid' || o.kind === 'plot' || o.kind === 'chapters' ? 'canvas' : 'md';
+    const ext = o.kind === 'grid' ? 'canvas' : 'md';
     let path = dir + o.name + '.' + ext, n = 1;
     while (v.getAbstractFileByPath(path)) path = dir + o.name + ' ' + (++n) + '.' + ext;
     let f;
     if (o.kind === 'grid') f = await v.create(path, '{"nodes":[],"edges":[]}');
-    else if (o.kind === 'plot') f = await v.create(path, plotTemplate(o.name));
-    else if (o.kind === 'chapters') {
-      f = await v.create(path, '{"nodes":[],"edges":[]}');
-      this.settings.chapterCanvases[f.path] = folder.path;
-      await this.saveSettings();
-      await this.syncChapterCanvas(f.path);
-    } else {
+    else {
       const kind = KINDS.find((x) => x[0] === o.kind);
       const fm = [];
       if (o.kind !== 'text') fm.push('type: ' + o.kind);
@@ -6441,37 +6450,49 @@ module.exports = class WritersDen extends Plugin {
     });
   }
   // ---- compile / export ----
-  // A chapter canvas: one file card per chapter, in chapter order. Syncing only ADDS cards for new chapters
-  // (in a new row below the rest); it never moves, resizes or removes anything you arranged.
-  async syncChapterCanvas(canvasPath) {
-    const folderPath = (this.settings.chapterCanvases || {})[canvasPath];
-    const cf = this.app.vault.getAbstractFileByPath(canvasPath), folder = folderPath && this.app.vault.getAbstractFileByPath(folderPath);
-    if (!(cf instanceof TFile) || !folder || !folder.children) { delete this.settings.chapterCanvases[canvasPath]; this.saveSettings(); return; }
-    let data;
-    try { data = JSON.parse((await this.app.vault.read(cf)) || '{}'); } catch (e) { return; }
-    const known = new Set((data.nodes || []).filter((n) => n.type === 'file').map((n) => n.file));
-    const all = await this.exCollect(folder);
-    if (!all.some((c) => !known.has(c.file.path))) return;
-    // Re-read the canvas inside the write, so changes made while the chapters were collected are kept.
-    await this.app.vault.process(cf, (text) => {
+  // Everything in the canvas's project that can go on it, grouped: chapters, wiki entries, other files.
+  async canvasItems(canvasFile) {
+    const folder = this.projectFolder(canvasFile) || canvasFile.parent;
+    let on = new Set();
+    try { const d = JSON.parse((await this.app.vault.read(canvasFile)) || '{}'); on = new Set((d.nodes || []).filter((n) => n.type === 'file').map((n) => n.file)); } catch (e) { /* unreadable canvas: treat as empty */ }
+    const mk = (f, name) => ({ file: f, name, onCanvas: on.has(f.path) });
+    const chapters = (await this.exCollect(folder)).map((c) => mk(c.file, c.name));
+    const inChapters = new Set(chapters.map((c) => c.file.path));
+    const prefix = folder.path && folder.path !== '/' ? folder.path + '/' : '';
+    const files = this.app.vault.getFiles()
+      .filter((f) => f.path.startsWith(prefix) && f.path !== canvasFile.path && !f.path.slice(prefix.length).split('/').some((x) => x.startsWith('_') || x.startsWith('.')))
+      .sort((a, b) => a.path.localeCompare(b.path));
+    const wiki = [], other = [];
+    for (const f of files) {
+      if (inChapters.has(f.path)) continue;
+      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {};
+      if (f.extension === 'md' && String(fm.type || '').toLowerCase() === 'wiki') wiki.push(mk(f, f.basename));
+      else other.push(mk(f, f.name));
+    }
+    return [{ label: 'Chapters', items: chapters }, { label: 'Wiki entries', items: wiki }, { label: 'Other files', items: other }].filter((g) => g.items.length);
+  }
+  // Adds a card for each chosen chapter below the cards already there; nothing that is there moves.
+  async addChaptersToCanvas(canvasFile, paths) {
+    let added = 0;
+    await this.app.vault.process(canvasFile, (text) => {
       let d; try { d = JSON.parse(text || '{}'); } catch (e) { return text; }
       d.nodes = d.nodes || []; d.edges = d.edges || [];
       const have = new Set(d.nodes.filter((n) => n.type === 'file').map((n) => n.file));
-      const chapters = all.filter((c) => !have.has(c.file.path));
-      if (!chapters.length) return text;
+      const todo = paths.filter((p) => !have.has(p));
+      if (!todo.length) return text;
       const W = 320, H = 260, G = 40, per = 4;
-      let y0 = 0;
-      if (d.nodes.length) y0 = Math.max(...d.nodes.map((n) => (n.y || 0) + (n.height || 0))) + 60;
+      const y0 = d.nodes.length ? Math.max(...d.nodes.map((n) => (n.y || 0) + (n.height || 0))) + 60 : 0;
       const x0 = d.nodes.length ? Math.min(...d.nodes.map((n) => n.x || 0)) : 0;
-      chapters.forEach((c, i) => {
-        d.nodes.push({ id: Math.random().toString(16).slice(2, 10) + Math.random().toString(16).slice(2, 10), type: 'file', file: c.file.path, x: x0 + (i % per) * (W + G), y: y0 + Math.floor(i / per) * (H + G), width: W, height: H });
-      });
+      todo.forEach((p, i) => d.nodes.push({ id: Math.random().toString(16).slice(2, 10) + Math.random().toString(16).slice(2, 10), type: 'file', file: p, x: x0 + (i % per) * (W + G), y: y0 + Math.floor(i / per) * (H + G), width: W, height: H }));
+      added = todo.length;
       return JSON.stringify(d, null, 2);
     });
+    return added;
   }
-  syncAllChapterCanvases() {
-    clearTimeout(this._ccT);
-    this._ccT = setTimeout(() => { for (const cp of Object.keys(this.settings.chapterCanvases || {})) this.syncChapterCanvas(cp); }, 1200);
+  async openCanvasChapters(file) {
+    const groups = await this.canvasItems(file);
+    if (!groups.length) { new Notice('Nothing in this project to add yet.'); return; }
+    new CanvasChaptersModal(this.app, this, file, groups).open();
   }
   // The chapters listed in a manuscript note, in its order
   async msCollect(msFile) {
@@ -7186,10 +7207,38 @@ class WritersDenSettings extends PluginSettingTab {
 
   display() {
     const { containerEl } = this;
-    const p = this.plugin, s = p.settings;
     containerEl.empty();
+    const search = containerEl.createEl('input', { cls: 'wr-set-search', attr: { type: 'search', placeholder: 'Search settings', 'aria-label': 'Search settings' } });
+    this.build();
+    // Filter: show a setting when its name or description matches; hide headings with nothing left under them.
+    const items = [...containerEl.querySelectorAll('.setting-item')];
+    const st = this.plugin.settings;
+    const restore = () => { for (const el of items) { if (!el.classList.contains('setting-item-heading') || el.classList.contains('wr-set-group')) continue; const key = (el.querySelector('.setting-item-name') || {}).textContent || ''; const open = !!(st.openSections || {})[key]; el.classList.toggle('is-open', open); if (el.nextElementSibling) el.nextElementSibling.classList.toggle('is-open', open); } };
+    const apply = () => {
+      const q = search.value.trim().toLowerCase();
+      let sub = null, subItems = [], grp = null, grpAny = false;
+      const flushSub = () => { if (!sub) return; const any = subItems.some((x) => x.style.display !== 'none'); sub.style.display = (!q || any) ? '' : 'none'; if (any) grpAny = true; if (q && sub.nextElementSibling) { sub.classList.toggle('is-open', any); sub.nextElementSibling.classList.toggle('is-open', any); } };
+      const flushGrp = () => { if (grp) grp.style.display = (!q || grpAny) ? '' : 'none'; };
+      for (const el of items) {
+        if (el.classList.contains('wr-set-group')) { flushSub(); sub = null; subItems = []; flushGrp(); grp = el; grpAny = false; continue; }
+        if (el.classList.contains('setting-item-heading')) { flushSub(); sub = el; subItems = []; continue; }
+        const vis = !q || el.textContent.toLowerCase().includes(q);
+        el.style.display = vis ? '' : 'none';
+        subItems.push(el);
+        if (vis && !sub) grpAny = true;
+      }
+      flushSub(); flushGrp();
+      if (!q) restore();
+    };
+    search.addEventListener('input', apply);
+  }
+
+  build() {
+    const { containerEl } = this;
+    const p = this.plugin, s = p.settings;
     const save = async () => { await p.saveSettings(); p.refresh(); };
 
+    { const g = new Setting(containerEl).setName('Writing room').setDesc('How the page looks and feels while you write.').setHeading(); g.settingEl.addClass('wr-set-group'); }
     new Setting(containerEl).setName('Focus band and typewriter scrolling').setHeading();
     new Setting(containerEl).setName('Focus band').setDesc('Cover the text above and below a band in the middle of the pane.')
       .addToggle((t) => t.setValue(s.frame).onChange(async (v) => { s.frame = v; await save(); }));
@@ -7237,6 +7286,18 @@ class WritersDenSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Writing font').setDesc('Any font installed on your Mac, e.g. Georgia, Palatino, American Typewriter, Menlo, Arial Hebrew. Empty = your theme\'s font.')
       .addText((t) => t.setPlaceholder('Georgia, serif').setValue(s.font).onChange(async (v) => { s.font = v; await save(); }));
 
+    new Setting(containerEl).setName('Zen').setHeading();
+    new Setting(containerEl).setName('Zen hides the sidebars')
+      .addToggle((t) => t.setValue(s.zenHidesSidebars).onChange(async (v) => { s.zenHidesSidebars = v; await p.saveSettings(); }));
+    new Setting(containerEl).setName('Den bar in Zen').setDesc('The row of Den controls (Band, Glow, Type, Look...). Hover: it appears when the mouse goes to the bottom edge.')
+      .addDropdown((dd) => dd.addOption('hover', 'Show on hover').addOption('show', 'Always show').addOption('hide', 'Hide').setValue(s.zenBar).onChange(async (v) => { s.zenBar = v; await p.saveSettings(); p.applyZenBar(); }));
+    new Setting(containerEl).setName('Word count in Zen').setDesc('A faint count in the bottom corner while in Zen.')
+      .addToggle((t) => t.setValue(s.zenCount).onChange(async (v) => { s.zenCount = v; await p.saveSettings(); p.updateZenCount(); }));
+    new Setting(containerEl).setName('Word count shows')
+      .addDropdown((dd) => dd.addOption('chapter', 'This chapter').addOption('session', 'Words written today in this session').addOption('both', 'Both').setValue(s.zenCountMode).onChange(async (v) => { s.zenCountMode = v; await p.saveSettings(); p.updateZenCount(); }));
+    new Setting(containerEl).setName('Zen also goes full screen')
+      .addToggle((t) => t.setValue(s.zenFullscreen).onChange(async (v) => { s.zenFullscreen = v; await p.saveSettings(); }));
+    { const g = new Setting(containerEl).setName('Writing tools').setDesc('Checks, goals and sounds that help while you draft.').setHeading(); g.settingEl.addClass('wr-set-group'); }
     new Setting(containerEl).setName('Hemingway mode').setHeading();
     new Setting(containerEl).setName('Hemingway on').setDesc('Locks the keys below in the targeted pane(s), so a first draft only goes forward. Turn it off from the status bar or the command palette.')
       .addToggle((t) => t.setValue(p.hemingway).onChange(async (v) => { if (v !== p.hemingway) p.toggleHemingway(); }));
@@ -7252,6 +7313,51 @@ class WritersDenSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Flash when a key is blocked').setDesc('A brief flash around the pane.')
       .addToggle((t) => t.setValue(s.hemFlash).onChange(async (v) => { s.hemFlash = v; await p.saveSettings(); }));
 
+    new Setting(containerEl).setName('Prose check').setHeading();
+    new Setting(containerEl).setName('What the colors mean').addButton((b) => b.setButtonText('Show legend').onClick(() => new ProseLegend(this.app).open()));
+    new Setting(containerEl).setName('Highlight prose problems').setDesc('Like the Hemingway app. English gets all checks; Hebrew gets long sentences and doubled words. Nothing is written into the note.')
+      .addToggle((t) => t.setValue(s.prose.on).onChange(async (v) => { s.prose.on = v; await p.saveSettings(); p.refreshProse(); }));
+    const proseToggle = (key, name) => new Setting(containerEl).setName(name).addToggle((t) => t.setValue(s.prose[key]).onChange(async (v) => { s.prose[key] = v; await p.saveSettings(); p.refreshProse(); }));
+    proseToggle('long', 'Long sentences'); proseToggle('adv', 'Adverbs (English)'); proseToggle('pas', 'Passive voice (English)'); proseToggle('fill', 'Filler words (English)'); proseToggle('dup', 'Doubled words');
+    new Setting(containerEl).setName('Long sentence from (words)').addSlider((sl) => sl.setLimits(10, 40, 1).setValue(s.prose.longN).setDynamicTooltip().onChange(async (v) => { s.prose.longN = v; await p.saveSettings(); p.refreshProse(); }));
+    new Setting(containerEl).setName('Very long sentence from (words)').addSlider((sl) => sl.setLimits(20, 60, 1).setValue(s.prose.vlong).setDynamicTooltip().onChange(async (v) => { s.prose.vlong = v; await p.saveSettings(); p.refreshProse(); }));
+    new Setting(containerEl).setName('Selection bubble').setHeading();
+    new Setting(containerEl).setName('Show the bubble when text is selected').setDesc('Buttons: comment, task, send to Notepad, make a [[link]], highlight. Comments and tasks are kept in the Notepad (Comments tab); the passage is highlighted in the text and nothing extra is written into the note.')
+      .addToggle((t) => t.setValue(s.bubble).onChange(async (v) => { s.bubble = v; await p.saveSettings(); }));
+    new Setting(containerEl).setName('Writing session').setHeading();
+    new Setting(containerEl).setName('Show the session timer and word count in the status bar').setDesc('Click it to open the panel (timer, countdown, word goal). Also: commands "Writing session: ...".')
+      .addToggle((t) => t.setValue(s.sessionChip).onChange(async (v) => { s.sessionChip = v; await p.saveSettings(); p.updateSessionUI(); }));
+    new Setting(containerEl).setName('Daily or session word goal').setDesc('0 = no goal. Counts words added to your notes (deleted words count against it).')
+      .addText((t) => t.setPlaceholder('0').setValue(s.goalWords ? String(s.goalWords) : '').onChange(async (v) => { s.goalWords = Math.max(0, parseInt(v, 10) || 0); await p.saveSettings(); p.updateSessionUI(); }));
+    new Setting(containerEl).setName('Goal counts')
+      .addDropdown((d) => d.addOption('day', 'Words today').addOption('session', 'Words this session').setValue(s.goalScope).onChange(async (v) => { s.goalScope = v; await p.saveSettings(); p.updateSessionUI(); }));
+
+    new Setting(containerEl).setName('Keep a writing log').setDesc('Words and minutes per day, saved as a markdown table: _writing-log.md in each project folder, and the file below for notes outside a project. Open it with the command "Writing log: show".')
+      .addToggle((t) => t.setValue(s.logEnabled).onChange(async (v) => { s.logEnabled = v; await p.saveSettings(); }));
+    new Setting(containerEl).setName('Log file outside projects')
+      .addText((t) => t.setPlaceholder('Writing Log.md').setValue(s.logPath).onChange(async (v) => { s.logPath = v.trim() || 'Writing Log.md'; await p.saveSettings(); }));
+
+    new Setting(containerEl).setName('Typing sounds').setHeading();
+    new Setting(containerEl).setName('Sound').setDesc('Plays while you type in a Writer’s Den pane. Soft: muted keyboard (a typewriter pack may come later). Quick toggle: command "Typing sounds on/off".')
+      .addDropdown((d) => d.addOption('off', 'Off').addOption('soft', 'Soft').addOption('typewriter', 'Typewriter (from your sound folder)').setValue(s.keySound)
+        .onChange(async (v) => { s.keySound = v; if (v !== 'off') s.keyLast = v; await p.saveSettings(); if (v !== 'off') p.playKey('key', v); }));
+    new Setting(containerEl).setName('Typewriter sound folder').setDesc('A folder in this vault with typewriter recordings (mp3, wav, ogg, m4a). Names decide the job: return or carriage = Enter, space = space bar, back or delete = Backspace, anything short = a key strike. Long typing clips and bells are skipped.')
+      .addText((t) => { t.setPlaceholder('Typewriter sounds').setValue(s.soundFolder).onChange(async (v) => { s.soundFolder = v.trim() || 'Typewriter sounds'; await p.saveSettings(); }); if (FolderSuggest) new FolderSuggest(p.app, t.inputEl); })
+      .addButton((b) => b.setButtonText('Load sounds').onClick(async () => { await p.loadSoundPack(false); }));
+    new Setting(containerEl).setName('Volume')
+      .addSlider((sl) => sl.setLimits(0.05, 1, 0.05).setValue(s.keyVolume).setDynamicTooltip()
+        .onChange(async (v) => { s.keyVolume = v; await p.saveSettings(); }));
+    { const g = new Setting(containerEl).setName('Book and project').setDesc('New projects, the outline and the wiki.').setHeading(); g.settingEl.addClass('wr-set-group'); }
+    new Setting(containerEl).setName('New projects').setHeading();
+    new Setting(containerEl).setName('Default folder for new projects').setDesc('"New project" creates the project folder here. Leave empty for the vault root. You can pick another location each time.')
+      .addText((t) => { t.setPlaceholder('(vault root)').setValue(s.projectFolder).onChange(async (v) => { s.projectFolder = v.trim(); await p.saveSettings(); }); if (FolderSuggest) new FolderSuggest(p.app, t.inputEl); });
+    new Setting(containerEl).setName('Outline').setHeading();
+    new Setting(containerEl).setName('The outline sets the chapter order').setDesc('A note with type: outline lists chapters as ## [[links]]. When it changes, those chapters are put in the same order in _order.md, so the Shelf, Organizer and Corkboard follow. Other files keep their place.')
+      .addToggle((t) => t.setValue(s.outlineOwnsOrder).onChange(async (v) => { s.outlineOwnsOrder = v; await p.saveSettings(); }));
+    new Setting(containerEl).setName('Wiki').setHeading();
+    new Setting(containerEl).setName('Underline wiki names in chapters').setDesc('Notes with type: wiki (name and aliases) get a soft underline wherever they appear in a project. Cmd/Ctrl+click opens the page. Hebrew prefixes are handled. Run "Wiki: where does this page appear?" on a wiki page to list the chapters that mention it.')
+      .addToggle((t) => t.setValue(s.wiki.on).onChange(async (v) => { s.wiki.on = v; await p.saveSettings(); p.refreshWiki(); }));
+    { const g = new Setting(containerEl).setName('Panes').setDesc('The Notepad and Shelf, and the edges they slide in from.').setHeading(); g.settingEl.addClass('wr-set-group'); }
     new Setting(containerEl).setName('Notepad and Shelf').setHeading();
     new Setting(containerEl).setName('Slide the shelf in from its edge').setDesc('Rest the mouse on the edge chosen below to slide the Shelf in, in any mode. Command: "Shelf: slide in/out".')
       .addToggle((t) => t.setValue(s.shelfEdge).onChange(async (v) => { s.shelfEdge = v; await p.saveSettings(); if (v) p.makeShelfOverlay(); else p.destroyShelfOverlay(); }));
@@ -7266,60 +7372,6 @@ class WritersDenSettings extends PluginSettingTab {
     new Setting(containerEl).setName('General notepad file').setDesc('Used when the note you are in is not inside a project. A project is a folder containing a _project.md file (command: "Make this note\'s folder a project"); it gets its own _notepad.md.')
       .addText((t) => t.setPlaceholder('Notepad.md').setValue(s.notepadPath).onChange(async (v) => { s.notepadPath = v.trim() || 'Notepad.md'; await p.saveSettings(); p.reloadNotepadViews(); }));
 
-    new Setting(containerEl).setName('Typing sounds').setHeading();
-    new Setting(containerEl).setName('Sound').setDesc('Plays while you type in a Writer’s Den pane. Soft: muted keyboard (a typewriter pack may come later). Quick toggle: command "Typing sounds on/off".')
-      .addDropdown((d) => d.addOption('off', 'Off').addOption('soft', 'Soft').addOption('typewriter', 'Typewriter (from your sound folder)').setValue(s.keySound)
-        .onChange(async (v) => { s.keySound = v; if (v !== 'off') s.keyLast = v; await p.saveSettings(); if (v !== 'off') p.playKey('key', v); }));
-    new Setting(containerEl).setName('Typewriter sound folder').setDesc('A folder in this vault with typewriter recordings (mp3, wav, ogg, m4a). Names decide the job: return or carriage = Enter, space = space bar, back or delete = Backspace, anything short = a key strike. Long typing clips and bells are skipped.')
-      .addText((t) => { t.setPlaceholder('Typewriter sounds').setValue(s.soundFolder).onChange(async (v) => { s.soundFolder = v.trim() || 'Typewriter sounds'; await p.saveSettings(); }); if (FolderSuggest) new FolderSuggest(p.app, t.inputEl); })
-      .addButton((b) => b.setButtonText('Load sounds').onClick(async () => { await p.loadSoundPack(false); }));
-    new Setting(containerEl).setName('Volume')
-      .addSlider((sl) => sl.setLimits(0.05, 1, 0.05).setValue(s.keyVolume).setDynamicTooltip()
-        .onChange(async (v) => { s.keyVolume = v; await p.saveSettings(); }));
-    new Setting(containerEl).setName('Writing session').setHeading();
-    new Setting(containerEl).setName('Show the session timer and word count in the status bar').setDesc('Click it to open the panel (timer, countdown, word goal). Also: commands "Writing session: ...".')
-      .addToggle((t) => t.setValue(s.sessionChip).onChange(async (v) => { s.sessionChip = v; await p.saveSettings(); p.updateSessionUI(); }));
-    new Setting(containerEl).setName('Daily or session word goal').setDesc('0 = no goal. Counts words added to your notes (deleted words count against it).')
-      .addText((t) => t.setPlaceholder('0').setValue(s.goalWords ? String(s.goalWords) : '').onChange(async (v) => { s.goalWords = Math.max(0, parseInt(v, 10) || 0); await p.saveSettings(); p.updateSessionUI(); }));
-    new Setting(containerEl).setName('Goal counts')
-      .addDropdown((d) => d.addOption('day', 'Words today').addOption('session', 'Words this session').setValue(s.goalScope).onChange(async (v) => { s.goalScope = v; await p.saveSettings(); p.updateSessionUI(); }));
-
-    new Setting(containerEl).setName('Keep a writing log').setDesc('Words and minutes per day, saved as a markdown table: _writing-log.md in each project folder, and the file below for notes outside a project. Open it with the command "Writing log: show".')
-      .addToggle((t) => t.setValue(s.logEnabled).onChange(async (v) => { s.logEnabled = v; await p.saveSettings(); }));
-    new Setting(containerEl).setName('Log file outside projects')
-      .addText((t) => t.setPlaceholder('Writing Log.md').setValue(s.logPath).onChange(async (v) => { s.logPath = v.trim() || 'Writing Log.md'; await p.saveSettings(); }));
-
-    new Setting(containerEl).setName('Wiki').setHeading();
-    new Setting(containerEl).setName('Underline wiki names in chapters').setDesc('Notes with type: wiki (name and aliases) get a soft underline wherever they appear in a project. Cmd/Ctrl+click opens the page. Hebrew prefixes are handled. Run "Wiki: where does this page appear?" on a wiki page to list the chapters that mention it.')
-      .addToggle((t) => t.setValue(s.wiki.on).onChange(async (v) => { s.wiki.on = v; await p.saveSettings(); p.refreshWiki(); }));
-    new Setting(containerEl).setName('New projects').setHeading();
-    new Setting(containerEl).setName('Default folder for new projects').setDesc('"New project" creates the project folder here. Leave empty for the vault root. You can pick another location each time.')
-      .addText((t) => { t.setPlaceholder('(vault root)').setValue(s.projectFolder).onChange(async (v) => { s.projectFolder = v.trim(); await p.saveSettings(); }); if (FolderSuggest) new FolderSuggest(p.app, t.inputEl); });
-    new Setting(containerEl).setName('Selection bubble').setHeading();
-    new Setting(containerEl).setName('Show the bubble when text is selected').setDesc('Buttons: comment, task, send to Notepad, make a [[link]], highlight. Comments and tasks are kept in the Notepad (Comments tab); the passage is highlighted in the text and nothing extra is written into the note.')
-      .addToggle((t) => t.setValue(s.bubble).onChange(async (v) => { s.bubble = v; await p.saveSettings(); }));
-    new Setting(containerEl).setName('Prose check').setHeading();
-    new Setting(containerEl).setName('What the colors mean').addButton((b) => b.setButtonText('Show legend').onClick(() => new ProseLegend(this.app).open()));
-    new Setting(containerEl).setName('Highlight prose problems').setDesc('Like the Hemingway app. English gets all checks; Hebrew gets long sentences and doubled words. Nothing is written into the note.')
-      .addToggle((t) => t.setValue(s.prose.on).onChange(async (v) => { s.prose.on = v; await p.saveSettings(); p.refreshProse(); }));
-    const proseToggle = (key, name) => new Setting(containerEl).setName(name).addToggle((t) => t.setValue(s.prose[key]).onChange(async (v) => { s.prose[key] = v; await p.saveSettings(); p.refreshProse(); }));
-    proseToggle('long', 'Long sentences'); proseToggle('adv', 'Adverbs (English)'); proseToggle('pas', 'Passive voice (English)'); proseToggle('fill', 'Filler words (English)'); proseToggle('dup', 'Doubled words');
-    new Setting(containerEl).setName('Long sentence from (words)').addSlider((sl) => sl.setLimits(10, 40, 1).setValue(s.prose.longN).setDynamicTooltip().onChange(async (v) => { s.prose.longN = v; await p.saveSettings(); p.refreshProse(); }));
-    new Setting(containerEl).setName('Very long sentence from (words)').addSlider((sl) => sl.setLimits(20, 60, 1).setValue(s.prose.vlong).setDynamicTooltip().onChange(async (v) => { s.prose.vlong = v; await p.saveSettings(); p.refreshProse(); }));
-    new Setting(containerEl).setName('Outline').setHeading();
-    new Setting(containerEl).setName('The outline sets the chapter order').setDesc('A note with type: outline lists chapters as ## [[links]]. When it changes, those chapters are put in the same order in _order.md, so the Shelf, Organizer and Corkboard follow. Other files keep their place.')
-      .addToggle((t) => t.setValue(s.outlineOwnsOrder).onChange(async (v) => { s.outlineOwnsOrder = v; await p.saveSettings(); }));
-    new Setting(containerEl).setName('Zen').setHeading();
-    new Setting(containerEl).setName('Zen hides the sidebars')
-      .addToggle((t) => t.setValue(s.zenHidesSidebars).onChange(async (v) => { s.zenHidesSidebars = v; await p.saveSettings(); }));
-    new Setting(containerEl).setName('Den bar in Zen').setDesc('The row of Den controls (Band, Glow, Type, Look...). Hover: it appears when the mouse goes to the bottom edge.')
-      .addDropdown((dd) => dd.addOption('hover', 'Show on hover').addOption('show', 'Always show').addOption('hide', 'Hide').setValue(s.zenBar).onChange(async (v) => { s.zenBar = v; await p.saveSettings(); p.applyZenBar(); }));
-    new Setting(containerEl).setName('Word count in Zen').setDesc('A faint count in the bottom corner while in Zen.')
-      .addToggle((t) => t.setValue(s.zenCount).onChange(async (v) => { s.zenCount = v; await p.saveSettings(); p.updateZenCount(); }));
-    new Setting(containerEl).setName('Word count shows')
-      .addDropdown((dd) => dd.addOption('chapter', 'This chapter').addOption('session', 'Words written today in this session').addOption('both', 'Both').setValue(s.zenCountMode).onChange(async (v) => { s.zenCountMode = v; await p.saveSettings(); p.updateZenCount(); }));
-    new Setting(containerEl).setName('Zen also goes full screen')
-      .addToggle((t) => t.setValue(s.zenFullscreen).onChange(async (v) => { s.zenFullscreen = v; await p.saveSettings(); }));
     this.foldSections(containerEl);
   }
   // Each heading folds the settings under it. Which sections are open is remembered.
@@ -7329,6 +7381,7 @@ class WritersDenSettings extends PluginSettingTab {
     const heads = [];
     let body = null;
     for (const el of Array.from(root.children)) {
+      if (el.classList.contains('wr-set-group')) { body = null; continue; }
       if (el.classList.contains('setting-item-heading')) {
         const key = (el.querySelector('.setting-item-name') || {}).textContent || '';
         body = createDiv({ cls: 'wr-sec-body' });
