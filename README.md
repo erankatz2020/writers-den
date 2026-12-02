@@ -80,6 +80,10 @@ Edit `main.js` / `styles.css` directly. With the Hot-Reload plugin and an empty 
 - Added/deleted word counts are the net change per short interval, not an exact diff.
 - The outline sets chapter order one way (outline to `_order.md`); reordering in the Shelf does not update the outline.
 
+## Built with Claude
+
+Writer’s Den was built with Claude, an AI assistant made by Anthropic, working from the author’s instructions and reviewed by hand. It is provided as is, with no warranty. The author takes no responsibility for any problems it causes in your vault, your files, your system or your work. Back up your vault before you use it, and read the license below.
+
 ## License
 
 AGPL-3.0, see `LICENSE`.
