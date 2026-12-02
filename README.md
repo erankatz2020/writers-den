@@ -9,7 +9,13 @@ Plain JavaScript, no build step, no dependencies, no network access. Desktop onl
 Writing a book in Obsidian means a lot of files and a lot of distraction. Writer’s Den does two jobs:
 
 1. **A quiet room for the page.** Turn the Den on and the tab you are writing in becomes a writing room: a pool of light on the line you are on, the line kept mid-screen, the rest of the app out of the way.
-2. **A book’s worth of structure.** A project shelf, outline, corkboard, chapter canvas, notepad and research note keep the whole manuscript within reach, without a database or a proprietary format.
+2. **A book’s worth of structure.** A project shelf, outline, corkboard, notepad and research note keep the whole manuscript within reach, without a database or a proprietary format.
+
+## Screenshots
+
+![The writing projects homebase](screenshots/home.png)
+
+![The Project Home view of a project](screenshots/project-home.png)
 
 ## How it works
 
@@ -34,19 +40,19 @@ Writing a book in Obsidian means a lot of files and a lot of distraction. Writer
 **Project tools**
 - **Project Home** (ribbon icon or command): a tab with two levels. *Writing Projects* lists every project with a *Continue writing* card; below them is a writing log for all projects together (days and words written, writing time, current and longest streak, and a 16-week calendar); opening a project shows its dashboard with progress toward the project's `target` words, a tile for each kind of file you can create, Recent files, the writing log summary and shortcuts to the Outline, Corkboard, Organizer, Wiki, Shelf and Notepad. Opening a chapter from here turns the Den on.
 - **Wiki tab** (Project Home, then Wiki; or the command *Wiki*): the project's story bible. An index with search and drag-and-drop categories (subfolders of the project's `Wiki` folder) on the left; the selected entry on the right with its aliases, optional quick facts (frontmatter properties), a plain-text body, *Linked from*, *Mentioned in* and a switch to turn off underlining for that entry (`detect: false`).
-- **Shelf:** a file browser (grid, list, details) with manual order, colours, tags, favourites and descriptions. Docks in the sidebar or slides in from the left. *New file* can create text, manuscript, outline, wiki, cards, plot map, chapter canvas or blank canvas. It also holds reference files: drag PDFs, images, audio or video in from Finder (or the desktop) and they are copied into the project and shown as tiles. Drop them on a folder tile to file them there, or anywhere else to add them to the folder you are in. Word, RTF, text and Markdown files dropped in become notes.
+- **Blank canvas:** an Obsidian canvas. Its header button (or the command *Canvas: add chapters or project files*) opens a picker for chapters, wiki entries and other project files, with Select all, Deselect all, Add missing and Add selected. Items already on the canvas are greyed out, and cards you have arranged never move.
+- **Shelf:** a file browser (grid, list, details) with manual order, colours, tags, favourites and descriptions. Docks in the sidebar or slides in from the left. *New file* can create text, manuscript, outline, wiki, cards or blank canvas. It also holds reference files: drag PDFs, images, audio or video in from Finder (or the desktop) and they are copied into the project and shown as tiles. Drop them on a folder tile to file them there, or anywhere else to add them to the folder you are in. Word, RTF, text and Markdown files dropped in become notes.
 - **Organizer:** a table of notes with live words, target %, read time, flag, description and any frontmatter property; sort, filter, bulk edit, undo.
 - **Corkboard:** notes and files as index cards; drag to reorder, double-click a card to add or edit its description (for PDFs and images the description is kept in `_descriptions.json` in the folder), and drag files in from Finder to add them to the folder you are in.
 - **Manuscript** (`type: manuscript`): a note that lists chapters (`- [[Chapter]]`), shown as one continuous page you write in directly (each chapter auto-saves to its own file). A collapsible outline sidebar lists the chapters; drag them there to reorder. Select text for **Notepad** (send it there) or **Comment**: comments are stored in the chapter as `==text==%%💬 comment%%` and appear in a collapsible Comments panel. **Export** compiles exactly the manuscript's chapters, in its order, with comments removed. A project usually has one: the project's Manuscript tile opens it; **New manuscript** and a switcher appear if you make more.
 - **Cardstack** (`type: cards`): a board of sections (`## Section`) holding cards (`### Card`). Type a title and text right on the card; colour, duplicate, copy or delete from the card's toolbar; drag cards (by the grip) between sections; resize a section's cards with −/+; undo/redo. Colour and size are kept in hidden comments, so the note stays plain markdown.
-- **Outline:** one markdown note (`# Act`, `## [[Chapter]]`) that owns the chapter order; planned chapters become files with one click. Lines under a chapter are its *details* (toggle with **Details**, add via the chapter menu). Select a chapter and press **Enter** (new chapter below), **Tab** (make it a detail of the chapter above), **Alt+↑/↓** (move) or **↑/↓** (select); **Ctrl/Cmd+Z** undoes and **Shift+Z** redoes (also toolbar buttons). An empty outline shows a start screen with these hints.
+- **Outline:** one markdown note (`# Act`, `## [[Chapter]]`) that owns the chapter order; planned chapters have a description line you can double-click to write while you brainstorm, and it moves into the file when you create it; planned chapters become files with one click. Lines under a chapter are its *details* (toggle with **Details**, add via the chapter menu). Select a chapter and press **Enter** (new chapter below), **Tab** (make it a detail of the chapter above), **Alt+↑/↓** (move) or **↑/↓** (select); **Ctrl/Cmd+Z** undoes and **Shift+Z** redoes (also toolbar buttons). An empty outline shows a start screen with these hints.
 - **Formatted views:** outline, cards and manuscript notes always open in their formatted view, however you open them (Shelf, Home, links, Quick Switcher). Each view's *Open as text* button shows the plain note. The back button in every tool returns to its project's home; the breadcrumb on the project home is clickable.
-- **Chapter canvas:** a canvas of your chapters that adds a card for each new chapter automatically (command: *Canvas: add new chapters to this canvas*).
 - **Notepad:** per-project tasks and notes with comments, sliding in from the right, pinnable open, with tooltips on every control.
 - **Research note:** keep any note open beside your draft in the hover panel (or its own tab); it remembers where you scrolled, and you can drag a note in.
 - **Writing sessions:** timer and word goal, a writing log and a History tab (daily / monthly / yearly / calendar, words added and deleted).
 - **Compile / export:** export the project to Word, PDF, ePub, Markdown or plain text.
-- **New project:** a wizard that creates the project folder with `_project.md` (title, language, direction, target words), an Outline with your planned chapters (chapters, three acts, or blank), `_order.md`, Chapter 1 and the extras you tick (chapter canvas, wiki starter page), then opens Chapter 1 with the Den on. Hebrew projects get right-to-left chapters.
+- **New project:** a wizard whose location starts as the default folder set in settings (New projects; vault root if empty). It creates the project folder with `_project.md` (title, language, direction, target words), an Outline with your planned chapters (chapters, three acts, or blank), `_order.md` and the extras you tick (wiki starter page). It opens the project home, or Chapter 1 with the Den on if you tick *Create Chapter 1 now*. Hebrew projects get right-to-left chapters.
 
 ## The theme
 
@@ -76,4 +82,4 @@ Edit `main.js` / `styles.css` directly. With the Hot-Reload plugin and an empty 
 
 ## License
 
-MIT, see `LICENSE`.
+AGPL-3.0, see `LICENSE`.

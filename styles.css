@@ -981,3 +981,12 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 
 /* Corkboard: files dragged in from outside */
 .wr-cb-wrap.is-drop-files { outline: 2px dashed var(--interactive-accent); outline-offset: -6px; }
+
+/* Add chapters to a canvas */
+.wr-cc-list{max-height:50vh;overflow:auto;margin:8px 0}
+.wr-cc-row{display:block;padding:4px 0}
+.wr-cc-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.wr-cc-head{font-weight:600;margin-top:10px;color:var(--text-muted)}
+.wr-cc-on{opacity:.45}
+.wr-set-search{width:100%;margin:4px 0 12px}
+.wr-set-group{margin-top:22px}
