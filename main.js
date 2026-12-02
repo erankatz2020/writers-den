@@ -7041,7 +7041,7 @@ module.exports = class WritersDen extends Plugin {
     parts.gb.style.top = (mh + band - 2) + 'px';
     // Side grips for the text width: just outside the text column, as tall as the band.
     for (const g of [parts.gl, parts.gr]) { g.style.top = mh + 'px'; g.style.height = band + 'px'; }
-    { const gh = Math.min(h, line * s.bandLines + 2 * line * (1 + s.glow.size / 25)); parts.glow.style.height = gh + 'px'; parts.glow.style.top = ((h - gh) / 2) + 'px'; parts.glow.style.width = (tw * 1.6) + 'px'; parts.glow.style.left = (col.cx - tw * 0.8) + 'px'; }
+    { const gh = Math.min(h, line * (s.bandLines + 1.5 + s.glow.size / 25)); parts.glow.style.height = gh + 'px'; parts.glow.style.top = ((h - gh) / 2) + 'px'; parts.glow.style.width = tw + 'px'; parts.glow.style.left = left + 'px'; }
     parts.gl.style.left = Math.max(0, left - 10) + 'px';
     parts.gr.style.left = (left + tw) + 'px';
   }

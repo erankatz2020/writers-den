@@ -52,19 +52,22 @@
 .wr-tw.wr-tw-top .cm-content { padding-top: var(--wr-pad, 40vh) !important; }
 
 /* Den looks. Variables are set on the pane only, so the rest of Obsidian is untouched. */
-.wr-on.wr-paper-lamplight {
+.wr-on.wr-paper-lamplight,
+.wr-on.wr-paper-lamplight :is(.view-content, .markdown-source-view, .markdown-preview-view, .markdown-reading-view, .cm-editor, .cm-scroller, .cm-content, .inline-title) {
   --background-primary: #2a1f18; --background-secondary: #211812; --background-modifier-border: #3a2d24;
   --caret-color: #e8a34a; --text-selection: rgba(232, 163, 74, 0.28);
   --text-normal: #ecdcc4; --text-muted: #b9a68c; --text-faint: #8a7a64;
   --h1-color: #f3e3c8; --h2-color: #f3e3c8; --h3-color: #f3e3c8; --h4-color: #f3e3c8; --h5-color: #f3e3c8; --h6-color: #f3e3c8; --inline-title-color: #f3e3c8;
 }
-.wr-on.wr-paper-parchment {
+.wr-on.wr-paper-parchment,
+.wr-on.wr-paper-parchment :is(.view-content, .markdown-source-view, .markdown-preview-view, .markdown-reading-view, .cm-editor, .cm-scroller, .cm-content, .inline-title) {
   --background-primary: #f8f1e1; --background-secondary: #efe5d0; --background-modifier-border: #d6c8ab;
   --caret-color: #9a4f1c; --text-selection: rgba(255, 200, 40, 0.35);
   --text-normal: #2b2118; --text-muted: #6b5a48; --text-faint: #9a8a74;
   --h1-color: #2b2118; --h2-color: #2b2118; --h3-color: #2b2118; --h4-color: #2b2118; --h5-color: #2b2118; --h6-color: #2b2118; --inline-title-color: #2b2118;
 }
-.wr-on.wr-paper-library {
+.wr-on.wr-paper-library,
+.wr-on.wr-paper-library :is(.view-content, .markdown-source-view, .markdown-preview-view, .markdown-reading-view, .cm-editor, .cm-scroller, .cm-content, .inline-title) {
   --background-primary: #182a22; --background-secondary: #13221c; --background-modifier-border: #25392f;
   --caret-color: #c9a14a; --text-selection: rgba(201, 161, 74, 0.28);
   --text-normal: #d9e6d6; --text-muted: #9fb3a2; --text-faint: #6f8577;
@@ -76,6 +79,18 @@
 .wr-on[class*="wr-paper-"] .markdown-preview-view {
   background: var(--background-primary);
 }
+/* Properties (frontmatter) take their colors from the look too; Obsidian resolves these once at the top level, so they must be re-set here. */
+.wr-on[class*="wr-paper-"], .wr-on[class*="wr-paper-"] :is(.metadata-container, .markdown-source-view, .markdown-preview-view) {
+  --metadata-label-text-color: var(--text-muted); --metadata-label-text-color-hover: var(--text-normal);
+  --metadata-input-text-color: var(--text-normal); --metadata-property-background-color-hover: rgba(127, 127, 127, 0.12);
+  --metadata-divider-color: var(--background-modifier-border); --collapse-icon-color: var(--text-faint); --icon-color: var(--text-muted);
+}
+.wr-on[class*="wr-paper-"] .metadata-properties-heading, .wr-on[class*="wr-paper-"] .metadata-add-button { color: var(--text-muted); }
+.wr-on[class*="wr-paper-"] .metadata-property-key, .wr-on[class*="wr-paper-"] .metadata-property-icon { color: var(--text-muted); }
+.wr-on[class*="wr-paper-"] .metadata-input-longtext, .wr-on[class*="wr-paper-"] .metadata-input, .wr-on[class*="wr-paper-"] .metadata-property-value { color: var(--text-normal); }
+/* The look decides the ink: body text stays readable whatever the app theme or light/dark mode says. */
+.wr-on[class*="wr-paper-"] .cm-content, .wr-on[class*="wr-paper-"] .cm-line, .wr-on[class*="wr-paper-"] .markdown-preview-view { color: var(--text-normal); }
+.wr-on[class*="wr-paper-"] .inline-title { color: var(--inline-title-color); }
 .wr-on[class*="wr-paper-"] .cm-cursor { border-left-color: var(--caret-color) !important; }
 /* The note title, the top bar and headings follow the paper look too (a theme can set them to its own colors). */
 .wr-on[class*="wr-paper-"] {
@@ -503,7 +518,10 @@ body.wr-zen .wr-on .view-header { display: none; }
 
 /* Lamp glow and edge shadow (colors per look; any other look uses the accent color). */
 .wr-glow, .wr-vig { position: absolute; pointer-events: none; z-index: 5; }
-.wr-glow { background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--wr-glow-base, var(--text-accent)) calc(var(--wr-glow, 0.5) * var(--wr-glow-k, 42%)), transparent), transparent 72%); }
+.wr-glow { --wr-g: color-mix(in srgb, var(--wr-glow-base, var(--text-accent)) calc(var(--wr-glow, 0.5) * var(--wr-glow-k, 42%)), transparent);
+  background: linear-gradient(to right, transparent 0%, var(--wr-g) 7%, var(--wr-g) 93%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.2) 18%, rgba(0,0,0,.6) 34%, #000 50%, rgba(0,0,0,.6) 66%, rgba(0,0,0,.2) 82%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.2) 18%, rgba(0,0,0,.6) 34%, #000 50%, rgba(0,0,0,.6) 66%, rgba(0,0,0,.2) 82%, transparent 100%); }
 .wr-vig { inset: 0; background: radial-gradient(ellipse at 50% 46%, transparent 52%, color-mix(in srgb, var(--wr-vig-base, #000) var(--wr-vig-pct, 40%), transparent) 100%); }
 .wr-noglow .wr-glow, .wr-novig .wr-vig { display: none; }
 .wr-on.wr-paper-lamplight { --wr-glow-base: #e8a34a; --wr-vig-base: #0a0604; --wr-vig-pct: 55%; }

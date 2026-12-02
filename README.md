@@ -21,10 +21,10 @@ Writing a book in Obsidian means a lot of files and a lot of distraction. Writer
 ## What it does
 
 **Writing aids**
-- **Band and glow:** a focus band and soft lamp glow follow the line you are writing.
+- **Band and glow:** a focus band and a soft lamp glow follow the line you are writing. The glow spans the full text width (so it follows the Page width) and fades out above and below; *Glow size* sets how far it spreads.
 - **Typewriter scrolling:** the active line stays mid-screen.
 - **Looks:** the paper for the writing pane: Lamplight, Parchment or Library (or auto / off), plus an outlined **Page** look with adjustable width and optional justification. Setting *Den paper: dark look* picks the dark paper (Lamplight or Library).
-- **Text formatting** (colours of text, headings, links, bold, italic, callouts) comes from your theme. The plugin only sets the paper (background, caret, selection) and its own features. With the Writer’s Nook theme, Style Settings controls the text colours and the theme’s *Color the markdown* switch.
+- **Text formatting** (colours of text, headings, links, bold, italic, callouts) comes from your theme. When a look is set (not auto), the plugin also sets the body text, title and Properties colours so they stay readable in light and dark mode. The plugin otherwise sets only the paper (background, caret, selection) and its own features. With the Writer’s Nook theme, Style Settings controls the text colours and the theme’s *Color the markdown* switch.
 - **Focus view:** your note on a paper in the middle of the window, everything else dimmed, with your research pane still open beside it.
 - **Zen:** hides Obsidian’s window chrome. Per-pane text size and optional soft typing sounds.
 - **Hemingway:** draft-only-forward mode.
