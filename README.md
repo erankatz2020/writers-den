@@ -2,7 +2,7 @@
 
 A writing room for [Obsidian](https://obsidian.md), built on plain markdown. One file per chapter, English and Hebrew (right-to-left) side by side, and every note stays an ordinary `.md` file you can open anywhere. It aims for the feel of a book-writing app such as Scrivener, without leaving your vault.
 
-Plain JavaScript, no build step, no dependencies, no network access. Desktop only. Work in progress (v0.2).
+Plain JavaScript, no build step, no dependencies. The only network request is the Ko-fi button at the bottom of the settings page, which loads an image from ko-fi.com. Desktop only. Work in progress (v0.2).
 
 ## The idea
 
