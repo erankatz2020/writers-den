@@ -6554,6 +6554,7 @@ module.exports = class WritersDen extends Plugin {
     this.zot = { items: [], byKey: new Map(), ver: {}, when: 0, loaded: false, fmt: new Map() };
     this._citeTick = 0;
     this.registerEditorExtension(this.citeExtension());
+    this.registerMarkdownPostProcessor((el, ctx) => this.citeReadingView(el, ctx));
     this.initCiteHover();
     this.addCommand({ id: 'cite-insert', name: 'Insert citation from Zotero', callback: () => this.openCite() });
     this.addCommand({ id: 'cite-insert-narrative', name: 'Insert citation from Zotero, author in the sentence: Smith (2020)', callback: () => this.openCite(null, true) });
@@ -6739,6 +6740,7 @@ module.exports = class WritersDen extends Plugin {
       const v = leaf.view;
       if (v && v.chs) for (const ch of v.chs) if (ch.ta) v.paintCites(ch.ta);
     }
+    activeDocument.querySelectorAll('.wr-cite-rd').forEach((sp) => this.citePaintRd(sp));
   }
   // Pieces of a plain text to colour: [{ from, to, cls, attrs }], in order and not overlapping.
   citeRanges(text) {
@@ -6863,6 +6865,47 @@ module.exports = class WritersDen extends Plugin {
       }
     }
     if (got) { this.refreshCite(); window.clearTimeout(this._csT); this._csT = window.setTimeout(() => { void this.zotSaveCache(); }, 2000); }
+  }
+  // Reading view: citations shown formatted, in the citation colour, with the hover card for a single source.
+  citeReadingView(el, ctx) {
+    if (!this.settings.cite.on || !el.textContent.includes('@')) return;
+    const file = ctx && ctx.sourcePath ? this.app.vault.getAbstractFileByPath(ctx.sourcePath) : null;
+    const style = this.citeStyleFor(file instanceof TFile ? file : null);
+    const walker = activeDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => n.parentElement && n.parentElement.closest('code, pre, a, .wr-cite') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+    const nodes = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.nodeValue.includes('@')) nodes.push(n);
+    for (const node of nodes) {
+      const text = node.nodeValue, found = citeMatches(text).filter((c) => c.bracket || this.citeItem(c.keys[0].key));
+      if (!found.length) continue;
+      const frag = activeDocument.createDocumentFragment();
+      let at = 0;
+      for (const c of found) {
+        if (c.from > at) frag.appendChild(activeDocument.createTextNode(text.slice(at, c.from)));
+        const sp = createSpan({ cls: 'wr-cite wr-cite-rd', text: text.slice(c.from, c.to) });
+        sp.setAttribute('data-src', text.slice(c.from, c.to)); sp.setAttribute('data-style', style);
+        if (!c.bracket) sp.setAttribute('data-narr', '1');
+        if (c.keys.length === 1) { sp.addClass('wr-cite-key'); sp.setAttribute('data-cite', c.keys[0].key); }
+        this.citePaintRd(sp);
+        frag.appendChild(sp);
+        at = c.to;
+      }
+      if (at < text.length) frag.appendChild(activeDocument.createTextNode(text.slice(at)));
+      node.replaceWith(frag);
+    }
+  }
+  citePaintRd(sp) {
+    const src = sp.getAttribute('data-src'), style = sp.getAttribute('data-style'), narr = sp.getAttribute('data-narr') === '1';
+    const col = this.settings.cite.color;
+    if (col && /^#[0-9a-f]{3,8}$/i.test(col)) sp.style.setProperty('--wr-cite-color', col); else sp.style.removeProperty('--wr-cite-color');
+    const keys = narr ? [src.slice(1)] : citeParse(src.slice(1, -1)).map((p) => p.key);
+    const missing = this.zot.loaded && keys.some((k) => !this.citeItem(k));
+    sp.toggleClass('is-missing', missing);
+    const need = [];
+    const f = this.zot.loaded && !missing && this.settings.cite.formatted !== false ? this.citeFormat(src, narr, style, need) : null;
+    sp.setText(f ? f.text : src);
+    sp.toggleClass('wr-cite-fmt', !!f);
+    if (f) sp.setAttribute('aria-label', f.tip.replace(/\nClick to edit$/, '')); else sp.removeAttribute('aria-label');
+    if (need.length) this.citeFmtQueue(style, need);
   }
   // A click on a formatted citation: open it for editing.
   editCiteAt(view, pos) {
