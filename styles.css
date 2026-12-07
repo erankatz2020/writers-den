@@ -1021,3 +1021,9 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-cite-chip-x:hover { opacity: 1; }
 .wr-cite-sug.is-picked .wr-cite-sug-who { color: var(--interactive-accent); }
 .wr-cite-go { font-weight: 600; }
+/* formatted citations in Live Preview, and the citation editor */
+.wr-cite-fmt { cursor: pointer; padding: 0 2px; }
+.wr-cite-fmt:hover { background: color-mix(in srgb, var(--wr-cite-color, var(--text-accent)) 22%, transparent); }
+.wr-cite-edit-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--background-modifier-border); }
+.wr-cite-edit-info { flex: 1; min-width: 0; }
+.wr-cite-edit-page { width: 7em; }
