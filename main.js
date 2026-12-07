@@ -2,13 +2,14 @@
 // Writer’s Den: a focus band + typewriter scrolling + a scoped paper look,
 // applied to ONE pinned writing pane or to ALL panes (a setting).
 // Plain JavaScript on purpose: no build step, no dependencies. Obsidian supplies the modules below.
-const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Menu, Modal, FuzzySuggestModal, TFile, getAllTags, normalizePath, setIcon, editorInfoField, loadPdfJs, addIcon, AbstractInputSuggest, MarkdownRenderer, Component } = require('obsidian');
-const { EditorView, Decoration, ViewPlugin } = require('@codemirror/view');
+const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Menu, Modal, FuzzySuggestModal, SuggestModal, requestUrl, sanitizeHTMLToDom, TFile, getAllTags, normalizePath, setIcon, editorInfoField, loadPdfJs, addIcon, AbstractInputSuggest, MarkdownRenderer, Component, editorLivePreviewField } = require('obsidian');
+const { EditorView, Decoration, ViewPlugin, WidgetType } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
 
 const DEFAULTS = {
   bubble: true,                   // selection bubble (comment, task, notepad, link, highlight)
   wiki: { on: true },             // underline wiki names in chapters
+  cite: { on: true, hover: true, formatted: true, color: '', style: 'apa', url: 'http://127.0.0.1:23119', keys: {}, recent: [] },   // citations from Zotero
   prose: { on: false, seen: false, long: true, longN: 20, vlong: 30, adv: true, pas: true, fill: true, dup: true },   // Prose check
   scope: 'pinned',      // 'pinned' = only the pinned writing pane, 'all' = every note pane
   glow: { on: true, strength: 50, size: 50, vignette: true },   // lamp glow around the focus band, and a soft shadow at the pane edges
@@ -816,6 +817,135 @@ async function pdfToMarkdown(buf) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Citations: [@key] tags in the text (the Pandoc format, so chapters stay readable by other tools),
+// looked up in the user's Zotero library through Zotero's local API (http://127.0.0.1:23119/api/,
+// switched on in Zotero: Settings > Advanced > "Allow other applications on this computer to
+// communicate with Zotero"). A copy of the library is kept in the plugin folder, so tags still
+// resolve when Zotero is closed. Nothing leaves the computer.
+// ---------------------------------------------------------------------------------------------
+// A citation key: starts with a letter, digit or _, may hold : . # $ % & + ? < > ~ / - inside (Pandoc's rule).
+const CITE_KEY_SRC = '[\\p{L}\\p{N}_](?:[\\p{L}\\p{N}_]|[:.#$%&+?<>~/-](?=[\\p{L}\\p{N}_]))*';
+const CITE_IN_BRACKET = new RegExp('(^|[\\s;\\[])(-?)@(' + CITE_KEY_SRC + ')', 'gu');
+const CITE_BARE = new RegExp('(?<![\\p{L}\\p{N}_@.\\]\\[`])@(' + CITE_KEY_SRC + ')', 'gu');
+// Citations in one line of text: [{ from, to, bracket, keys: [{ from, to, key }] }].
+// [see @smith2020, p. 12; -@jones2019] is a bracketed citation; @smith2020 alone is an author-in-text one.
+function citeMatches(text) {
+  const out = [], taken = [];
+  const re = /\[([^[\]\n]*)\]/g;
+  let m;
+  while ((m = re.exec(text))) {
+    const a = m.index, b = a + m[0].length;
+    if (text[b] === '(' || text[b] === '[' || text[a - 1] === '[' || text[a - 1] === '!' || text[a + 1] === '^') continue;
+    const keys = [];
+    CITE_IN_BRACKET.lastIndex = 0;
+    let k;
+    while ((k = CITE_IN_BRACKET.exec(m[1]))) {
+      const kf = a + 1 + k.index + k[1].length + k[2].length;
+      keys.push({ from: kf, to: kf + 1 + k[3].length, key: k[3] });
+    }
+    if (!keys.length) continue;
+    out.push({ from: a, to: b, bracket: true, keys });
+    taken.push([a, b]);
+  }
+  CITE_BARE.lastIndex = 0;
+  while ((m = CITE_BARE.exec(text))) {
+    const a = m.index, b = a + m[0].length;
+    if (taken.some(([x, y]) => a >= x && a < y)) continue;
+    out.push({ from: a, to: b, bracket: false, keys: [{ from: a, to: b, key: m[1] }] });
+  }
+  return out.sort((x, y) => x.from - y.from);
+}
+// One Zotero item (local API JSON) reduced to what the plugin needs.
+function zotCompact(it) {
+  const d = it.data || {}, m = it.meta || {}, lib = it.library || {};
+  let ck = d.citationKey || '';
+  if (!ck && d.extra) { const x = /^\s*Citation Key:\s*(\S+)/mi.exec(d.extra); if (x) ck = x[1]; }
+  const cr = d.creators || [];
+  let who = cr.filter((c) => c.creatorType === 'author');
+  if (!who.length) who = cr.filter((c) => c.creatorType === 'editor');
+  if (!who.length) who = cr;
+  const y = /\d{4}/.exec(m.parsedDate || d.date || '');
+  return {
+    k: it.key || d.key, lib: lib.type === 'group' ? 'groups/' + lib.id : 'users/0', libId: lib.id || 0,
+    ck, t: d.title || d.caseName || d.nameOfAct || d.subject || '',
+    a: who.map((c) => c.lastName ? { l: c.lastName, f: c.firstName || '' } : { l: c.name || '' }).filter((c) => c.l),
+    ed: who.length && who[0].creatorType === 'editor', y: y ? y[0] : '', ty: d.itemType || '',
+    pub: d.publicationTitle || d.bookTitle || d.proceedingsTitle || d.websiteTitle || d.university || d.publisher || '',
+  };
+}
+// "Smith, 2020", "Smith & Jones, 2020", "Smith et al., 2020" (for the picker and the hover card; not a citation style).
+function citeShort(it) {
+  const a = it.a || [];
+  const who = !a.length ? (it.t || '?').split(/\s+/).slice(0, 3).join(' ') : a.length === 1 ? a[0].l : a.length === 2 ? a[0].l + ' & ' + a[1].l : a[0].l + ' et al.';
+  return who + ', ' + (it.y || 'n.d.');
+}
+// What the user typed in a bubble as a page: "12" or "12-15" becomes "p. 12" / "pp. 12-15"; anything else is kept.
+function citeLocator(s) {
+  s = String(s || '').trim();
+  if (/^\d+$/.test(s)) return 'p. ' + s;
+  if (/^\d+\s*[-–]\s*\d+$/.test(s)) return 'pp. ' + s.replace(/\s*[-–]\s*/, '–');
+  return s;
+}
+// Zotero's formatted citation (HTML) as plain text.
+function citeText(html) {
+  const ent = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+  return String(html || '').replace(/<[^>]*>/g, '')
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
+    .replace(/&([a-z]+);/gi, (m, n) => ent[n.toLowerCase()] || m).replace(/\s+/g, ' ').trim();
+}
+// The sources inside one bracketed citation: "see @a, p. 12; -@b" -> [{ prefix: 'see ', suppress, key, loc }].
+function citeParse(inner) {
+  const out = [];
+  for (const seg of String(inner).split(';')) {
+    const m = new RegExp('^(.*?)(-?)@(' + CITE_KEY_SRC + ')(.*)$', 'su').exec(seg.replace(/^\s+/, ''));
+    if (!m) { if (out.length && seg.trim()) out[out.length - 1].loc += (out[out.length - 1].loc ? '; ' : '') + seg.trim(); continue; }
+    out.push({ prefix: m[1], suppress: m[2] === '-', key: m[3], loc: m[4].replace(/^\s*,\s*/, '').trim() });
+  }
+  return out;
+}
+// Back to text: [see @a, p. 12; @b]
+function citeRebuild(parts) {
+  return '[' + parts.map((p) => (p.prefix || '') + (p.suppress ? '-' : '') + '@' + p.key + (p.loc ? ', ' + p.loc : '')).join('; ') + ']';
+}
+// The citation as the reader will see it, from each source's citation in the chosen style (e.g. "(Katz et al., 2026)").
+// parts: [{ single, prefix, suppress, loc }]. Narrative (@key in the sentence): "Katz et al. (2026)".
+function citeCluster(parts, narrative) {
+  let open = '', close = '';
+  const inners = parts.map((p) => {
+    const m = /^([([])([\s\S]*)([)\]])$/.exec(p.single.trim());
+    if (m && !open) { open = m[1]; close = m[3]; }
+    let inner = m ? m[2] : p.single.trim();
+    if (narrative) {
+      const k = inner.lastIndexOf(', ');
+      if (k > 0) return inner.slice(0, k) + ' (' + inner.slice(k + 2) + (p.loc ? ', ' + p.loc : '') + ')';
+      return inner + (p.loc ? ' (' + p.loc + ')' : '');
+    }
+    if (p.suppress) { const k = inner.lastIndexOf(', '); if (k > 0) inner = inner.slice(k + 2); }
+    return (p.prefix ? p.prefix.trim() + ' ' : '') + inner + (p.loc ? ', ' + p.loc : '');
+  });
+  if (narrative) return inners.join(', ');
+  return open + inners.join('; ') + close;
+}
+// Citation styles to offer (Zotero style IDs). Any other style from zotero.org/styles can be typed in.
+const CITE_STYLES = [
+  ['apa', 'APA, 7th edition'], ['modern-language-association', 'MLA, 9th edition'],
+  ['chicago-author-date', 'Chicago, author-date'], ['chicago-notes-bibliography', 'Chicago, notes and bibliography (footnotes)'],
+  ['harvard-cite-them-right', 'Harvard (Cite Them Right)'], ['american-sociological-association', 'ASA (American Sociological Association)'],
+  ['american-medical-association', 'AMA (American Medical Association)'], ['ieee', 'IEEE'], ['nature', 'Nature'],
+];
+// A key for an item that has none in Zotero: lastname + year (+ a, b, ...), like Better BibTeX's default.
+function citeMakeKey(it, taken) {
+  const word = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+  let base = word(it.a && it.a[0] ? it.a[0].l : '') || word(String(it.t || '').split(/\s+/)[0]) || 'ref';
+  base = base.toLowerCase() + (it.y || '');
+  if (!/^[\p{L}\p{N}_]/u.test(base)) base = 'ref' + base;
+  let key = base, n = 0;
+  while (taken(key)) key = base + String.fromCharCode(97 + (n++ % 26)) + (n > 26 ? Math.floor(n / 26) : '');
+  return key;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Compile / export: chapters -> Word, PDF, ePub, Markdown, plain text. No libraries: a small zip writer,
 // hand-written .docx / .epub parts, and one HTML page for PDF. Direction is decided per paragraph
 // (Hebrew text is right-to-left, English left-to-right).
@@ -1089,6 +1219,219 @@ function exBook(chapters, opt) {
   const score = chs.reduce((a, c) => a + (c.rtl ? 1 : -1), 0);
   const rtl = chs.length ? (chs.filter((c) => c.rtl).length * 2 > chs.length || (score === 0 && chs[0].rtl)) : false;
   return { title: opt.title, author: opt.author, titlePage: opt.titlePage !== false, pageNumbers: opt.pageNumbers !== false, chapters: chs, rtl, lang: rtl ? 'he' : 'en' };
+}
+
+// A citation shown formatted in the editor; a click opens it for editing (like a citation in Zotero's Word add-on).
+class CiteWidget extends WidgetType {
+  constructor(plugin, text, tip, key) { super(); this.plugin = plugin; this.text = text; this.tip = tip; this.key = key; }
+  eq(o) { return o.text === this.text && o.tip === this.tip && o.key === this.key; }
+  toDOM(view) {
+    const s = createSpan({ cls: 'wr-cite wr-cite-fmt' + (this.key ? ' wr-cite-key' : ''), text: this.text });
+    s.setAttribute('aria-label', this.tip); s.setAttribute('dir', 'auto');
+    if (this.key) s.setAttribute('data-cite', this.key);
+    s.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      let pos = -1; try { pos = view.posAtDOM(s); } catch { /* gone */ }
+      if (pos >= 0) this.plugin.editCiteAt(view, pos);
+    });
+    return s;
+  }
+  ignoreEvent() { return true; }
+}
+// Edit one citation: a page for each source, remove a source, add one, or delete the citation.
+class CiteEditModal extends Modal {
+  constructor(app, plugin, view, from, to, narrative) {
+    super(app);
+    this.plugin = plugin; this.view = view; this.from = from; this.to = to; this.narrative = narrative;
+    this.orig = view.state.doc.sliceString(from, to);
+    this.parts = narrative ? [{ prefix: '', suppress: false, key: this.orig.slice(1), loc: '' }] : citeParse(this.orig.slice(1, -1));
+  }
+  onOpen() {
+    this.titleEl.setText('Edit citation');
+    this.modalEl.addClass('wr-cite-edit');
+    this.draw();
+  }
+  draw() {
+    const c = this.contentEl; c.empty();
+    for (const p of this.parts) {
+      const it = this.plugin.citeItem(p.key);
+      const row = c.createDiv({ cls: 'wr-cite-edit-row' });
+      const info = row.createDiv({ cls: 'wr-cite-edit-info' });
+      info.createDiv({ cls: 'wr-cite-sug-who', text: it ? citeShort(it) : '@' + p.key + ' (not in Zotero)' }).setAttribute('dir', 'auto');
+      if (it && it.t) info.createDiv({ cls: 'wr-cite-sug-t', text: it.t }).setAttribute('dir', 'auto');
+      if (!this.narrative) {
+        const page = row.createEl('input', { cls: 'wr-cite-edit-page', attr: { type: 'text', placeholder: 'page' } });
+        page.value = p.loc;
+        page.addEventListener('input', () => { p.loc = page.value; });
+        page.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.save(); } });
+      }
+      const x = row.createEl('button', { cls: 'clickable-icon', attr: { 'aria-label': 'Remove this source' } }); setIcon(x, 'x');
+      x.addEventListener('click', () => { this.parts = this.parts.filter((q) => q !== p); this.draw(); });
+    }
+    if (!this.parts.length) c.createDiv({ cls: 'wr-cite-sug-pub', text: 'No sources left: Done deletes the citation.' });
+    const bar = c.createDiv({ cls: 'modal-button-container' });
+    if (!this.narrative) bar.createEl('button', { text: 'Add a source…' }).addEventListener('click', () => this.addSource());
+    bar.createEl('button', { text: 'Show as text' }).addEventListener('click', () => { this.close(); this.caret(this.from + 1); });
+    bar.createEl('button', { cls: 'mod-warning', text: 'Delete citation' }).addEventListener('click', () => { this.parts = []; this.save(); });
+    bar.createEl('button', { cls: 'mod-cta', text: 'Done' }).addEventListener('click', () => this.save());
+  }
+  text() {
+    if (!this.parts.length) return '';
+    if (this.narrative) return '@' + this.parts[0].key;
+    return citeRebuild(this.parts.map((p) => Object.assign({}, p, { loc: /^\s*[\d–-]+\s*$/.test(p.loc) ? citeLocator(p.loc) : p.loc.trim() })));
+  }
+  // Write the change, if the citation is still where it was.
+  apply() {
+    const v = this.view, now = v.state.doc.sliceString(this.from, this.to);
+    if (now !== this.orig) { new Notice('The text changed meanwhile, so the citation was not updated.'); return false; }
+    let from = this.from, to = this.to, insert = this.text();
+    if (!insert) { const doc = v.state.doc; if (doc.sliceString(from - 1, from) === ' ' && /^[\s.,;:!?)]?$/.test(doc.sliceString(to, to + 1))) from--; }
+    v.dispatch({ changes: { from, to, insert } });
+    this.to = from + insert.length; this.from = from; this.orig = insert;
+    return true;
+  }
+  caret(pos) { try { this.view.dispatch({ selection: { anchor: pos } }); this.view.focus(); } catch { /* ignore */ } }
+  save() { const ok = this.apply(); this.close(); if (ok) this.caret(this.to); }
+  addSource() {
+    if (!this.apply() || !this.parts.length) { this.close(); return; }
+    this.close();
+    this.caret(this.to - 1);
+    const ed = this.plugin.app.workspace.activeEditor && this.plugin.app.workspace.activeEditor.editor;
+    void this.plugin.openCite(ed || null);
+  }
+}
+// Which reference style a project uses (kept in its _project.md as citation-style).
+class CiteStyleModal extends Modal {
+  constructor(app, plugin, projectFile, onDone) { super(app); this.plugin = plugin; this.pf = projectFile; this.onDone = onDone; }
+  onOpen() {
+    const c = this.contentEl, cur = this.plugin.citeStyleFor(this.pf);
+    this.titleEl.setText(this.pf ? 'Reference style for ' + (this.pf.parent ? this.pf.parent.name : 'this project') : 'Default reference style');
+    c.createEl('p', { cls: 'setting-item-description', text: 'How citations and the reference list look: in your notes, in the Preview and when you export. You can change it any time (command: “Citations: reference style for this project”).' });
+    const known = CITE_STYLES.some(([id]) => id === cur);
+    let choice = known ? cur : 'other', other = known ? '' : cur;
+    const otherSet = new Setting(c).setName('Style ID').setDesc('Any style from zotero.org/styles: the last part of its link, e.g. american-political-science-association.')
+      .addText((t) => t.setPlaceholder('style-id').setValue(other).onChange((v) => { other = v.trim(); }));
+    new Setting(c).setName('Style').addDropdown((d) => {
+      for (const [id, name] of CITE_STYLES) d.addOption(id, name);
+      d.addOption('other', 'Another style…');
+      d.setValue(choice).onChange((v) => { choice = v; otherSet.settingEl.toggle(v === 'other'); });
+    });
+    c.appendChild(otherSet.settingEl);
+    otherSet.settingEl.toggle(choice === 'other');
+    new Setting(c).addButton((b) => b.setCta().setButtonText('Use this style').onClick(async () => {
+      const id = choice === 'other' ? other : choice;
+      if (!id) { new Notice('Type a style ID, or pick a style from the list.'); return; }
+      await this.plugin.setCiteStyle(this.pf, id);
+      this.close();
+      if (this.onDone) this.onDone();
+    }));
+  }
+}
+
+// The citation picker, modelled on Zotero's own in Word: type an author, a year or words from a title; Enter (or a
+// click) turns the source into a bubble and clears the search for the next one; Enter on an empty search inserts
+// them all as one citation, [@a; @b]. Click a bubble to add a page. Shift+Enter: author in the sentence, Smith (2020).
+const CITE_GO = { go: true };
+class CiteModal extends SuggestModal {
+  constructor(app, plugin, target, narrative) {
+    super(app);
+    this.plugin = plugin; this.target = target; this.narrative = narrative;
+    this.picked = [];   // [{ it, loc }]
+    this.limit = 60;
+    this.setPlaceholder('Search Zotero: author, year or title…');
+    this.setInstructions([
+      { command: '↵ / click', purpose: 'add the source' },
+      { command: '↵ on an empty search', purpose: 'insert' },
+      { command: 'click a bubble', purpose: 'add a page' },
+      { command: 'shift ↵', purpose: narrative ? 'insert as (Smith, 2020)' : 'insert as Smith (2020)' },
+      { command: 'esc', purpose: 'close' },
+    ]);
+    this.scope.register(['Shift'], 'Enter', (e) => {
+      const ch = this.chooser, sel = ch && ch.values ? ch.values[ch.selectedItem] : null;
+      if (sel && sel !== CITE_GO && !this.has(sel)) this.picked.push({ it: sel, loc: '' });
+      this.finish(!this.narrative);
+      e.preventDefault(); return false;
+    });
+    this.basketEl = createDiv({ cls: 'wr-cite-basket is-empty' });
+    this.inputEl.parentElement.before(this.basketEl);
+    this.inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' && !this.inputEl.value && this.picked.length) { this.picked.pop(); this.drawBasket(); this.again(); }
+    });
+  }
+  has(it) { return this.picked.some((p) => p.it === it); }
+  finish(narrative) {
+    if (!this.picked.length) return;
+    const list = this.picked.slice();
+    this.close();
+    void this.plugin.insertCite(this.target, list.map((p) => p.it), narrative, list.map((p) => p.loc));
+  }
+  drawBasket() {
+    const el = this.basketEl;
+    el.empty();
+    el.toggleClass('is-empty', !this.picked.length);
+    for (const p of this.picked) {
+      const c = el.createSpan({ cls: 'wr-cite-chip', attr: { 'aria-label': 'Click to add a page' } });
+      const label = c.createSpan({ cls: 'wr-cite-chip-t', text: citeShort(p.it) + (p.loc ? ', ' + citeLocator(p.loc) : '') }); label.setAttribute('dir', 'auto');
+      label.addEventListener('click', () => {
+        label.empty();
+        const inp = label.createEl('input', { cls: 'wr-cite-chip-in', attr: { type: 'text', placeholder: 'page, e.g. 12 or 12-15' } });
+        inp.value = p.loc;
+        const done = (keep) => { if (keep) p.loc = inp.value.trim(); this.drawBasket(); this.inputEl.focus(); };
+        inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); done(true); } else if (e.key === 'Escape') { e.preventDefault(); done(false); } });
+        inp.addEventListener('blur', () => done(true));
+        inp.focus();
+      });
+      const x = c.createSpan({ cls: 'wr-cite-chip-x', attr: { 'aria-label': 'Remove' } }); setIcon(x, 'x');
+      x.addEventListener('click', () => { this.picked = this.picked.filter((q) => q !== p); this.drawBasket(); this.again(); });
+    }
+  }
+  again() { this.inputEl.value = ''; this.inputEl.dispatchEvent(new Event('input')); this.inputEl.focus(); }
+  // Picking a source keeps the window open: it becomes a bubble above the search box.
+  selectSuggestion(it) {
+    if (it === CITE_GO) { this.finish(this.narrative); return; }
+    if (this.has(it)) this.picked = this.picked.filter((p) => p.it !== it); else this.picked.push({ it, loc: '' });
+    this.drawBasket();
+    this.again();
+  }
+  hay(it) { return it._h || (it._h = [(it.a || []).map((a) => a.l + ' ' + (a.f || '')).join(' '), it.y, it.t, it.pub, this.plugin.citeKeyOf(it)].join(' ').toLowerCase()); }
+  getSuggestions(q) {
+    const items = this.plugin.zot.items, words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) {
+      if (this.picked && this.picked.length) return [CITE_GO];
+      const rec = this.plugin.settings.cite.recent || [], byId = new Map(items.map((x) => [x.lib + ':' + x.k, x]));
+      const first = rec.map((id) => byId.get(id)).filter(Boolean);
+      const seen = new Set(first);
+      return first.concat(items.filter((x) => !seen.has(x)).slice(0, this.limit - first.length));
+    }
+    const out = [];
+    for (const it of items) {
+      const h = this.hay(it);
+      if (!words.every((w) => h.includes(w))) continue;
+      const lead = ((it.a && it.a[0] && it.a[0].l) || '').toLowerCase();
+      out.push({ it, s: (lead.startsWith(words[0]) ? 2 : 0) + (String(it.y) === words[words.length - 1] ? 1 : 0) });
+      if (out.length > 2000) break;
+    }
+    return out.sort((a, b) => b.s - a.s).slice(0, this.limit).map((x) => x.it);
+  }
+  renderSuggestion(it, el) {
+    if (it === CITE_GO) {
+      el.addClass('wr-cite-go');
+      el.setText(this.picked.length === 1 ? 'Insert the citation' : 'Insert ' + this.picked.length + ' sources as one citation');
+      el.createSpan({ cls: 'wr-cite-sug-key', text: '  ↵  or search for another source' });
+      return;
+    }
+    el.addClass('wr-cite-sug');
+    const on = this.has(it);
+    if (on) el.addClass('is-picked');
+    const top = el.createDiv({ cls: 'wr-cite-sug-top' });
+    top.createSpan({ cls: 'wr-cite-sug-who', text: (on ? '✓ ' : '') + citeShort(it) }).setAttribute('dir', 'auto');
+    const key = this.plugin.citeKeyOf(it);
+    top.createSpan({ cls: 'wr-cite-sug-key', text: key ? '@' + key : 'no key yet' });
+    el.createDiv({ cls: 'wr-cite-sug-t', text: it.t || '(no title)' }).setAttribute('dir', 'auto');
+    if (it.pub) el.createDiv({ cls: 'wr-cite-sug-pub', text: it.pub }).setAttribute('dir', 'auto');
+  }
+  onChooseSuggestion() { /* picking is handled in selectSuggestion */ }
 }
 
 // The Compile window: pick chapters, format and options, then write the file to <project>/_export/.
@@ -4579,7 +4922,24 @@ class ManuscriptView extends ItemView {
     if (text) b.createSpan({ text });
     b.addEventListener('click', cb); return b;
   }
-  fit(ta) { ta.style.removeProperty('height'); ta.style.height = ta.scrollHeight + 'px'; }
+  fit(ta) { this.paintCites(ta); ta.style.removeProperty('height'); ta.style.height = ta.scrollHeight + 'px'; }
+  // Citations in a chapter box: a layer behind the see-through text box draws the text with [@key] tags coloured.
+  paintCites(ta) {
+    const back = ta._back;
+    if (!back) return;
+    const v = ta.value, ranges = this.plugin.settings.cite.on ? this.plugin.citeRanges(v) : [];
+    ta.toggleClass('wr-ms-ta-painted', ranges.length > 0);
+    back.empty();
+    if (!ranges.length) return;
+    let at = 0;
+    for (const r of ranges) {
+      if (r.from > at) back.appendText(v.slice(at, r.from));
+      const sp = back.createSpan({ cls: r.cls, text: v.slice(r.from, r.to) });
+      for (const k of Object.keys(r.attrs)) sp.setAttribute(k, r.attrs[k]);
+      at = r.to;
+    }
+    back.appendText(v.slice(at) + '\n');
+  }
   comments() { const out = []; this.chs.forEach((ch, i) => { let m; const re = msCmt(); let n = 0; while ((m = re.exec(ch.body))) out.push({ ch, i, n: n++, sel: m[1], text: m[2] }); }); return out; }
   refreshCounts() {
     let total = 0;
@@ -4604,6 +4964,7 @@ class ManuscriptView extends ItemView {
     this.btn(bar, 'list', '', 'Show or hide the outline', () => { this.showOutline = !this.showOutline; this.render(); });
     this.btn(bar, 'file-plus', '', 'Add existing file', () => this.addExisting());
     this.btn(bar, 'plus', 'New file', 'Create a new file in this manuscript', () => this.addNew());
+    this.btn(bar, 'quote', 'Cite', 'Insert a citation from Zotero where the cursor is', () => this.plugin.openCite());
     this.btn(bar, 'download', 'Export', 'Export this manuscript (Word, PDF, ePub, Markdown, text)', async () => {
       for (const ch of this.chs) { window.clearTimeout(ch.timer); await this.saveChapter(ch); }
       await this.plugin.openCompile(pfold, await this.plugin.msCollect(this.file));
@@ -4689,8 +5050,19 @@ class ManuscriptView extends ItemView {
       mn.showAtMouseEvent(e);
     });
     if (!ch.file) { box.createDiv({ cls: 'wr-cs-hint', text: 'This link has no file.' }); return; }
-    const ta = box.createEl('textarea', { cls: 'wr-ms-ta', attr: { dir: 'auto', placeholder: 'Start writing…', spellcheck: 'true' } });
-    ta.value = ch.body; ch.ta = ta;
+    const tw = box.createDiv({ cls: 'wr-ms-tawrap' });
+    const back = tw.createDiv({ cls: 'wr-ms-back', attr: { dir: 'auto', 'aria-hidden': 'true' } });
+    const ta = tw.createEl('textarea', { cls: 'wr-ms-ta', attr: { dir: 'auto', placeholder: 'Start writing…', spellcheck: 'true' } });
+    ta.value = ch.body; ch.ta = ta; ta._back = back;
+    this.paintCites(ta);
+    // The text box sits on top of the coloured layer, so find the citation under the mouse by position.
+    ta.addEventListener('mousemove', (e) => {
+      if (!ta.hasClass('wr-ms-ta-painted')) return;
+      const hit = Array.from(back.querySelectorAll('.wr-cite-key')).find((sp) => Array.from(sp.getClientRects()).some((r) => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom));
+      this.plugin.citeHoverAt(hit || null);
+    });
+    ta.addEventListener('mouseleave', () => this.plugin.citeHoverAt(null));
+    ta.addEventListener('focus', () => { this.lastTa = ta; });
     ta.addEventListener('input', () => { ch.body = ta.value; this.fit(ta); window.clearTimeout(ch.timer); ch.timer = window.setTimeout(() => this.saveChapter(ch), 600); this.refreshCounts(); });
     ta.addEventListener('blur', () => { window.clearTimeout(ch.timer); this.saveChapter(ch); });
     ta.addEventListener('mouseup', (e) => this.maybeTip(ch, ta, e));
@@ -4725,7 +5097,7 @@ class ManuscriptView extends ItemView {
   }
   editComment(ch, n, fn) {
     let k = 0; ch.body = ch.body.replace(msCmt(), (all, sel, c) => (k++ === n ? fn(sel, c) : all));
-    if (ch.ta) ch.ta.value = ch.body;
+    if (ch.ta) { ch.ta.value = ch.body; this.paintCites(ch.ta); }
     return this.saveChapter(ch);
   }
   drawComment(pn, cm) {
@@ -4932,6 +5304,7 @@ module.exports = class WritersDen extends Plugin {
     this.settings.hem = Object.assign({}, DEFAULTS.hem, saved.hem || {});
     this.settings.prose = Object.assign({}, DEFAULTS.prose, saved.prose || {});
     this.settings.wiki = Object.assign({}, DEFAULTS.wiki, saved.wiki || {});
+    this.settings.cite = Object.assign({}, DEFAULTS.cite, saved.cite || {});
     this.settings.glow = Object.assign({}, DEFAULTS.glow, saved.glow || {});
     this.proseVersion = 0;
     this.active = false;
@@ -5084,6 +5457,7 @@ module.exports = class WritersDen extends Plugin {
     this.initSessions();
     this.initOutline();
     this.initWiki();
+    this.initCite();
     this.initComments();
     this.addCommand({ id: 'prose-legend', name: 'Prose check: what the colors mean', callback: () => new ProseLegend(this.app).open() });
     this.addCommand({ id: 'prose-toggle', name: 'Prose check: on/off', callback: () => this.toggleProse() });
@@ -5183,6 +5557,7 @@ module.exports = class WritersDen extends Plugin {
     this.destroyShelfOverlay();
     this.closeSessionPanel();
     this.hideWikiCard();
+    this.hideCiteCard();
     this.flushLog();
     if (this._ac) { try { this._ac.close(); } catch { /* ignore */ } this._ac = null; }
     this.active = false;
@@ -6174,6 +6549,459 @@ module.exports = class WritersDen extends Plugin {
       new WikiMentions(this.app, this, f).open();
     } });
   }
+  // ---- citations (Zotero): pick a source, insert [@key], colour the tags, show a card on hover ----
+  initCite() {
+    this.zot = { items: [], byKey: new Map(), ver: {}, when: 0, loaded: false, fmt: new Map() };
+    this._citeTick = 0;
+    this.registerEditorExtension(this.citeExtension());
+    this.registerMarkdownPostProcessor((el, ctx) => this.citeReadingView(el, ctx));
+    this.initCiteHover();
+    this.addCommand({ id: 'cite-insert', name: 'Insert citation from Zotero', callback: () => this.openCite() });
+    this.addCommand({ id: 'cite-insert-narrative', name: 'Insert citation from Zotero, author in the sentence: Smith (2020)', callback: () => this.openCite(null, true) });
+    this.addCommand({ id: 'cite-style', name: 'Citations: reference style for this project (APA, MLA, Chicago…)', callback: () => this.citeAskStyle(this.app.workspace.getActiveFile()) });
+    this.addCommand({ id: 'cite-refresh', name: 'Zotero: reload the library', callback: async () => {
+      new Notice('Reading your Zotero library…');
+      const r = await this.zotSync(true);
+      new Notice(r.ok ? 'Zotero library: ' + this.zot.items.length + ' sources.' : this.zotErrorText(r.error), r.ok ? 4000 : 9000);
+    } });
+    this.addCommand({ id: 'cite-colour-toggle', name: 'Citations: colour and hover card on/off', callback: async () => {
+      this.settings.cite.on = !this.settings.cite.on; await this.saveSettings(); this.refreshCite(); this.updateStatus();
+      new Notice('Citations ' + (this.settings.cite.on ? 'on' : 'off'));
+    } });
+    this.app.workspace.onLayoutReady(() => { void this.zotLoadCache(); });
+  }
+  zotCachePath() { return normalizePath((this.manifest.dir || this.app.vault.configDir + '/plugins/' + this.manifest.id) + '/zotero-library.json'); }
+  async zotLoadCache() {
+    try {
+      const ad = this.app.vault.adapter, p = this.zotCachePath();
+      if (await ad.exists(p)) { const j = JSON.parse(await ad.read(p)); this.zot.items = j.items || []; this.zot.ver = j.ver || {}; this.zot.when = j.when || 0; this.zot.fmt = new Map(Object.entries(j.fmt || {})); }
+    } catch (e) { console.warn('Writer’s Den: Zotero cache unreadable', e); }
+    this.zotIndex();
+  }
+  async zotSaveCache() {
+    try { await this.app.vault.adapter.write(this.zotCachePath(), JSON.stringify({ when: this.zot.when, ver: this.zot.ver, items: this.zot.items, fmt: Object.fromEntries(this.zot.fmt) })); } catch (e) { console.warn('Writer’s Den: Zotero cache not saved', e); }
+  }
+  zotIndex() {
+    const by = new Map();
+    for (const it of this.zot.items) if (it.ck && !by.has(it.ck)) by.set(it.ck, it);
+    const own = this.settings.cite.keys || {};
+    for (const key of Object.keys(own)) {
+      if (by.has(key)) continue;
+      const it = this.zot.items.find((x) => x.lib + ':' + x.k === own[key]);
+      if (it) by.set(key, it);
+    }
+    this.zot.byKey = by;
+    this.zot.loaded = this.zot.items.length > 0;
+    this.refreshCite();
+  }
+  citeItem(key) { return this.zot.byKey.get(key) || null; }
+  citeKeyOf(it) {
+    if (it.ck) return it.ck;
+    const own = this.settings.cite.keys || {}, id = it.lib + ':' + it.k;
+    return Object.keys(own).find((k) => own[k] === id) || '';
+  }
+  zotBase() { return String(this.settings.cite.url || 'http://127.0.0.1:23119').trim().replace(/\/+$/, '') + '/api/'; }
+  async zotGet(path) {
+    let r;
+    try { r = await requestUrl({ url: this.zotBase() + path, method: 'GET', headers: { 'Zotero-API-Version': '3', 'Zotero-Allowed-Request': '1' }, throw: false }); } catch { throw new Error('offline'); }
+    if (r.status === 403) throw new Error('blocked');
+    if (r.status === 404 && /^users\/0\/items/.test(path)) throw new Error('no-api');
+    if (r.status !== 200) throw new Error('HTTP ' + r.status);
+    const hd = {}; for (const k of Object.keys(r.headers || {})) hd[k.toLowerCase()] = r.headers[k];
+    return { json: () => r.json, text: r.text, h: hd };
+  }
+  zotErrorText(err) {
+    const m = String(err && err.message || err);
+    if (m === 'offline') return 'Could not reach Zotero. Is Zotero open? (Zotero 7 or later.)';
+    if (m === 'blocked' || m === 'no-api') return 'Zotero is open but does not share its library yet. In Zotero: Settings, Advanced, tick “Allow other applications on this computer to communicate with Zotero”.';
+    return 'Zotero: ' + m;
+  }
+  // Read the library (only what changed since last time, unless full). Personal library and group libraries.
+  zotSync(full) {
+    if (this._zs) return this._zs;
+    this._zs = (async () => {
+      try {
+        const libs = ['users/0'];
+        try { const g = (await this.zotGet('users/0/groups?format=json&limit=100')).json(); for (const x of g || []) if (x && x.id) libs.push('groups/' + x.id); } catch (e) { if (String(e.message) === 'offline') throw e; }
+        const map = new Map();
+        for (const it of this.zot.items) if (!full && libs.includes(it.lib)) map.set(it.lib + ':' + it.k, it);
+        const ver = {};
+        for (const lib of libs) {
+          const since = full ? 0 : (this.zot.ver[lib] || 0);
+          for (let start = 0; ; start += 100) {
+            const r = await this.zotGet(lib + '/items/top?format=json&limit=100&start=' + start + (since ? '&since=' + since : ''));
+            const arr = r.json() || [];
+            if (r.h['last-modified-version']) ver[lib] = Number(r.h['last-modified-version']) || 0;
+            for (const raw of arr) {
+              const it = zotCompact(raw);
+              if (!it.k || ['attachment', 'note', 'annotation'].includes(it.ty)) continue;
+              if (raw.data && raw.data.deleted) { map.delete(lib + ':' + it.k); continue; }
+              map.set(lib + ':' + it.k, it);
+            }
+            const total = Number(r.h['total-results']);
+            if (arr.length < 100 || (total && start + 100 >= total)) break;
+          }
+          if (since) {
+            try { const d = (await this.zotGet(lib + '/deleted?since=' + since)).json(); for (const k of (d && d.items) || []) map.delete(lib + ':' + k); } catch { /* older Zotero: deletions show on a full reload */ }
+          }
+        }
+        if (full) this.zot.fmt = new Map();
+        else for (const it of map.values()) if (!this.zot.items.includes(it)) for (const k of Array.from(this.zot.fmt.keys())) if (k.endsWith('|' + it.lib + ':' + it.k)) this.zot.fmt.delete(k);
+        if (this._cfFail) this._cfFail.clear();
+        this.zot.items = Array.from(map.values());
+        this.zot.ver = ver; this.zot.when = Date.now();
+        this.zotIndex();
+        await this.zotSaveCache();
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: e };
+      } finally { this._zs = null; }
+    })();
+    return this._zs;
+  }
+  // Where the citation goes: the editor of the note you are in, or the chapter box you last typed in on a Manuscript page.
+  citeTarget(editor) {
+    if (editor) return { editor };
+    const ms = this.app.workspace.getActiveViewOfType(ManuscriptView);
+    if (ms && ms.lastTa && ms.lastTa.isConnected) return { ta: ms.lastTa };
+    const v = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (v && v.editor) return { editor: v.editor };
+    return null;
+  }
+  async openCite(editor, narrative) {
+    const target = this.citeTarget(editor);
+    if (!target) { new Notice('Put the cursor in a note first, where the citation should go.'); return; }
+    if (!this.zot.loaded) {
+      new Notice('Reading your Zotero library…');
+      const r = await this.zotSync(true);
+      if (!r.ok) { new Notice(this.zotErrorText(r.error), 10000); return; }
+      if (!this.zot.items.length) { new Notice('Your Zotero library is empty.'); return; }
+    } else if (Date.now() - this.zot.when > 60 * 1000) {
+      void this.zotSync(false);
+    }
+    const msv = target.ta ? this.app.workspace.getActiveViewOfType(ManuscriptView) : null;
+    const file = msv && msv.file ? msv.file : this.app.workspace.getActiveFile(), pf = this.citeProjectFile(file);
+    const fm = pf ? (this.app.metadataCache.getFileCache(pf) || {}).frontmatter : null;
+    if (pf && !(fm && fm['citation-style'])) {
+      new CiteStyleModal(this.app, this, pf, () => new CiteModal(this.app, this, target, !!narrative).open()).open();
+      return;
+    }
+    new CiteModal(this.app, this, target, !!narrative).open();
+  }
+  // Put [@key] (or @key) at the cursor. Inside an existing [@a] it becomes [@a; @key].
+  async insertCite(target, list, narrative, locs) {
+    if (!Array.isArray(list)) list = [list];
+    locs = locs || [];
+    const keys = [], made = [];
+    for (const it of list) {
+      let key = this.citeKeyOf(it);
+      if (!key) {
+        key = citeMakeKey(it, (k) => this.zot.byKey.has(k));
+        this.settings.cite.keys = Object.assign({}, this.settings.cite.keys, { [key]: it.lib + ':' + it.k });
+        this.zotIndex();
+        made.push(key);
+      }
+      keys.push(key);
+    }
+    if (made.length) new Notice((made.length === 1 ? 'This source has no citation key in Zotero, so Writer’s Den made one: ' : 'These sources have no citation key in Zotero, so Writer’s Den made them: ') + made.join(', ') + '. (The Better BibTeX add-on for Zotero gives every source a key.)', 8000);
+    const ids = list.map((it) => it.lib + ':' + it.k);
+    this.settings.cite.recent = ids.concat((this.settings.cite.recent || []).filter((x) => !ids.includes(x))).slice(0, 20);
+    await this.saveSettings();
+    const loc = (i) => locs[i] ? ', ' + citeLocator(locs[i]) : '';
+    const ats = keys.map((k, i) => '@' + k + loc(i)).join('; ');
+    const ins = (text, pos) => {
+      if (narrative) return { at: pos, text: keys.map((k, i) => '@' + k + (locs[i] ? ' [' + citeLocator(locs[i]) + ']' : '')).join(', ') };
+      const c = citeMatches(text).find((x) => x.bracket && pos > x.from && pos < x.to);
+      if (c) return { at: c.to - 1, text: '; ' + ats, after: c.to };
+      return { at: pos, text: '[' + ats + ']' };
+    };
+    if (target.editor) {
+      const ed = target.editor, cur = ed.getCursor(), line = ed.getLine(cur.line), r = ins(line, cur.ch);
+      ed.replaceRange(r.text, { line: cur.line, ch: r.at });
+      ed.setCursor({ line: cur.line, ch: r.after !== undefined ? r.after + r.text.length : r.at + r.text.length });
+      ed.focus();
+    } else if (target.ta) {
+      const ta = target.ta, pos = ta.selectionEnd, v = ta.value;
+      const ls = v.lastIndexOf('\n', pos - 1) + 1, le = v.indexOf('\n', pos) < 0 ? v.length : v.indexOf('\n', pos);
+      const r = ins(v.slice(ls, le), pos - ls), at = ls + r.at;
+      ta.value = v.slice(0, at) + r.text + v.slice(at);
+      const end = (r.after !== undefined ? ls + r.after : at) + r.text.length;
+      ta.focus(); ta.setSelectionRange(end, end);
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+  refreshCite() {
+    this._citeTick = (this._citeTick || 0) + 1;
+    for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
+      const cm = leaf.view && leaf.view.editor && leaf.view.editor.cm;
+      if (cm) { try { cm.dispatch({}); } catch { /* ignore */ } }
+    }
+    for (const leaf of this.app.workspace.getLeavesOfType(MS_VIEW)) {
+      const v = leaf.view;
+      if (v && v.chs) for (const ch of v.chs) if (ch.ta) v.paintCites(ch.ta);
+    }
+    activeDocument.querySelectorAll('.wr-cite-rd').forEach((sp) => this.citePaintRd(sp));
+  }
+  // Pieces of a plain text to colour: [{ from, to, cls, attrs }], in order and not overlapping.
+  citeRanges(text) {
+    const out = [], known = this.zot.loaded, col = this.settings.cite.color;
+    const look = col && /^#[0-9a-f]{3,8}$/i.test(col) ? { style: '--wr-cite-color: ' + col } : {};
+    let off = 0, fence = false;
+    for (const line of text.split('\n')) {
+      if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+      else if (!fence && line.includes('@')) {
+        for (const c of citeMatches(line)) {
+          if (!c.bracket && !this.citeItem(c.keys[0].key)) continue;
+          let at = c.from;
+          for (const k of c.keys) {
+            if (k.from > at) out.push({ from: off + at, to: off + k.from, cls: 'wr-cite', attrs: look });
+            const miss = known && !this.citeItem(k.key);
+            out.push({ from: off + k.from, to: off + k.to, cls: 'wr-cite wr-cite-key' + (miss ? ' is-missing' : ''), attrs: Object.assign({ 'data-cite': k.key }, look) });
+            at = k.to;
+          }
+          if (c.to > at) out.push({ from: off + at, to: off + c.to, cls: 'wr-cite', attrs: look });
+        }
+      }
+      off += line.length + 1;
+    }
+    return out;
+  }
+  // Colour [@key] tags; keys that are not in the Zotero library get a red wavy underline. In Live Preview a citation
+  // whose sources are all known shows formatted, e.g. (Katz et al., 2026), unless the cursor is in it; a click edits it.
+  citeExtension() {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- CodeMirror view classes need the plugin
+    const plugin = this;
+    const fileOf = (view) => { try { const i = view.state.field(editorInfoField, false); if (i && i.file) return i.file; } catch { /* fall through */ } return null; };
+    const live = (view) => { try { return !!view.state.field(editorLivePreviewField, false); } catch { return false; } };
+    return ViewPlugin.fromClass(class {
+      constructor(view) { this.t = -1; this.decorations = this.build(view); }
+      update(u) { if (u.docChanged || u.viewportChanged || u.selectionSet || this.t !== plugin._citeTick || this.lp !== live(u.view)) this.decorations = this.build(u.view); }
+      build(view) {
+        this.t = plugin._citeTick; this.lp = live(view);
+        if (!plugin.settings.cite.on) return Decoration.none;
+        const doc = view.state.doc, out = [], known = plugin.zot.loaded, col = plugin.settings.cite.color;
+        const look = col && /^#[0-9a-f]{3,8}$/i.test(col) ? { style: '--wr-cite-color: ' + col } : {};
+        const fmtOn = this.lp && known && plugin.settings.cite.formatted !== false;
+        const style = fmtOn ? plugin.citeStyleFor(fileOf(view)) : '';
+        const sel = view.state.selection.ranges, need = [];
+        let fmEnd = 0, fence = false;
+        if (doc.line(1).text === '---') for (let i = 2; i <= Math.min(doc.lines, 80); i++) if (doc.line(i).text === '---') { fmEnd = i; break; }
+        for (const { from, to } of view.visibleRanges) {
+          let pos = from;
+          while (pos <= to) {
+            const line = doc.lineAt(pos);
+            if (/^\s*(```|~~~)/.test(line.text)) fence = !fence;
+            else if (!fence && line.number > fmEnd && line.text.includes('@')) {
+              for (const c of citeMatches(line.text)) {
+                if (!c.bracket && !plugin.citeItem(c.keys[0].key)) continue;
+                const a = line.from + c.from, b = line.from + c.to;
+                if (fmtOn && c.keys.every((k) => plugin.citeItem(k.key)) && !sel.some((r) => (r.empty ? r.head > a && r.head < b : r.from < b && r.to > a))) {
+                  const f = plugin.citeFormat(line.text.slice(c.from, c.to), !c.bracket, style, need);
+                  if (f) { out.push(Decoration.replace({ widget: new CiteWidget(plugin, f.text, f.tip, c.keys.length === 1 ? c.keys[0].key : '') }).range(a, b)); continue; }
+                }
+                if (c.bracket) out.push(Decoration.mark({ class: 'wr-cite', attributes: look }).range(a, b));
+                for (const k of c.keys) {
+                  const miss = known && !plugin.citeItem(k.key);
+                  out.push(Decoration.mark({ class: 'wr-cite-key' + (c.bracket ? '' : ' wr-cite') + (miss ? ' is-missing' : ''), attributes: Object.assign({ 'data-cite': k.key }, look) }).range(line.from + k.from, line.from + k.to));
+                }
+              }
+            }
+            pos = line.to + 1;
+          }
+        }
+        if (need.length) plugin.citeFmtQueue(style, need);
+        return Decoration.set(out, true);
+      }
+    }, { decorations: (v) => v.decorations });
+  }
+  // The text to show for a citation in a style. Sources not yet formatted by Zotero are added to need, and shown
+  // meanwhile (or when Zotero is closed) in a plain author-date form.
+  citeFormat(src, narrative, style, need) {
+    const parts = narrative ? [{ prefix: '', suppress: false, key: src.slice(1), loc: '' }] : citeParse(src.slice(1, -1));
+    if (!parts.length) return null;
+    const tip = [];
+    for (const p of parts) {
+      const it = this.citeItem(p.key);
+      if (!it) return null;
+      const id = it.lib + ':' + it.k, f = this.zot.fmt.get(style + '|' + id);
+      if (f === undefined && need && !need.includes(id)) need.push(id);
+      p.single = f || '(' + citeShort(it) + ')';
+      tip.push(citeShort(it) + (it.t ? ': ' + it.t : ''));
+    }
+    return { text: citeCluster(parts, narrative), tip: tip.join('\n') + '\nClick to edit' };
+  }
+  citeFmtQueue(style, ids) {
+    this._cfq = this._cfq || new Map(); this._cfFail = this._cfFail || new Set();
+    let set = this._cfq.get(style);
+    if (!set) this._cfq.set(style, (set = new Set()));
+    for (const id of ids) if (!this._cfFail.has(style + '|' + id)) set.add(id);
+    if (!set.size) return;
+    window.clearTimeout(this._cfT);
+    this._cfT = window.setTimeout(() => { void this.citeFmtFetch(); }, 200);
+  }
+  // Ask Zotero for the citation of each source in the style (50 at a time); kept with the library copy.
+  async citeFmtFetch() {
+    const q = this._cfq || new Map(); this._cfq = new Map();
+    let got = false;
+    for (const [style, set] of q) {
+      const byLib = new Map();
+      for (const id of set) {
+        if (this.zot.fmt.has(style + '|' + id)) continue;
+        const i = id.lastIndexOf(':'), lib = id.slice(0, i);
+        if (!byLib.has(lib)) byLib.set(lib, []);
+        byLib.get(lib).push(id.slice(i + 1));
+      }
+      for (const [lib, keys] of byLib) for (let i = 0; i < keys.length; i += 50) {
+        const part = keys.slice(i, i + 50);
+        try {
+          const r = await this.zotGet(lib + '/items?itemKey=' + part.join(',') + '&include=citation&style=' + encodeURIComponent(style) + '&limit=50');
+          for (const it of r.json() || []) if (it && it.citation) { this.zot.fmt.set(style + '|' + lib + ':' + it.key, citeText(it.citation)); got = true; }
+          for (const k of part) if (!this.zot.fmt.has(style + '|' + lib + ':' + k)) this._cfFail.add(style + '|' + lib + ':' + k);
+        } catch {
+          for (const k of part) this._cfFail.add(style + '|' + lib + ':' + k);
+          window.clearTimeout(this._cfRetry);
+          this._cfRetry = window.setTimeout(() => { this._cfFail.clear(); }, 60 * 1000);   // try again in a minute (Zotero may be closed)
+        }
+      }
+    }
+    if (got) { this.refreshCite(); window.clearTimeout(this._csT); this._csT = window.setTimeout(() => { void this.zotSaveCache(); }, 2000); }
+  }
+  // Reading view: citations shown formatted, in the citation colour, with the hover card for a single source.
+  citeReadingView(el, ctx) {
+    if (!this.settings.cite.on || !el.textContent.includes('@')) return;
+    const file = ctx && ctx.sourcePath ? this.app.vault.getAbstractFileByPath(ctx.sourcePath) : null;
+    const style = this.citeStyleFor(file instanceof TFile ? file : null);
+    const walker = activeDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => n.parentElement && n.parentElement.closest('code, pre, a, .wr-cite') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+    const nodes = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.nodeValue.includes('@')) nodes.push(n);
+    for (const node of nodes) {
+      const text = node.nodeValue, found = citeMatches(text).filter((c) => c.bracket || this.citeItem(c.keys[0].key));
+      if (!found.length) continue;
+      const frag = activeDocument.createDocumentFragment();
+      let at = 0;
+      for (const c of found) {
+        if (c.from > at) frag.appendChild(activeDocument.createTextNode(text.slice(at, c.from)));
+        const sp = createSpan({ cls: 'wr-cite wr-cite-rd', text: text.slice(c.from, c.to) });
+        sp.setAttribute('data-src', text.slice(c.from, c.to)); sp.setAttribute('data-style', style);
+        if (!c.bracket) sp.setAttribute('data-narr', '1');
+        if (c.keys.length === 1) { sp.addClass('wr-cite-key'); sp.setAttribute('data-cite', c.keys[0].key); }
+        this.citePaintRd(sp);
+        frag.appendChild(sp);
+        at = c.to;
+      }
+      if (at < text.length) frag.appendChild(activeDocument.createTextNode(text.slice(at)));
+      node.replaceWith(frag);
+    }
+  }
+  citePaintRd(sp) {
+    const src = sp.getAttribute('data-src'), style = sp.getAttribute('data-style'), narr = sp.getAttribute('data-narr') === '1';
+    const col = this.settings.cite.color;
+    if (col && /^#[0-9a-f]{3,8}$/i.test(col)) sp.style.setProperty('--wr-cite-color', col); else sp.style.removeProperty('--wr-cite-color');
+    const keys = narr ? [src.slice(1)] : citeParse(src.slice(1, -1)).map((p) => p.key);
+    const missing = this.zot.loaded && keys.some((k) => !this.citeItem(k));
+    sp.toggleClass('is-missing', missing);
+    const need = [];
+    const f = this.zot.loaded && !missing && this.settings.cite.formatted !== false ? this.citeFormat(src, narr, style, need) : null;
+    sp.setText(f ? f.text : src);
+    sp.toggleClass('wr-cite-fmt', !!f);
+    if (f) sp.setAttribute('aria-label', f.tip.replace(/\nClick to edit$/, '')); else sp.removeAttribute('aria-label');
+    if (need.length) this.citeFmtQueue(style, need);
+  }
+  // A click on a formatted citation: open it for editing.
+  editCiteAt(view, pos) {
+    const line = view.state.doc.lineAt(pos);
+    const c = citeMatches(line.text).find((x) => pos >= line.from + x.from && pos <= line.from + x.to);
+    if (!c) return;
+    new CiteEditModal(this.app, this, view, line.from + c.from, line.from + c.to, !c.bracket).open();
+  }
+  // ---- reference style: per project (citation-style in _project.md), else the default in settings ----
+  citeProjectFile(file) {
+    const proj = file ? this.projectFolder(file) : null;
+    const pf = proj ? this.app.vault.getAbstractFileByPath(normalizePath(proj.path + '/_project.md')) : null;
+    return pf instanceof TFile ? pf : null;
+  }
+  citeStyleFor(file) {
+    const pf = file && file.name === '_project.md' ? file : this.citeProjectFile(file);
+    const fm = pf ? (this.app.metadataCache.getFileCache(pf) || {}).frontmatter : null;
+    return String((fm && fm['citation-style']) || this.settings.cite.style || 'apa').trim();
+  }
+  async setCiteStyle(pf, id) {
+    if (pf) await this.app.fileManager.processFrontMatter(pf, (fm) => { fm['citation-style'] = id; });
+    else { this.settings.cite.style = id; await this.saveSettings(); }
+    window.setTimeout(() => this.refreshCite(), 300);
+    new Notice('Reference style: ' + ((CITE_STYLES.find((x) => x[0] === id) || [])[1] || id));
+  }
+  citeAskStyle(file) {
+    const pf = this.citeProjectFile(file);
+    new CiteStyleModal(this.app, this, pf, null).open();
+  }
+  // ---- hover card for a citation ----
+  initCiteHover() {
+    const over = (e) => {
+      const t = e.target;
+      if (t && t.closest && t.closest('.wr-ms-ta')) return;   // chapter boxes on a Manuscript page report their own hits
+      if (t && t.closest && t.closest('.wr-cite-card')) { this.citeKeepCard(); return; }
+      this.citeHoverAt(t && t.closest ? t.closest('.wr-cite-key') : null);
+    };
+    this.registerDomEvent(activeDocument, 'mouseover', over);
+    this.registerDomEvent(activeDocument, 'keydown', (e) => { if (e.key === 'Escape') this.hideCiteCard(); });
+    this.registerDomEvent(activeDocument, 'scroll', (e) => { if (!(e.target && e.target.closest && e.target.closest('.wr-cite-card'))) this.hideCiteCard(); }, true);
+  }
+  citeKeepCard() { window.clearTimeout(this._chHide); this._chHide = null; }
+  // The mouse is on this citation (or on none): show its card after a short rest, or let the card go.
+  citeHoverAt(el) {
+    if (el && (!this.settings.cite.on || this.settings.cite.hover === false)) el = null;
+    if (el) {
+      this.citeKeepCard();
+      if (this._chFor === el) return;
+      window.clearTimeout(this._chT);
+      this._chT = window.setTimeout(() => this.showCiteCard(el), 350);
+      return;
+    }
+    window.clearTimeout(this._chT); this._chFor = this._chCard ? this._chFor : null;
+    if (this._chCard && !this._chHide) this._chHide = window.setTimeout(() => this.hideCiteCard(), 250);
+  }
+  showCiteCard(el) {
+    if (!el.isConnected) return;
+    this.hideCiteCard();
+    this._chFor = el;
+    const key = el.getAttribute('data-cite'), it = this.citeItem(key);
+    const card = (el.ownerDocument || activeDocument).body.createDiv({ cls: 'wr-wiki-card wr-cite-card' });
+    this._chCard = card;
+    if (!it) {
+      card.createDiv({ cls: 'wr-wiki-card-title', text: '@' + key });
+      card.createDiv({ cls: 'wr-wiki-card-desc', text: this.zot.loaded ? 'Not found in your Zotero library. Check the spelling of the key, or run “Zotero: reload the library” if you added it just now.' : 'Your Zotero library has not been read yet. Open Zotero and run “Zotero: reload the library”.' });
+    } else {
+      const title = card.createDiv({ cls: 'wr-wiki-card-title', text: it.t || citeShort(it) }); title.setAttribute('dir', 'auto');
+      const names = (it.a || []).map((a) => a.f ? a.l + ', ' + a.f : a.l);
+      card.createDiv({ cls: 'wr-wiki-card-sub', text: (names.length ? names.join('; ') + (it.ed ? ' (ed.)' : '') + ' · ' : '') + (it.y || 'n.d.') }).setAttribute('dir', 'auto');
+      if (it.pub) card.createDiv({ cls: 'wr-wiki-card-desc', text: it.pub }).setAttribute('dir', 'auto');
+      const bib = card.createDiv({ cls: 'wr-wiki-card-body wr-cite-bib' });
+      const style = this.citeStyleFor(this.app.workspace.getActiveFile());
+      this.zotGet(it.lib + '/items/' + it.k + '?format=bib&style=' + encodeURIComponent(style)).then((r) => {
+        if (this._chCard !== card || !r.text) return;
+        bib.empty(); bib.appendChild(sanitizeHTMLToDom(r.text));
+      }).catch(() => { /* Zotero closed: the plain details above are enough */ });
+      const foot = card.createDiv({ cls: 'wr-wiki-card-foot' });
+      foot.createSpan({ text: '@' + key + ' · ' });
+      const open = foot.createEl('a', { text: 'Show in Zotero', href: '#' });
+      open.addEventListener('click', (e) => {
+        e.preventDefault(); this.hideCiteCard();
+        window.open(it.lib === 'users/0' ? 'zotero://select/library/items/' + it.k : 'zotero://select/groups/' + it.lib.split('/')[1] + '/items/' + it.k);
+      });
+    }
+    const r = el.getBoundingClientRect(), cw = Math.min(card.offsetWidth || 380, window.innerWidth - 16), ch = card.offsetHeight;
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - cw - 8));
+    let top = r.bottom + 6;
+    if (top + ch > window.innerHeight - 8) top = Math.max(8, r.top - ch - 6);
+    card.style.left = left + 'px'; card.style.top = top + 'px';
+    card.addClass('is-shown');
+  }
+  hideCiteCard() {
+    window.clearTimeout(this._chT); this.citeKeepCard();
+    this._chFor = null;
+    if (this._chCard) { this._chCard.remove(); this._chCard = null; }
+  }
   async openCorkboard() {
     const ws = this.app.workspace;
     let leaf = ws.getLeavesOfType(CB_VIEW)[0];
@@ -7024,6 +7852,7 @@ module.exports = class WritersDen extends Plugin {
       chip('+ Pane', false, 'Add another tab to Writer’s Den (or remove one)', (e) => this.addPaneMenu(e));
       sep();
       chip('Hemingway', this.hemingway, 'Hemingway on/off', () => this.toggleHemingway());
+      if (s.cite.on && this.zot && this.zot.loaded) chip('Cite', false, 'Insert a citation from Zotero at the cursor', () => this.openCite(view.editor));
       chip(this.proseChipText(), s.prose.on, 'Prose check on/off (right-click: what the colors mean)', () => this.toggleProse()).addEventListener('contextmenu', (e) => { e.preventDefault(); new ProseLegend(this.app).open(); });
     }
     if (on) {
@@ -7362,6 +8191,26 @@ class WritersDenSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Wiki').setHeading();
     new Setting(containerEl).setName('Underline wiki names in chapters').setDesc('Notes with type: wiki (name and aliases) get a soft underline wherever they appear in a project. Cmd/Ctrl+click opens the page. Hebrew prefixes are handled. Run "Wiki: where does this page appear?" on a wiki page to list the chapters that mention it.')
       .addToggle((t) => t.setValue(s.wiki.on).onChange(async (v) => { s.wiki.on = v; await p.saveSettings(); p.refreshWiki(); }));
+    new Setting(containerEl).setName('Citations (Zotero)').setHeading();
+    new Setting(containerEl).setName('Connect to Zotero').setDesc('Zotero 7 or later must be open, with Settings, Advanced, “Allow other applications on this computer to communicate with Zotero” ticked. Then use the command “Insert citation from Zotero” (or the Cite button) to put a tag like [@smith2020] in your text. Add a page by typing it inside the brackets: [@smith2020, p. 12]. Writer’s Den only talks to Zotero on this computer; nothing goes online.')
+      .addButton((b) => b.setButtonText('Test and read library').onClick(async () => {
+        b.setDisabled(true); b.setButtonText('Reading…');
+        const r = await p.zotSync(true);
+        b.setDisabled(false); b.setButtonText('Test and read library');
+        new Notice(r.ok ? 'Connected. Your Zotero library has ' + p.zot.items.length + ' sources.' : p.zotErrorText(r.error), r.ok ? 5000 : 10000);
+        p.updateStatus();
+      }));
+    new Setting(containerEl).setName('Colour citations in the text').setDesc('Tags like [@smith2020] get their own colour; a key that is not in your Zotero library gets a red wavy underline. Rest the mouse on a tag to see the source.')
+      .addToggle((t) => t.setValue(s.cite.on).onChange(async (v) => { s.cite.on = v; await p.saveSettings(); p.refreshCite(); p.updateStatus(); }));
+    new Setting(containerEl).setName('Citation colour').setDesc('Empty = your theme’s accent colour.')
+      .addColorPicker((c) => c.setValue(s.cite.color || '#3b82f6').onChange(async (v) => { s.cite.color = v; await p.saveSettings(); p.refreshCite(); }))
+      .addExtraButton((b) => b.setIcon('rotate-ccw').setTooltip('Use the theme colour').onClick(async () => { s.cite.color = ''; await p.saveSettings(); p.refreshCite(); this.display(); }));
+    new Setting(containerEl).setName('Show the source on hover')
+      .addToggle((t) => t.setValue(s.cite.hover !== false).onChange(async (v) => { s.cite.hover = v; await p.saveSettings(); if (!v) p.hideCiteCard(); }));
+    new Setting(containerEl).setName('Show citations formatted').setDesc('In Live Preview, [@katz2026] shows as (Katz et al., 2026) in the project’s reference style; click it to change the page, add or remove a source, or delete it (or press Show as text there to see the tag). Source mode and the Manuscript page always show the tags.')
+      .addToggle((t) => t.setValue(s.cite.formatted !== false).onChange(async (v) => { s.cite.formatted = v; await p.saveSettings(); p.refreshCite(); }));
+    new Setting(containerEl).setName('Default reference style').setDesc('Each project picks its own style the first time you cite in it (kept as citation-style in its _project.md; command “Citations: reference style for this project”). This one is for notes outside projects. Now: ' + ((CITE_STYLES.find((x) => x[0] === s.cite.style) || [])[1] || s.cite.style) + '.')
+      .addButton((b) => b.setButtonText('Change').onClick(() => new CiteStyleModal(this.app, p, null, () => this.display()).open()));
     { const g = new Setting(containerEl).setName('Panes').setDesc('The Notepad and Shelf, and the edges they slide in from.').setHeading(); g.settingEl.addClass('wr-set-group'); }
     new Setting(containerEl).setName('Notepad and Shelf').setHeading();
     new Setting(containerEl).setName('Slide the shelf in from its edge').setDesc('Rest the mouse on the edge chosen below to slide the Shelf in, in any mode. Command: "Shelf: slide in/out".')

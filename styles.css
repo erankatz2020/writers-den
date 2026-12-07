@@ -992,3 +992,39 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-set-support{margin-top:24px;text-align:center}
 .wr-set-search{width:100%;margin:4px 0 12px}
 .wr-set-group{margin-top:22px}
+
+/* citations: [@key] tags, the picker and the hover card */
+.wr-cite { color: var(--wr-cite-color, var(--text-accent)); background: color-mix(in srgb, var(--wr-cite-color, var(--text-accent)) 10%, transparent); border-radius: 3px; }
+.wr-cite-key { cursor: help; }
+.wr-cite-key.is-missing { text-decoration: underline wavy var(--text-error); text-underline-offset: 3px; }
+.wr-cite-sug-top { display: flex; justify-content: space-between; gap: 12px; }
+.wr-cite-sug-who { font-weight: 600; }
+.wr-cite-sug-key { font-family: var(--font-monospace); font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.wr-cite-sug-t { font-size: var(--font-ui-small); }
+.wr-cite-sug-pub { font-size: var(--font-ui-smaller); color: var(--text-muted); font-style: italic; }
+.wr-cite-bib .csl-entry { padding-left: 2em; text-indent: -2em; }
+.wr-cite-bib:empty { display: none; }
+/* Manuscript page: the chapter text box is see-through when it holds citations; the layer behind it draws the text with them coloured */
+.wr-ms-tawrap { position: relative; font-size: 1.05em; }
+.wr-ms-tawrap .wr-ms-ta { position: relative; z-index: 1; font-size: 1em; }
+.wr-ms-back { position: absolute; inset: 0; pointer-events: none; white-space: pre-wrap; overflow-wrap: break-word; word-wrap: break-word; line-height: 1.75; color: var(--text-normal); }
+.wr-ms-back:empty { display: none; }
+.wr-ms-ta.wr-ms-ta-painted { color: transparent; caret-color: var(--text-normal); }
+.wr-ms-ta.wr-ms-ta-painted::selection { color: transparent; }
+/* citation picker: chosen sources as bubbles above the search box, like Zotero's picker in Word */
+.wr-cite-basket { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 0; }
+.wr-cite-basket.is-empty { display: none; }
+.wr-cite-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--wr-cite-color, var(--interactive-accent)) 18%, transparent); font-size: var(--font-ui-small); }
+.wr-cite-chip-t { cursor: text; }
+.wr-cite-chip-in { width: 11em; height: 1.6em; font-size: var(--font-ui-small); }
+.wr-cite-chip-x { display: inline-flex; cursor: pointer; opacity: .6; --icon-size: 14px; }
+.wr-cite-chip-x:hover { opacity: 1; }
+.wr-cite-sug.is-picked .wr-cite-sug-who { color: var(--interactive-accent); }
+.wr-cite-go { font-weight: 600; }
+/* formatted citations in Live Preview, and the citation editor */
+.wr-cite-fmt { cursor: pointer; padding: 0 2px; }
+.wr-cite-fmt:hover { background: color-mix(in srgb, var(--wr-cite-color, var(--text-accent)) 22%, transparent); }
+.wr-cite-edit-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--background-modifier-border); }
+.wr-cite-edit-info { flex: 1; min-width: 0; }
+.wr-cite-edit-page { width: 7em; }
+.wr-cite-rd.is-missing { text-decoration: underline wavy var(--text-error); text-underline-offset: 3px; }
