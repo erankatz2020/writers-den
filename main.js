@@ -1686,7 +1686,7 @@ class CiteEditModal extends Modal {
       const it = this.plugin.citeItem(p.key);
       const row = c.createDiv({ cls: 'wr-cite-edit-row' });
       const info = row.createDiv({ cls: 'wr-cite-edit-info' });
-      info.createDiv({ cls: 'wr-cite-sug-who', text: it ? citeShort(it) : '@' + p.key + ' (not in your sources)' }).setAttribute('dir', 'auto');
+      info.createDiv({ cls: 'wr-cite-sug-who', text: it ? citeShort(it) : '@' + p.key + ' (source not found)' }).setAttribute('dir', 'auto');
       if (it && it.t) info.createDiv({ cls: 'wr-cite-sug-t', text: it.t }).setAttribute('dir', 'auto');
       if (!this.narrative) {
         const page = row.createEl('input', { cls: 'wr-cite-edit-page', attr: { type: 'text', placeholder: 'page' } });
@@ -7633,10 +7633,41 @@ module.exports = class WritersDen extends Plugin {
     const title = citeRefTitle(style, rtl);
     return { title, refs: true, rtl, blocks: cb.refs.map((md) => ({ t: 'p', runs: exInline(md), rtl: exIsRtl(md), ref: true })) };
   }
+  // Where sources are looked up, in words: "your Zotero library", "your reference file (refs.bib)" or both.
+  citeSourcesName() {
+    const fileName = String(this.settings.cite.file || '').split('/').pop();
+    const file = 'your reference file' + (fileName ? ' (' + fileName + ')' : '');
+    const src = this.citeSrc();
+    return src === 'zotero' ? 'your Zotero library' : src === 'file' ? file : 'your Zotero library or ' + file;
+  }
+  // Keys that look like a mistyped one: a small spelling difference, or the same name and year with another letter.
+  citeSuggest(key, max) {
+    const k = String(key).toLowerCase(), out = [];
+    const dist = (a, b) => {
+      if (Math.abs(a.length - b.length) > 3) return 99;
+      let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+      for (let i = 1; i <= a.length; i++) {
+        const cur = [i];
+        for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        prev = cur;
+      }
+      return prev[b.length];
+    };
+    const stem = k.replace(/[a-z]$/, '');
+    for (const c of this.zot.byKey.keys()) {
+      const lc = c.toLowerCase(), d = lc === k ? 0 : dist(k, lc);
+      const near = d <= Math.max(2, Math.floor(k.length / 5)) || (stem.length > 4 && lc.startsWith(stem));
+      if (near) out.push([d, c]);
+    }
+    return out.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1])).slice(0, max || 3).map((x) => x[1]);
+  }
   citeBookNote(cb) {
     if (!cb) return '';
     const bits = [];
-    if (cb.missing.length) bits.push('Not in your library, left as tags: ' + cb.missing.map((k) => '@' + k).join(', ') + '.');
+    if (cb.missing.length) {
+      const list = cb.missing.map((k) => { const s = this.citeSuggest(k, 1); return '@' + k + (s.length ? ' (did you mean @' + s[0] + '?)' : ''); });
+      bits.push((cb.missing.length === 1 ? 'One citation has no matching source in ' : cb.missing.length + ' citations have no matching source in ') + this.citeSourcesName() + ', so ' + (cb.missing.length === 1 ? 'it is' : 'they are') + ' left as tags in the text: ' + list.join(', ') + '. Fix the key, or add the source and run “Citations: reload the sources”, then export again.');
+    }
     if (cb.mixed) bits.push('Some sources come from your reference file, so the citations in Word are plain text, not live Zotero citations.');
     if (cb.offline) bits.push('Zotero could not be reached, so citations and references use a plain author-date form. Open Zotero and export again.');
     return bits.join(' ');
@@ -7703,8 +7734,38 @@ module.exports = class WritersDen extends Plugin {
     const card = (el.ownerDocument || activeDocument).body.createDiv({ cls: 'wr-wiki-card wr-cite-card' });
     this._chCard = card;
     if (!it) {
-      card.createDiv({ cls: 'wr-wiki-card-title', text: '@' + key });
-      card.createDiv({ cls: 'wr-wiki-card-desc', text: this.zot.loaded ? 'Not found in your sources. Check the spelling of the key, or run “Citations: reload the sources” if you added it just now.' : 'Your sources have not been read yet. Open Zotero (or choose a reference file in Settings, Citations) and run “Citations: reload the sources”.' });
+      card.addClass('is-missing');
+      card.createDiv({ cls: 'wr-wiki-card-title', text: '@' + key + ': source not found' });
+      if (!this.zot.loaded) {
+        card.createDiv({ cls: 'wr-wiki-card-desc', text: 'Your sources have not been read yet. ' + (this.citeUsesZotero() ? 'Open Zotero, then run “Citations: reload the sources”.' : 'Choose your reference file in Settings, Citations.') });
+      } else {
+        card.createDiv({ cls: 'wr-wiki-card-desc', text: 'There is no source with the key “' + key + '” in ' + this.citeSourcesName() + '.' });
+        const sug = this.citeSuggest(key);
+        // In the editor, a suggestion replaces the key when clicked.
+        const view = EditorView && EditorView.findFromDOM ? EditorView.findFromDOM(el) : null;
+        if (sug.length) {
+          const row = card.createDiv({ cls: 'wr-wiki-card-desc wr-cite-sug-row' });
+          row.appendText('Did you mean ');
+          sug.forEach((k2, i) => {
+            if (i) row.appendText(i === sug.length - 1 ? ' or ' : ', ');
+            const s2 = this.citeItem(k2), label = '@' + k2 + (s2 ? ' (' + citeShort(s2) + ')' : '');
+            if (!view) { row.createEl('b', { text: label }); return; }
+            const a = row.createEl('a', { text: label, href: '#' });
+            a.addEventListener('click', (e) => {
+              e.preventDefault(); this.hideCiteCard();
+              let pos; try { pos = view.posAtDOM(el); } catch { return; }
+              const line = view.state.doc.lineAt(pos), rel = pos - line.from;
+              let at = line.text.indexOf('@' + key, Math.max(0, rel - 2));
+              if (at < 0) at = line.text.indexOf('@' + key);
+              if (at < 0) return;
+              view.dispatch({ changes: { from: line.from + at + 1, to: line.from + at + 1 + key.length, insert: k2 } });
+              view.focus();
+            });
+          });
+          row.appendText('?');
+        }
+        card.createDiv({ cls: 'wr-wiki-card-desc', text: sug.length ? 'Or, if the source is new, add it and run “Citations: reload the sources”.' : 'Check the spelling of the key. If the source is new, add it and run “Citations: reload the sources”.' });
+      }
     } else {
       const title = card.createDiv({ cls: 'wr-wiki-card-title', text: it.t || citeShort(it) }); title.setAttribute('dir', 'auto');
       const names = (it.a || []).map((a) => a.f ? a.l + ', ' + a.f : a.l);

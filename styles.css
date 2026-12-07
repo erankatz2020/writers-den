@@ -572,7 +572,8 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 /* Compile / export window */
 .wr-ex { min-width: 420px; }
 .wr-ex-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
-.wr-ex-lab { width: 64px; color: var(--text-muted); }
+.wr-ex-lab { width: 64px; flex: none; color: var(--text-muted); }
+.wr-ex-row > .dropdown { min-width: 0; max-width: 100%; flex: 0 1 auto; text-overflow: ellipsis; }
 .wr-ex-in { flex: 1; }
 .wr-ex-chk { display: flex; align-items: center; gap: 8px; margin: 6px 0; cursor: pointer; }
 .wr-ex-head { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; }
@@ -1004,6 +1005,8 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-cite-sug-pub { font-size: var(--font-ui-smaller); color: var(--text-muted); font-style: italic; }
 .wr-cite-bib .csl-entry { padding-left: 2em; text-indent: -2em; }
 .wr-cite-bib:empty { display: none; }
+.wr-cite-card.is-missing .wr-wiki-card-title { color: var(--text-error); }
+.wr-cite-sug-row a { color: var(--text-accent); text-decoration: underline; cursor: pointer; }
 /* Manuscript page: the chapter text box is see-through when it holds citations; the layer behind it draws the text with them coloured */
 .wr-ms-tawrap { position: relative; font-size: 1.05em; }
 .wr-ms-tawrap .wr-ms-ta { position: relative; z-index: 1; font-size: 1em; }
