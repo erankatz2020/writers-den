@@ -6793,7 +6793,7 @@ module.exports = class WritersDen extends Plugin {
               for (const c of citeMatches(line.text)) {
                 if (!c.bracket && !plugin.citeItem(c.keys[0].key)) continue;
                 const a = line.from + c.from, b = line.from + c.to;
-                if (fmtOn && c.keys.every((k) => plugin.citeItem(k.key)) && !sel.some((r) => r.from <= b && r.to >= a)) {
+                if (fmtOn && c.keys.every((k) => plugin.citeItem(k.key)) && !sel.some((r) => (r.empty ? r.head > a && r.head < b : r.from < b && r.to > a))) {
                   const f = plugin.citeFormat(line.text.slice(c.from, c.to), !c.bracket, style, need);
                   if (f) { out.push(Decoration.replace({ widget: new CiteWidget(plugin, f.text, f.tip, c.keys.length === 1 ? c.keys[0].key : '') }).range(a, b)); continue; }
                 }
@@ -8164,7 +8164,7 @@ class WritersDenSettings extends PluginSettingTab {
       .addExtraButton((b) => b.setIcon('rotate-ccw').setTooltip('Use the theme colour').onClick(async () => { s.cite.color = ''; await p.saveSettings(); p.refreshCite(); this.display(); }));
     new Setting(containerEl).setName('Show the source on hover')
       .addToggle((t) => t.setValue(s.cite.hover !== false).onChange(async (v) => { s.cite.hover = v; await p.saveSettings(); if (!v) p.hideCiteCard(); }));
-    new Setting(containerEl).setName('Show citations formatted').setDesc('In Live Preview, [@katz2026] shows as (Katz et al., 2026) in the project’s reference style; click it to change the page, add or remove a source, or delete it. Put the cursor in it (arrow keys) to see the tag. Source mode and the Manuscript page always show the tags.')
+    new Setting(containerEl).setName('Show citations formatted').setDesc('In Live Preview, [@katz2026] shows as (Katz et al., 2026) in the project’s reference style; click it to change the page, add or remove a source, or delete it (or press Show as text there to see the tag). Source mode and the Manuscript page always show the tags.')
       .addToggle((t) => t.setValue(s.cite.formatted !== false).onChange(async (v) => { s.cite.formatted = v; await p.saveSettings(); p.refreshCite(); }));
     new Setting(containerEl).setName('Default reference style').setDesc('Each project picks its own style the first time you cite in it (kept as citation-style in its _project.md; command “Citations: reference style for this project”). This one is for notes outside projects. Now: ' + ((CITE_STYLES.find((x) => x[0] === s.cite.style) || [])[1] || s.cite.style) + '.')
       .addButton((b) => b.setButtonText('Change').onClick(() => new CiteStyleModal(this.app, p, null, () => this.display()).open()));
