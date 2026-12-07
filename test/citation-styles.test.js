@@ -5,7 +5,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadPlugin, fakePlugin, fixture } = require('./load-plugin');
 const L = loadPlugin();
-const { refFormat, refFamily, refPlain, citeCluster, citeIsNoteStyle, citeRefTitle, citeFallbackBib, citeBibMd, exFootnotes, FN_RE } = L;
+const { refFormat, refFamily, refPlain, citeCluster, citeJoin, citeNotePage, citeIsNoteStyle, citeRefTitle, citeFallbackBib, citeBibMd, exFootnotes, FN_RE } = L;
 
 const items = L.refParse('library.bib', fixture('sample-library.bib')).concat(L.refParse('library.ris', fixture('sample-library.ris')));
 const src = Object.fromEntries(items.map((it) => [it.ck, it]));
@@ -86,6 +86,24 @@ test('joining several sources into one citation', () => {
   assert.equal(citeCluster([{ single: '(Smith et al., 2020)', loc: 'p. 12' }], true), 'Smith et al. (2020, p. 12)');
 });
 
+test('IEEE puts each number in its own brackets', () => {
+  assert.equal(citeJoin([{ single: '[2]' }, { single: '[1]', loc: 'p. 12' }], false, 'ieee'), '[2], [1, p. 12]');
+  assert.equal(citeJoin([{ single: '[2]' }], false, 'ieee'), '[2]');
+  // other numbered styles, and IEEE before the numbers are known, keep one pair
+  assert.equal(citeJoin([{ single: '(2)' }, { single: '(1)' }], false, 'nature'), '(2; 1)');
+  assert.equal(citeJoin([{ single: '(Smith, 2020)' }, { single: '(Doe, 2019)' }], false, 'ieee'), '(Smith, 2020; Doe, 2019)');
+});
+
+test('a page cited in a footnote replaces the page range', () => {
+  assert.deepEqual(citeNotePage('Smith, “T,” *J* 118, no. 3 (2020): 455–470.', 'p. 460'), ['Smith, “T,” *J* 118, no. 3 (2020): 460.', '']);
+  assert.deepEqual(citeNotePage('Lee, “C,” in *H* (Wiley, 2015), 12–30.', '15'), ['Lee, “C,” in *H* (Wiley, 2015), 15.', '']);
+  assert.deepEqual(citeNotePage('Bowlby, *A* (New York: Basic Books, 1969).', 'pp. 12–15'), ['Bowlby, *A* (New York: Basic Books, 1969), 12–15.', '']);
+  // not a page, or a note it can't place the page in: added after it as before
+  assert.deepEqual(citeNotePage('Bowlby, *A* (1969).', 'chap. 3'), ['Bowlby, *A* (1969).', 'chap. 3']);
+  assert.deepEqual(citeNotePage('Smith, “T,” https://doi.org/10.1/x.', 'p. 4'), ['Smith, “T,” https://doi.org/10.1/x.', 'p. 4']);
+  assert.deepEqual(citeNotePage('Anything.', ''), ['Anything.', '']);
+});
+
 test('reference list headings', () => {
   assert.equal(citeRefTitle('apa', false), 'References');
   assert.equal(citeRefTitle('modern-language-association', false), 'Works Cited');
@@ -113,19 +131,19 @@ test('book in APA: citations in the text and a sorted reference list', async () 
 
 test('book in IEEE: numbered in order of first use', async () => {
   const cb = await plugin.citeBook(['A [@smith2020]. B [@bowlby1969; @smith2020].'], 'ieee');
-  assert.deepEqual(cb.texts, ['A [1]. B [2; 1].']);
+  assert.deepEqual(cb.texts, ['A [1]. B [2], [1].']);
   assert.deepEqual(cb.refs.map((r) => r.slice(0, 7)), ['[1] J. ', '[2] J. ']);
 });
 
 test('book in Chicago notes: citations become footnotes after the punctuation', async () => {
-  const opt = { notes: [{ md: 'See [@bowlby1969].' }] };
+  const opt = { notes: [{ md: 'See [@bowlby1969, 45].' }] };
   const cb = await plugin.citeBook(['Love lasts [@smith2020, 12]. As @lee2015 says.'], 'chicago-notes-bibliography', opt);
   assert.equal(cb.noteStyle, true);
   // the footnote marker moves after the full stop; an in-sentence citation keeps the author's name
   assert.deepEqual(cb.texts.map(showNotes), ['Love lasts.{note 2} As Lee{note 1} says.']);
   // a citation already inside a footnote stays in its text, without a second full stop
-  assert.equal(opt.notes[0].md, 'See John Bowlby, *Attachment and Loss* (New York: Basic Books, 1969).');
-  assert.equal(opt.notes[2].md, 'John Paul Smith, Anna Müller, and Jane Doe, “Attachment and Marriage: A Long-Term Study,” *Journal of Personality and Social Psychology* 118, no. 3 (2020): 455–470, p. 12.');
+  assert.equal(opt.notes[0].md, 'See John Bowlby, *Attachment and Loss* (New York: Basic Books, 1969), 45.');
+  assert.equal(opt.notes[2].md, 'John Paul Smith, Anna Müller, and Jane Doe, “Attachment and Marriage: A Long-Term Study,” *Journal of Personality and Social Psychology* 118, no. 3 (2020): 12.');
   assert.ok(opt.notes[1].md.startsWith('Kim Lee, “Couples Under Stress,”'));
   assert.deepEqual(cb.refs.map((r) => r.slice(0, 10)), ['Bowlby, Jo', 'Lee, Kim. ', 'Smith, Joh']);
 });

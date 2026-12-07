@@ -928,6 +928,22 @@ function citeCluster(parts, narrative) {
   if (narrative) return inners.join(', ') + (dot ? '.' : '');
   return open + inners.join('; ') + close + (dot ? '.' : '');
 }
+// Several sources in IEEE: each number in its own brackets, "[2], [1]" (other styles join them inside one pair).
+function citeJoin(parts, narrative, style) {
+  if (!narrative && parts.length > 1 && refFamily(style) === 'ieee' && parts.every((p) => /^\[\d+\]$/.test(p.single.trim()))) return parts.map((p) => citeCluster([p], false)).join(', ');
+  return citeCluster(parts, narrative);
+}
+// A page cited in a footnote style (Chicago notes): the page takes the place of the source's page range
+// ("…(2020): 455–470." -> "…(2020): 460."), or follows a book's publication details ("…1969), 12.").
+// Returns [note, locator left to add]; anything but a page is left to add as before.
+function citeNotePage(single, loc) {
+  const lp = citeLocParts(loc);
+  if (lp.label !== 'page') return [single, loc];
+  const s = String(single);
+  if (/([:,] )[\dIVXLCivxlc]+\s*[–-]\s*[\dIVXLCivxlc]+(\.?)$/.test(s)) return [s.replace(/([:,] )[\dIVXLCivxlc]+\s*[–-]\s*[\dIVXLCivxlc]+(\.?)$/, '$1' + lp.locator + '$2'), ''];
+  if (/\)\.$/.test(s)) return [s.slice(0, -1) + ', ' + lp.locator + '.', ''];
+  return [single, loc];
+}
 // Citation styles to offer (Zotero style IDs). Any other style from zotero.org/styles can be typed in.
 const CITE_STYLES = [
   ['apa', 'APA, 7th edition'], ['modern-language-association', 'MLA, 9th edition'],
@@ -968,7 +984,7 @@ function refTex(s) {
   return String(s || '')
     .replace(/\\([`'^"~=.])\s*(?:\{\\?([A-Za-z])\}|\\?([A-Za-z]))/g, (m, a, b, c) => ((b || c) === 'i' ? 'i' : b || c) + REF_ACC[a])
     .replace(/\\([cvuHkr])(?:\s*\{\\?([A-Za-z])\}|\s+\\?([A-Za-z]))/g, (m, a, b, c) => (b || c) + REF_ACC[a])
-    .replace(/\{?\\(ss|o|O|ae|AE|oe|OE|aa|AA|l|L|i)\}?(?![A-Za-z])\s?/g, (m, a) => REF_SPECIAL[a])
+    .replace(/\{\\(ss|o|O|ae|AE|oe|OE|aa|AA|l|L|i)\}|\\(ss|o|O|ae|AE|oe|OE|aa|AA|l|L|i)(?![A-Za-z])(?:\{\}|\s)?/g, (m, a, b) => REF_SPECIAL[a || b])
     .replace(/\\([&%$#_{}])/g, '$1').replace(/---/g, '—').replace(/--/g, '–').replace(/``/g, '“').replace(/''/g, '”')
     .replace(/\\(?:url|href)\s*\{([^}]*)\}(?:\s*\{[^}]*\})?/g, '$1')
     .replace(/\\[A-Za-z]+\s*/g, '').replace(/[{}]/g, '').replace(/(^|[^\\])~/g, '$1 ').normalize('NFC');
@@ -7445,9 +7461,10 @@ module.exports = class WritersDen extends Plugin {
       const id = it.lib + ':' + it.k, f = it.lib === 'file' ? refPlain(refFormat(it, style).cit) : this.zot.fmt.get(style + '|' + id);
       if (f === undefined && need && !need.includes(id)) need.push(id);
       p.single = f || '(' + citeShort(it) + ')';
+      if (citeIsNoteStyle(style)) [p.single, p.loc] = citeNotePage(p.single, p.loc);
       tip.push(citeShort(it) + (it.t ? ': ' + it.t : ''));
     }
-    return { text: citeCluster(parts, narrative), tip: tip.join('\n') + '\nClick to edit' };
+    return { text: citeJoin(parts, narrative, style), tip: tip.join('\n') + '\nClick to edit' };
   }
   citeFmtQueue(style, ids) {
     this._cfq = this._cfq || new Map(); this._cfFail = this._cfFail || new Set();
@@ -7595,9 +7612,11 @@ module.exports = class WritersDen extends Plugin {
       for (const p of parts) { p.single = single(this.citeItem(p.key)); if (/^\s*[\d–-]+\s*$/.test(p.loc)) p.loc = citeLocator(p.loc); }
       if (noteStyle) {
         // In a note the citation keeps its italics (titles); inside a footnote the writer's own full stop follows it.
+        // A cited page replaces the page range in the note (left to Zotero for live Word citations).
+        const pageIn = (p) => { [p.single, p.loc] = citeNotePage(p.single, p.loc); return p; };
         let text = citeCluster(parts, false);
         if (!live) {
-          const mdParts = parts.map((p) => { const it = this.citeItem(p.key), d = data.get(it.lib + ':' + it.k); return Object.assign({}, p, { single: d && d.citMd ? d.citMd : esc(p.single) }); });
+          const mdParts = parts.map((p) => { const it = this.citeItem(p.key), d = data.get(it.lib + ':' + it.k); return pageIn(Object.assign({}, p, { single: d && d.citMd ? d.citMd : esc(p.single) })); });
           text = citeCluster(mdParts, false);
         }
         if (inNote) text = text.replace(/\.$/, '');
@@ -7613,7 +7632,7 @@ module.exports = class WritersDen extends Plugin {
         return esc(namesOf(this.citeItem(parts[0].key))) + ' ' + field([one], numeric ? one.single : citeCluster([one], false));
       }
       if (narr && numeric) return esc(namesOf(this.citeItem(parts[0].key)) + ' ' + parts[0].single);
-      return esc(citeCluster(parts, narr));
+      return esc(citeJoin(parts, narr, style));
     };
     const mdNotes = notes.length;
     for (let i = 0; i < mdNotes; i++) notes[i].md = citeReplaceText(notes[i].md, (a, n) => look(a, n, true));
