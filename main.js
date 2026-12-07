@@ -1607,6 +1607,36 @@ const FolderSuggest = AbstractInputSuggest ? class extends AbstractInputSuggest 
 } : null;
 // New project wizard: asks a few questions, then scaffolds a folder with everything the Den tools need
 // (_project.md, Outline, _order.md, first chapter and the extras you tick).
+// Section files for a new academic project. share: rough % of the target words per section.
+const ACADEMIC_TEMPLATES = {
+  paper: {
+    label: 'Research paper (Abstract, Introduction, Method, Results, Discussion)',
+    en: ['Abstract', 'Introduction', 'Method', 'Results', 'Discussion'],
+    he: ['תקציר', 'מבוא', 'שיטה', 'תוצאות', 'דיון'],
+    enHints: ['The study in about 250 words: aim, method, main findings, meaning.', 'The question, what is known, the gap, and your hypotheses.', 'Participants, measures, procedure and analysis.', 'What you found, without interpretation.', 'What the findings mean, limits, and future research.'],
+    heHints: ['המחקר בכ־250 מילים: מטרה, שיטה, ממצאים עיקריים, משמעות.', 'השאלה, מה ידוע, הפער וההשערות.', 'משתתפים, כלים, הליך וניתוח.', 'מה נמצא, בלי פרשנות.', 'משמעות הממצאים, מגבלות ומחקר המשך.'],
+    share: [3, 25, 20, 20, 32],
+  },
+  chapter: {
+    label: 'Book chapter or essay (Introduction, three sections, Conclusion)',
+    en: ['Introduction', 'Section 1', 'Section 2', 'Section 3', 'Conclusion'],
+    he: ['מבוא', 'חלק 1', 'חלק 2', 'חלק 3', 'סיכום'],
+    enHints: ['The question and why it matters; the road map.', 'Rename to the first part of your argument.', 'Rename to the second part.', 'Rename to the third part.', 'What the reader should take away.'],
+    heHints: ['השאלה ולמה היא חשובה; מפת הדרכים.', 'שנו את השם לחלק הראשון של הטיעון.', 'שנו את השם לחלק השני.', 'שנו את השם לחלק השלישי.', 'מה הקורא צריך לקחת מכאן.'],
+    share: [12, 25, 25, 25, 13],
+  },
+  thesis: {
+    label: 'Thesis (Abstract, Introduction, Literature Review, Method, Results, Discussion, Conclusion)',
+    en: ['Abstract', 'Introduction', 'Literature Review', 'Method', 'Results', 'Discussion', 'Conclusion'],
+    he: ['תקציר', 'מבוא', 'סקירת ספרות', 'שיטה', 'תוצאות', 'דיון', 'סיכום'],
+    enHints: ['The whole thesis in brief.', 'The question, its context and the plan of the thesis.', 'What has been studied, and the gap you address.', 'Design, participants, measures, procedure and analysis.', 'What you found.', 'What it means, and its limits.', 'Contributions and future research.'],
+    heHints: ['התזה כולה בקצרה.', 'השאלה, ההקשר ומבנה העבודה.', 'מה נחקר, והפער שהעבודה עוסקת בו.', 'מערך, משתתפים, כלים, הליך וניתוח.', 'מה נמצא.', 'מה זה אומר, ומגבלות.', 'תרומות ומחקר המשך.'],
+    share: [2, 10, 25, 15, 18, 22, 8],
+  },
+  blank: {
+    label: 'Blank (one section)', en: ['Draft'], he: ['טיוטה'], enHints: [''], heHints: [''], share: [100],
+  },
+};
 class NewProjectModal extends Modal {
   constructor(plugin) { super(plugin.app); this.plugin = plugin; }
   onOpen() {
@@ -1619,19 +1649,38 @@ class NewProjectModal extends Modal {
     if (FolderSuggest) new FolderSuggest(p.app, loc);
     loc.value = p.settings.projectFolder || '';
     const sel = (l, opts) => { const s = row(l).createEl('select', { cls: 'dropdown' }); for (const [v, t] of opts) s.createEl('option', { value: v, text: t }); return s; };
+    const kind = sel('Kind', [['book', 'Book or story'], ['academic', 'Academic or non-fiction (with citations)']]);
     const lang = sel('Language', [['en', 'English (left to right)'], ['he', 'Hebrew (right to left)'], ['auto', 'Mixed / decide per line']]);
     const structure = sel('Structure', [['chapters', 'Chapters'], ['acts', 'Three acts, with chapters'], ['blank', 'Blank (one chapter)']]);
+    const template = sel('Sections', Object.keys(ACADEMIC_TEMPLATES).map((k) => [k, ACADEMIC_TEMPLATES[k].label]));
+    const style = sel('Reference style', CITE_STYLES.map(([id, n]) => [id, n]).concat([['other', 'Another style…']]));
+    style.value = CITE_STYLES.some(([id]) => id === p.settings.cite.style) ? p.settings.cite.style : 'apa';
+    const styleId = row('Style ID').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', placeholder: 'from zotero.org/styles, e.g. american-political-science-association' } });
     const count = row('Planned chapters').createEl('input', { cls: 'wr-ex-in', attr: { type: 'number', min: '1', max: '60' } });
     count.value = '';
     count.placeholder = 'none (optional)';
     const target = row('Target words').createEl('input', { cls: 'wr-ex-in', attr: { type: 'number', min: '0', step: '1000', placeholder: 'optional, e.g. 80000' } });
     structure.addEventListener('change', () => { count.disabled = structure.value === 'blank'; });
+    const rowOf = (el) => el.closest('.wr-ex-row');
+    const academicFields = () => {
+      const ac = kind.value === 'academic';
+      for (const el of [structure, count]) rowOf(el).toggle(!ac);
+      for (const el of [template, style]) rowOf(el).toggle(ac);
+      rowOf(styleId).toggle(ac && style.value === 'other');
+      if (ex && ex.wiki) rowOf(ex.wiki).toggle(!ac);
+      if (ch1Label) ch1Label.setText(ac ? ' Open the manuscript when it is ready' : ' Create Chapter 1 now and open it');
+      name.placeholder = ac ? 'My Paper' : 'My Book';
+    };
+    kind.addEventListener('change', academicFields);
+    style.addEventListener('change', academicFields);
     const chk = (l, on) => { const r = c.createDiv({ cls: 'wr-ex-row' }); const lb = r.createEl('label'); const i = lb.createEl('input', { attr: { type: 'checkbox' } }); i.checked = !!on; lb.createSpan({ text: ' ' + l }); return i; };
     c.createDiv({ cls: 'wr-ex-status', text: 'Extras' });
     const ex = {
       wiki: chk('Wiki starter page (rename it to your main character)', false),
     };
     const ch1 = chk('Create Chapter 1 now and open it', false);
+    const ch1Label = ch1.parentElement.querySelector('span');
+    academicFields();
     const den = chk('Turn the Den on in the first chapter', true);
     c.createDiv({ cls: 'wr-ex-status', text: 'The project is a new folder inside the location. Start typing to pick an existing folder, or enter a new path (it will be created). Planned chapters appear in the Outline. Chapter files that are not in the outline are listed there, with a button to add them.' });
     const foot = c.createDiv({ cls: 'wr-ex-foot' });
@@ -1647,7 +1696,9 @@ class NewProjectModal extends Modal {
         name: n, location: loc.value, lang: lang.value, structure: structure.value,
         count: parseInt(count.value, 10) || 0, target: parseInt(target.value, 10) || 0, den: den.checked, chapter1: ch1.checked,
         extras: { wiki: ex.wiki.checked },
+        kind: kind.value, template: template.value, style: style.value === 'other' ? styleId.value.trim() : style.value,
       };
+      if (o.kind === 'academic' && !o.style) { status.setText('Type a style ID, or pick a style from the list.'); go.disabled = false; return; }
       try { const ok = await p.createProject(o); if (ok) this.close(); else go.disabled = false; }
       catch (e) { console.error(e); status.setText('Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
     };
@@ -5051,8 +5102,9 @@ class ManuscriptView extends ItemView {
     this.btn(bar, 'list', '', 'Show or hide the outline', () => { this.showOutline = !this.showOutline; this.render(); });
     this.btn(bar, 'file-plus', '', 'Add existing file', () => this.addExisting());
     this.btn(bar, 'plus', 'New file', 'Create a new file in this manuscript', () => this.addNew());
-    // Citations: one menu, shown once Zotero has been connected (writers who don't use Zotero never see it).
-    if (this.plugin.zot && this.plugin.zot.loaded) {
+    // Citations: one menu, shown once Zotero has been connected or in an academic project (other writers never see it).
+    const pfm0 = (this.app.metadataCache.getFileCache(this.plugin.citeProjectFile(this.file) || this.file) || {}).frontmatter || {};
+    if ((this.plugin.zot && this.plugin.zot.loaded) || pfm0.kind === 'academic') {
       const pfile = this.plugin.citeProjectFile(this.file), st = this.plugin.citeStyleFor(this.file);
       const sname = (CITE_STYLES.find((x) => x[0] === st) || [])[1] || st;
       this.btn(bar, 'quote', 'References', 'Citations: insert one, reference style (' + sname + '), reload the Zotero library', (e) => {
@@ -6134,6 +6186,7 @@ module.exports = class WritersDen extends Plugin {
       body = spans.map(([a, b], k) => '# ' + actNames[k] + '\n\n' + Array.from({ length: b - a + 1 }, (_, j) => link(a + j)).join('\n\n')).join('\n\n');
     } else body = Array.from({ length: n }, (_, i) => link(i + 1)).join('\n\n');
     const today = new Date().toISOString().slice(0, 10);
+    if (o.kind === 'academic') return this.createAcademicProject(o, folder, base, today);
     const pfm = ['type: project', 'title: "' + o.name.replace(/"/g, '\\"') + '"', 'language: ' + (o.lang === 'auto' ? 'auto' : o.lang), 'direction: ' + (he ? 'rtl' : o.lang === 'auto' ? 'auto' : 'ltr')];
     if (o.target) pfm.push('target: ' + o.target);
     pfm.push('created: ' + today);
@@ -6150,6 +6203,34 @@ module.exports = class WritersDen extends Plugin {
     if (first) { const fl = this.app.workspace.getLeaf(false); await fl.openFile(first); if (o.den !== false) this.addToDen(fl); } else { await this.openHome(folder); }
     this.checkNotepadContext();
     new Notice('Project "' + o.name + '" created in ' + (base || 'the vault root') + '.');
+    return true;
+  }
+  // An academic project: one file per section (e.g. Abstract, Introduction, Method, Results, Discussion), an outline and a
+  // manuscript that list them, and the reference style in _project.md. The reference list is made when you export.
+  async createAcademicProject(o, folder, base, today) {
+    const v = this.app.vault, he = o.lang === 'he';
+    const t = ACADEMIC_TEMPLATES[o.template] || ACADEMIC_TEMPLATES.paper;
+    const names = he ? t.he : t.en;
+    const pfm = ['type: project', 'kind: academic', 'title: "' + o.name.replace(/"/g, '\\"') + '"', 'language: ' + (o.lang === 'auto' ? 'auto' : o.lang), 'direction: ' + (he ? 'rtl' : o.lang === 'auto' ? 'auto' : 'ltr'), 'citation-style: ' + o.style];
+    if (o.target) pfm.push('target: ' + o.target);
+    pfm.push('created: ' + today);
+    await v.create(folder + '/_project.md', '---\n' + pfm.join('\n') + '\n---\n\nThis file marks the folder as a project. Its notepad is _notepad.md. The reference list is made from your citations when you export.\n');
+    const hints = he ? t.heHints : t.enHints;
+    await v.create(folder + '/Outline.md', '---\ntype: outline\n---\n\n' + names.map((n) => '## [[' + n + ']]').join('\n\n') + '\n');
+    for (const [i, n] of names.entries()) {
+      const fm = ['flag: draft'];
+      if (hints[i]) fm.push('description: "' + hints[i].replace(/"/g, '\\"') + '"');
+      if (o.target && t.share && t.share[i]) fm.push('target: ' + Math.max(100, Math.round(o.target * t.share[i] / 10000) * 100));
+      if (he) fm.push('cssclasses:\n  - wr-rtl');
+      await v.create(folder + '/' + n + '.md', '---\n' + fm.join('\n') + '\n---\n');
+    }
+    const msName = he ? 'כתב היד' : 'Manuscript';
+    const ms = await v.create(folder + '/' + msName + '.md', '---\ntype: manuscript\n---\n\n' + names.map((n) => '- [[' + n + ']]').join('\n') + '\n');
+    const order = ['Outline.md', msName + '.md'].concat(names.map((n) => n + '.md'));
+    await v.create(folder + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + order.map((x) => '- ' + x).join('\n') + '\n');
+    if (o.chapter1) await this.openManuscript(ms); else await this.openHome(folder);
+    this.checkNotepadContext();
+    new Notice('Project "' + o.name + '" created in ' + (base || 'the vault root') + '. Reference style: ' + ((CITE_STYLES.find((x) => x[0] === o.style) || [])[1] || o.style) + '.');
     return true;
   }
   async makeProject() {
