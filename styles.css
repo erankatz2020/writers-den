@@ -988,5 +988,7 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-cc-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 .wr-cc-head{font-weight:600;margin-top:10px;color:var(--text-muted)}
 .wr-cc-on{opacity:.45}
+.wr-cc-placeholder{visibility:hidden}
+.wr-set-support{margin-top:24px;text-align:center}
 .wr-set-search{width:100%;margin:4px 0 12px}
 .wr-set-group{margin-top:22px}

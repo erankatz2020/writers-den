@@ -1,0 +1,30 @@
+name: Lint
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Obsidian's own rules; errors fail the check, warnings are listed.
+      - run: npm run lint
+      - name: manifest.json and versions.json agree
+        run: |
+          v=$(node -p "require('./manifest.json').version")
+          min=$(node -p "require('./manifest.json').minAppVersion")
+          listed=$(node -p "require('./versions.json')['$v'] || ''")
+          if [ "$listed" != "$min" ]; then
+            echo "versions.json needs \"$v\": \"$min\" (it has \"$listed\")"; exit 1
+          fi
