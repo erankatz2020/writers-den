@@ -5010,12 +5010,22 @@ class ManuscriptView extends ItemView {
     this.btn(bar, 'list', '', 'Show or hide the outline', () => { this.showOutline = !this.showOutline; this.render(); });
     this.btn(bar, 'file-plus', '', 'Add existing file', () => this.addExisting());
     this.btn(bar, 'plus', 'New file', 'Create a new file in this manuscript', () => this.addNew());
-    {
+    // Citations: one menu, shown once Zotero has been connected (writers who don't use Zotero never see it).
+    if (this.plugin.zot && this.plugin.zot.loaded) {
       const pfile = this.plugin.citeProjectFile(this.file), st = this.plugin.citeStyleFor(this.file);
-      const short = { 'apa': 'APA', 'modern-language-association': 'MLA', 'chicago-author-date': 'Chicago', 'chicago-notes-bibliography': 'Chicago notes', 'harvard-cite-them-right': 'Harvard', 'american-sociological-association': 'ASA', 'american-medical-association': 'AMA', 'ieee': 'IEEE', 'nature': 'Nature' }[st] || st;
-      this.btn(bar, 'library', short, 'Reference style for this project: ' + ((CITE_STYLES.find((x) => x[0] === st) || [])[1] || st) + '. Click to change it.', () => new CiteStyleModal(this.app, this.plugin, pfile, () => window.setTimeout(() => this.render(), 300)).open());
+      const sname = (CITE_STYLES.find((x) => x[0] === st) || [])[1] || st;
+      this.btn(bar, 'quote', 'References', 'Citations: insert one, reference style (' + sname + '), reload the Zotero library', (e) => {
+        const mn = new Menu();
+        if (!this.preview) mn.addItem((it) => it.setTitle('Insert citation…').setIcon('quote').onClick(() => this.plugin.openCite()));
+        mn.addItem((it) => it.setTitle('Reference style: ' + sname + '…').setIcon('library').onClick(() => new CiteStyleModal(this.app, this.plugin, pfile, () => window.setTimeout(() => this.render(), 300)).open()));
+        mn.addItem((it) => it.setTitle('Reload the Zotero library').setIcon('refresh-cw').onClick(async () => {
+          const r = await this.plugin.zotSync(true);
+          new Notice(r.ok ? 'Zotero library: ' + this.plugin.zot.items.length + ' sources.' : this.plugin.zotErrorText(r.error), r.ok ? 4000 : 9000);
+          if (this.preview) this.render();
+        }));
+        if (e instanceof MouseEvent) mn.showAtMouseEvent(e); else mn.showAtPosition({ x: 100, y: 100 });
+      });
     }
-    if (!this.preview) this.btn(bar, 'quote', 'Cite', 'Insert a citation from Zotero where the cursor is', () => this.plugin.openCite());
     this.btn(bar, this.preview ? 'pencil' : 'eye', this.preview ? 'Edit' : 'Preview', this.preview ? 'Back to editing' : 'See the manuscript as it will export: citations formatted, reference list at the end', () => { this.preview = !this.preview; this.render(); });
     this.btn(bar, 'download', 'Export', 'Export this manuscript (Word, PDF, ePub, Markdown, text)', async () => {
       for (const ch of this.chs) { window.clearTimeout(ch.timer); await this.saveChapter(ch); }
