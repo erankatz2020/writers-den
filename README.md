@@ -111,6 +111,8 @@ Edit `main.js` / `styles.css` directly. With the Hot-Reload plugin and an empty 
 
 **Lint.** `npm install`, then `npm run lint`. It runs Obsidian’s own ESLint rules ([eslint-plugin-obsidianmd](https://github.com/obsidianmd/eslint-plugin)), the checks Obsidian publishes for testing a plugin before its automated review (the Community directory reviews every release). Node is only needed for this; the plugin itself has no dependencies. The *Lint* check runs it on every pull request.
 
+**Tests.** `npm test` runs the automatic tests in `test/` with Node’s built-in test runner (no extra packages). They cover the citation code: finding `[@key]` citations, reading `.bib`, `.ris` and `.json` reference files (samples in `test/fixtures`), formatting in each citation style including footnotes, and the “did you mean…?” suggestions for a key with no source. The tests load `main.js` as it is, with stand-ins for Obsidian, so nothing in the plugin changes for them. The *Lint and tests* check runs them on every pull request.
+
 **Release.**
 1. Bump `version` in `manifest.json` and add the same version to `versions.json` (version → `minAppVersion`).
 2. Merge to `main`, then push a tag with exactly that version, no `v`: `git tag 0.4.0 && git push origin 0.4.0`.

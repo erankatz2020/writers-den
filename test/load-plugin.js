@@ -1,0 +1,49 @@
+'use strict';
+// Loads main.js in Node for the tests, without changing it.
+// Obsidian and CodeMirror only exist inside the Obsidian app, so they are replaced by empty
+// stand-ins here. main.js keeps its helper functions to itself, so one line is added at the end
+// of the copy that is loaded (never to the file itself) to hand them to the tests.
+const fs = require('node:fs');
+const path = require('node:path');
+const Module = require('node:module');
+
+// Any name asked for (Plugin, Modal, EditorView…) is an empty class that can be extended or called.
+const stub = new Proxy({}, {
+  get(target, name) {
+    if (!(name in target)) target[name] = class { static define() { return {}; } };
+    return target[name];
+  },
+});
+const FAKE = { obsidian: stub, '@codemirror/view': stub, '@codemirror/state': stub };
+
+// The helpers the tests use. A name missing from main.js fails loudly here, not in a test.
+const NAMES = [
+  'citeMatches', 'citeShort', 'citeLocator', 'citeText', 'citeParse', 'citeRebuild', 'citeCluster', 'citeMakeKey',
+  'citeScan', 'citeReplaceText', 'citeLocParts', 'citeIsNoteStyle', 'citeRefTitle', 'citeFallbackBib', 'citeBibMd',
+  'refTex', 'refBibName', 'refParseBib', 'refParseCsl', 'refParseRis', 'refParse', 'refFamily', 'refFormat', 'refPlain',
+  'exFootnotes', 'FN_RE',
+];
+
+function loadPlugin() {
+  const file = path.join(__dirname, '..', 'main.js');
+  const src = fs.readFileSync(file, 'utf8') +
+    '\nmodule.exports.__test = { ' + NAMES.join(', ') + ' };\n';
+  const m = new Module(file, module);
+  m.filename = file;
+  m.paths = Module._nodeModulePaths(path.dirname(file));
+  const realRequire = m.require.bind(m);
+  m.require = (id) => (id in FAKE ? FAKE[id] : realRequire(id));
+  m._compile(src, file);
+  const WritersDen = m.exports;
+  return { WritersDen, ...WritersDen.__test };
+}
+
+// A stand-in for the plugin with only the parts the citation code reads: the settings and the sources.
+function fakePlugin(WritersDen, items, cite) {
+  const p = Object.create(WritersDen.prototype);
+  p.settings = { cite: Object.assign({ source: 'file', file: 'References/library.bib', style: 'apa' }, cite) };
+  p.zot = { loaded: true, items: [], file: items, byKey: new Map(items.map((it) => [it.ck, it])), fmt: new Map() };
+  return p;
+}
+
+module.exports = { loadPlugin, fakePlugin, fixture: (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8') };
