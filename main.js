@@ -1686,7 +1686,7 @@ class CiteEditModal extends Modal {
       const it = this.plugin.citeItem(p.key);
       const row = c.createDiv({ cls: 'wr-cite-edit-row' });
       const info = row.createDiv({ cls: 'wr-cite-edit-info' });
-      info.createDiv({ cls: 'wr-cite-sug-who', text: it ? citeShort(it) : '@' + p.key + ' (not in Zotero)' }).setAttribute('dir', 'auto');
+      info.createDiv({ cls: 'wr-cite-sug-who', text: it ? citeShort(it) : '@' + p.key + ' (not in your sources)' }).setAttribute('dir', 'auto');
       if (it && it.t) info.createDiv({ cls: 'wr-cite-sug-t', text: it.t }).setAttribute('dir', 'auto');
       if (!this.narrative) {
         const page = row.createEl('input', { cls: 'wr-cite-edit-page', attr: { type: 'text', placeholder: 'page' } });
@@ -1767,7 +1767,7 @@ class CiteModal extends SuggestModal {
     this.plugin = plugin; this.target = target; this.narrative = narrative;
     this.picked = [];   // [{ it, loc }]
     this.limit = 60;
-    this.setPlaceholder('Search Zotero: author, year or title…');
+    this.setPlaceholder('Search your sources: author, year or title…');
     this.setInstructions([
       { command: '↵ / click', purpose: 'add the source' },
       { command: '↵ on an empty search', purpose: 'insert' },
@@ -1855,7 +1855,7 @@ class CiteModal extends SuggestModal {
     const top = el.createDiv({ cls: 'wr-cite-sug-top' });
     top.createSpan({ cls: 'wr-cite-sug-who', text: (on ? '✓ ' : '') + citeShort(it) }).setAttribute('dir', 'auto');
     const key = this.plugin.citeKeyOf(it);
-    top.createSpan({ cls: 'wr-cite-sug-key', text: key ? '@' + key : 'no key yet' });
+    top.createSpan({ cls: 'wr-cite-sug-key', text: (key ? '@' + key : 'no key yet') + (this.plugin.citeSrc() === 'both' ? (it.lib === 'file' ? ' · file' : ' · Zotero') : '') });
     el.createDiv({ cls: 'wr-cite-sug-t', text: it.t || '(no title)' }).setAttribute('dir', 'auto');
     if (it.pub) el.createDiv({ cls: 'wr-cite-sug-pub', text: it.pub }).setAttribute('dir', 'auto');
   }
@@ -5458,13 +5458,12 @@ class ManuscriptView extends ItemView {
     if ((this.plugin.zot && this.plugin.zot.loaded) || pfm0.kind === 'academic') {
       const pfile = this.plugin.citeProjectFile(this.file), st = this.plugin.citeStyleFor(this.file);
       const sname = (CITE_STYLES.find((x) => x[0] === st) || [])[1] || st;
-      this.btn(bar, 'quote', 'References', 'Citations: insert one, reference style (' + sname + '), reload the Zotero library', (e) => {
+      this.btn(bar, 'quote', 'References', 'Citations: insert one, reference style (' + sname + '), reload the sources', (e) => {
         const mn = new Menu();
         if (!this.preview) mn.addItem((it) => it.setTitle('Insert citation…').setIcon('quote').onClick(() => this.plugin.openCite()));
         mn.addItem((it) => it.setTitle('Reference style: ' + sname + '…').setIcon('library').onClick(() => new CiteStyleModal(this.app, this.plugin, pfile, () => window.setTimeout(() => this.render(), 300)).open()));
-        mn.addItem((it) => it.setTitle('Reload the Zotero library').setIcon('refresh-cw').onClick(async () => {
-          const r = await this.plugin.zotSync(true);
-          new Notice(r.ok ? 'Zotero library: ' + this.plugin.zot.items.length + ' sources.' : this.plugin.zotErrorText(r.error), r.ok ? 4000 : 9000);
+        mn.addItem((it) => it.setTitle('Reload the sources').setIcon('refresh-cw').onClick(async () => {
+          await this.plugin.citeReload();
           if (this.preview) this.render();
         }));
         if (e instanceof MouseEvent) mn.showAtMouseEvent(e); else mn.showAtPosition({ x: 100, y: 100 });
@@ -7129,21 +7128,13 @@ module.exports = class WritersDen extends Plugin {
     this.registerEditorExtension(this.citeExtension());
     this.registerMarkdownPostProcessor((el, ctx) => this.citeReadingView(el, ctx));
     this.initCiteHover();
-    this.addCommand({ id: 'cite-insert', name: 'Insert citation (Zotero or reference file)', callback: () => this.openCite() });
-    this.addCommand({ id: 'cite-insert-narrative', name: 'Insert citation, author in the sentence: Smith (2020)', callback: () => this.openCite(null, true) });
+    this.addCommand({ id: 'cite-insert', name: 'Insert citation', callback: () => this.openCite() });
+    this.addCommand({ id: 'cite-insert-narrative', name: 'Insert citation with the author in the sentence: Smith (2020)', callback: () => this.openCite(null, true) });
     this.addCommand({ id: 'cite-style', name: 'Citations: reference style for this project (APA, MLA, Chicago…)', callback: () => this.citeAskStyle(this.app.workspace.getActiveFile()) });
-    this.addCommand({ id: 'cite-refresh', name: 'Zotero: reload the library', callback: async () => {
-      new Notice('Reading your Zotero library…');
-      const r = await this.zotSync(true);
-      new Notice(r.ok ? 'Zotero library: ' + this.zot.items.length + ' sources.' : this.zotErrorText(r.error), r.ok ? 4000 : 9000);
-    } });
+    this.addCommand({ id: 'cite-refresh', name: 'Citations: reload the sources', callback: () => this.citeReload() });
     this.addCommand({ id: 'cite-colour-toggle', name: 'Citations: colour and hover card on/off', callback: async () => {
       this.settings.cite.on = !this.settings.cite.on; await this.saveSettings(); this.refreshCite(); this.updateStatus();
       new Notice('Citations ' + (this.settings.cite.on ? 'on' : 'off'));
-    } });
-    this.addCommand({ id: 'cite-file-reload', name: 'Citations: reload the reference file (.bib, .json, .ris)', callback: async () => {
-      const r = await this.refLoad();
-      new Notice(r.ok ? (r.n ? 'Reference file: ' + r.n + ' sources.' : 'No reference file is set. Choose one in Settings, Citations.') : r.error, r.ok ? 4000 : 9000);
     } });
     // The reference file is read again whenever it changes (e.g. Mendeley or JabRef exporting it again).
     this.registerEvent(this.app.vault.on('modify', (f) => {
@@ -7153,8 +7144,30 @@ module.exports = class WritersDen extends Plugin {
     }));
     this.app.workspace.onLayoutReady(() => { void this.zotLoadCache().then(() => this.refLoad()); });
   }
-  // Every source: Zotero's first, then the reference file's.
-  citeAll() { return this.zot.file.length ? this.zot.items.concat(this.zot.file) : this.zot.items; }
+  // Where sources come from (Settings, Citations): 'zotero', 'file' or 'both'. Before it was chosen: the file if one is set.
+  citeSrc() { const c = this.settings.cite; return ['zotero', 'file', 'both'].includes(c.source) ? c.source : c.file ? 'file' : 'zotero'; }
+  citeUsesZotero() { return this.citeSrc() !== 'file'; }
+  citeUsesFile() { return this.citeSrc() !== 'zotero'; }
+  // Every source in use: Zotero's first, then the reference file's.
+  citeAll() { return (this.citeUsesZotero() ? this.zot.items : []).concat(this.citeUsesFile() ? this.zot.file : []); }
+  // Read the sources again (Zotero, the reference file, or both) and say how many there are.
+  async citeReload(quiet) {
+    const bits = [];
+    let ok = true;
+    if (this.citeUsesZotero()) {
+      if (!quiet) new Notice('Reading your Zotero library…');
+      const r = await this.zotSync(true);
+      if (r.ok) bits.push('Zotero library: ' + this.zot.items.length + ' sources.'); else { ok = false; bits.push(this.zotErrorText(r.error)); }
+    }
+    if (this.citeUsesFile()) {
+      const r = await this.refLoad();
+      if (!r.ok) { ok = false; bits.push(r.error); }
+      else bits.push(r.n ? 'Reference file: ' + r.n + ' sources.' : 'No reference file is chosen yet (Settings, Citations).');
+    }
+    this.zotIndex();
+    if (!quiet) new Notice(bits.join(' '), ok ? 5000 : 10000);
+    return { ok, text: bits.join(' ') };
+  }
   // Read the reference file set in Settings (in the vault). Returns { ok, n } or { ok: false, error }.
   async refLoad() {
     const path = String(this.settings.cite.file || '').trim();
@@ -7277,11 +7290,12 @@ module.exports = class WritersDen extends Plugin {
     const target = this.citeTarget(editor);
     if (!target) { new Notice('Put the cursor in a note first, where the citation should go.'); return; }
     if (!this.zot.loaded) {
+      if (!this.citeUsesZotero()) { new Notice('No sources yet. Choose your reference file (.bib, .json or .ris) in Settings, Citations.', 10000); return; }
       new Notice('Reading your Zotero library…');
       const r = await this.zotSync(true);
-      if (!r.ok) { new Notice(this.zotErrorText(r.error) + ' (No Zotero? Choose a reference file from Mendeley, EndNote or JabRef in Settings, Citations.)', 12000); return; }
-      if (!this.zot.items.length) { new Notice('Your Zotero library is empty.'); return; }
-    } else if (this.zot.items.length && Date.now() - this.zot.when > 60 * 1000) {
+      if (!r.ok) { new Notice(this.zotErrorText(r.error) + ' (No Zotero? In Settings, Citations, set “Sources” to a reference file from Mendeley, EndNote or JabRef.)', 12000); return; }
+      if (!this.citeAll().length) { new Notice('Your Zotero library is empty.'); return; }
+    } else if (this.citeUsesZotero() && this.zot.items.length && Date.now() - this.zot.when > 60 * 1000) {
       void this.zotSync(false);
     }
     const msv = target.ta ? this.app.workspace.getActiveViewOfType(ManuscriptView) : null;
@@ -7516,7 +7530,7 @@ module.exports = class WritersDen extends Plugin {
   // Returns null when the texts cite nothing. Numbered styles (IEEE, Nature…) are numbered in order of first use.
   async citeBook(texts, style, opt) {
     opt = opt || {};
-    if (!this.zot.loaded) await this.zotSync(true);
+    if (!this.zot.loaded && this.citeUsesZotero()) await this.zotSync(true);
     const byId = new Map(this.citeAll().map((x) => [x.lib + ':' + x.k, x]));
     const order = [], seen = new Set(), missing = new Set();
     for (const t of texts.concat((opt.notes || []).map((n) => n.md))) for (const [src, narr] of citeScan(exStrip(t))) {
@@ -7690,7 +7704,7 @@ module.exports = class WritersDen extends Plugin {
     this._chCard = card;
     if (!it) {
       card.createDiv({ cls: 'wr-wiki-card-title', text: '@' + key });
-      card.createDiv({ cls: 'wr-wiki-card-desc', text: this.zot.loaded ? 'Not found in your library. Check the spelling of the key, or run “Zotero: reload the library” if you added it just now.' : 'Your Zotero library has not been read yet. Open Zotero and run “Zotero: reload the library”.' });
+      card.createDiv({ cls: 'wr-wiki-card-desc', text: this.zot.loaded ? 'Not found in your sources. Check the spelling of the key, or run “Citations: reload the sources” if you added it just now.' : 'Your sources have not been read yet. Open Zotero (or choose a reference file in Settings, Citations) and run “Citations: reload the sources”.' });
     } else {
       const title = card.createDiv({ cls: 'wr-wiki-card-title', text: it.t || citeShort(it) }); title.setAttribute('dir', 'auto');
       const names = (it.a || []).map((a) => a.f ? a.l + ', ' + a.f : a.l);
@@ -8593,7 +8607,7 @@ module.exports = class WritersDen extends Plugin {
       chip('+ Pane', false, 'Add another tab to Writer’s Den (or remove one)', (e) => this.addPaneMenu(e));
       sep();
       chip('Hemingway', this.hemingway, 'Hemingway on/off', () => this.toggleHemingway());
-      if (s.cite.on && this.zot && this.zot.loaded) chip('Cite', false, 'Insert a citation from Zotero at the cursor', () => this.openCite(view.editor));
+      if (s.cite.on && this.zot && this.zot.loaded) chip('Cite', false, 'Insert a citation at the cursor', () => this.openCite(view.editor));
       chip(this.proseChipText(), s.prose.on, 'Prose check on/off (right-click: what the colors mean)', () => this.toggleProse()).addEventListener('contextmenu', (e) => { e.preventDefault(); new ProseLegend(this.app).open(); });
     }
     if (on) {
@@ -8932,8 +8946,13 @@ class WritersDenSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Wiki').setHeading();
     new Setting(containerEl).setName('Underline wiki names in chapters').setDesc('Notes with type: wiki (name and aliases) get a soft underline wherever they appear in a project. Cmd/Ctrl+click opens the page. Hebrew prefixes are handled. Run "Wiki: where does this page appear?" on a wiki page to list the chapters that mention it.')
       .addToggle((t) => t.setValue(s.wiki.on).onChange(async (v) => { s.wiki.on = v; await p.saveSettings(); p.refreshWiki(); }));
-    new Setting(containerEl).setName('Citations (Zotero or a reference file)').setHeading();
-    new Setting(containerEl).setName('Connect to Zotero').setDesc('Zotero 7 or later must be open, with Settings, Advanced, “Allow other applications on this computer to communicate with Zotero” ticked. Then use the command “Insert citation from Zotero” (or the Cite button) to put a tag like [@smith2020] in your text. Add a page by typing it inside the brackets: [@smith2020, p. 12]. Writer’s Den only talks to Zotero on this computer; nothing goes online.')
+    new Setting(containerEl).setName('Citations').setHeading();
+    const src = p.citeSrc();
+    const counts = () => [p.citeUsesZotero() ? 'Zotero: ' + p.zot.items.length : '', p.citeUsesFile() ? 'reference file: ' + p.zot.file.length : ''].filter(Boolean).join(', ');
+    new Setting(containerEl).setName('Sources').setDesc('Where the citation picker finds your sources. Zotero: your Zotero library (a copy is kept, so citations still work while Zotero is closed). Reference file: a library exported from Mendeley, EndNote, JabRef or another reference manager. Both: the two together. Now in use: ' + counts() + '.')
+      .addDropdown((d) => d.addOption('zotero', 'Zotero').addOption('file', 'Reference file').addOption('both', 'Zotero and a reference file').setValue(src)
+        .onChange(async (v) => { s.cite.source = v; await p.saveSettings(); p.zotIndex(); p.updateStatus(); this.display(); }));
+    if (src !== 'file') new Setting(containerEl).setName('Connect to Zotero').setDesc('Zotero 7 or later must be open, with Settings, Advanced, “Allow other applications on this computer to communicate with Zotero” ticked. Then use the command “Insert citation” (or the Cite button) to put a tag like [@smith2020] in your text. Add a page by typing it inside the brackets: [@smith2020, p. 12]. Writer’s Den only talks to Zotero on this computer; nothing goes online.')
       .addButton((b) => b.setButtonText('Test and read library').onClick(async () => {
         b.setDisabled(true); b.setButtonText('Reading…');
         const r = await p.zotSync(true);
@@ -8941,13 +8960,13 @@ class WritersDenSettings extends PluginSettingTab {
         new Notice(r.ok ? 'Connected. Your Zotero library has ' + p.zot.items.length + ' sources.' : p.zotErrorText(r.error), r.ok ? 5000 : 10000);
         p.updateStatus();
       }));
-    {
+    if (src !== 'zotero') {
       const load = async () => {
         const r = await p.refLoad();
-        new Notice(r.ok ? (r.n ? 'Reference file: ' + r.n + ' sources.' : 'No reference file is set.') : r.error, r.ok ? 5000 : 10000);
+        new Notice(r.ok ? (r.n ? 'Reference file: ' + r.n + ' sources.' : 'No reference file is chosen.') : r.error, r.ok ? 5000 : 10000);
         p.updateStatus();
       };
-      new Setting(containerEl).setName('Reference file (without Zotero)').setDesc('Use Mendeley, EndNote, JabRef or another reference manager? Export your library into this vault as BibTeX (.bib), CSL JSON (.json) or RIS (.ris) and type its path here. Its sources show in the citation picker next to Zotero’s, and Writer’s Den formats them itself in the project’s style (APA, MLA, Chicago, Harvard, IEEE, AMA…). It is read again whenever the file changes, so just export again after adding sources.')
+      new Setting(containerEl).setName('Reference file').setDesc('Export your library into this vault as BibTeX (.bib), CSL JSON (.json) or RIS (.ris), then start typing its name here and pick it. Writer’s Den formats these sources itself in the project’s style (APA, MLA, Chicago, Harvard, IEEE, AMA…). The file is read again whenever it changes, so just export again after adding sources. Then use the command “Insert citation” (or the Cite button).')
         .addText((t) => {
           t.setPlaceholder('References/library.bib').setValue(s.cite.file || '').onChange(async (v) => { s.cite.file = v.trim(); await p.saveSettings(); });
           if (RefFileSuggest) new RefFileSuggest(p.app, t.inputEl, async (path) => { s.cite.file = path; await p.saveSettings(); await load(); });
