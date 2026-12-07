@@ -1,0 +1,15 @@
+{
+  "name": "writing-den",
+  "private": true,
+  "description": "Dev tooling only: the plugin itself has no dependencies and no build step.",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "eslint": "^9.39.0",
+    "eslint-plugin-obsidianmd": "^0.6.0",
+    "globals": "^17.0.0",
+    "obsidian": "^1.16.0"
+  }
+}

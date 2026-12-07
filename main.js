@@ -178,7 +178,7 @@ class CommentModal extends Modal {
     const btn = row.createEl('button', { text: 'Send', cls: 'mod-cta' });
     btn.addEventListener('click', () => this.submit());
     this.ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); this.submit(); } });
-    setTimeout(() => this.ta.focus(), 0);
+    window.setTimeout(() => this.ta.focus(), 0);
   }
   submit() { const c = this.ta.value.replace(/\s+$/, ''); this.close(); this.onSubmit(c); }
   onClose() { this.contentEl.empty(); }
@@ -190,7 +190,7 @@ class NotePicker extends FuzzySuggestModal {
   getItems() { return this.app.vault.getMarkdownFiles().filter((f) => !f.name.startsWith('_')); }
   getItemText(f) { return f.path.replace(/\.md$/, ''); }
   onChooseItem(f) { this.onChoose(f); }
-  onClose() { super.onClose(); setTimeout(() => this.onDone && this.onDone(), 0); }
+  onClose() { super.onClose(); window.setTimeout(() => this.onDone && this.onDone(), 0); }
 }
 
 class NotepadUI {
@@ -232,7 +232,7 @@ class NotepadUI {
   async reload(force) {
     if (this.editing && !force) return;
     try { this.model = parseNotepad(await this.plugin.notepadRead()); }
-    catch (e) { this.contentEl.setText('Could not read the notepad file.'); return; }
+    catch { this.contentEl.setText('Could not read the notepad file.'); return; }
     this.render();
   }
   async mutate(fn) { await this.plugin.notepadUpdate(fn); await this.reload(true); }
@@ -308,7 +308,7 @@ class NotepadUI {
       box.querySelectorAll('a.internal-link').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); this.app.workspace.openLinkText(a.getAttribute('data-href') || a.getAttribute('href'), f.path, e.metaKey || e.ctrlKey); }));
       const y = p.rsScroll[f.path] || 0;
       const put = () => { if (y) box.scrollTop = y; };
-      put(); requestAnimationFrame(put); setTimeout(put, 120); setTimeout(() => { put(); ready = true; }, 300);
+      put(); window.requestAnimationFrame(put); window.setTimeout(put, 120); window.setTimeout(() => { put(); ready = true; }, 300);
     });
   }
   pickResearch() {
@@ -434,7 +434,7 @@ class NotepadUI {
         (t, cm) => { this.composing = false; if (t) this.mutate((mm) => { mm.notes.unshift({ text: t, comment: cm, pinned: false }); }); else this.render(); },
         () => { this.composing = false; this.render(); });
       card.appendChild(ed.wrap);
-      setTimeout(() => ed.ta.focus(), 0);
+      window.setTimeout(() => ed.ta.focus(), 0);
     }
     const order = m.notes.map((_, i) => i).sort((a, b) => (m.notes[b].pinned ? 1 : 0) - (m.notes[a].pinned ? 1 : 0) || a - b);
     for (const i of order) {
@@ -526,7 +526,7 @@ class NameModal extends Modal {
     const go = () => { const v = this.inp.value.trim(); this.close(); if (v || this.allowEmpty) this.onSubmit(v); };
     b.addEventListener('click', go);
     this.inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
-    setTimeout(() => { this.inp.focus(); this.inp.select(); }, 0);
+    window.setTimeout(() => { this.inp.focus(); this.inp.select(); }, 0);
   }
   onClose() { this.contentEl.empty(); }
 }
@@ -568,7 +568,7 @@ class CanvasChaptersModal extends Modal {
         const row = list.createEl('label', { cls: 'wr-cc-row' + (it.onCanvas ? ' wr-cc-on' : '') });
         const box = row.createEl('input', { attr: { type: 'checkbox' } });
         box.checked = false; box.disabled = it.onCanvas;
-        if (it.onCanvas) box.style.visibility = 'hidden';   // keeps the text aligned, but nothing to tick
+        if (it.onCanvas) box.addClass('wr-cc-placeholder');   // keeps the text aligned, but nothing to tick
         row.createSpan({ text: ' ' + it.name + (it.onCanvas ? '  (already on the canvas)' : '') });
         box.addEventListener('change', () => { if (box.checked) this.picked.add(it.file.path); else this.picked.delete(it.file.path); });
         if (!it.onCanvas) this.boxes.push({ it, box });
@@ -634,7 +634,7 @@ class NewFileModal extends Modal {
     };
     b.addEventListener('click', go);
     for (const i of [this.name, this.desc, this.tags]) i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (i !== this.desc || e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } });
-    setTimeout(() => this.name.focus(), 0);
+    window.setTimeout(() => this.name.focus(), 0);
   }
   onClose() { this.contentEl.empty(); }
 }
@@ -679,7 +679,7 @@ async function unzipEntry(buf, wanted) {
         const { done, value } = await reader.read();
         if (done) break;
         total += value.length;
-        if (total > ZIP_MAX) { try { await reader.cancel(); } catch (err) { /* ignore */ } throw new Error('file is too large to import'); }
+        if (total > ZIP_MAX) { try { await reader.cancel(); } catch { /* ignore */ } throw new Error('file is too large to import'); }
         parts.push(value);
       }
       const out = new Uint8Array(total); let o = 0;
@@ -701,7 +701,7 @@ function docxXmlToMarkdown(xml) {
     const list = /<w:numPr>/.test(pm);
     const runs = [];
     for (const rm of pm.match(/<w:r[ >][\s\S]*?<\/w:r>/g) || []) {
-      const props = (/<w:rPr>([\s\S]*?)<\/w:rPr>/.exec(rm) || [, ''])[1];
+      const props = (/<w:rPr>([\s\S]*?)<\/w:rPr>/.exec(rm) || [null, ''])[1];
       let text = '';
       for (const t of rm.match(/<w:t(?:\s[^>]*)?>[\s\S]*?<\/w:t>|<w:tab\/>|<w:br\/>/g) || []) text += t === '<w:tab/>' ? ' ' : t === '<w:br/>' ? '\n' : xmlText(t.replace(/<[^>]+>/g, ''));
       if (text) runs.push({ text, b: !h && flag(props, 'b'), i: flag(props, 'i') });
@@ -730,15 +730,15 @@ async function docxToMarkdown(buf) {
 }
 function rtfToText(rtf) {
   const cp = (/\\ansicpg(\d+)/.exec(rtf) || [])[1];
-  let dec; try { dec = new TextDecoder(cp ? 'windows-' + cp : 'windows-1252'); } catch (e) { dec = new TextDecoder('windows-1252'); }
+  let dec; try { dec = new TextDecoder(cp ? 'windows-' + cp : 'windows-1252'); } catch { dec = new TextDecoder('windows-1252'); }
   const SKIP = new Set(['fonttbl', 'colortbl', 'stylesheet', 'info', 'pict', 'header', 'footer', 'footnote', 'generator', 'listtable', 'listoverridetable', 'rsidtbl', 'themedata', 'colorschememapping', 'latentstyles', 'datastore', 'xmlnstbl', 'fldinst', 'bkmkstart', 'bkmkend']);
   let out = '', i = 0, st = { skip: false, uc: 1 };
   const stack = [];
   const n = rtf.length;
-  let pendingStar = false, skipFallback = 0;
+  let skipFallback = 0;
   while (i < n) {
     const ch = rtf[i];
-    if (ch === '{') { stack.push({ ...st }); i++; pendingStar = false; continue; }
+    if (ch === '{') { stack.push({ ...st }); i++; continue; }
     if (ch === '}') { st = stack.pop() || st; i++; continue; }
     if (ch === '\\') {
       i++;
@@ -809,7 +809,7 @@ async function pdfToMarkdown(buf) {
   const doc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
   const pages = [];
   for (let n = 1; n <= doc.numPages; n++) { const page = await doc.getPage(n); const tc = await page.getTextContent(); pages.push(tc.items); }
-  try { doc.destroy(); } catch (e) { /* ignore */ }
+  try { doc.destroy(); } catch { /* ignore */ }
   const text = pdfPagesToText(pages);
   if (text.trim().length < 20) throw new Error('no text layer (a scanned PDF)');
   return text;
@@ -821,7 +821,8 @@ async function pdfToMarkdown(buf) {
 // (Hebrew text is right-to-left, English left-to-right).
 // ---------------------------------------------------------------------------------------------
 const EX_FORMATS = { docx: 'Word (.docx)', pdf: 'PDF', epub: 'ePub', md: 'Markdown (.md)', txt: 'Plain text (.txt)' };
-const EX_RTL_CH = /[֐-ࣿיִ-﷿ﹰ-﻿]/, EX_LAT_CH = /[A-Za-zÀ-ɏЀ-ӿ]/;
+const EX_RTL_CH = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/, EX_LAT_CH = /[A-Za-z\u00C0-\u024F\u0400-\u04FF]/;
+// eslint-disable-next-line no-control-regex -- strips characters that are invalid in XML
 const exEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
 function exIsRtl(s) {
   let h = 0, l = 0;
@@ -1034,7 +1035,7 @@ function exHtmlDoc(book, forEpub) {
 
 // ---- ePub 3 ----
 function exEpub(book) {
-  const id = 'urn:uuid:' + (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'wd-' + Date.now());
+  const id = 'urn:uuid:' + (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : 'wd-' + Date.now());
   const x = (title, inner, dir) => '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="' + book.lang + '" xml:lang="' + book.lang + '" dir="' + dir + '"><head><meta charset="utf-8"/><title>' + exEsc(title) + '</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body>' + inner + '</body></html>';
   const files = [];
   const chap = book.chapters.map((ch, i) => ({ href: 'ch' + String(i + 1).padStart(3, '0') + '.xhtml', id: 'ch' + (i + 1), title: ch.title, ch }));
@@ -1142,7 +1143,7 @@ class CompileModal extends Modal {
         const out = await p.compileBook(this.folder, chosen, { title: t.value.trim() || this.folder.name, author: a.value.trim(), format: f.value, titlePage: !!s.exportTitlePage, pageNumbers: !!s.exportPageNumbers, comments: !!s.exportComments, tasks: !!s.exportTasks });
         new Notice(out.note || 'Exported ' + chosen.length + (chosen.length === 1 ? ' chapter' : ' chapters') + ' to ' + out.path, 8000);
         this.close();
-        try { if (this.app.showInFolder) this.app.showInFolder(out.path); } catch (e) { /* not on every platform */ }
+        try { if (this.app.showInFolder) this.app.showInFolder(out.path); } catch { /* not on every platform */ }
       } catch (e) { console.error(e); this.status.setText('Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
     });
   }
@@ -1222,7 +1223,7 @@ class NewProjectModal extends Modal {
     };
     go.addEventListener('click', run);
     name.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
-    setTimeout(() => name.focus(), 30);
+    window.setTimeout(() => name.focus(), 30);
   }
   onClose() { this.contentEl.empty(); }
 }
@@ -1244,12 +1245,12 @@ class HomeView extends ItemView {
   }
   async onOpen() {
     this.contentEl.addClass('wr-home');
-    const later = () => { clearTimeout(this._t); this._t = setTimeout(() => { if (this.contentEl.isConnected) this.draw(); }, 800); };
+    const later = () => { window.clearTimeout(this._t); this._t = window.setTimeout(() => { if (this.contentEl.isConnected) this.draw(); }, 800); };
     for (const ev of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(ev, later));
     this.registerEvent(this.app.workspace.on('active-leaf-change', (l) => { if (l === this.leaf) later(); }));
     await this.draw();
   }
-  async onClose() { clearTimeout(this._t); }
+  async onClose() { window.clearTimeout(this._t); }
   // ---- data ----
   files(path) {
     return this.app.vault.getFiles().filter((f) => f.path.startsWith(path + '/') && (f.extension === 'md' || f.extension === 'canvas') && !f.path.slice(path.length + 1).split('/').some((s) => s.startsWith('_') || s.startsWith('.')));
@@ -1318,7 +1319,7 @@ class HomeView extends ItemView {
       paper.createDiv({ cls: 'wr-hm-eyebrow', text: 'Continue writing · ' + best.project }).setAttribute('dir', 'auto');
       paper.createEl('h1', { cls: 'wr-dk-title', text: best.f.basename }).setAttribute('dir', 'auto');
       let raw = '';
-      try { raw = await this.app.vault.cachedRead(best.f); } catch (e) { /* unreadable */ }
+      try { raw = await this.app.vault.cachedRead(best.f); } catch { /* unreadable */ }
       const paras = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean).slice(-3);
       if (this._hpComp) this.removeChild(this._hpComp);
       this._hpComp = new Component(); this.addChild(this._hpComp);
@@ -1329,7 +1330,7 @@ class HomeView extends ItemView {
         const el = lines.createDiv({ cls: 'wr-dk-p' + (fade === 2 ? ' is-far' : fade === 1 ? ' is-near' : '') });
         el.setAttribute('dir', 'auto');
         const t = paras[i2];
-        try { await MarkdownRenderer.render(this.app, t.length > 900 ? t.slice(-900).replace(/^\S*\s/, '') : t, el, best.f.path, this._hpComp); } catch (e) { el.setText(t); }
+        try { await MarkdownRenderer.render(this.app, t.length > 900 ? t.slice(-900).replace(/^\S*\s/, '') : t, el, best.f.path, this._hpComp); } catch { el.setText(t); }
         if (fade === 0) (el.lastElementChild || el).createSpan({ cls: 'wr-dk-caret' });
       }
       const act = left.createDiv({ cls: 'wr-hp-actions' });
@@ -1410,7 +1411,7 @@ class HomeView extends ItemView {
       const kids = (fo.children || []).filter((x) => !x.name.startsWith('_') && !x.name.startsWith('.'));
       const of = v.getAbstractFileByPath(fo.path + '/_order.md');
       let names = [];
-      if (of instanceof TFile) { try { names = (await v.read(of)).split('\n').map((l) => /^( *)- (.+)$/.exec(l)).filter(Boolean).map((m) => m[2].trim()); } catch (e) { /* no order */ } }
+      if (of instanceof TFile) { try { names = (await v.read(of)).split('\n').map((l) => /^( *)- (.+)$/.exec(l)).filter(Boolean).map((m) => m[2].trim()); } catch { /* no order */ } }
       const idx = new Map(names.map((n, i) => [n, i]));
       const pos = (x) => (idx.has(x.name) ? idx.get(x.name) : 1e9);
       kids.sort((a, b) => pos(a) - pos(b) || (a.children ? 0 : 1) - (b.children ? 0 : 1) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
@@ -1438,7 +1439,7 @@ class HomeView extends ItemView {
     try {
       const view = this.leaf.view;
       if (view instanceof MarkdownView && view.editor) { const ed = view.editor, ln = ed.lastLine(); ed.setCursor({ line: ln, ch: ed.getLine(ln).length }); ed.focus(); }
-    } catch (e) { /* cursor placement is a nicety */ }
+    } catch { /* cursor placement is a nicety */ }
   }
   async drawProject(c) {
     const p = this.plugin, v = this.app.vault;
@@ -1483,7 +1484,7 @@ class HomeView extends ItemView {
     const lp = book.createDiv({ cls: 'wr-np-page wr-np-left' });
     const rp = book.createDiv({ cls: 'wr-np-page wr-np-right' });
     const wc = new Map(); let words = 0;
-    for (const f of chapters) { let n = 0; try { n = p.countWords(await v.cachedRead(f)); } catch (e) { /* skip */ } wc.set(f.path, n); words += n; }
+    for (const f of chapters) { let n = 0; try { n = p.countWords(await v.cachedRead(f)); } catch { /* skip */ } wc.set(f.path, n); words += n; }
     lp.createDiv({ cls: 'wr-np-eyebrow', text: 'CONTENTS' });
     lp.createEl('h1', { cls: 'wr-np-title', text: name }).setAttribute('dir', 'auto');
     if (!chapters.length) lp.createDiv({ cls: 'wr-hm-sub', text: 'No chapters yet.' });
@@ -1509,7 +1510,7 @@ class HomeView extends ItemView {
       rp.createDiv({ cls: 'wr-np-eyebrow', text: 'CHAPTER ' + (chapters.indexOf(sel) + 1) });
       rp.createEl('h2', { cls: 'wr-np-ctitle', text: sel.basename }).setAttribute('dir', 'auto');
       let raw = '';
-      try { raw = await v.cachedRead(sel); } catch (e) { /* unreadable */ }
+      try { raw = await v.cachedRead(sel); } catch { /* unreadable */ }
       const paras = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean).slice(-3);
       if (this._spComp) this.removeChild(this._spComp);
       this._spComp = new Component(); this.addChild(this._spComp);
@@ -1523,7 +1524,7 @@ class HomeView extends ItemView {
         const el = lines.createDiv({ cls: 'wr-dk-p' + (fade === 2 ? ' is-far' : fade === 1 ? ' is-near' : '') });
         el.setAttribute('dir', 'auto');
         const t = paras[i2];
-        try { await MarkdownRenderer.render(this.app, t.length > 900 ? t.slice(-900).replace(/^\S*\s/, '') : t, el, sel.path, this._spComp); } catch (e) { el.setText(t); }
+        try { await MarkdownRenderer.render(this.app, t.length > 900 ? t.slice(-900).replace(/^\S*\s/, '') : t, el, sel.path, this._spComp); } catch { el.setText(t); }
         if (fade === 0) (el.lastElementChild || el).createSpan({ cls: 'wr-dk-caret' });
       }
     }
@@ -1573,12 +1574,12 @@ class WikiView extends ItemView {
   }
   async onOpen() {
     this.contentEl.addClass('wr-wk');
-    const later = () => { clearTimeout(this._t); this._t = setTimeout(() => { if (this.contentEl.isConnected && !this.contentEl.querySelector('textarea:focus, input:focus')) this.draw(); }, 600); };
+    const later = () => { window.clearTimeout(this._t); this._t = window.setTimeout(() => { if (this.contentEl.isConnected && !this.contentEl.querySelector('textarea:focus, input:focus')) this.draw(); }, 600); };
     for (const ev of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(ev, later));
     this.registerEvent(this.app.metadataCache.on('changed', later));
     await this.draw();
   }
-  async onClose() { clearTimeout(this._t); await this.flushBody(); }
+  async onClose() { window.clearTimeout(this._t); await this.flushBody(); }
   // ---- data ----
   get root() { return this.projectPath + '/Wiki'; }
   fmOf(f) { return (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {}; }
@@ -1799,7 +1800,7 @@ class WikiView extends ItemView {
     const ta = m.createEl('textarea', { cls: 'wr-wk-text', attr: { dir: 'auto', placeholder: 'Write about this entry…', spellcheck: 'true' } });
     ta.value = bodyText;
     this._ta = { f, ta };
-    ta.addEventListener('input', () => { clearTimeout(this._save); this._save = setTimeout(() => this.flushBody(), 700); });
+    ta.addEventListener('input', () => { window.clearTimeout(this._save); this._save = window.setTimeout(() => this.flushBody(), 700); });
     ta.addEventListener('blur', () => this.flushBody());
     // links
     const linked = [];
@@ -1829,7 +1830,7 @@ class WikiView extends ItemView {
     };
     k.addEventListener('change', save); v.addEventListener('change', save);
     x.addEventListener('click', () => { if (!cur) { row.remove(); return; } this.setFm(f, (y) => { delete y[cur]; }); });
-    if (focus) setTimeout(() => k.focus(), 0);
+    if (focus) window.setTimeout(() => k.focus(), 0);
   }
   // A collapsible list of notes; returns {set(items)} where an item is a file or {f, n}.
   refList(m, label, files) {
@@ -1854,7 +1855,7 @@ class WikiView extends ItemView {
     for (const c of this.app.vault.getMarkdownFiles()) {
       if (!c.path.startsWith(this.projectPath + '/') || c.name.startsWith('_') || c === f) continue;
       if (['wiki', 'outline', 'cards', 'project', 'order'].includes(this.fmOf(c).type)) continue;
-      let text = ''; try { text = await this.app.vault.cachedRead(c); } catch (e) { continue; }
+      let text = ''; try { text = await this.app.vault.cachedRead(c); } catch { continue; }
       const n = wikiMatches(text, regs).length;
       if (n) out.push({ f: c, n });
     }
@@ -1862,7 +1863,7 @@ class WikiView extends ItemView {
   }
   // Saves the body textarea back into the note, keeping its frontmatter as it is on disk.
   async flushBody() {
-    clearTimeout(this._save); this._save = null;
+    window.clearTimeout(this._save); this._save = null;
     const t = this._ta; if (!t || !t.ta.isConnected) { this._ta = null; return; }
     const val = t.ta.value;
     await this.app.vault.process(t.f, (raw) => {
@@ -1883,7 +1884,7 @@ async function addFilesToFolder(app, files, destPath) {
     try {
       const dot = file.name.lastIndexOf('.');
       const ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase() : '';
-      const base = (dot > 0 ? file.name.slice(0, dot) : file.name).replace(/[\\/:*?"<>|#^\[\]]/g, ' ').replace(/\s+/g, ' ').trim() || 'Imported';
+      const base = (dot > 0 ? file.name.slice(0, dot) : file.name).replace(/[\\/:*?"<>|#^[\]]/g, ' ').replace(/\s+/g, ' ').trim() || 'Imported';
       const asNote = ['md', 'markdown', 'txt', 'docx', 'rtf'].includes(ext);
       if (!asNote && !SHELF_REF_EXT.has(ext)) { failed.push(file.name); continue; }
       const outExt = asNote ? 'md' : ext;
@@ -1928,7 +1929,7 @@ class ShelfUI {
       this.contentEl.tabIndex = -1;
       this.contentEl.setText('Loading shelf...');
       const v = this.app.vault;
-      const again = () => { if (!this.contentEl.isConnected) return; clearTimeout(this._t); this._t = setTimeout(() => this.render(), 150); };
+      const again = () => { if (!this.contentEl.isConnected) return; window.clearTimeout(this._t); this._t = window.setTimeout(() => this.render(), 150); };
       this.plugin.registerEvent(v.on('create', again));
       this.plugin.registerEvent(v.on('delete', again));
       this.plugin.registerEvent(v.on('rename', again));
@@ -2116,7 +2117,7 @@ class ShelfUI {
     const bar = el.createDiv({ cls: 'wr-sh-bar' });
     const search = bar.createEl('input', { cls: 'wr-sh-search', attr: { type: 'text', placeholder: 'Search by name', dir: 'auto', 'aria-label': 'Search files by name' } });
     search.value = this.query;
-    search.addEventListener('input', () => { this.query = search.value; clearTimeout(this._q); this._q = setTimeout(() => this.render(), 120); });
+    search.addEventListener('input', () => { this.query = search.value; window.clearTimeout(this._q); this._q = window.setTimeout(() => this.render(), 120); });
     search.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); this.focusList(); } });
     const sort = bar.createEl('select', { cls: 'dropdown wr-sh-sort', attr: { 'aria-label': 'Sort: manual order, by name, or most recently edited' } });
     for (const [k, l] of [['manual', 'Manual'], ['name', 'Name'], ['recent', 'Recent']]) { const o = sort.createEl('option', { text: l, value: k }); if (s.shelfSort === k) o.selected = true; }
@@ -2375,7 +2376,7 @@ class ShelfUI {
     else if (k === 'Enter') { const f = items[i]; if (f) { this.openItem(f, mod || e.shiftKey); e.preventDefault(); } }
     else if (k.length === 1 && !mod && !e.altKey) {
       this.typed += k.toLowerCase();
-      clearTimeout(this._tt); this._tt = setTimeout(() => { this.typed = ''; }, 700);
+      window.clearTimeout(this._tt); this._tt = window.setTimeout(() => { this.typed = ''; }, 700);
       const j = items.findIndex((f) => (f.children ? f.name : f.basename).toLowerCase().startsWith(this.typed));
       if (j >= 0) go(j);
     }
@@ -2424,7 +2425,7 @@ class ShelfUI {
   }
   async ensureFolder(path) {
     let dir = '';
-    for (const q of path.split('/')) { dir = dir ? dir + '/' + q : q; if (!this.app.vault.getAbstractFileByPath(dir)) { try { await this.app.vault.createFolder(dir); } catch (err) { /* exists */ } } }
+    for (const q of path.split('/')) { dir = dir ? dir + '/' + q : q; if (!this.app.vault.getAbstractFileByPath(dir)) { try { await this.app.vault.createFolder(dir); } catch { /* exists */ } } }
   }
   uniquePath(dir, name) {
     const dot = name.lastIndexOf('.'), base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
@@ -2495,7 +2496,7 @@ class ShelfUI {
     if (!many && f.children) m.addItem((i) => {
       i.setTitle('Folder color').setIcon('palette');
       let sub = null;
-      try { sub = i.setSubmenu(); } catch (err) { sub = null; }
+      try { sub = i.setSubmenu(); } catch { sub = null; }
       if (sub) {
         for (const [n, c] of SH_COLORS) sub.addItem((si) => si.setTitle(n).onClick(() => this.setColor(f, c)));
         sub.addItem((si) => si.setTitle('No color').onClick(() => this.setColor(f, null)));
@@ -2578,7 +2579,7 @@ class ShelfUI {
       let count = 0; const failed = [];
       for (const file of Array.from(inp.files || [])) {
         try {
-          const base = file.name.replace(/\.(md|markdown|txt|docx|rtf|pdf)$/i, '').replace(/[\\/:*?"<>|#^\[\]]/g, ' ').trim() || 'Imported';
+          const base = file.name.replace(/\.(md|markdown|txt|docx|rtf|pdf)$/i, '').replace(/[\\/:*?"<>|#^[\]]/g, ' ').trim() || 'Imported';
           let text;
           if (/\.docx$/i.test(file.name)) text = await docxToMarkdown(await file.arrayBuffer());
           else if (/\.pdf$/i.test(file.name)) text = await pdfToMarkdown(await file.arrayBuffer());
@@ -2602,7 +2603,7 @@ class ShelfView extends ItemView {
   getDisplayText() { return 'Shelf'; }
   getIcon() { return 'library'; }
   async onOpen() { this.ui = new ShelfUI(this.plugin, this.contentEl); await this.ui.start(); }
-  async onClose() { if (this.ui) clearTimeout(this.ui._t); this.ui = null; }
+  async onClose() { if (this.ui) window.clearTimeout(this.ui._t); this.ui = null; }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3024,7 +3025,7 @@ class HistoryUI {
 function passageRegex(p) {
   const w = String(p).trim().split(/\s+/).filter(Boolean);
   if (!w.length) return null;
-  try { return new RegExp(w.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'u'); } catch (e) { return null; }
+  try { return new RegExp(w.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'u'); } catch { return null; }
 }
 class TextModal extends Modal {
   constructor(app, title, quote, value, okText, onSubmit) { super(app); this.t = title; this.q = quote; this.v = value; this.ok = okText; this.onSubmit = onSubmit; }
@@ -3038,7 +3039,7 @@ class TextModal extends Modal {
     row.createEl('span', { cls: 'wr-np-hint', text: 'Cmd+Enter to save, Esc to cancel' });
     row.createEl('button', { text: this.ok, cls: 'mod-cta' }).addEventListener('click', () => this.submit());
     this.ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); this.submit(); } });
-    setTimeout(() => this.ta.focus(), 0);
+    window.setTimeout(() => this.ta.focus(), 0);
   }
   submit() { const v = this.ta.value.trim(); if (!v) return; this.close(); this.onSubmit(v); }
   onClose() { this.contentEl.empty(); }
@@ -3437,7 +3438,7 @@ class OrganizerUI {
         if (v === undefined || v === null || v === '') { if (c.key in fm) delete fm[c.key]; } else fm[c.key] = v;
       });
     }
-    await new Promise((r) => setTimeout(r, 150));
+    await new Promise((r) => window.setTimeout(r, 150));
   }
   async change(files, key, value, label) {
     const changes = files.map((f) => ({ f, key, before: this.fmOf(f)[key], after: value }));
@@ -3506,8 +3507,8 @@ class OrganizerView extends ItemView {
     this.ui.start();
     const later = (f) => {
       if (f && f.name && f.name.startsWith('_')) return;
-      clearTimeout(this._t);
-      this._t = setTimeout(() => { if (this.ui && !this.contentEl.querySelector('.wr-og-edit')) this.ui.draw(); }, 500);
+      window.clearTimeout(this._t);
+      this._t = window.setTimeout(() => { if (this.ui && !this.contentEl.querySelector('.wr-og-edit')) this.ui.draw(); }, 500);
     };
     this.registerEvent(this.app.vault.on('modify', later));
     this.registerEvent(this.app.vault.on('create', later));
@@ -3516,7 +3517,7 @@ class OrganizerView extends ItemView {
     this.registerEvent(this.app.metadataCache.on('changed', later));
     await this.ui.draw();
   }
-  async onClose() { clearTimeout(this._t); this.ui = null; }
+  async onClose() { window.clearTimeout(this._t); this.ui = null; }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3572,7 +3573,7 @@ class CorkboardUI extends OrganizerUI {
     this.statusEl = tb.createSpan({ cls: 'wr-og-status' });
     const zoom = tb.createEl('input', { cls: 'wr-cb-zoom', attr: { type: 'range', min: '150', max: '420', step: '10', 'aria-label': 'Card size' } });
     zoom.value = String(s.cardSize || 240);
-    zoom.addEventListener('input', () => { s.cardSize = +zoom.value; this.board && this.board.style.setProperty('--cb-w', s.cardSize + 'px'); clearTimeout(this._zt); this._zt = setTimeout(() => p.saveSettings(), 600); });
+    zoom.addEventListener('input', () => { s.cardSize = +zoom.value; this.board && this.board.style.setProperty('--cb-w', s.cardSize + 'px'); window.clearTimeout(this._zt); this._zt = window.setTimeout(() => p.saveSettings(), 600); });
     const q = tb.createEl('input', { cls: 'wr-og-q', attr: { type: 'search', placeholder: 'Find name or description…', dir: 'auto' } });
     q.value = this.q;
     q.addEventListener('input', () => { this.q = q.value.trim(); this.renderRows(); });
@@ -3629,7 +3630,7 @@ class CorkboardUI extends OrganizerUI {
       card.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!this.sel.has(f.path)) { this.sel.clear(); this.sel.add(f.path); this.anchor = f.path; this.cursor = i; this.paintSel(); } this.cardMenu(e, n); });
       if (canDrag) {
         card.draggable = true;
-        card.addEventListener('dragstart', (e) => { const set = this.sel.has(f.path) ? new Set(this.sel) : new Set([f.path]); this.drag = set; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', f.path); setTimeout(() => this.rows.forEach((r) => r.el.toggleClass('is-dragging', set.has(r.n.f.path))), 0); });
+        card.addEventListener('dragstart', (e) => { const set = this.sel.has(f.path) ? new Set(this.sel) : new Set([f.path]); this.drag = set; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', f.path); window.setTimeout(() => this.rows.forEach((r) => r.el.toggleClass('is-dragging', set.has(r.n.f.path))), 0); });
         card.addEventListener('dragend', () => { this.drag = null; this.clearDrop(); this.rows.forEach((r) => r.el.removeClass('is-dragging')); });
         card.addEventListener('dragover', (e) => { if (!this.drag || this.drag.has(f.path)) return; e.preventDefault(); const r = card.getBoundingClientRect(); const after = e.clientX > r.left + r.width / 2; this.clearDrop(); card.addClass(after ? 'is-drop-after' : 'is-drop-before'); });
         card.addEventListener('drop', (e) => { if (!this.drag) return; e.preventDefault(); const r = card.getBoundingClientRect(); const after = e.clientX > r.left + r.width / 2; const set = this.drag; this.drag = null; this.clearDrop(); this.moveCards(set, f.path, after); });
@@ -3756,7 +3757,7 @@ function serializeOutline(model) {
   }
   return blocks.join('\n\n') + '\n';
 }
-function safeName(s) { return String(s).replace(/[\\/:*?"<>|#^\[\]]/g, '').replace(/\s+/g, ' ').trim(); }
+function safeName(s) { return String(s).replace(/[\\/:*?"<>|#^[\]]/g, '').replace(/\s+/g, ' ').trim(); }
 
 class OutlineUI {
   constructor(plugin, el) {
@@ -3966,7 +3967,7 @@ class OutlineUI {
     row.addEventListener('click', () => { this.cur = ai + ':' + ci; this.contentEl.querySelectorAll('.wr-ol-ch.is-selected').forEach((x) => x.removeClass('is-selected')); row.addClass('is-selected'); });
     row.addEventListener('dblclick', (e) => { if (ch.file) this.open(ch.file, e.metaKey || e.ctrlKey); else this.createFile(ai, ci); });
     row.addEventListener('contextmenu', (e) => { e.preventDefault(); this.chapterMenu(e, ai, ci, ch); });
-    row.addEventListener('dragstart', (e) => { this.drag = { kind: 'chapter', a: ai, c: ci }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', shown); setTimeout(() => row.addClass('is-dragging'), 0); e.stopPropagation(); });
+    row.addEventListener('dragstart', (e) => { this.drag = { kind: 'chapter', a: ai, c: ci }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', shown); window.setTimeout(() => row.addClass('is-dragging'), 0); e.stopPropagation(); });
     row.addEventListener('dragend', () => { this.drag = null; this.clearDrop(); row.removeClass('is-dragging'); });
     row.addEventListener('dragover', (e) => { if (!this.drag || this.drag.kind !== 'chapter') return; e.preventDefault(); e.stopPropagation(); const r = row.getBoundingClientRect(); this.clearDrop(); row.addClass(e.clientY > r.top + r.height / 2 ? 'is-drop-after' : 'is-drop-before'); });
     row.addEventListener('drop', (e) => {
@@ -4023,11 +4024,11 @@ class OutlineUI {
   }
   renameChapter(tl, tt, ai, ci, ch, shown) {
     const inp = tl.createEl('input', { cls: 'wr-ol-titleinput', attr: { dir: 'auto', type: 'text' } });
-    inp.value = shown; tt.style.display = 'none'; inp.focus(); inp.select();
+    inp.value = shown; tt.hide(); inp.focus(); inp.select();
     let done = false;
     const finish = async (ok) => {
       if (done) return; done = true;
-      const v = inp.value.trim().replace(/[\\/:*?"<>|#^\[\]]/g, '').trim();
+      const v = inp.value.trim().replace(/[\\/:*?"<>|#^[\]]/g, '').trim();
       if (!ok || !v || v === shown) { this.draw(); return; }
       if (ch.file) {
         const pp = ch.file.parent && ch.file.parent.path && ch.file.parent.path !== '/' ? ch.file.parent.path + '/' : '';
@@ -4105,7 +4106,7 @@ class OutlineUI {
     const finish = async (ok) => {
       if (done) return; done = true;
       if (ok && ta.value.trim() !== cur) await this.app.fileManager.processFrontMatter(f, (fm) => { const v = ta.value.trim(); if (v) fm.description = v; else delete fm.description; });
-      setTimeout(() => this.draw(), 150);
+      window.setTimeout(() => this.draw(), 150);
     };
     ta.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); finish(false); } else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); finish(true); } });
     ta.addEventListener('blur', () => finish(true));
@@ -4118,7 +4119,7 @@ class OutlineUI {
       m.addItem((i) => i.setTitle('Open').setIcon('file-text').onClick(() => this.open(ch.file, false)));
       m.addItem((i) => i.setTitle('Open in new tab').setIcon('file-plus').onClick(() => this.open(ch.file, true)));
       m.addSeparator();
-      for (const [k, l] of [['', 'No flag'], ['draft', 'Flag: Draft'], ['revise', 'Flag: Revise'], ['done', 'Flag: Done']]) m.addItem((i) => i.setTitle(l).setIcon('flag').onClick(async () => { await this.app.fileManager.processFrontMatter(ch.file, (fm) => { if (k) fm.flag = k; else delete fm.flag; }); setTimeout(() => this.draw(), 150); }));
+      for (const [k, l] of [['', 'No flag'], ['draft', 'Flag: Draft'], ['revise', 'Flag: Revise'], ['done', 'Flag: Done']]) m.addItem((i) => i.setTitle(l).setIcon('flag').onClick(async () => { await this.app.fileManager.processFrontMatter(ch.file, (fm) => { if (k) fm.flag = k; else delete fm.flag; }); window.setTimeout(() => this.draw(), 150); }));
     } else {
       m.addItem((i) => i.setTitle('Link existing file').setIcon('link').onClick(() => this.linkFile(ai, ci)));
       m.addItem((i) => i.setTitle('Create file').setIcon('file-plus').onClick(() => this.createFile(ai, ci)));
@@ -4161,8 +4162,8 @@ function parseCards(text) {
   for (; i < lines.length; i++) {
     const ln = lines[i], h = /^(#{1,3})\s+(.*)$/.exec(ln);
     if (h && h[1].length === 1 && !sec) { m.pre.push(ln); continue; }
-    if (h && h[1].length <= 2) { sec = { title: h[2].replace(/​/g, ''), lvl: h[1].length, size: 3, notes: [], cards: [] }; m.sections.push(sec); card = null; }
-    else if (h && h[1].length === 3 && sec) { card = { title: h[2].replace(/​/g, ''), color: '', lines: [] }; sec.cards.push(card); }
+    if (h && h[1].length <= 2) { sec = { title: h[2].replace(/\u200B/g, ''), lvl: h[1].length, size: 3, notes: [], cards: [] }; m.sections.push(sec); card = null; }
+    else if (h && h[1].length === 3 && sec) { card = { title: h[2].replace(/\u200B/g, ''), color: '', lines: [] }; sec.cards.push(card); }
     else if (card) { const o = {}; if (!card.lines.length && csMeta(ln, o)) { if (CS_COLORS[o.color]) card.color = o.color; } else card.lines.push(ln.replace(/^\\(#{1,3}\s)/, '$1')); }
     else if (sec) { const o = {}; if (csMeta(ln, o)) { const n = parseInt(o.size, 10); if (n >= 1 && n <= 5) sec.size = n; } else sec.notes.push(ln); }
     else m.pre.push(ln);
@@ -4209,8 +4210,8 @@ class CardstackView extends ItemView {
     this.contentEl.addClass('wr-cs-view');
     this.registerEvent(this.app.vault.on('modify', (f) => {
       if (!this.file || f.path !== this.file.path) return;
-      clearTimeout(this._t);
-      this._t = setTimeout(async () => {
+      window.clearTimeout(this._t);
+      this._t = window.setTimeout(async () => {
         const t = await this.app.vault.read(this.file);
         if (t === this.last) return;
         const a = document.activeElement;
@@ -4228,7 +4229,7 @@ class CardstackView extends ItemView {
     });
     if (this.filePath && !this.model) await this.load();
   }
-  async onClose() { clearTimeout(this._t); clearTimeout(this._save); }
+  async onClose() { window.clearTimeout(this._t); window.clearTimeout(this._save); }
   async load() {
     const f = this.app.vault.getAbstractFileByPath(this.filePath || '');
     if (!f || f.children) { this.contentEl.empty(); this.contentEl.createDiv({ cls: 'wr-og-empty', text: 'This card note no longer exists.' }); return; }
@@ -4261,8 +4262,8 @@ class CardstackView extends ItemView {
     if (redraw) this.render();
   }
   conflict() { new Notice('This note changed elsewhere, so your last edit was not saved. Reloaded from disk.'); return this.load(); }
-  later() { clearTimeout(this._save); this._save = setTimeout(() => this.commit(false, true), 500); }
-  async flush() { clearTimeout(this._save); await this.commit(false, true); }
+  later() { window.clearTimeout(this._save); this._save = window.setTimeout(() => this.commit(false, true), 500); }
+  async flush() { window.clearTimeout(this._save); await this.commit(false, true); }
   async step(dir) {
     if (!this.file) return;
     await this.flush();
@@ -4340,7 +4341,7 @@ class CardstackView extends ItemView {
     const sz = h.createDiv({ cls: 'wr-cs-size' });
     const sb = (icon, label, delta) => { const b = sz.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': label } }); setIcon(b, icon); b.addEventListener('click', () => { const n = Math.max(1, Math.min(5, s.size + delta)); if (n !== s.size) { s.size = n; this.commit(true); } }); };
     sb('minus', 'Smaller cards', -1);
-    const dots = sz.createSpan({ cls: 'wr-cs-dots', text: '▪'.repeat(s.size) });
+    sz.createSpan({ cls: 'wr-cs-dots', text: '▪'.repeat(s.size) });
     sb('plus', 'Larger cards', 1);
     const del = h.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': 'Delete section' } }); setIcon(del, 'trash-2');
     del.addEventListener('click', () => { m.sections.splice(si, 1); this.commit(true); });
@@ -4376,7 +4377,7 @@ class CardstackView extends ItemView {
     ta.addEventListener('input', () => { k.body = ta.value; this.later(); });
     ti.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ta.focus(); } });
     ti.addEventListener('blur', () => this.flush()); ta.addEventListener('blur', () => this.flush());
-    card.addEventListener('dragstart', (e) => { this.drag = { s: si, c: ci }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', k.title); setTimeout(() => card.addClass('is-dragging'), 0); });
+    card.addEventListener('dragstart', (e) => { this.drag = { s: si, c: ci }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', k.title); window.setTimeout(() => card.addClass('is-dragging'), 0); });
     card.addEventListener('dragend', () => { this.drag = null; card.draggable = false; card.removeClass('is-dragging'); this.clearDrop(); });
     card.addEventListener('dragover', (e) => { if (!this.drag) return; e.preventDefault(); e.stopPropagation(); const r = card.getBoundingClientRect(); this.clearDrop(); card.addClass(e.clientX > r.left + r.width / 2 ? 'is-drop-after' : 'is-drop-before'); });
     card.addEventListener('drop', (e) => { if (!this.drag) return; e.preventDefault(); e.stopPropagation(); const r = card.getBoundingClientRect(), after = e.clientX > r.left + r.width / 2, d = this.drag; this.drag = null; this.clearDrop(); this.moveCard(d, si, ci + (after ? 1 : 0)); });
@@ -4456,7 +4457,7 @@ class MsCommentModal extends Modal {
     const go = () => { const v = ta.value; this.close(); this.onDone(v); };
     ok.addEventListener('click', go);
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } });
-    setTimeout(() => ta.focus(), 30);
+    window.setTimeout(() => ta.focus(), 30);
   }
 }
 class ManuscriptView extends ItemView {
@@ -4472,15 +4473,15 @@ class ManuscriptView extends ItemView {
   async onOpen() {
     this.contentEl.addClass('wr-ms-view');
     this.registerEvent(this.app.vault.on('modify', (f) => {
-      clearTimeout(this._t);
-      this._t = setTimeout(() => this.external(f), 400);
+      window.clearTimeout(this._t);
+      this._t = window.setTimeout(() => this.external(f), 400);
     }));
     this.registerEvent(this.app.vault.on('delete', (f) => { if (this.file && f === this.file) this.leaf.detach(); }));
     this.registerEvent(this.app.vault.on('rename', (f) => { if (this.file && f === this.file) { this.filePath = f.path; if (this.leaf.updateHeader) this.leaf.updateHeader(); } }));
     document.addEventListener('mousedown', this._hide = (e) => { if (this.tip && !this.tip.contains(e.target)) this.hideTip(); });
     if (this.filePath && !this.model) await this.load();
   }
-  async onClose() { clearTimeout(this._t); document.removeEventListener('mousedown', this._hide); this.hideTip(); for (const ch of this.chs) { clearTimeout(ch.timer); } }
+  async onClose() { window.clearTimeout(this._t); document.removeEventListener('mousedown', this._hide); this.hideTip(); for (const ch of this.chs) { window.clearTimeout(ch.timer); } }
   async external(f) {
     if (!this.file) return;
     const a = document.activeElement, typing = a && this.contentEl.contains(a) && /INPUT|TEXTAREA/.test(a.tagName);
@@ -4489,7 +4490,7 @@ class ManuscriptView extends ItemView {
     const ch = this.chs.find((x) => x.file === f); if (!ch) return;
     const t = await this.app.vault.read(f);
     if (t === ch.last || a === ch.ta) return;
-    ch.last = t; const m = MS_FM.exec(t); ch.body = t.replace(MS_FM, ''); ch.ta.value = ch.body; this.fit(ch.ta); this.refreshCounts();
+    ch.last = t; ch.body = t.replace(MS_FM, ''); ch.ta.value = ch.body; this.fit(ch.ta); this.refreshCounts();
   }
   async load() {
     const f = this.app.vault.getAbstractFileByPath(this.filePath || '');
@@ -4578,7 +4579,7 @@ class ManuscriptView extends ItemView {
     if (text) b.createSpan({ text });
     b.addEventListener('click', cb); return b;
   }
-  fit(ta) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
+  fit(ta) { ta.style.removeProperty('height'); ta.style.height = ta.scrollHeight + 'px'; }
   comments() { const out = []; this.chs.forEach((ch, i) => { let m; const re = msCmt(); let n = 0; while ((m = re.exec(ch.body))) out.push({ ch, i, n: n++, sel: m[1], text: m[2] }); }); return out; }
   refreshCounts() {
     let total = 0;
@@ -4604,7 +4605,7 @@ class ManuscriptView extends ItemView {
     this.btn(bar, 'file-plus', '', 'Add existing file', () => this.addExisting());
     this.btn(bar, 'plus', 'New file', 'Create a new file in this manuscript', () => this.addNew());
     this.btn(bar, 'download', 'Export', 'Export this manuscript (Word, PDF, ePub, Markdown, text)', async () => {
-      for (const ch of this.chs) { clearTimeout(ch.timer); await this.saveChapter(ch); }
+      for (const ch of this.chs) { window.clearTimeout(ch.timer); await this.saveChapter(ch); }
       await this.plugin.openCompile(pfold, await this.plugin.msCollect(this.file));
     });
     this.btn(bar, 'file-text', '', 'Open the note as text', () => this.plugin.openRaw(this.file));
@@ -4630,7 +4631,7 @@ class ManuscriptView extends ItemView {
         const r = side.createDiv({ cls: 'wr-ms-ol-i' + (ch.file ? '' : ' is-missing') });
         r.draggable = true; setIcon(r.createSpan({ cls: 'wr-ms-ol-g' }), 'grip-vertical');
         r.createSpan({ cls: 'wr-ms-ol-t', text: ch.file ? ch.file.basename : ch.name + ' (missing)' });
-        r.addEventListener('dragstart', (e) => { this.drag = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.textContent); setTimeout(() => r.addClass('is-dragging'), 0); });
+        r.addEventListener('dragstart', (e) => { this.drag = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.textContent); window.setTimeout(() => r.addClass('is-dragging'), 0); });
         r.addEventListener('dragend', () => { this.drag = null; r.removeClass('is-dragging'); this.contentEl.querySelectorAll('.is-drop-before, .is-drop-after').forEach((x) => x.removeClasses(['is-drop-before', 'is-drop-after'])); });
         r.addEventListener('click', () => { const el = c.querySelector('.wr-ms-ch[data-i="' + i + '"]'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
       });
@@ -4690,8 +4691,8 @@ class ManuscriptView extends ItemView {
     if (!ch.file) { box.createDiv({ cls: 'wr-cs-hint', text: 'This link has no file.' }); return; }
     const ta = box.createEl('textarea', { cls: 'wr-ms-ta', attr: { dir: 'auto', placeholder: 'Start writing…', spellcheck: 'true' } });
     ta.value = ch.body; ch.ta = ta;
-    ta.addEventListener('input', () => { ch.body = ta.value; this.fit(ta); clearTimeout(ch.timer); ch.timer = setTimeout(() => this.saveChapter(ch), 600); this.refreshCounts(); });
-    ta.addEventListener('blur', () => { clearTimeout(ch.timer); this.saveChapter(ch); });
+    ta.addEventListener('input', () => { ch.body = ta.value; this.fit(ta); window.clearTimeout(ch.timer); ch.timer = window.setTimeout(() => this.saveChapter(ch), 600); this.refreshCounts(); });
+    ta.addEventListener('blur', () => { window.clearTimeout(ch.timer); this.saveChapter(ch); });
     ta.addEventListener('mouseup', (e) => this.maybeTip(ch, ta, e));
     ta.addEventListener('keyup', (e) => { if (e.shiftKey) this.maybeTip(ch, ta, null); });
   }
@@ -4701,7 +4702,7 @@ class ManuscriptView extends ItemView {
   }
   hideTip() { if (this.tip) { this.tip.remove(); this.tip = null; } }
   maybeTip(ch, ta, e) {
-    setTimeout(() => {
+    window.setTimeout(() => {
       const a = ta.selectionStart, b = ta.selectionEnd;
       if (a === b) { this.hideTip(); return; }
       this.hideTip();
@@ -4732,7 +4733,7 @@ class ManuscriptView extends ItemView {
     card.createDiv({ cls: 'wr-ms-cm-ch', text: cm.ch.file.basename });
     const q = card.createDiv({ cls: 'wr-ms-cm-q', text: cm.sel.length > 90 ? cm.sel.slice(0, 90) + '…' : cm.sel });
     q.addEventListener('click', () => { const el = this.contentEl.querySelector('.wr-ms-ch[data-i="' + cm.i + '"]'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
-    const ta = card.createEl('textarea', { cls: 'wr-ms-cm-t', attr: { dir: 'auto' } }); ta.value = cm.text; setTimeout(() => this.fit(ta), 0);
+    const ta = card.createEl('textarea', { cls: 'wr-ms-cm-t', attr: { dir: 'auto' } }); ta.value = cm.text; window.setTimeout(() => this.fit(ta), 0);
     ta.addEventListener('input', () => this.fit(ta));
     ta.addEventListener('blur', () => { const v = ta.value.replace(/%%/g, '').replace(/\n+/g, ' ').trim(); if (v !== cm.text) this.editComment(cm.ch, cm.n, (sel) => '==' + sel + '==%%💬 ' + v + '%%'); });
     const del = card.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': 'Delete comment' } }); setIcon(del, 'trash-2');
@@ -4750,8 +4751,8 @@ class OutlineView extends ItemView {
     this.ui = new OutlineUI(this.plugin, this.contentEl);
     const later = (f) => {
       if (f && f.name && f.name.startsWith('_')) return;
-      clearTimeout(this._t);
-      this._t = setTimeout(() => { if (this.ui && !this.contentEl.querySelector('textarea')) this.ui.draw(); }, 500);
+      window.clearTimeout(this._t);
+      this._t = window.setTimeout(() => { if (this.ui && !this.contentEl.querySelector('textarea')) this.ui.draw(); }, 500);
     };
     this.registerEvent(this.app.vault.on('modify', later));
     this.registerEvent(this.app.vault.on('create', later));
@@ -4760,7 +4761,7 @@ class OutlineView extends ItemView {
     this.registerEvent(this.app.metadataCache.on('changed', later));
     await this.ui.draw();
   }
-  async onClose() { clearTimeout(this._t); this.ui = null; }
+  async onClose() { window.clearTimeout(this._t); this.ui = null; }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -4768,7 +4769,7 @@ class OutlineView extends ItemView {
 // English also adverbs, passive voice and weak filler words. Doubled words work in any language.
 // Hebrew gets long-sentence and doubled-word checks only. Nothing is written into the note.
 // ---------------------------------------------------------------------------------------------
-const PR_WORD = /[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu;
+const PR_WORD = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
 const PR_ABBR = /^(dr|mr|mrs|ms|prof|st|vs|etc|e\.g|i\.e|no|fig|cf|approx)\.?$/i;
 const PR_NOT_ADV = new Set(['only', 'family', 'early', 'likely', 'lovely', 'friendly', 'silly', 'ugly', 'holy', 'reply', 'supply', 'apply', 'july', 'italy', 'belly', 'jelly', 'bully', 'fly', 'ally', 'rally', 'lily', 'assembly', 'anomaly', 'monopoly', 'ably', 'lonely', 'lively', 'deadly', 'daily', 'weekly', 'monthly', 'yearly', 'curly', 'chilly', 'jolly', 'wily', 'oily', 'sly', 'rely', 'imply', 'multiply', 'comply', 'butterfly', 'dragonfly', 'bubbly', 'melancholy', 'folly', 'ply', 'underlying', 'hilly', 'surly', 'grisly', 'gnarly', 'smelly', 'scaly', 'prickly']);
 const PR_FILLER = new Set(['just', 'really', 'very', 'quite', 'rather', 'actually', 'basically', 'literally', 'somewhat', 'perhaps', 'maybe', 'simply', 'definitely', 'totally', 'certainly', 'probably', 'merely', 'practically', 'virtually', 'seemed', 'seems', 'seem']);
@@ -4843,7 +4844,7 @@ function proseStats(text, ps) {
       const ws = line.slice(a, b).match(PR_WORD) || [];
       if (!ws.length) continue;
       sents++; words += ws.length; if (ws.length >= ps.longN) long++;
-      for (const w of ws) { if (/[֐-׿]/.test(w)) heb++; else if (/^[a-z'’\-]+$/i.test(w)) { latin++; syl += syllables(w); } }
+      for (const w of ws) { if (/[֐-׿]/.test(w)) heb++; else if (/^[a-z'’-]+$/i.test(w)) { latin++; syl += syllables(w); } }
     }
   }
   if (!sents) return null;
@@ -4943,6 +4944,7 @@ module.exports = class WritersDen extends Plugin {
     this._sidebarsWereOpen = null;
 
     // Typewriter scrolling: keep the caret's line in the middle of the pane.
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- CodeMirror view classes need the plugin
     const plugin = this;
     this.registerEditorExtension(this.proseExtension());
     this.registerEditorExtension(this.wikiExtension());
@@ -4956,8 +4958,8 @@ module.exports = class WritersDen extends Plugin {
       if (update.transactions.some((t) => t.isUserEvent('select.pointer'))) return;
       const head = update.state.selection.main.head;
       const view = update.view;
-      requestAnimationFrame(() => {
-        try { view.dispatch({ effects: EditorView.scrollIntoView(head, { y: 'center' }) }); } catch (e) { /* view gone */ }
+      window.requestAnimationFrame(() => {
+        try { view.dispatch({ effects: EditorView.scrollIntoView(head, { y: 'center' }) }); } catch { /* view gone */ }
       });
     }));
 
@@ -5027,7 +5029,7 @@ module.exports = class WritersDen extends Plugin {
       const on = this.active && this.targetLeaves().includes(leaf);
       menu.addItem((it) => it.setTitle(on ? 'Remove from Writer’s Den' : 'Add to Writer’s Den').setIcon('wd-quill').onClick(() => this.toggleTab(leaf)));
     }));
-    this.registerEvent(this.app.vault.on('modify', (f) => { if (f && f.path && Object.values(this.settings.research || {}).includes(f.path)) { clearTimeout(this._rsT); this._rsT = setTimeout(() => this.notepadUIs().forEach((u) => u.render()), 600); } }));
+    this.registerEvent(this.app.vault.on('modify', (f) => { if (f && f.path && Object.values(this.settings.research || {}).includes(f.path)) { window.clearTimeout(this._rsT); this._rsT = window.setTimeout(() => this.notepadUIs().forEach((u) => u.render()), 600); } }));
     this.addCommand({ id: 'canvas-add-chapters', name: 'Canvas: add chapters or project files', checkCallback: (checking) => {
       const f = this.app.workspace.getActiveFile();
       if (!f || f.extension !== 'canvas') return false;
@@ -5045,7 +5047,7 @@ module.exports = class WritersDen extends Plugin {
     this.registerEvent(this.app.workspace.on('layout-change', () => this.app.workspace.iterateAllLeaves(addCanvasButton)));
     this.addCommand({ id: 'research-set', name: 'Use the current note as the research note', callback: () => { const f = this.app.workspace.getActiveFile(); if (f) this.setResearch(f); else new Notice('Open a note first.'); } });
     this.addCommand({ id: 'research-split', name: 'Research note: split / own tab', callback: () => { this.settings.researchSplit = !this.settings.researchSplit; this.saveSettings(); this.notepadUIs().forEach((u) => u.render()); } });
-    this.addCommand({ id: 'pin-pane', name: 'Add this tab to Writer’s Den', callback: () => { const l = this.app.workspace.getMostRecentLeaf && this.app.workspace.getMostRecentLeaf(); if (l && this.noteLeaves().includes(l)) this.addToDen(l); else new Notice('Click into a note first.'); } });
+    this.addCommand({ id: 'pin-pane', name: 'Add this tab to the Den', callback: () => { const l = this.app.workspace.getMostRecentLeaf && this.app.workspace.getMostRecentLeaf(); if (l && this.noteLeaves().includes(l)) this.addToDen(l); else new Notice('Click into a note first.'); } });
     this.addCommand({ id: 'compile-export', name: 'Compile / export the project (Word, PDF, ePub, Markdown, text)', callback: () => this.openCompile() });
     this.addCommand({ id: 'toggle-focus', name: 'Focus view on/off (paper in the middle, rest dimmed)', callback: () => this.toggleFocus() });
     this.addCommand({ id: 'toggle-zen', name: 'Zen on/off (hide window chrome)', callback: () => this.toggleZen() });
@@ -5068,7 +5070,7 @@ module.exports = class WritersDen extends Plugin {
     this.registerView(CS_VIEW, (leaf) => new CardstackView(leaf, this));
     this.registerView(MS_VIEW, (leaf) => new ManuscriptView(leaf, this));
     this.allowRaw = new Set();
-    this.registerEvent(this.app.workspace.on('file-open', (file) => { if (file && file.extension === 'md') setTimeout(() => this.routeFormatted(file), 0); }));
+    this.registerEvent(this.app.workspace.on('file-open', (file) => { if (file && file.extension === 'md') window.setTimeout(() => this.routeFormatted(file), 0); }));
     this.registerView(SH_VIEW, (leaf) => new ShelfView(leaf, this));
     this.registerView(HM_VIEW, (leaf) => new HomeView(leaf, this));
     this.registerView(WK_VIEW, (leaf) => new WikiView(leaf, this));
@@ -5171,7 +5173,7 @@ module.exports = class WritersDen extends Plugin {
   onunload() {
     try { this.unloadAll(); } catch (e) { console.error('Writer’s Den unload', e); }
     // Always remove our status-bar items, even if the cleanup above failed part-way (otherwise a copy piles up on every reload).
-    for (const el of [this.sessionEl, this.statusEl]) { try { if (el) el.remove(); } catch (e) { /* ignore */ } }
+    for (const el of [this.sessionEl, this.statusEl]) { try { if (el) el.remove(); } catch { /* ignore */ } }
     document.querySelectorAll('.wr-session-chip').forEach((n) => n.remove());
   }
   unloadAll() {
@@ -5182,13 +5184,13 @@ module.exports = class WritersDen extends Plugin {
     this.closeSessionPanel();
     this.hideWikiCard();
     this.flushLog();
-    if (this._ac) { try { this._ac.close(); } catch (e) { /* ignore */ } this._ac = null; }
+    if (this._ac) { try { this._ac.close(); } catch { /* ignore */ } this._ac = null; }
     this.active = false;
     this.refresh();
     document.body.classList.remove('wr-zen');
     if (this.zenCountEl) this.zenCountEl.remove();
     document.body.classList.remove('wr-hp-lamplight', 'wr-hp-parchment', 'wr-hp-library');
-    try { this.placeSession(null); } catch (e) { /* ignore */ }
+    try { this.placeSession(null); } catch { /* ignore */ }
     document.querySelectorAll('.wr-denbar, .wr-fbackdrop, .wr-fbar').forEach(n => n.remove());
   }
 
@@ -5290,7 +5292,7 @@ module.exports = class WritersDen extends Plugin {
     this.hemingway = !this.hemingway;
     if (this.hemingway && !this.active) { this.active = true; this.pinCurrent(true); }
     this.refresh();
-    if (this.hemingway) setTimeout(() => this.focusEnd(), 60);
+    if (this.hemingway) window.setTimeout(() => this.focusEnd(), 60);
     new Notice('Hemingway ' + (this.hemingway ? 'on: forward only' : 'off'));
   }
 
@@ -5303,7 +5305,7 @@ module.exports = class WritersDen extends Plugin {
     const pos = { line: last, ch: ed.getLine(last).length };
     ed.focus();
     ed.setCursor(pos);
-    try { ed.scrollIntoView({ from: pos, to: pos }, true); } catch (e) { /* ignore */ }
+    try { ed.scrollIntoView({ from: pos, to: pos }, true); } catch { /* ignore */ }
   }
 
   // Is this editor one that Hemingway applies to (a targeted pane)?
@@ -5325,7 +5327,7 @@ module.exports = class WritersDen extends Plugin {
     const host = view.dom.closest('.workspace-leaf-content');
     if (!host) return;
     host.classList.add('wr-flash');
-    setTimeout(() => host.classList.remove('wr-flash'), 160);
+    window.setTimeout(() => host.classList.remove('wr-flash'), 160);
   }
 
   hemMouse(e, view) {
@@ -5416,14 +5418,14 @@ module.exports = class WritersDen extends Plugin {
     let countT = null;
     const refs = [
       ws.on('layout-change', () => this.placeFocus()),
-      ws.on('editor-change', () => { clearTimeout(countT); countT = setTimeout(() => this.updateFocusCount(), 300); }),
+      ws.on('editor-change', () => { window.clearTimeout(countT); countT = window.setTimeout(() => this.updateFocusCount(), 300); }),
     ];
-    this.focus = { leaf, back, masks, bar, count, onKey, ro, refs, onResize: () => this.placeFocus(), stopCount: () => clearTimeout(countT) };
+    this.focus = { leaf, back, masks, bar, count, onKey, ro, refs, onResize: () => this.placeFocus(), stopCount: () => window.clearTimeout(countT) };
     window.addEventListener('resize', this.focus.onResize);
     document.body.classList.add('wr-focus-on');
     this.applyFocus();
     this.refresh();
-    setTimeout(() => { try { this.app.workspace.setActiveLeaf(leaf, { focus: true }); } catch (e) { /* ignore */ } }, 50);
+    window.setTimeout(() => { try { this.app.workspace.setActiveLeaf(leaf, { focus: true }); } catch { /* ignore */ } }, 50);
   }
 
   applyFocus() {
@@ -5478,7 +5480,7 @@ module.exports = class WritersDen extends Plugin {
     if (this.zen) {
       this.makeOverlay();
       if (!this.active) { this.active = true; this.pinCurrent(true); }
-      setTimeout(() => this.updateZenCount(), 50);
+      window.setTimeout(() => this.updateZenCount(), 50);
       if (this.settings.zenHidesSidebars) {
         this._sidebarsWereOpen = { left: !ws.leftSplit.collapsed, right: !ws.rightSplit.collapsed };
         ws.leftSplit.collapse(); ws.rightSplit.collapse();
@@ -5533,7 +5535,7 @@ module.exports = class WritersDen extends Plugin {
   async readDescs(folder) {
     const f = this.app.vault.getAbstractFileByPath(this.descFilePath(folder));
     if (!(f instanceof TFile)) return {};
-    try { return JSON.parse(await this.app.vault.read(f)) || {}; } catch (e) { return {}; }
+    try { return JSON.parse(await this.app.vault.read(f)) || {}; } catch { return {}; }
   }
   async writeDescs(folder, map) {
     const p = this.descFilePath(folder), out = JSON.stringify(map, null, 2) + '\n';
@@ -5632,7 +5634,6 @@ module.exports = class WritersDen extends Plugin {
     const ex = o.extras || {};
     if (ex.wiki) { await v.createFolder(folder + '/Wiki'); await v.create(folder + '/Wiki/Main character.md', '---\ntype: wiki\n---\n\n## Role\n\n## Notes\n'); }
     await v.create(folder + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + order.map((x) => '- ' + x).join('\n') + '\n');
-    const leaf = this.app.workspace.getLeaf(false);
     if (first) { const fl = this.app.workspace.getLeaf(false); await fl.openFile(first); if (o.den !== false) this.addToDen(fl); } else { await this.openHome(folder); }
     this.checkNotepadContext();
     new Notice('Project "' + o.name + '" created in ' + (base || 'the vault root') + '.');
@@ -5657,7 +5658,7 @@ module.exports = class WritersDen extends Plugin {
     let dir = '';
     for (const p of parts) {
       dir = dir ? dir + '/' + p : p;
-      if (!this.app.vault.getAbstractFileByPath(dir)) { try { await this.app.vault.createFolder(dir); } catch (e) { /* exists */ } }
+      if (!this.app.vault.getAbstractFileByPath(dir)) { try { await this.app.vault.createFolder(dir); } catch { /* exists */ } }
     }
     return await this.app.vault.create(path, serializeNotepad(parseNotepad('# Notepad\n')));
   }
@@ -5712,10 +5713,10 @@ module.exports = class WritersDen extends Plugin {
     const e = this.logBuf.get(key) || { path: sc.path, date, name, words: 0, added: 0, deleted: 0, secs: 0 };
     e.words += d; if (d > 0) e.added += d; else e.deleted -= d; e.secs += secs;
     this.logBuf.set(key, e);
-    if (!this._lt) this._lt = setTimeout(() => { this._lt = null; this.flushLog(); }, 3000);   // saves (and refreshes the log tab) every few seconds while you type
+    if (!this._lt) this._lt = window.setTimeout(() => { this._lt = null; this.flushLog(); }, 3000);   // saves (and refreshes the log tab) every few seconds while you type
   }
   async flushLog() {
-    clearTimeout(this._lt); this._lt = null;
+    window.clearTimeout(this._lt); this._lt = null;
     if (!this.logBuf || !this.logBuf.size) return;
     const buf = [...this.logBuf.values()];
     this.logBuf = new Map();
@@ -5733,7 +5734,7 @@ module.exports = class WritersDen extends Plugin {
         else {
           const parts = path.split('/'); parts.pop();
           let dir = '';
-          for (const q of parts) { dir = dir ? dir + '/' + q : q; if (!this.app.vault.getAbstractFileByPath(dir)) { try { await this.app.vault.createFolder(dir); } catch (err) { /* exists */ } } }
+          for (const q of parts) { dir = dir ? dir + '/' + q : q; if (!this.app.vault.getAbstractFileByPath(dir)) { try { await this.app.vault.createFolder(dir); } catch { /* exists */ } } }
           await this.app.vault.create(path, apply(''));
         }
       } catch (err) {
@@ -5824,8 +5825,8 @@ module.exports = class WritersDen extends Plugin {
     this._olT = new Map();
     this.registerEvent(this.app.vault.on('modify', (f) => {
       if (!this.settings.outlineOwnsOrder || !(f instanceof TFile) || f.extension !== 'md' || f.name.startsWith('_')) return;
-      clearTimeout(this._olT.get(f.path));
-      this._olT.set(f.path, setTimeout(() => {
+      window.clearTimeout(this._olT.get(f.path));
+      this._olT.set(f.path, window.setTimeout(() => {
         this._olT.delete(f.path);
         const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
         if (fm && fm.type === 'outline') this.syncOutlineOrder(f);
@@ -5907,7 +5908,7 @@ module.exports = class WritersDen extends Plugin {
   async openRaw(file) {
     this.allowRaw.add(file.path);
     await this.app.workspace.getLeaf('tab').openFile(file);
-    setTimeout(() => this.allowRaw.delete(file.path), 2000);
+    window.setTimeout(() => this.allowRaw.delete(file.path), 2000);
   }
   async routeFormatted(file) {
     if (this.allowRaw.has(file.path)) return;
@@ -5946,6 +5947,7 @@ module.exports = class WritersDen extends Plugin {
   }
   // ---- prose check ----
   proseExtension() {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- CodeMirror view classes need the plugin
     const plugin = this;
     return ViewPlugin.fromClass(class {
       constructor(view) { this.v = -1; this.decorations = this.build(view); }
@@ -5973,7 +5975,7 @@ module.exports = class WritersDen extends Plugin {
     this.proseVersion = (this.proseVersion || 0) + 1;
     for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
       const cm = leaf.view && leaf.view.editor && leaf.view.editor.cm;
-      if (cm) { try { cm.dispatch({}); } catch (e) { /* ignore */ } }
+      if (cm) { try { cm.dispatch({}); } catch { /* ignore */ } }
     }
     this.scheduleProseStats(0);
     this.updateStatus();
@@ -5987,8 +5989,8 @@ module.exports = class WritersDen extends Plugin {
     if (first) new ProseLegend(this.app).open();
   }
   scheduleProseStats(ms) {
-    clearTimeout(this._prT);
-    this._prT = setTimeout(() => {
+    window.clearTimeout(this._prT);
+    this._prT = window.setTimeout(() => {
       const ps = this.settings.prose;
       if (!ps.on) { this.proseInfo = null; this.updateStatus(); return; }
       const v = this.app.workspace.getActiveViewOfType(MarkdownView);
@@ -6034,15 +6036,15 @@ module.exports = class WritersDen extends Plugin {
       if (this.settings.wiki.hover === false) return;
       const t = e.target, el = t && t.closest ? t.closest('.wr-wiki') : null;
       if (el) {
-        clearTimeout(this._whHide);
+        window.clearTimeout(this._whHide);
         if (this._whFor === el) return;
-        clearTimeout(this._whT);
-        this._whT = setTimeout(() => this.showWikiCard(el), 350);
+        window.clearTimeout(this._whT);
+        this._whT = window.setTimeout(() => this.showWikiCard(el), 350);
         return;
       }
-      if (t && t.closest && t.closest('.wr-wiki-card')) { clearTimeout(this._whHide); return; }
-      clearTimeout(this._whT);
-      if (this._whCard) { clearTimeout(this._whHide); this._whHide = setTimeout(() => this.hideWikiCard(), 250); }
+      if (t && t.closest && t.closest('.wr-wiki-card')) { window.clearTimeout(this._whHide); return; }
+      window.clearTimeout(this._whT);
+      if (this._whCard) { window.clearTimeout(this._whHide); this._whHide = window.setTimeout(() => this.hideWikiCard(), 250); }
     };
     this.registerDomEvent(document, 'mouseover', over);
     this.registerDomEvent(document, 'keydown', (e) => { if (e.key === 'Escape') this.hideWikiCard(); });
@@ -6076,13 +6078,13 @@ module.exports = class WritersDen extends Plugin {
       for (const k of facts) { const r = fb.createDiv(); r.createSpan({ cls: 'wr-wiki-card-k', text: k + ': ' }); r.createSpan({ text: String(fm[k]) }).setAttribute('dir', 'auto'); }
     }
     let raw = '';
-    try { raw = await this.app.vault.cachedRead(f); } catch (e) { /* ignore */ }
+    try { raw = await this.app.vault.cachedRead(f); } catch { /* ignore */ }
     if (this._whCard !== card) return;
     const body = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').trim();
     if (body) {
       const box = card.createDiv({ cls: 'wr-wiki-card-body markdown-rendered' });
       this._whComp = new Component(); this._whComp.load();
-      try { await MarkdownRenderer.render(this.app, body.slice(0, 1500), box, f.path, this._whComp); } catch (e) { box.setText(body.slice(0, 600)); }
+      try { await MarkdownRenderer.render(this.app, body.slice(0, 1500), box, f.path, this._whComp); } catch { box.setText(body.slice(0, 600)); }
       if (this._whCard !== card) return;
     }
     card.createDiv({ cls: 'wr-wiki-card-foot', text: 'Cmd/Ctrl+click the name to open' });
@@ -6094,14 +6096,15 @@ module.exports = class WritersDen extends Plugin {
     card.addClass('is-shown');
   }
   hideWikiCard() {
-    clearTimeout(this._whT); clearTimeout(this._whHide);
+    window.clearTimeout(this._whT); window.clearTimeout(this._whHide);
     this._whFor = null;
     if (this._whCard) { this._whCard.remove(); this._whCard = null; }
-    if (this._whComp) { try { this._whComp.unload(); } catch (e) { /* ignore */ } this._whComp = null; }
+    if (this._whComp) { try { this._whComp.unload(); } catch { /* ignore */ } this._whComp = null; }
   }
   wikiExtension() {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- CodeMirror view classes need the plugin
     const plugin = this;
-    const fileOf = (view) => { try { const i = view.state.field(editorInfoField, false); if (i && i.file) return i.file; } catch (e) { /* fall through */ } return plugin.app.workspace.getActiveFile(); };
+    const fileOf = (view) => { try { const i = view.state.field(editorInfoField, false); if (i && i.file) return i.file; } catch { /* fall through */ } return plugin.app.workspace.getActiveFile(); };
     const pl = ViewPlugin.fromClass(class {
       constructor(view) { this.v = -1; this.decorations = this.build(view); }
       update(u) { if (u.docChanged || u.viewportChanged || this.v !== plugin.wikiVersionSeen()) this.decorations = this.build(u.view); }
@@ -6151,14 +6154,14 @@ module.exports = class WritersDen extends Plugin {
     this._wikiTick = (this._wikiTick || 0) + 1;
     for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
       const cm = leaf.view && leaf.view.editor && leaf.view.editor.cm;
-      if (cm) { try { cm.dispatch({}); } catch (e) { /* ignore */ } }
+      if (cm) { try { cm.dispatch({}); } catch { /* ignore */ } }
     }
   }
   initWiki() {
     this.initWikiHover();
     this.wikiVer = 0;
     let t = null;
-    const bump = () => { clearTimeout(t); t = setTimeout(() => { this.wikiVer++; this.refreshWiki(); }, 600); };
+    const bump = () => { window.clearTimeout(t); t = window.setTimeout(() => { this.wikiVer++; this.refreshWiki(); }, 600); };
     this.registerEvent(this.app.metadataCache.on('changed', (f) => { const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter; if ((fm && fm.type === 'wiki') || (this._wkTypes && this._wkTypes.has(f.path))) bump(); this._wkTypes = this._wkTypes || new Set(); if (fm && fm.type === 'wiki') this._wkTypes.add(f.path); else this._wkTypes.delete(f.path); }));
     this.registerEvent(this.app.vault.on('rename', bump));
     this.registerEvent(this.app.vault.on('delete', bump));
@@ -6194,18 +6197,19 @@ module.exports = class WritersDen extends Plugin {
     this.registerEvent(this.app.workspace.on('active-leaf-change', load));
     this.registerEvent(this.app.workspace.on('file-open', load));
     this.registerEvent(this.app.vault.on('modify', (f) => { if (f.path === this.notepadPath()) load(); }));
-    setTimeout(load, 800);
+    window.setTimeout(load, 800);
   }
   async cmLoad() {
     const f = this.app.vault.getAbstractFileByPath(this.notepadPath());
     let list = [];
-    if (f && f instanceof TFile) { try { list = parseNotepad(await this.app.vault.cachedRead(f)).comments; } catch (e) { list = []; } }
+    if (f && f instanceof TFile) { try { list = parseNotepad(await this.app.vault.cachedRead(f)).comments; } catch { list = []; } }
     this.cmList = list; this.cmVer++;
-    this.app.workspace.iterateAllLeaves((l) => { if (l.view instanceof MarkdownView && l.view.editor && l.view.editor.cm) { try { l.view.editor.cm.dispatch({}); } catch (e) { /* ignore */ } } });
+    this.app.workspace.iterateAllLeaves((l) => { if (l.view instanceof MarkdownView && l.view.editor && l.view.editor.cm) { try { l.view.editor.cm.dispatch({}); } catch { /* ignore */ } } });
   }
   commentExtension() {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- CodeMirror view classes need the plugin
     const plugin = this;
-    const fileOf = (view) => { try { const i = view.state.field(editorInfoField, false); if (i && i.file) return i.file; } catch (e) { /* fall through */ } return plugin.app.workspace.getActiveFile(); };
+    const fileOf = (view) => { try { const i = view.state.field(editorInfoField, false); if (i && i.file) return i.file; } catch { /* fall through */ } return plugin.app.workspace.getActiveFile(); };
     const pl = ViewPlugin.fromClass(class {
       constructor(view) { this.v = -1; this.decorations = this.build(view); }
       update(u) { if (u.docChanged || this.v !== plugin.cmVer) this.decorations = this.build(u.view); }
@@ -6256,6 +6260,7 @@ module.exports = class WritersDen extends Plugin {
     }).open();
   }
   bubbleExtension() {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- CodeMirror view classes need the plugin
     const plugin = this;
     const pl = ViewPlugin.fromClass(class {
       constructor(view) {
@@ -6266,7 +6271,7 @@ module.exports = class WritersDen extends Plugin {
         document.addEventListener('mouseup', this.onUp);
       }
       update(u) { if (u.selectionSet && !this.down) this.sched(); if (u.docChanged) this.hide(); }
-      sched() { clearTimeout(this.t); this.t = setTimeout(() => this.show(), 180); }
+      sched() { window.clearTimeout(this.t); this.t = window.setTimeout(() => this.show(), 180); }
       hide() { if (this.el) { this.el.remove(); this.el = null; } }
       show() {
         const view = this.view;
@@ -6290,7 +6295,7 @@ module.exports = class WritersDen extends Plugin {
         el.style.top = Math.max(8, a.top - 40) + 'px';
         this.el = el;
       }
-      destroy() { clearTimeout(this.t); this.hide(); this.view.dom.removeEventListener('mousedown', this.onDown); document.removeEventListener('mouseup', this.onUp); }
+      destroy() { window.clearTimeout(this.t); this.hide(); this.view.dom.removeEventListener('mousedown', this.onDown); document.removeEventListener('mouseup', this.onUp); }
     });
     return [pl];
   }
@@ -6336,7 +6341,7 @@ module.exports = class WritersDen extends Plugin {
   // ---- writing sessions: a timer and a word-count goal ----
   countWords(text) {
     const t = String(text).replace(/^---\n[\s\S]*?\n---\n?/, '');
-    const m = t.match(/[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu);
+    const m = t.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu);
     return m ? m.length : 0;
   }
   today() { return new Date().toLocaleDateString('en-CA'); }
@@ -6347,8 +6352,8 @@ module.exports = class WritersDen extends Plugin {
     this.sessionEl.addClass('wr-session-chip');
     this.sessionEl.addEventListener('click', () => this.toggleSessionPanel());
     this.registerEvent(this.app.workspace.on('editor-change', (ed, info) => this.onWords(ed, info)));
-    this.registerEvent(this.app.workspace.on('active-leaf-change', () => setTimeout(() => { this.seedWords(); this.refreshLogViews(); }, 250)));
-    this.registerEvent(this.app.workspace.on('file-open', () => setTimeout(() => { this.seedWords(); this.refreshLogViews(); }, 250)));
+    this.registerEvent(this.app.workspace.on('active-leaf-change', () => window.setTimeout(() => { this.seedWords(); this.refreshLogViews(); }, 250)));
+    this.registerEvent(this.app.workspace.on('file-open', () => window.setTimeout(() => { this.seedWords(); this.refreshLogViews(); }, 250)));
     this.registerEvent(this.app.vault.on('rename', (f, old) => { if (this.ss.last.has(old)) { this.ss.last.set(f.path, this.ss.last.get(old)); this.ss.last.delete(old); } }));
     this.registerInterval(window.setInterval(() => this.tickSession(), 1000));
     this.app.workspace.onLayoutReady(() => { this.seedWords(); this.updateSessionUI(); });
@@ -6369,8 +6374,8 @@ module.exports = class WritersDen extends Plugin {
     const f = info && info.file;
     if (!f || !this.projectFolder(f)) return;   // only notes inside a Writer’s Den project are counted or logged
     this._ew = { ed, f };
-    clearTimeout(this._wt);
-    this._wt = setTimeout(() => {
+    window.clearTimeout(this._wt);
+    this._wt = window.setTimeout(() => {
       const { ed: e, f: file } = this._ew;
       const n = this.countWords(e.getValue());
       const prev = this.ss.last.get(file.path);
@@ -6389,8 +6394,8 @@ module.exports = class WritersDen extends Plugin {
     const s = this.settings;
     if (!s.daily || s.daily.date !== this.today()) s.daily = { date: this.today(), words: 0 };
     s.daily.words = Math.max(0, s.daily.words + d);
-    clearTimeout(this._sv);
-    this._sv = setTimeout(() => this.saveSettings(), 3000);
+    window.clearTimeout(this._sv);
+    this._sv = window.setTimeout(() => this.saveSettings(), 3000);
   }
   dayWords() { const d = this.settings.daily; return d && d.date === this.today() ? d.words : 0; }
   goalValue() { return this.settings.goalScope === 'session' ? this.ss.words : this.dayWords(); }
@@ -6454,7 +6459,7 @@ module.exports = class WritersDen extends Plugin {
   async canvasItems(canvasFile) {
     const folder = this.projectFolder(canvasFile) || canvasFile.parent;
     let on = new Set();
-    try { const d = JSON.parse((await this.app.vault.read(canvasFile)) || '{}'); on = new Set((d.nodes || []).filter((n) => n.type === 'file').map((n) => n.file)); } catch (e) { /* unreadable canvas: treat as empty */ }
+    try { const d = JSON.parse((await this.app.vault.read(canvasFile)) || '{}'); on = new Set((d.nodes || []).filter((n) => n.type === 'file').map((n) => n.file)); } catch { /* unreadable canvas: treat as empty */ }
     const mk = (f, name) => ({ file: f, name, onCanvas: on.has(f.path) });
     const chapters = (await this.exCollect(folder)).map((c) => mk(c.file, c.name));
     const inChapters = new Set(chapters.map((c) => c.file.path));
@@ -6475,7 +6480,7 @@ module.exports = class WritersDen extends Plugin {
   async addChaptersToCanvas(canvasFile, paths) {
     let added = 0;
     await this.app.vault.process(canvasFile, (text) => {
-      let d; try { d = JSON.parse(text || '{}'); } catch (e) { return text; }
+      let d; try { d = JSON.parse(text || '{}'); } catch { return text; }
       d.nodes = d.nodes || []; d.edges = d.edges || [];
       const have = new Set(d.nodes.filter((n) => n.type === 'file').map((n) => n.file));
       const todo = paths.filter((p) => !have.has(p));
@@ -6531,7 +6536,7 @@ module.exports = class WritersDen extends Plugin {
   // PDF: print the page with Obsidian's own Chromium. If that is not available, the HTML file is kept so it can be printed to PDF by hand.
   async exPdf(htmlPath, pageNumbers) {
     let remote = null;
-    try { remote = window.require('electron').remote; } catch (e) { /* not desktop */ }
+    try { remote = window.require('electron').remote; } catch { /* not desktop */ }
     if (!remote || !remote.BrowserWindow || !this.app.vault.adapter.getFullPath) return null;
     const win = new remote.BrowserWindow({ show: false, webPreferences: { sandbox: true } });
     try {
@@ -6539,7 +6544,7 @@ module.exports = class WritersDen extends Plugin {
       await win.webContents.executeJavaScript('document.fonts ? document.fonts.ready.then(function () { return 1; }) : 1');
       const buf = await win.webContents.printToPDF({ pageSize: 'A4', printBackground: false, preferCSSPageSize: true, displayHeaderFooter: !!pageNumbers, headerTemplate: '<span></span>', footerTemplate: '<div style="width:100%;text-align:center;font-size:9px;font-family:serif;color:#444"><span class="pageNumber"></span></div>' });
       return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-    } finally { try { win.destroy(); } catch (e) { /* already gone */ } }
+    } finally { try { win.destroy(); } catch { /* already gone */ } }
   }
   async compileBook(folder, chosen, o) {
     const ad = this.app.vault.adapter;
@@ -6570,7 +6575,7 @@ module.exports = class WritersDen extends Plugin {
     if (f === 'txt') { const p = path('txt'); await ad.write(p, exPlain(book)); return { path: p }; }
     const hp = path('html'); await ad.write(hp, exHtmlDoc(book));
     let pdf = null; try { pdf = await this.exPdf(hp, o.pageNumbers); } catch (e) { console.error('PDF', e); }
-    if (pdf) { const p = path('pdf'); await ad.writeBinary(p, pdf); try { await ad.remove(hp); } catch (e) { /* keep it */ } return { path: p }; }
+    if (pdf) { const p = path('pdf'); await ad.writeBinary(p, pdf); try { await ad.remove(hp); } catch { /* keep it */ } return { path: p }; }
     return { path: hp, note: 'Could not make the PDF directly here, so I saved a web page instead: ' + hp + '. Open it in a browser and print to PDF.' };
   }
   applyZenBar() { for (const m of ['hover', 'show', 'hide']) document.body.classList.toggle('wr-zenbar-' + m, this.settings.zenBar === m); }
@@ -6649,7 +6654,7 @@ module.exports = class WritersDen extends Plugin {
     this.sp = { el, time, start, words, fill, pb, custom };
     this._spOut = (e) => { if (this.sp && !el.contains(e.target) && !(this.sessionEl && this.sessionEl.contains(e.target))) this.closeSessionPanel(); };
     this._spKey = (e) => { if (e.key === 'Escape' && this.sp) this.closeSessionPanel(); };
-    setTimeout(() => { document.addEventListener('mousedown', this._spOut, true); document.addEventListener('keydown', this._spKey, true); }, 0);
+    window.setTimeout(() => { document.addEventListener('mousedown', this._spOut, true); document.addEventListener('keydown', this._spKey, true); }, 0);
     this.refreshSessionPanel();
   }
   closeSessionPanel() {
@@ -6723,7 +6728,7 @@ module.exports = class WritersDen extends Plugin {
     const ad = this.app.vault.adapter, root = normalizePath(this.settings.soundFolder || 'Typewriter sounds');
     const pack = { key: [], space: [], back: [], enter: [] }, paths = [];
     const walk = async (dir, depth) => {
-      let l; try { l = await ad.list(dir); } catch (e) { return; }
+      let l; try { l = await ad.list(dir); } catch { return; }
       for (const p of l.files) if (/\.(mp3|wav|ogg|m4a|flac)$/i.test(p)) paths.push(p);
       if (depth < 2) for (const f of l.folders) await walk(f, depth + 1);
     };
@@ -6812,7 +6817,7 @@ module.exports = class WritersDen extends Plugin {
   slideNotepad() {
     this.makeOverlay();
     const o = this.spOverlay;
-    if (o.panel.classList.contains('is-open')) o.forceClose(); else { o.open(); setTimeout(() => o.ui.focusAdd && 0, 0); }
+    if (o.panel.classList.contains('is-open')) o.forceClose(); else { o.open(); window.setTimeout(() => o.ui.focusAdd && 0, 0); }
   }
   async toggleNotepad() {
     if (this.zen) {
@@ -6832,7 +6837,7 @@ module.exports = class WritersDen extends Plugin {
       const o = this.spOverlay;
       if (tab) o.ui.tab = tab;
       o.open();
-      if (focusAdd) setTimeout(() => o.ui.focusAdd(), 80);
+      if (focusAdd) window.setTimeout(() => o.ui.focusAdd(), 80);
       return;
     }
     const ws = this.app.workspace;
@@ -6861,19 +6866,19 @@ module.exports = class WritersDen extends Plugin {
     zone.addClass('wr-side-' + side); panel.addClass('wr-side-' + side);
     const ui = new NotepadUI(this, panel);
     let tIn = null, tOut = null;
-    const open = () => { clearTimeout(tOut); panel.classList.add('is-open'); ui.reload(true); };
-    const forceClose = () => { clearTimeout(tIn); clearTimeout(tOut); ui.editing = false; if (this.spOverlay) this.spOverlay.pinned = false; panel.classList.remove('is-open'); };
+    const open = () => { window.clearTimeout(tOut); panel.classList.add('is-open'); ui.reload(true); };
+    const forceClose = () => { window.clearTimeout(tIn); window.clearTimeout(tOut); ui.editing = false; if (this.spOverlay) this.spOverlay.pinned = false; panel.classList.remove('is-open'); };
     const softClose = () => {
       if (this.spOverlay && this.spOverlay.pinned) return;
       const a = document.activeElement;
       if (ui.editing || (a && panel.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName))) return;
       panel.classList.remove('is-open');
     };
-    zone.addEventListener('mouseenter', () => { clearTimeout(tOut); tIn = setTimeout(open, 250); });
-    zone.addEventListener('mouseleave', () => clearTimeout(tIn));
+    zone.addEventListener('mouseenter', () => { window.clearTimeout(tOut); tIn = window.setTimeout(open, 250); });
+    zone.addEventListener('mouseleave', () => window.clearTimeout(tIn));
     zone.addEventListener('dragenter', () => { if (ui.dragNote({})) open(); });
-    panel.addEventListener('mouseenter', () => clearTimeout(tOut));
-    panel.addEventListener('mouseleave', () => { tOut = setTimeout(softClose, 500); });
+    panel.addEventListener('mouseenter', () => window.clearTimeout(tOut));
+    panel.addEventListener('mouseleave', () => { tOut = window.setTimeout(softClose, 500); });
     // While a note is being dragged, widen the edge strip so the panel opens before Obsidian offers a new split.
     const dragOn = (e) => {
       const t = e.target && e.target.closest ? e.target.closest('.workspace-tab-header, .nav-file-title, .wr-sh-tile') : null;
@@ -6882,9 +6887,9 @@ module.exports = class WritersDen extends Plugin {
       if (t.classList.contains('nav-file-title')) path = t.getAttribute('data-path');
       else if (t.classList.contains('workspace-tab-header')) { const lf = this.app.workspace.getLeavesOfType('markdown').find((l) => l.tabHeaderEl === t); path = lf && lf.view && lf.view.file ? lf.view.file.path : null; }
       if (path) { if (!/\.md$/.test(path)) return; this.dragFile = path; zone.addClass('is-drag'); }
-      else setTimeout(() => { if (this.dragFile) zone.addClass('is-drag'); }, 0);
+      else window.setTimeout(() => { if (this.dragFile) zone.addClass('is-drag'); }, 0);
     };
-    const dragOff = () => { zone.removeClass('is-drag'); setTimeout(() => { this.dragFile = null; }, 50); };
+    const dragOff = () => { zone.removeClass('is-drag'); window.setTimeout(() => { this.dragFile = null; }, 50); };
     document.addEventListener('dragstart', dragOn, true);
     document.addEventListener('dragend', dragOff, true);
     document.addEventListener('drop', dragOff, true);
@@ -6902,18 +6907,18 @@ module.exports = class WritersDen extends Plugin {
     zone.addClass('wr-side-' + dside); panel.addClass('wr-side-' + dside);
     const ui = new ShelfUI(this, panel);
     let tIn = null, tOut = null;
-    const open = () => { clearTimeout(tOut); panel.classList.add('is-open'); ui.followContext(); };
-    const forceClose = () => { clearTimeout(tIn); clearTimeout(tOut); panel.classList.remove('is-open'); };
+    const open = () => { window.clearTimeout(tOut); panel.classList.add('is-open'); ui.followContext(); };
+    const forceClose = () => { window.clearTimeout(tIn); window.clearTimeout(tOut); panel.classList.remove('is-open'); };
     const softClose = () => {
       const a = document.activeElement;
       if (a && panel.contains(a) && (a === panel || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
       if (document.querySelector('.modal-container, .menu')) return;
       panel.classList.remove('is-open');
     };
-    zone.addEventListener('mouseenter', () => { clearTimeout(tOut); tIn = setTimeout(open, 250); });
-    zone.addEventListener('mouseleave', () => clearTimeout(tIn));
-    panel.addEventListener('mouseenter', () => clearTimeout(tOut));
-    panel.addEventListener('mouseleave', () => { tOut = setTimeout(softClose, 500); });
+    zone.addEventListener('mouseenter', () => { window.clearTimeout(tOut); tIn = window.setTimeout(open, 250); });
+    zone.addEventListener('mouseleave', () => window.clearTimeout(tIn));
+    panel.addEventListener('mouseenter', () => window.clearTimeout(tOut));
+    panel.addEventListener('mouseleave', () => { tOut = window.setTimeout(softClose, 500); });
     ui.onPicked = forceClose;
     ui.onEscape = forceClose;
     this.drOverlay = { zone, panel, ui, open, forceClose };
@@ -6927,11 +6932,11 @@ module.exports = class WritersDen extends Plugin {
   async focusShelfList() {
     const ws = this.app.workspace;
     const leaf = ws.getLeavesOfType(SH_VIEW)[0];
-    if (leaf) { ws.revealLeaf(leaf); setTimeout(() => { if (leaf.view && leaf.view.ui) leaf.view.ui.focusList(); }, 60); return; }
+    if (leaf) { ws.revealLeaf(leaf); window.setTimeout(() => { if (leaf.view && leaf.view.ui) leaf.view.ui.focusList(); }, 60); return; }
     this.makeShelfOverlay();
     const o = this.drOverlay;
     o.open();
-    setTimeout(() => o.ui.focusList(), 140);
+    window.setTimeout(() => o.ui.focusList(), 140);
   }
   slideShelf() {
     this.makeShelfOverlay();
@@ -6957,7 +6962,7 @@ module.exports = class WritersDen extends Plugin {
   // ---- drawing ----
   scheduleRefresh() {
     if (this._raf) return;
-    this._raf = requestAnimationFrame(() => { this._raf = null; this.refresh(); });
+    this._raf = window.requestAnimationFrame(() => { this._raf = null; this.refresh(); });
   }
 
   refresh() {
@@ -6979,7 +6984,7 @@ module.exports = class WritersDen extends Plugin {
     this.paintSidePanes();
     if (this.ribbonEl) this.ribbonEl.classList.toggle('wr-ribbon-lit', !!this.active);
     // Our own status-bar item stays empty (Obsidian's bar keeps only Obsidian's items); the Den bar in the pane holds all the chips.
-    if (this.statusEl) { this.statusEl.empty(); this.statusEl.style.display = 'none'; }
+    if (this.statusEl) { this.statusEl.empty(); this.statusEl.hide(); }
     this.renderDenBars();
   }
   placeSession(parent) {
@@ -7173,7 +7178,7 @@ module.exports = class WritersDen extends Plugin {
     ev.preventDefault();
     const grip = ev.currentTarget, view = leaf.view;
     if (!(view instanceof MarkdownView)) return;
-    try { grip.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+    try { grip.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
     grip.classList.add('is-dragging');
     const cr = view.contentEl.getBoundingClientRect();
     const onMove = (e) => {
@@ -7375,8 +7380,6 @@ class WritersDenSettings extends PluginSettingTab {
     this.foldSections(containerEl);
     // Support link (Ko-fi) at the bottom of the settings page
     const kofi = containerEl.createDiv({ cls: 'wr-set-support' });
-    kofi.style.marginTop = '24px';
-    kofi.style.textAlign = 'center';
     const kofiLink = kofi.createEl('a', { attr: { href: 'https://ko-fi.com/A1R52BO6HW', target: '_blank', rel: 'noopener' } });
     kofiLink.createEl('img', { attr: { src: 'https://storage.ko-fi.com/cdn/kofi6.png?v=6', alt: 'Buy Me a Coffee at ko-fi.com', height: '36' } });
 

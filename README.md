@@ -2,7 +2,7 @@
 
 A writing room for [Obsidian](https://obsidian.md), built on plain markdown. One file per chapter, English and Hebrew (right-to-left) side by side, and every note stays an ordinary `.md` file you can open anywhere. It aims for the feel of a book-writing app such as Scrivener, without leaving your vault.
 
-Plain JavaScript, no build step, no dependencies. The only network request is the Ko-fi button at the bottom of the settings page, which loads an image from ko-fi.com. Desktop only. Work in progress (v0.2).
+Plain JavaScript, no build step, no dependencies. The only network request is the Ko-fi button at the bottom of the settings page, which loads an image from ko-fi.com. Desktop only. Still in active development, so back up your vault (see *Built with Claude* below).
 
 ## The idea
 
@@ -64,7 +64,9 @@ The **Writer’s Nook theme** (with its Blue Writer variant) is a separate folde
 - Files whose names start with `_` or `.` are plugin bookkeeping and hidden from the Shelf: `_order.md` (manual order), `_notepad.md` (older projects: `_scratchpad.md`), `_writing-log.md`.
 - Metadata lives in frontmatter: `type` (`manuscript`, `outline`, `wiki`, `cards`), `description`, `tags`, `favorite`, `flag` (`draft` / `revise` / `done`), `target` (words), `aliases`.
 
-## Install (manual)
+## Install
+
+Writer’s Den is not in Obsidian’s Community plugins list yet. Until it is, install it by hand:
 
 1. Create `<your vault>/.obsidian/plugins/writing-den/`.
 2. Copy `main.js`, `manifest.json` and `styles.css` into it.
@@ -73,6 +75,13 @@ The **Writer’s Nook theme** (with its Blue Writer variant) is a separate folde
 ## Developing
 
 Edit `main.js` / `styles.css` directly. With the Hot-Reload plugin and an empty `.hotreload` file in the plugin folder, changes reload on save. Use a test vault, not your working vault.
+
+**Lint.** `npm install`, then `npm run lint`. It runs Obsidian’s own ESLint rules ([eslint-plugin-obsidianmd](https://github.com/obsidianmd/eslint-plugin)), the checks Obsidian publishes for testing a plugin before its automated review (the Community directory reviews every release). Node is only needed for this; the plugin itself has no dependencies. The *Lint* check runs it on every pull request.
+
+**Release.**
+1. Bump `version` in `manifest.json` and add the same version to `versions.json` (version → `minAppVersion`).
+2. Merge to `main`, then push a tag with exactly that version, no `v`: `git tag 0.3.2 && git push origin 0.3.2`.
+3. The *Release* workflow checks the tag against both files and publishes a GitHub release with `main.js`, `manifest.json` and `styles.css`.
 
 ## Known limits
 
