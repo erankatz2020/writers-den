@@ -1028,3 +1028,17 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-cite-edit-info { flex: 1; min-width: 0; }
 .wr-cite-edit-page { width: 7em; }
 .wr-cite-rd.is-missing { text-decoration: underline wavy var(--text-error); text-underline-offset: 3px; }
+
+/* Manuscript Preview: the book as it will export */
+.wr-ms-preview { background: var(--background-secondary); }
+.wr-ms-pv-page { max-width: 720px; margin: 24px auto 60px; padding: 48px 56px; background: var(--background-primary); border: 1px solid var(--background-modifier-border); border-radius: 4px; font-family: var(--font-text); line-height: 1.6; }
+.wr-ms-pv-page h1 { text-align: center; font-size: 1.5em; margin: 0 0 1em; }
+.wr-ms-pv-page p { margin: 0; text-indent: 1.4em; }
+.wr-ms-pv-page p.first, .wr-ms-pv-page p.scene { text-indent: 0; }
+.wr-ms-pv-page p.scene { text-align: center; margin: 1em 0; }
+.wr-ms-pv-page p.ref { text-indent: -2em; padding-inline-start: 2em; margin: 0 0 .6em; }
+.wr-ms-pv-ch { padding: 8px 0 32px; border-bottom: 1px dashed var(--background-modifier-border); margin-bottom: 32px; cursor: pointer; }
+.wr-ms-pv-ch:hover { background: color-mix(in srgb, var(--interactive-accent) 4%, transparent); }
+.wr-ms-pv-ch.is-refs { cursor: default; border-bottom: none; }
+.wr-ms-pv-ch.is-refs:hover { background: none; }
+.wr-ms-pv-note { font-size: var(--font-ui-small); color: var(--text-warning); margin-bottom: 16px; }

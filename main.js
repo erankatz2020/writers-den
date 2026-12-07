@@ -1100,6 +1100,7 @@ function exDocx(book) {
       else if (b.t === 'hr') { body.push(plain('* * *', { jc: 'center', spacing: '<w:spacing w:before="240" w:after="240"/>' })); first = true; }
       else if (b.t === 'quote') { body.push(para(b, { ind: '<w:ind w:start="720" w:end="720"/>', spacing: '<w:spacing w:after="160" w:line="360" w:lineRule="auto"/>' })); first = false; }
       else if (b.t === 'li') { body.push(para(b, { prefix: b.ordered ? b.n + '. ' : '• ', ind: '<w:ind w:start="720" w:hanging="360"/>', spacing: '<w:spacing w:after="60" w:line="360" w:lineRule="auto"/>' })); first = false; }
+      else if (b.ref) { body.push(para(b, { ind: '<w:ind w:start="720" w:hanging="720"/>', spacing: '<w:spacing w:after="120" w:line="360" w:lineRule="auto"/>' })); }
       else if (b.note) { body.push(para(b, { spacing: '<w:spacing w:after="80"/>' })); }
       else { body.push(para(b, { spacing: '<w:spacing w:after="0" w:line="360" w:lineRule="auto"/>', ind: first ? '' : '<w:ind w:firstLine="360"/>' })); first = false; }
     }
@@ -1139,6 +1140,7 @@ function exBlocksHtml(blocks) {
     if (b.t === 'h') { const lv = Math.min(6, Math.max(2, b.level)); h += '<h' + lv + ' dir="' + dir + '">' + exRunsHtml(b.runs) + '</h' + lv + '>'; first = true; }
     else if (b.t === 'hr') { h += '<p class="scene">* * *</p>'; first = true; }
     else if (b.t === 'quote') { h += '<blockquote dir="' + dir + '"><p>' + exRunsHtml(b.runs) + '</p></blockquote>'; first = false; }
+    else if (b.ref) h += '<p dir="' + dir + '" class="ref">' + exRunsHtml(b.runs) + '</p>';
     else { const cls = b.note ? 'note' : first ? 'first' : ''; h += '<p dir="' + dir + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + exRunsHtml(b.runs) + '</p>'; if (!b.note) first = false; }
   }
   close();
@@ -1154,6 +1156,7 @@ const EX_CSS = 'body { font-family: "Frank Ruhl Libre", "Literata", Georgia, "Ti
   'blockquote { margin: 0.8em 2em; font-style: italic; } blockquote p { text-indent: 0; }\n' +
   'ul, ol { margin: 0.6em 0; } li { margin: 0.15em 0; }\n' +
   'p.author { text-align: center; }\n' +
+  'p.ref { text-indent: -2em; padding-inline-start: 2em; text-align: start; margin: 0 0 0.6em; }\n' +
   '.titlepage { text-align: center; padding-top: 28%; } .titlepage h1 { font-size: 2.6em; margin: 0 0 0.5em; }\n' +
   '.chapter { page-break-before: always; break-before: page; }\n' +
   '@page { size: A4; margin: 2.5cm; }\n';
@@ -1219,6 +1222,49 @@ function exBook(chapters, opt) {
   const score = chs.reduce((a, c) => a + (c.rtl ? 1 : -1), 0);
   const rtl = chs.length ? (chs.filter((c) => c.rtl).length * 2 > chs.length || (score === 0 && chs[0].rtl)) : false;
   return { title: opt.title, author: opt.author, titlePage: opt.titlePage !== false, pageNumbers: opt.pageNumbers !== false, chapters: chs, rtl, lang: rtl ? 'he' : 'en' };
+}
+
+// ---- citations in the compiled book (export and the Manuscript Preview) ----
+// Zotero's bibliography entry (HTML) as markdown: italics and bold kept, the number of a numbered style left out.
+function citeBibMd(html) {
+  return citeText(String(html || '').replace(/<div class="csl-left-margin">[\s\S]*?<\/div>/g, '')
+    .replace(/<\/?(i|em)(\s[^>]*)?>/g, '*').replace(/<\/?(b|strong)(\s[^>]*)?>/g, '**')).replace(/\*\s+\*/g, ' ');
+}
+// A plain entry when Zotero can't format it: Last, F., & Last, F. (Year). *Title*. Publication.
+function citeFallbackBib(it) {
+  const a = (it.a || []).map((x) => x.f ? x.l + ', ' + x.f.split(/[\s-]+/).filter(Boolean).map((w) => w[0] + '.').join(' ') : x.l);
+  const who = a.length > 1 ? a.slice(0, -1).join(', ') + ', & ' + a[a.length - 1] : a[0] || '';
+  return (who ? who + ' ' : '') + '(' + (it.y || 'n.d.') + '). *' + (it.t || 'Untitled') + '*.' + (it.pub ? ' ' + it.pub + '.' : '');
+}
+function citeRefTitle(style, rtl) {
+  if (rtl) return 'רשימת מקורות';
+  if (style === 'modern-language-association') return 'Works Cited';
+  if (/^chicago-notes/.test(style)) return 'Bibliography';
+  return 'References';
+}
+// The citations in markdown text, in reading order: [[src, narrative]].
+function citeScan(md) {
+  const out = [];
+  let fence = false;
+  for (const line of String(md).split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) { fence = !fence; continue; }
+    if (!fence && line.includes('@')) for (const c of citeMatches(line)) out.push([line.slice(c.from, c.to), !c.bracket]);
+  }
+  return out;
+}
+// Each citation in markdown text replaced by its text from look(src, narrative) (null keeps the tag). Code blocks are left alone.
+function citeReplaceText(md, look) {
+  let fence = false;
+  return String(md).split('\n').map((line) => {
+    if (/^\s*(```|~~~)/.test(line)) { fence = !fence; return line; }
+    if (fence || !line.includes('@')) return line;
+    let out = line;
+    for (const c of citeMatches(line).reverse()) {
+      const t = look(line.slice(c.from, c.to), !c.bracket);
+      if (t !== null && t !== undefined) out = out.slice(0, c.from) + t + out.slice(c.to);
+    }
+    return out;
+  }).join('\n');
 }
 
 // A citation shown formatted in the editor; a click opens it for editing (like a citation in Zotero's Word add-on).
@@ -4964,12 +5010,14 @@ class ManuscriptView extends ItemView {
     this.btn(bar, 'list', '', 'Show or hide the outline', () => { this.showOutline = !this.showOutline; this.render(); });
     this.btn(bar, 'file-plus', '', 'Add existing file', () => this.addExisting());
     this.btn(bar, 'plus', 'New file', 'Create a new file in this manuscript', () => this.addNew());
-    this.btn(bar, 'quote', 'Cite', 'Insert a citation from Zotero where the cursor is', () => this.plugin.openCite());
+    if (!this.preview) this.btn(bar, 'quote', 'Cite', 'Insert a citation from Zotero where the cursor is', () => this.plugin.openCite());
+    this.btn(bar, this.preview ? 'pencil' : 'eye', this.preview ? 'Edit' : 'Preview', this.preview ? 'Back to editing' : 'See the manuscript as it will export: citations formatted, reference list at the end', () => { this.preview = !this.preview; this.render(); });
     this.btn(bar, 'download', 'Export', 'Export this manuscript (Word, PDF, ePub, Markdown, text)', async () => {
       for (const ch of this.chs) { window.clearTimeout(ch.timer); await this.saveChapter(ch); }
       await this.plugin.openCompile(pfold, await this.plugin.msCollect(this.file));
     });
     this.btn(bar, 'file-text', '', 'Open the note as text', () => this.plugin.openRaw(this.file));
+    if (this.preview) { void this.drawPreview(c); return; }
     const cmts = this.comments();
     if (!this.chs.length) {
       const es = c.createDiv({ cls: 'wr-ol-empty' });
@@ -5067,6 +5115,40 @@ class ManuscriptView extends ItemView {
     ta.addEventListener('blur', () => { window.clearTimeout(ch.timer); this.saveChapter(ch); });
     ta.addEventListener('mouseup', (e) => this.maybeTip(ch, ta, e));
     ta.addEventListener('keyup', (e) => { if (e.shiftKey) this.maybeTip(ch, ta, null); });
+  }
+  // Preview: the whole manuscript as it will export (citations formatted, reference list at the end), read-only.
+  // A click on a chapter goes back to editing it.
+  async drawPreview(c) {
+    const wrap = c.createDiv({ cls: 'wr-ms-wrap wr-ms-preview' });
+    const page = wrap.createDiv({ cls: 'wr-ms-pv-page' });
+    page.createDiv({ cls: 'wr-cs-hint', text: 'Preparing the preview…' });
+    const chs = this.chs.filter((ch) => ch.file);
+    for (const ch of chs) { window.clearTimeout(ch.timer); await this.saveChapter(ch); }
+    const style = this.plugin.citeStyleFor(this.file);
+    let cb = null;
+    try { cb = this.plugin.settings.cite.on !== false ? await this.plugin.citeBook(chs.map((ch) => ch.body), style) : null; } catch (e) { console.error('Writer’s Den preview', e); }
+    if (!this.preview || !page.isConnected) return;
+    page.empty();
+    const book = exBook(chs.map((ch, i) => ({ name: ch.file.basename, text: cb ? cb.texts[i] : ch.body })), { title: this.file.basename, titlePage: false });
+    const refs = this.plugin.citeRefsChapter(cb, style, book.rtl);
+    if (refs) book.chapters.push(refs);
+    page.setAttribute('dir', book.rtl ? 'rtl' : 'ltr');
+    const note = this.plugin.citeBookNote(cb);
+    if (note) page.createDiv({ cls: 'wr-ms-pv-note', text: note });
+    book.chapters.forEach((bc, i) => {
+      const sec = page.createDiv({ cls: 'wr-ms-pv-ch' + (bc.refs ? ' is-refs' : '') });
+      sec.createEl('h1', { text: bc.title, attr: { dir: exIsRtl(bc.title) ? 'rtl' : 'ltr' } });
+      sec.appendChild(sanitizeHTMLToDom(exBlocksHtml(bc.blocks)));
+      if (bc.refs || i >= chs.length) return;
+      sec.setAttribute('aria-label', 'Click to edit this chapter');
+      sec.addEventListener('click', () => {
+        this.preview = false; this.render();
+        const idx = this.chs.indexOf(chs[i]);
+        const el = this.contentEl.querySelector('.wr-ms-ch[data-i="' + idx + '"]');
+        if (el) el.scrollIntoView({ block: 'start' });
+      });
+    });
+    if (!book.chapters.length) page.createDiv({ cls: 'wr-cs-hint', text: 'This manuscript has no chapters yet.' });
   }
   async saveChapter(ch) {
     if (!ch.file) return;
@@ -6907,6 +6989,66 @@ module.exports = class WritersDen extends Plugin {
     if (f) sp.setAttribute('aria-label', f.tip.replace(/\nClick to edit$/, '')); else sp.removeAttribute('aria-label');
     if (need.length) this.citeFmtQueue(style, need);
   }
+  // Citations for a whole book: each [@key] turned into the formatted citation, and the reference list, in the style.
+  // Returns null when the texts cite nothing. Numbered styles (IEEE, Nature…) are numbered in order of first use.
+  async citeBook(texts, style) {
+    if (!this.zot.loaded) await this.zotSync(true);
+    const byId = new Map(this.zot.items.map((x) => [x.lib + ':' + x.k, x]));
+    const order = [], seen = new Set(), missing = new Set();
+    for (const t of texts) for (const [src, narr] of citeScan(exStrip(t))) {
+      const keys = narr ? [src.slice(1)] : citeParse(src.slice(1, -1)).map((p) => p.key);
+      for (const k of keys) {
+        const it = this.citeItem(k);
+        if (!it) { if (!narr) missing.add(k); continue; }
+        const id = it.lib + ':' + it.k;
+        if (!seen.has(id)) { seen.add(id); order.push(id); }
+      }
+    }
+    if (!order.length && !missing.size) return null;
+    const data = new Map();
+    let offline = false;
+    const byLib = new Map();
+    for (const id of order) { const i = id.lastIndexOf(':'), lib = id.slice(0, i); if (!byLib.has(lib)) byLib.set(lib, []); byLib.get(lib).push(id.slice(i + 1)); }
+    for (const [lib, keys] of byLib) for (let i = 0; i < keys.length; i += 50) {
+      const part = keys.slice(i, i + 50);
+      try {
+        const r = await this.zotGet(lib + '/items?itemKey=' + part.join(',') + '&include=citation,bib&style=' + encodeURIComponent(style) + '&limit=50');
+        for (const x of r.json() || []) if (x && x.key) data.set(lib + ':' + x.key, { cit: citeText(x.citation), bib: x.bib || '' });
+      } catch { offline = true; }
+    }
+    const numeric = order.length > 0 && order.every((id) => data.has(id) && /^[([]?\s*\d+\s*[)\]]?$/.test(data.get(id).cit));
+    const num = new Map(order.map((id, i) => [id, i + 1]));
+    const single = (it) => {
+      const id = it.lib + ':' + it.k, d = data.get(id);
+      if (!d || !d.cit) return '(' + citeShort(it) + ')';
+      return numeric ? d.cit.replace(/\d+/, String(num.get(id))) : d.cit;
+    };
+    const look = (src, narr) => {
+      const parts = narr ? [{ prefix: '', suppress: false, key: src.slice(1), loc: '' }] : citeParse(src.slice(1, -1));
+      if (!parts.length || parts.some((p) => !this.citeItem(p.key))) return null;
+      for (const p of parts) { p.single = single(this.citeItem(p.key)); if (/^\s*[\d–-]+\s*$/.test(p.loc)) p.loc = citeLocator(p.loc); }
+      if (narr && numeric) { const it = this.citeItem(parts[0].key), a = it.a || []; return ((a.length === 1 ? a[0].l : a.length === 2 ? a[0].l + ' and ' + a[1].l : a.length ? a[0].l + ' et al.' : it.t) + ' ' + parts[0].single).replace(/([*_])/g, '\\$1'); }
+      return citeCluster(parts, narr).replace(/([*_])/g, '\\$1');
+    };
+    const out = texts.map((t) => citeReplaceText(t, look));
+    let refs = order.map((id) => { const d = data.get(id), it = byId.get(id); return { n: num.get(id), md: d && d.bib ? citeBibMd(d.bib) : citeFallbackBib(it || {}) }; }).filter((r) => r.md);
+    if (numeric) refs = refs.map((r) => ({ n: r.n, md: '[' + r.n + '] ' + r.md }));
+    else refs.sort((a, b) => a.md.replace(/[*\\]/g, '').localeCompare(b.md.replace(/[*\\]/g, ''), undefined, { sensitivity: 'base' }));
+    return { texts: out, refs: refs.map((r) => r.md), missing: Array.from(missing), offline };
+  }
+  // The reference list as a last chapter of a compiled book.
+  citeRefsChapter(cb, style, rtl) {
+    if (!cb || !cb.refs.length) return null;
+    const title = citeRefTitle(style, rtl);
+    return { title, refs: true, rtl, blocks: cb.refs.map((md) => ({ t: 'p', runs: exInline(md), rtl: exIsRtl(md), ref: true })) };
+  }
+  citeBookNote(cb) {
+    if (!cb) return '';
+    const bits = [];
+    if (cb.missing.length) bits.push('Not in your Zotero library, left as tags: ' + cb.missing.map((k) => '@' + k).join(', ') + '.');
+    if (cb.offline) bits.push('Zotero could not be reached, so citations and references use a plain author-date form. Open Zotero and export again.');
+    return bits.join(' ');
+  }
   // A click on a formatted citation: open it for editing.
   editCiteAt(view, pos) {
     const line = view.state.doc.lineAt(pos);
@@ -7382,8 +7524,13 @@ module.exports = class WritersDen extends Plugin {
       if (sf instanceof TFile) notepad = parseNotepad(await this.app.vault.read(sf));
     }
     const chapters = [];
-    for (const ch of chosen) {
-      const text = await this.app.vault.read(ch.file);
+    const pf = this.app.vault.getAbstractFileByPath(normalizePath(folder.path + '/_project.md'));
+    const style = this.citeStyleFor(pf instanceof TFile ? pf : null);
+    const raw = [];
+    for (const ch of chosen) raw.push(await this.app.vault.read(ch.file));
+    const cb = this.settings.cite.on !== false ? await this.citeBook(raw, style) : null;
+    for (const [ci, ch] of chosen.entries()) {
+      const text = cb ? cb.texts[ci] : raw[ci];
       const entries = notepad ? notepad.comments.filter((c) => c.path === ch.file.path) : [];
       chapters.push({ name: ch.name, text, notes: exNotes(entries, o) });
     }
@@ -7392,19 +7539,23 @@ module.exports = class WritersDen extends Plugin {
       const blocks = notepad.tasks.map((t) => ({ t: 'p', runs: [{ text: (t.done ? '☑ ' : '☐ ') + t.text, b: false, i: false }], rtl: exIsRtl(t.text), note: true }));
       book.chapters.push({ title: 'Open tasks', blocks, rtl: false });
     }
+    const refs = this.citeRefsChapter(cb, style, book.rtl);
+    if (refs) book.chapters.push(refs);
+    const cnote = this.citeBookNote(cb);
+    const done = (r) => { if (cnote) r.note = (r.note ? r.note + ' ' : 'Exported to ' + r.path + '. ') + cnote; return r; };
     const dir = normalizePath(folder.path + '/_export');
     if (!(await ad.exists(dir))) await ad.mkdir(dir);
     const base = (o.title.replace(/[\\/:*?"<>|]/g, '-').trim() || 'Book');
     const path = (ext) => dir + '/' + base + '.' + ext;
     const f = o.format;
-    if (f === 'docx') { const p = path('docx'); await ad.writeBinary(p, exDocx(book).buffer); return { path: p }; }
-    if (f === 'epub') { const p = path('epub'); await ad.writeBinary(p, exEpub(book).buffer); return { path: p }; }
-    if (f === 'md') { const p = path('md'); await ad.write(p, exMarkdown(book)); return { path: p }; }
-    if (f === 'txt') { const p = path('txt'); await ad.write(p, exPlain(book)); return { path: p }; }
+    if (f === 'docx') { const p = path('docx'); await ad.writeBinary(p, exDocx(book).buffer); return done({ path: p }); }
+    if (f === 'epub') { const p = path('epub'); await ad.writeBinary(p, exEpub(book).buffer); return done({ path: p }); }
+    if (f === 'md') { const p = path('md'); await ad.write(p, exMarkdown(book)); return done({ path: p }); }
+    if (f === 'txt') { const p = path('txt'); await ad.write(p, exPlain(book)); return done({ path: p }); }
     const hp = path('html'); await ad.write(hp, exHtmlDoc(book));
     let pdf = null; try { pdf = await this.exPdf(hp, o.pageNumbers); } catch (e) { console.error('PDF', e); }
-    if (pdf) { const p = path('pdf'); await ad.writeBinary(p, pdf); try { await ad.remove(hp); } catch { /* keep it */ } return { path: p }; }
-    return { path: hp, note: 'Could not make the PDF directly here, so I saved a web page instead: ' + hp + '. Open it in a browser and print to PDF.' };
+    if (pdf) { const p = path('pdf'); await ad.writeBinary(p, pdf); try { await ad.remove(hp); } catch { /* keep it */ } return done({ path: p }); }
+    return done({ path: hp, note: 'Could not make the PDF directly here, so I saved a web page instead: ' + hp + '. Open it in a browser and print to PDF.' });
   }
   applyZenBar() { for (const m of ['hover', 'show', 'hide']) document.body.classList.toggle('wr-zenbar-' + m, this.settings.zenBar === m); }
   updateZenCount() {
