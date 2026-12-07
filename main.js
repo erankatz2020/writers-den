@@ -1076,7 +1076,19 @@ function exZip(files) {
 function exDocx(book) {
   const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
   const FONT = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/>';
+  // Live Zotero citations: a Word field whose code Zotero's add-on reads (ADDIN ZOTERO_ITEM ...), showing the formatted text.
+  const fieldRuns = (instr, inner) => '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ' + exEsc(instr) + ' </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>' + inner + '<w:r><w:fldChar w:fldCharType="end"/></w:r>';
   const run = (r, rtl, small) => {
+    if (book.fields && r.text.includes('\uE120')) {
+      return r.text.split(/(\uE120\d+\uE121)/).map((seg) => {
+        const m = /^\uE120(\d+)\uE121$/.exec(seg), fd = m ? book.fields[+m[1]] : null;
+        if (fd) return fieldRuns(fd.instr, run1(Object.assign({}, r, { text: fd.text }), rtl, small));
+        return seg ? run1(Object.assign({}, r, { text: seg }), rtl, small) : '';
+      }).join('');
+    }
+    return run1(r, rtl, small);
+  };
+  const run1 = (r, rtl, small) => {
     const pr = (r.b ? '<w:b/><w:bCs/>' : '') + (r.i ? '<w:i/><w:iCs/>' : '') + (small ? '<w:color w:val="666666"/><w:sz w:val="20"/><w:szCs w:val="20"/>' : '') + (rtl ? '<w:rtl/>' : '');
     return '<w:r>' + (pr ? '<w:rPr>' + pr + '</w:rPr>' : '') + '<w:t xml:space="preserve">' + exEsc(r.text) + '</w:t></w:r>';
   };
@@ -1084,7 +1096,7 @@ function exDocx(book) {
     o = o || {};
     const ppr = (o.style ? '<w:pStyle w:val="' + o.style + '"/>' : '') + (o.keepNext ? '<w:keepNext/>' : '') + (o.pageBreak ? '<w:pageBreakBefore/>' : '') + (b.rtl ? '<w:bidi/>' : '') +
       (o.spacing || '') + (o.ind || '') + (o.jc ? '<w:jc w:val="' + o.jc + '"/>' : '');
-    return '<w:p>' + (ppr ? '<w:pPr>' + ppr + '</w:pPr>' : '') + (o.prefix ? run({ text: o.prefix }, b.rtl, b.note) : '') + b.runs.map((r) => run(r, b.rtl, b.note)).join('') + '</w:p>';
+    return '<w:p>' + (ppr ? '<w:pPr>' + ppr + '</w:pPr>' : '') + (o.pre || '') + (o.prefix ? run({ text: o.prefix }, b.rtl, b.note) : '') + b.runs.map((r) => run(r, b.rtl, b.note)).join('') + (o.post || '') + '</w:p>';
   };
   const body = [];
   const plain = (text, o) => para({ runs: [{ text, b: false, i: false }], rtl: exIsRtl(text) }, o);
@@ -1100,6 +1112,12 @@ function exDocx(book) {
       else if (b.t === 'hr') { body.push(plain('* * *', { jc: 'center', spacing: '<w:spacing w:before="240" w:after="240"/>' })); first = true; }
       else if (b.t === 'quote') { body.push(para(b, { ind: '<w:ind w:start="720" w:end="720"/>', spacing: '<w:spacing w:after="160" w:line="360" w:lineRule="auto"/>' })); first = false; }
       else if (b.t === 'li') { body.push(para(b, { prefix: b.ordered ? b.n + '. ' : '• ', ind: '<w:ind w:start="720" w:hanging="360"/>', spacing: '<w:spacing w:after="60" w:line="360" w:lineRule="auto"/>' })); first = false; }
+      else if (b.ref && ch.bibField) {
+        const bi = ch.blocks.indexOf(b), last = ch.blocks.length - 1;
+        body.push(para(b, { ind: '<w:ind w:start="720" w:hanging="720"/>', spacing: '<w:spacing w:after="120" w:line="360" w:lineRule="auto"/>',
+          pre: bi === 0 ? '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ADDIN ZOTERO_BIBL {"uncited":[],"omitted":[],"custom":[]} CSL_BIBLIOGRAPHY </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>' : '',
+          post: bi === last ? '<w:r><w:fldChar w:fldCharType="end"/></w:r>' : '' }));
+      }
       else if (b.ref) { body.push(para(b, { ind: '<w:ind w:start="720" w:hanging="720"/>', spacing: '<w:spacing w:after="120" w:line="360" w:lineRule="auto"/>' })); }
       else if (b.note) { body.push(para(b, { spacing: '<w:spacing w:after="80"/>' })); }
       else { body.push(para(b, { spacing: '<w:spacing w:after="0" w:line="360" w:lineRule="auto"/>', ind: first ? '' : '<w:ind w:firstLine="360"/>' })); first = false; }
@@ -1107,6 +1125,15 @@ function exDocx(book) {
   });
   const pn = book.pageNumbers;
   const sect = '<w:sectPr>' + (pn ? '<w:footerReference w:type="default" r:id="rId2"/>' : '') + '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/>' + (pn && book.titlePage ? '<w:titlePg/>' : '') + '</w:sectPr>';
+  // Zotero's document preferences (style, fields), kept where its Word add-on looks: custom properties ZOTERO_PREF_1, _2, … (255 characters each).
+  let zprefs = null;
+  if (book.fields) {
+    const sid = /^https?:/.test(book.zoteroStyle) ? book.zoteroStyle : 'http://www.zotero.org/styles/' + book.zoteroStyle;
+    const data = '<data data-version="3" zotero-version="7.0"><session id="' + Math.random().toString(36).slice(2, 10) + '"/><style id="' + exEsc(sid) + '" hasBibliography="1" bibliographyStyleHasBeenSet="0"/><prefs><pref name="fieldType" value="Field"/></prefs></data>';
+    const chunks = data.match(/[\s\S]{1,255}/g);
+    zprefs = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">' +
+      chunks.map((c, i) => '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="' + (i + 2) + '" name="ZOTERO_PREF_' + (i + 1) + '"><vt:lpwstr>' + exEsc(c) + '</vt:lpwstr></property>').join('') + '</Properties>';
+  }
   const footer = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ' + NS + '><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>';
   const doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + '><w:body>' + body.join('') + sect + '</w:body></w:document>';
   const st = (id, name, ppr, rpr, extra) => '<w:style w:type="paragraph" w:styleId="' + id + '"><w:name w:val="' + name + '"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>' + (extra || '') + '<w:qFormat/><w:pPr>' + ppr + '</w:pPr><w:rPr>' + rpr + '</w:rPr></w:style>';
@@ -1118,13 +1145,14 @@ function exDocx(book) {
     st('Heading3', 'heading 3', '<w:keepNext/><w:spacing w:before="240" w:after="120"/><w:outlineLvl w:val="2"/>', '<w:b/><w:bCs/><w:i/><w:iCs/><w:sz w:val="24"/><w:szCs w:val="24"/>') +
     '</w:styles>';
   return exZip([
-    { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' + (pn ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : '') + '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>' },
-    { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>' },
+    { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' + (pn ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : '') + '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' + (zprefs ? '<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/>' : '') + '</Types>' },
+    { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>' + (zprefs ? '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/>' : '') + '</Relationships>' },
     { name: 'docProps/core.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>' + exEsc(book.title) + '</dc:title><dc:creator>' + exEsc(book.author || '') + '</dc:creator></cp:coreProperties>' },
     { name: 'word/_rels/document.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' + (pn ? '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>' : '') + '</Relationships>' },
     { name: 'word/document.xml', data: doc },
     { name: 'word/styles.xml', data: styles },
     ...(pn ? [{ name: 'word/footer1.xml', data: footer }] : []),
+    ...(zprefs ? [{ name: 'docProps/custom.xml', data: zprefs }] : []),
   ]);
 }
 
@@ -1241,6 +1269,19 @@ function citeRefTitle(style, rtl) {
   if (style === 'modern-language-association') return 'Works Cited';
   if (/^chicago-notes/.test(style)) return 'Bibliography';
   return 'References';
+}
+// CSL-JSON for one item from the local API's include=csljson (a string or an array).
+function citeCslOf(v) {
+  try { const j = typeof v === 'string' ? JSON.parse(v) : v; const it = Array.isArray(j) ? j[0] : j && j.items ? j.items[0] : j; return it && typeof it === 'object' ? it : null; } catch { return null; }
+}
+// "p. 12" -> { label: 'page', locator: '12' }; anything not a known locator stays as a suffix.
+function citeLocParts(loc) {
+  loc = String(loc || '').trim();
+  if (!loc) return {};
+  const labels = [[/^(pp?\.?|pages?)\s*/i, 'page'], [/^(chap\.?|chapters?|ch\.)\s*/i, 'chapter'], [/^(sec\.?|sections?|§)\s*/i, 'section'], [/^(fig\.?|figures?)\s*/i, 'figure'], [/^(vol\.?|volumes?)\s*/i, 'volume'], [/^(para\.?|paragraphs?|¶)\s*/i, 'paragraph']];
+  for (const [re, label] of labels) if (re.test(loc)) { const rest = loc.replace(re, ''); if (/^[\d\s–,-]+[a-z]?$/i.test(rest)) return { label, locator: rest.trim() }; }
+  if (/^[\d\s–,-]+$/.test(loc)) return { label: 'page', locator: loc };
+  return { suffix: loc };
 }
 // The citations in markdown text, in reading order: [[src, narrative]].
 function citeScan(md) {
@@ -7006,7 +7047,8 @@ module.exports = class WritersDen extends Plugin {
   }
   // Citations for a whole book: each [@key] turned into the formatted citation, and the reference list, in the style.
   // Returns null when the texts cite nothing. Numbered styles (IEEE, Nature…) are numbered in order of first use.
-  async citeBook(texts, style) {
+  async citeBook(texts, style, opt) {
+    opt = opt || {};
     if (!this.zot.loaded) await this.zotSync(true);
     const byId = new Map(this.zot.items.map((x) => [x.lib + ':' + x.k, x]));
     const order = [], seen = new Set(), missing = new Set();
@@ -7027,8 +7069,8 @@ module.exports = class WritersDen extends Plugin {
     for (const [lib, keys] of byLib) for (let i = 0; i < keys.length; i += 50) {
       const part = keys.slice(i, i + 50);
       try {
-        const r = await this.zotGet(lib + '/items?itemKey=' + part.join(',') + '&include=citation,bib&style=' + encodeURIComponent(style) + '&limit=50');
-        for (const x of r.json() || []) if (x && x.key) data.set(lib + ':' + x.key, { cit: citeText(x.citation), bib: x.bib || '' });
+        const r = await this.zotGet(lib + '/items?itemKey=' + part.join(',') + '&include=citation,bib' + (opt.fields ? ',csljson' : '') + '&style=' + encodeURIComponent(style) + '&limit=50');
+        for (const x of r.json() || []) if (x && x.key) data.set(lib + ':' + x.key, { cit: citeText(x.citation), bib: x.bib || '', csl: citeCslOf(x.csljson) });
       } catch { offline = true; }
     }
     const numeric = order.length > 0 && order.every((id) => data.has(id) && /^[([]?\s*\d+\s*[)\]]?$/.test(data.get(id).cit));
@@ -7038,10 +7080,37 @@ module.exports = class WritersDen extends Plugin {
       if (!d || !d.cit) return '(' + citeShort(it) + ')';
       return numeric ? d.cit.replace(/\d+/, String(num.get(id))) : d.cit;
     };
+    // For Word: live Zotero citations (fields Zotero's Word add-on picks up on Refresh), when Zotero gave us every source.
+    const live = !!opt.fields && !offline && order.length > 0 && order.every((id) => data.has(id) && data.get(id).csl);
+    const fields = [];
+    const esc = (t) => t.replace(/([*_])/g, '\\$1');
+    const field = (parts, text) => {
+      const items = parts.map((p) => {
+        const it = this.citeItem(p.key), id = it.lib + ':' + it.k;
+        const x = { id: num.get(id), uris: [(it.lib === 'users/0' ? 'http://zotero.org/users/local/writersden' : 'http://zotero.org/' + it.lib) + '/items/' + it.k], itemData: data.get(id).csl };
+        const lp = citeLocParts(p.loc);
+        if (lp.locator) { x.locator = lp.locator; x.label = lp.label; }
+        if (lp.suffix) x.suffix = lp.suffix;
+        if (p.prefix && p.prefix.trim()) x.prefix = p.prefix.trim();
+        if (p.suppress) x['suppress-author'] = true;
+        return x;
+      });
+      const json = { citationID: Math.random().toString(36).slice(2, 10), properties: { formattedCitation: text, plainCitation: text, noteIndex: 0 }, citationItems: items, schema: 'https://github.com/citation-style-language/schema/raw/master/csl-citation.json' };
+      fields.push({ instr: 'ADDIN ZOTERO_ITEM CSL_CITATION ' + JSON.stringify(json), text });
+      return '\uE120' + (fields.length - 1) + '\uE121';
+    };
     const look = (src, narr) => {
       const parts = narr ? [{ prefix: '', suppress: false, key: src.slice(1), loc: '' }] : citeParse(src.slice(1, -1));
       if (!parts.length || parts.some((p) => !this.citeItem(p.key))) return null;
       for (const p of parts) { p.single = single(this.citeItem(p.key)); if (/^\s*[\d–-]+\s*$/.test(p.loc)) p.loc = citeLocator(p.loc); }
+      if (live) {
+        if (!narr) return field(parts, citeCluster(parts, false));
+        // Author in the sentence: the name as plain text, then a citation without the author, e.g. Katz et al. (2026).
+        const it = this.citeItem(parts[0].key), a = it.a || [];
+        const names = a.length === 1 ? a[0].l : a.length === 2 ? a[0].l + ' and ' + a[1].l : a.length ? a[0].l + ' et al.' : it.t;
+        const one = Object.assign({}, parts[0], { suppress: !numeric });
+        return esc(names) + ' ' + field([one], numeric ? one.single : citeCluster([one], false));
+      }
       if (narr && numeric) { const it = this.citeItem(parts[0].key), a = it.a || []; return ((a.length === 1 ? a[0].l : a.length === 2 ? a[0].l + ' and ' + a[1].l : a.length ? a[0].l + ' et al.' : it.t) + ' ' + parts[0].single).replace(/([*_])/g, '\\$1'); }
       return citeCluster(parts, narr).replace(/([*_])/g, '\\$1');
     };
@@ -7049,7 +7118,7 @@ module.exports = class WritersDen extends Plugin {
     let refs = order.map((id) => { const d = data.get(id), it = byId.get(id); return { n: num.get(id), md: d && d.bib ? citeBibMd(d.bib) : citeFallbackBib(it || {}) }; }).filter((r) => r.md);
     if (numeric) refs = refs.map((r) => ({ n: r.n, md: '[' + r.n + '] ' + r.md }));
     else refs.sort((a, b) => a.md.replace(/[*\\]/g, '').localeCompare(b.md.replace(/[*\\]/g, ''), undefined, { sensitivity: 'base' }));
-    return { texts: out, refs: refs.map((r) => r.md), missing: Array.from(missing), offline };
+    return { texts: out, refs: refs.map((r) => r.md), missing: Array.from(missing), offline, fields: live ? fields : null, style };
   }
   // The reference list as a last chapter of a compiled book.
   citeRefsChapter(cb, style, rtl) {
@@ -7543,7 +7612,7 @@ module.exports = class WritersDen extends Plugin {
     const style = this.citeStyleFor(pf instanceof TFile ? pf : null);
     const raw = [];
     for (const ch of chosen) raw.push(await this.app.vault.read(ch.file));
-    const cb = this.settings.cite.on !== false ? await this.citeBook(raw, style) : null;
+    const cb = this.settings.cite.on !== false ? await this.citeBook(raw, style, { fields: o.format === 'docx' }) : null;
     for (const [ci, ch] of chosen.entries()) {
       const text = cb ? cb.texts[ci] : raw[ci];
       const entries = notepad ? notepad.comments.filter((c) => c.path === ch.file.path) : [];
@@ -7556,6 +7625,7 @@ module.exports = class WritersDen extends Plugin {
     }
     const refs = this.citeRefsChapter(cb, style, book.rtl);
     if (refs) book.chapters.push(refs);
+    if (cb && cb.fields) { book.fields = cb.fields; book.zoteroStyle = style; if (refs) refs.bibField = true; }
     const cnote = this.citeBookNote(cb);
     const done = (r) => { if (cnote) r.note = (r.note ? r.note + ' ' : 'Exported to ' + r.path + '. ') + cnote; return r; };
     const dir = normalizePath(folder.path + '/_export');
