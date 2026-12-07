@@ -992,3 +992,15 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-set-support{margin-top:24px;text-align:center}
 .wr-set-search{width:100%;margin:4px 0 12px}
 .wr-set-group{margin-top:22px}
+
+/* citations: [@key] tags, the picker and the hover card */
+.wr-cite { color: var(--wr-cite-color, var(--text-accent)); background: color-mix(in srgb, var(--wr-cite-color, var(--text-accent)) 10%, transparent); border-radius: 3px; }
+.wr-cite-key { cursor: help; }
+.wr-cite-key.is-missing { text-decoration: underline wavy var(--text-error); text-underline-offset: 3px; }
+.wr-cite-sug-top { display: flex; justify-content: space-between; gap: 12px; }
+.wr-cite-sug-who { font-weight: 600; }
+.wr-cite-sug-key { font-family: var(--font-monospace); font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.wr-cite-sug-t { font-size: var(--font-ui-small); }
+.wr-cite-sug-pub { font-size: var(--font-ui-smaller); color: var(--text-muted); font-style: italic; }
+.wr-cite-bib .csl-entry { padding-left: 2em; text-indent: -2em; }
+.wr-cite-bib:empty { display: none; }

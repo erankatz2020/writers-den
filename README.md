@@ -2,7 +2,7 @@
 
 A writing room for [Obsidian](https://obsidian.md), built on plain markdown. One file per chapter, English and Hebrew (right-to-left) side by side, and every note stays an ordinary `.md` file you can open anywhere. It aims for the feel of a book-writing app such as Scrivener, without leaving your vault.
 
-Plain JavaScript, no build step, no dependencies. The only network request is the Ko-fi button at the bottom of the settings page, which loads an image from ko-fi.com. Desktop only. Still in active development, so back up your vault (see *Built with Claude* below).
+Plain JavaScript, no build step, no dependencies. The only internet request is the Ko-fi button at the bottom of the settings page, which loads an image from ko-fi.com. Citations talk to the Zotero app on your own computer (`127.0.0.1`), never to the internet. Desktop only. Still in active development, so back up your vault (see *Built with Claude* below).
 
 ## The idea
 
@@ -51,6 +51,7 @@ Writing a book in Obsidian means a lot of files and a lot of distraction. Writer
 - **Notepad:** per-project tasks and notes with comments, sliding in from the right, pinnable open, with tooltips on every control.
 - **Research note:** keep any note open beside your draft in the hover panel (or its own tab); it remembers where you scrolled, and you can drag a note in.
 - **Writing sessions:** timer and word goal, a writing log and a History tab (daily / monthly / yearly / calendar, words added and deleted).
+- **Citations (Zotero):** the command *Insert citation from Zotero* (or the **Cite** button in the Den bar and on the Manuscript page) opens a search box over your Zotero library: type an author, a year or words from a title. Enter puts `[@smith2020]` at the cursor, Shift+Enter puts `@smith2020` (author in the sentence); inside an existing tag it adds `; @key`. Add a page inside the brackets: `[@smith2020, p. 12]`. This is Pandoc's citation format, so the text stays readable by other tools. Tags are coloured (pick the colour in settings), a key that is not in your library gets a red wavy underline, and resting the mouse on a tag shows the source, formatted in your chosen citation style. Needs Zotero 7 or later, open, with *Settings → Advanced → Allow other applications on this computer to communicate with Zotero* ticked. A copy of the library is kept in the plugin folder (`zotero-library.json`), so tags still resolve when Zotero is closed. Sources with no citation key in Zotero get one made for them (the Better BibTeX add-on gives every source a key). Formatted reference lists on export come next.
 - **Compile / export:** export the project to Word, PDF, ePub, Markdown or plain text.
 - **New project:** a wizard whose location starts as the default folder set in settings (New projects; vault root if empty). It creates the project folder with `_project.md` (title, language, direction, target words), an Outline with your planned chapters (chapters, three acts, or blank), `_order.md` and the extras you tick (wiki starter page). It opens the project home, or Chapter 1 with the Den on if you tick *Create Chapter 1 now*. Hebrew projects get right-to-left chapters.
 
