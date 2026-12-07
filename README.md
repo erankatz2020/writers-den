@@ -51,11 +51,41 @@ Writing a book in Obsidian means a lot of files and a lot of distraction. Writer
 - **Notepad:** per-project tasks and notes with comments, sliding in from the right, pinnable open, with tooltips on every control.
 - **Research note:** keep any note open beside your draft in the hover panel (or its own tab); it remembers where you scrolled, and you can drag a note in.
 - **Writing sessions:** timer and word goal, a writing log and a History tab (daily / monthly / yearly / calendar, words added and deleted).
-- **Citations (Zotero):** the command *Insert citation* (or the **Cite** chip in the Den bar, or **References → Insert citation** on the Manuscript page; that menu also sets the project's reference style and appears once Zotero is connected) opens a picker over your Zotero library, like Zotero's own picker in Word: type an author, a year or words from a title, and Enter (or a click) turns the source into a bubble; search again for the next one; click a bubble to add a page; Enter on an empty search inserts them all as one citation, `[@smith2020, p. 12; @lee2019]`. Shift+Enter inserts them with the author in the sentence (`@smith2020`). Inside an existing tag the new sources are added to it. Works in notes and in the chapters of a Manuscript page. This is Pandoc's citation format, so the text stays readable by other tools. Tags are coloured (pick the colour in settings), a key that is not in your library gets a red wavy underline, and resting the mouse on a tag shows the source, formatted in your chosen citation style. Needs Zotero 7 or later, open, with *Settings → Advanced → Allow other applications on this computer to communicate with Zotero* ticked. A copy of the library is kept in the plugin folder (`zotero-library.json`), so tags still resolve when Zotero is closed. Sources with no citation key in Zotero get one made for them (the Better BibTeX add-on gives every source a key). In Live Preview a citation shows as the reader will see it, e.g. *(Katz et al., 2026, p. 12)*, formatted by Zotero in the project's reference style; click it to change the page, add or remove a source or delete it (*Show as text* there shows the tag). Each project asks for its reference style (APA, MLA, Chicago, Harvard, IEEE or any style from zotero.org/styles) the first time you cite in it and keeps it as `citation-style` in `_project.md`. Reading view shows them formatted too (rest the mouse on one for the source). Source mode and the Manuscript page show the tags, coloured. When you compile or export, citations become formatted text and a reference list (*References*, *Works Cited* or *Bibliography*, as the style calls it) is added at the end, formatted by Zotero; numbered styles such as IEEE are numbered in order of first use. The Manuscript page's **Preview** button shows the same result before you export. In a Word export the citations and the reference list are *live Zotero citations*: open the file in Word and press *Refresh* in Zotero's Word add-on, and Zotero takes them over, in the project's style, as if you had inserted them in Word (if Zotero was closed during the export, they are plain text). With a footnote style (such as Chicago notes and bibliography), each citation becomes a footnote, placed after the punctuation that follows it; a citation you write inside a footnote stays in that footnote.
-- **Citations from a reference file (no Zotero needed):** use Mendeley, EndNote, JabRef or another reference manager? Export your library into the vault as BibTeX (`.bib`), CSL JSON (`.json`) or RIS (`.ris`) then in *Settings → Citations* set *Sources* to *Reference file* (or *Zotero and a reference file*) and pick the file. Its sources appear in the same picker (marked *file* or *Zotero* when you use both), with the file's citation keys (sources without a key get one, last name + year). Writer's Den formats these sources itself in the project's style: APA, Harvard, Chicago (author-date or notes), ASA, MLA, IEEE and AMA / Vancouver / Nature, for journal articles, books, book chapters, theses, reports and web pages. Other styles fall back to the nearest of these. The file is read again whenever it changes, so after adding sources just export again from your reference manager. Word exports with sources from the file have plain-text citations (live Zotero citations need every source to be in Zotero).
-- **Footnotes:** write them the Markdown way, `^[the note]` right in the text, or `[^1]` with a line `[^1]: the note`. Word exports get real footnotes; PDF, ePub and the Manuscript Preview put the notes at the end of each chapter; Markdown keeps them as footnotes.
 - **Compile / export:** export the project to Word, PDF, ePub, Markdown or plain text.
-- **New project:** a wizard whose location starts as the default folder set in settings (New projects; vault root if empty). It creates the project folder with `_project.md` (title, language, direction, target words), an Outline with your planned chapters (chapters, three acts, or blank), `_order.md` and the extras you tick (wiki starter page). It opens the project home, or Chapter 1 with the Den on if you tick *Create Chapter 1 now*. Hebrew projects get right-to-left chapters. Choose **Kind: Academic or non-fiction** for a paper, chapter or thesis: you pick the sections (research paper: Abstract, Introduction, Method, Results, Discussion; book chapter or essay; thesis; or blank) and the reference style (APA, MLA, Chicago…). It creates one file per section with a short hint of what goes in it, an Outline and a Manuscript listing them, and sets `kind: academic` and `citation-style` in `_project.md`. There is no References file: the reference list is made from your citations when you preview or export.
+- **New project:** a wizard whose location starts as the default folder set in settings (New projects; vault root if empty). It creates the project folder with `_project.md` (title, language, direction, target words), an Outline with your planned chapters (chapters, three acts, or blank), `_order.md` and the extras you tick (wiki starter page). It opens the project home, or Chapter 1 with the Den on if you tick *Create Chapter 1 now*. Hebrew projects get right-to-left chapters. For a paper or thesis, choose **Kind: Academic or non-fiction** (see *Academic writing* below).
+
+**Academic writing**
+
+For papers, thesis chapters and non-fiction: cite your sources while you write, and get the citations and the reference list formatted in the style you need when you export.
+
+- **Academic projects.** In *New project*, choose **Kind: Academic or non-fiction**. Pick the sections and the reference style:
+  - a research paper (Abstract, Introduction, Method, Results, Discussion);
+  - a book chapter or essay;
+  - a thesis;
+  - or blank.
+
+  You get one file per section, each with a short hint of what goes in it, plus an Outline and a Manuscript. You don't need a References file: the reference list is built from your citations.
+- **Where your sources come from.** Choose this in *Settings → Citations → Sources*:
+  - **Zotero.** Zotero 7 or later must be open, with *Settings → Advanced → Allow other applications on this computer to communicate with Zotero* ticked. Writer's Den keeps a copy of the library (`zotero-library.json` in the plugin folder), so your citations still work when Zotero is closed. It only talks to Zotero on your own computer, never to the internet.
+  - **A reference file,** for Mendeley, EndNote, JabRef or any other reference manager. Export your library into the vault as BibTeX (`.bib`), CSL JSON (`.json`) or RIS (`.ris`), then pick that file in settings. When the file changes (you export again), Writer's Den reads it again.
+  - **Both.** In the picker, each source is marked *Zotero* or *file*.
+- **Inserting a citation.** Use the command *Insert citation*, the **Cite** chip in the Den bar, or **References → Insert citation** on the Manuscript page. A picker opens, like Zotero's picker in Word:
+  - type an author, a year or words from a title, then press Enter to add that source;
+  - search again to add more;
+  - click a source to add a page number;
+  - press Enter on an empty search to insert them all.
+
+  The text gets a tag such as `[@smith2020, p. 12; @lee2019]`. This is Pandoc's citation format, so other tools can read it too. Shift+Enter puts the author in the sentence instead: *Smith (2020)*.
+- **Reading and editing citations.** In Live Preview and Reading view, a citation shows as the reader will see it, for example *(Smith et al., 2020, p. 12)*. Click it to change the page, add or remove a source, or delete it. Rest the mouse on it to see the full reference. Citations are coloured (you can change the colour in settings), and a key that isn't in your sources gets a red wavy underline. Source mode and the Manuscript page show the tags themselves.
+- **Reference style.** Each project asks for its style the first time you cite in it: APA, MLA, Chicago, Harvard, IEEE and others. With Zotero you can use any style from zotero.org/styles. Change it later with **References → Reference style** on the Manuscript page. The style is saved as `citation-style` in `_project.md`.
+  - Zotero formats its own sources.
+  - Writer's Den formats sources from a reference file itself. It covers APA, Harvard, Chicago (author-date and notes), ASA, MLA, IEEE and AMA / Vancouver / Nature, for articles, books, chapters, theses, reports and web pages.
+- **Footnotes.** Write them the Markdown way: `^[the note]` right in the text, or `[^1]` with a line `[^1]: the note`. With a footnote style such as Chicago notes and bibliography, each citation becomes a footnote on its own, placed after the punctuation that follows it.
+- **Preview and export.** The Manuscript page's **Preview** button shows the whole text as it will export: citations formatted, footnotes at the end of each chapter, and the reference list at the end. The list is called *References*, *Works Cited* or *Bibliography*, depending on the style. Numbered styles such as IEEE are numbered in order of first use. Export works the same way:
+  - **Word** gets real footnotes.
+  - **Zotero citations in Word stay live.** Open the file in Word and press *Refresh* in Zotero's Word add-on, and Zotero takes them over as if you had inserted them in Word. If Zotero was closed during the export, or some sources come from a reference file, the citations are plain text.
+  - **PDF and ePub** put the footnotes at the end of each chapter.
+  - **Markdown** keeps the footnotes as Markdown footnotes.
 
 ## The theme
 
@@ -65,7 +95,7 @@ The **Writer’s Nook theme** (with its Blue Writer variant) is a separate folde
 
 - A **project** is a folder containing `_project.md`.
 - Files whose names start with `_` or `.` are plugin bookkeeping and hidden from the Shelf: `_order.md` (manual order), `_notepad.md` (older projects: `_scratchpad.md`), `_writing-log.md`.
-- Metadata lives in frontmatter: `type` (`manuscript`, `outline`, `wiki`, `cards`), `description`, `tags`, `favorite`, `flag` (`draft` / `revise` / `done`), `target` (words), `aliases`.
+- Metadata lives in frontmatter: `type` (`manuscript`, `outline`, `wiki`, `cards`), `description`, `tags`, `favorite`, `flag` (`draft` / `revise` / `done`), `target` (words), `aliases`. In `_project.md`, academic projects also have `kind: academic` and `citation-style` (a Zotero style ID such as `apa`).
 
 ## Install
 
@@ -83,13 +113,14 @@ Edit `main.js` / `styles.css` directly. With the Hot-Reload plugin and an empty 
 
 **Release.**
 1. Bump `version` in `manifest.json` and add the same version to `versions.json` (version → `minAppVersion`).
-2. Merge to `main`, then push a tag with exactly that version, no `v`: `git tag 0.3.2 && git push origin 0.3.2`.
+2. Merge to `main`, then push a tag with exactly that version, no `v`: `git tag 0.4.0 && git push origin 0.4.0`.
 3. The *Release* workflow checks the tag against both files and publishes a GitHub release with `main.js`, `manifest.json` and `styles.css`.
 
 ## Known limits
 
 - Tested by hand in a single test vault; no automated tests yet.
 - Added/deleted word counts are the net change per short interval, not an exact diff.
+- Writer's Den formats sources from a reference file itself, in the common styles only. Unusual styles fall back to the nearest family (for example, an unknown author-date style is formatted like APA). For exact formatting in any style, use Zotero.
 - The outline sets chapter order one way (outline to `_order.md`); reordering in the Shelf does not update the outline.
 
 ## Built with Claude
