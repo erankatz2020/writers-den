@@ -4,7 +4,8 @@
   "description": "Dev tooling only: the plugin itself has no dependencies and no build step.",
   "license": "AGPL-3.0-only",
   "scripts": {
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --test"
   },
   "devDependencies": {
     "eslint": "^9.39.0",
