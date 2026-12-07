@@ -115,7 +115,7 @@ Edit `main.js` / `styles.css` directly. With the Hot-Reload plugin and an empty 
 
 **Release.**
 1. Bump `version` in `manifest.json` and add the same version to `versions.json` (version → `minAppVersion`).
-2. Merge to `main`, then push a tag with exactly that version, no `v`: `git tag 0.4.0 && git push origin 0.4.0`.
+2. Add a short entry to `CHANGELOG.md`. Merge to `main`, then push a tag with exactly that version, no `v`: `git tag 0.4.1 && git push origin 0.4.1`.
 3. The *Release* workflow checks the tag against both files and publishes a GitHub release with `main.js`, `manifest.json` and `styles.css`.
 
 ## Known limits
