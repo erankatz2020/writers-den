@@ -1042,3 +1042,6 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-ms-pv-ch.is-refs { cursor: default; border-bottom: none; }
 .wr-ms-pv-ch.is-refs:hover { background: none; }
 .wr-ms-pv-note { font-size: var(--font-ui-small); color: var(--text-warning); margin-bottom: 16px; }
+.wr-ms-pv-page sup.fnref { font-size: .7em; line-height: 0; }
+.wr-ms-pv-page .notes { margin-top: 1.5em; padding-top: .5em; border-top: 1px solid var(--background-modifier-border); font-size: .88em; }
+.wr-ms-pv-page .notes-h { font-weight: 600; text-indent: 0; }
