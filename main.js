@@ -5010,6 +5010,11 @@ class ManuscriptView extends ItemView {
     this.btn(bar, 'list', '', 'Show or hide the outline', () => { this.showOutline = !this.showOutline; this.render(); });
     this.btn(bar, 'file-plus', '', 'Add existing file', () => this.addExisting());
     this.btn(bar, 'plus', 'New file', 'Create a new file in this manuscript', () => this.addNew());
+    {
+      const pfile = this.plugin.citeProjectFile(this.file), st = this.plugin.citeStyleFor(this.file);
+      const short = { 'apa': 'APA', 'modern-language-association': 'MLA', 'chicago-author-date': 'Chicago', 'chicago-notes-bibliography': 'Chicago notes', 'harvard-cite-them-right': 'Harvard', 'american-sociological-association': 'ASA', 'american-medical-association': 'AMA', 'ieee': 'IEEE', 'nature': 'Nature' }[st] || st;
+      this.btn(bar, 'library', short, 'Reference style for this project: ' + ((CITE_STYLES.find((x) => x[0] === st) || [])[1] || st) + '. Click to change it.', () => new CiteStyleModal(this.app, this.plugin, pfile, () => window.setTimeout(() => this.render(), 300)).open());
+    }
     if (!this.preview) this.btn(bar, 'quote', 'Cite', 'Insert a citation from Zotero where the cursor is', () => this.plugin.openCite());
     this.btn(bar, this.preview ? 'pencil' : 'eye', this.preview ? 'Edit' : 'Preview', this.preview ? 'Back to editing' : 'See the manuscript as it will export: citations formatted, reference list at the end', () => { this.preview = !this.preview; this.render(); });
     this.btn(bar, 'download', 'Export', 'Export this manuscript (Word, PDF, ePub, Markdown, text)', async () => {
