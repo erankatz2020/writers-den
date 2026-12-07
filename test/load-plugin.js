@@ -19,7 +19,7 @@ const FAKE = { obsidian: stub, '@codemirror/view': stub, '@codemirror/state': st
 // The helpers the tests use. A name missing from main.js fails loudly here, not in a test.
 const NAMES = [
   'citeMatches', 'citeShort', 'citeLocator', 'citeText', 'citeParse', 'citeRebuild', 'citeCluster', 'citeMakeKey',
-  'citeScan', 'citeReplaceText', 'citeLocParts', 'citeIsNoteStyle', 'citeRefTitle', 'citeFallbackBib', 'citeBibMd',
+  'citeJoin', 'citeNotePage', 'citeScan', 'citeReplaceText', 'citeLocParts', 'citeIsNoteStyle', 'citeRefTitle', 'citeFallbackBib', 'citeBibMd',
   'refTex', 'refBibName', 'refParseBib', 'refParseCsl', 'refParseRis', 'refParse', 'refFamily', 'refFormat', 'refPlain',
   'exFootnotes', 'FN_RE',
 ];

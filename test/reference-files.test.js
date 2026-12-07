@@ -67,6 +67,9 @@ test('LaTeX in BibTeX becomes plain text', () => {
   assert.equal(refTex('M{\\"u}ller'), 'Müller');
   assert.equal(refTex("Andr\\'e \\c{c}a"), 'André ça');
   assert.equal(refTex('Stra\\ss e -- 10\\% --- ``q\'\''), 'Straße – 10% — “q”');
+  // a space after a braced letter is a real space; after a bare command it only ends the command
+  assert.equal(refTex('S{\\o} 10 and {\\O}sterberg'), 'Sø 10 and Østerberg');
+  assert.equal(refTex('\\o{} 10 and \\aa ngstr\\"om'), 'ø 10 and ångström');
   assert.deepEqual(refBibName('Ludwig van Beethoven'), { l: 'van Beethoven', f: 'Ludwig' });
   assert.deepEqual(refBibName('Doe, Jr., Jane'), { l: 'Doe', f: 'Jane' });
 });
