@@ -1,4 +1,5 @@
 /* Writer’s Den: everything is scoped to .wr-on (a pane the plugin targets), so other panes and the rest of Obsidian keep your theme. */
+/* `:not(#wr-weight)` matches every element (no element has that id). It only adds weight, so a rule that must win over Obsidian's or a theme's styles does so without !important. */
 
 .wr-on .view-content { position: relative; }
 
@@ -48,8 +49,8 @@
 .wr-chip.is-on { opacity: 1; color: var(--text-accent); }
 
 /* Typewriter scrolling: room above and below so the first and last lines can reach the middle. */
-.wr-tw .cm-content { padding-bottom: var(--wr-pad, 40vh) !important; }
-.wr-tw.wr-tw-top .cm-content { padding-top: var(--wr-pad, 40vh) !important; }
+.wr-tw .cm-content:not(#wr-weight) { padding-bottom: var(--wr-pad, 40vh); }
+.wr-tw.wr-tw-top .cm-content:not(#wr-weight) { padding-top: var(--wr-pad, 40vh); }
 
 /* Den looks. Variables are set on the pane only, so the rest of Obsidian is untouched. */
 .wr-on.wr-paper-lamplight,
@@ -91,7 +92,7 @@
 /* The look decides the ink: body text stays readable whatever the app theme or light/dark mode says. */
 .wr-on[class*="wr-paper-"] .cm-content, .wr-on[class*="wr-paper-"] .cm-line, .wr-on[class*="wr-paper-"] .markdown-preview-view { color: var(--text-normal); }
 .wr-on[class*="wr-paper-"] .inline-title { color: var(--inline-title-color); }
-.wr-on[class*="wr-paper-"] .cm-cursor { border-left-color: var(--caret-color) !important; }
+.wr-on[class*="wr-paper-"] .cm-cursor:not(#wr-weight) { border-left-color: var(--caret-color); }
 /* The note title, the top bar and headings follow the paper look too (a theme can set them to its own colors). */
 .wr-on[class*="wr-paper-"] {
   --icon-color: var(--text-muted);
@@ -106,9 +107,7 @@
 .wr-denbar { display: flex; gap: 14px; align-items: center; flex: none; height: 28px; padding: 0 14px; font-size: var(--font-ui-smaller); background: var(--background-secondary); border-top: 1px solid var(--background-modifier-border); color: var(--text-muted); overflow-x: auto; }
 
 /* Zen: hide the window chrome. Window-level, so it applies to the whole window. */
-body.wr-zen .workspace-ribbon,
-body.wr-zen .status-bar,
-body.wr-zen .workspace-tab-header-container { display: none !important; }
+body.wr-zen .workspace-ribbon:not(#wr-weight), body.wr-zen .status-bar:not(#wr-weight), body.wr-zen .workspace-tab-header-container:not(#wr-weight) { display: none; }
 body.wr-zen .wr-on .view-header { display: none; }
 
 /* Page look: the text column is a sheet, slightly lighter than the darker ground around it (no outline), with roomy margins. */
@@ -116,26 +115,14 @@ body.wr-zen .wr-on .view-header { display: none; }
   --wr-ground: color-mix(in srgb, var(--background-primary) 72%, black);
   --wr-cover: var(--wr-ground);
 }
-.wr-on.wr-page .cm-editor,
-.wr-on.wr-page .cm-scroller,
-.wr-on.wr-page .view-content { background: var(--wr-ground) !important; }
-.wr-on.wr-page .cm-content {
-  background: var(--background-primary);
-  box-shadow: 0 0 36px rgba(0, 0, 0, 0.28);
-  padding-left: clamp(28px, 7%, 76px) !important;
-  padding-right: clamp(28px, 7%, 76px) !important;
-  box-sizing: border-box;
-}
+.wr-on.wr-page .cm-editor:not(#wr-weight), .wr-on.wr-page .cm-scroller:not(#wr-weight), .wr-on.wr-page .view-content:not(#wr-weight) { background: var(--wr-ground); }
+.wr-on.wr-page .cm-content { background: var(--background-primary); box-shadow: 0 0 36px rgba(0, 0, 0, 0.28); box-sizing: border-box; }
+.wr-on.wr-page .cm-content:not(#wr-weight) { padding-left: clamp(28px, 7%, 76px); padding-right: clamp(28px, 7%, 76px); }
 /* Reading view gets the same sheet, so page settings apply in both modes (reading stays read-only).
    The pane is the ground; the centred column (the sizer) is the sheet. */
-.wr-on.wr-page .markdown-preview-view { background: var(--wr-ground) !important; }
-.wr-on.wr-page .markdown-preview-sizer {
-  background: var(--background-primary);
-  box-shadow: 0 0 36px rgba(0, 0, 0, 0.28);
-  padding-left: clamp(28px, 7%, 76px) !important;
-  padding-right: clamp(28px, 7%, 76px) !important;
-  box-sizing: border-box;
-}
+.wr-on.wr-page .markdown-preview-view:not(#wr-weight) { background: var(--wr-ground); }
+.wr-on.wr-page .markdown-preview-sizer { background: var(--background-primary); box-shadow: 0 0 36px rgba(0, 0, 0, 0.28); box-sizing: border-box; }
+.wr-on.wr-page .markdown-preview-sizer:not(#wr-weight) { padding-left: clamp(28px, 7%, 76px); padding-right: clamp(28px, 7%, 76px); }
 .wr-on.wr-just .cm-line { text-align: justify; }
 
 /* Hemingway: a brief flash when a locked key is pressed. */
@@ -200,9 +187,7 @@ body.wr-zen .wr-on .view-header { display: none; }
 .wr-np-overlay.is-open { transform: none; }
 
 /* Text size for the writing pane only (set from the plugin as --wr-fs) */
-.wr-on[style*="--wr-fs"] .cm-scroller,
-.wr-on[style*="--wr-fs"] .cm-content,
-.wr-on[style*="--wr-fs"] .markdown-preview-view { font-size: var(--wr-fs) !important; }
+.wr-on[style*="--wr-fs"] .cm-scroller:not(#wr-weight), .wr-on[style*="--wr-fs"] .cm-content:not(#wr-weight), .wr-on[style*="--wr-fs"] .markdown-preview-view:not(#wr-weight) { font-size: var(--wr-fs); }
 
 /* Shelf */
 .wr-sh { padding: 10px; }
@@ -536,7 +521,8 @@ body.wr-zen .wr-on[class*="wr-paper-"] .cm-editor, body.wr-zen .wr-on[class*="wr
 body.wr-zen .wr-paper-lamplight { background: radial-gradient(ellipse at 50% 38%, #2d2119 0%, #1a120e 45%, #0b0705 100%); }
 body.wr-zen .wr-paper-parchment { background: radial-gradient(ellipse at 50% 38%, #fcf6e8 0%, #f3e9d2 50%, #e0d2b4 100%); }
 body.wr-zen .wr-paper-library { background: radial-gradient(ellipse at 50% 38%, #1f362b 0%, #12211a 45%, #080f0c 100%); }
-body.wr-zen .wr-on[class*="wr-paper-"] .inline-title { font-size: 15px; font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted) !important; }
+body.wr-zen .wr-on[class*="wr-paper-"] .inline-title { font-size: 15px; font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; }
+body.wr-zen .wr-on[class*="wr-paper-"] .inline-title:not(#wr-weight) { color: var(--text-muted); }
 
 /* Corkboard: index cards on a desk. */
 .wr-cb-wrap { background: repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0 2px, transparent 2px 5px), radial-gradient(ellipse at 50% 15%, var(--background-secondary), var(--background-secondary-alt) 90%); padding: 18px; border-radius: 10px; }
@@ -550,7 +536,8 @@ body.wr-zen .wr-on[class*="wr-paper-"] .inline-title { font-size: 15px; font-wei
 .wr-cb-title { font-family: var(--font-text); font-size: 1.05em; }
 
 /* The ribbon quill lights up while the Den is on. */
-.wr-ribbon-lit { color: var(--text-accent) !important; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--text-accent) 75%, transparent)); }
+.wr-ribbon-lit { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--text-accent) 75%, transparent)); }
+.wr-ribbon-lit:not(#wr-weight) { color: var(--text-accent); }
 .wr-ribbon-lit svg { stroke: var(--text-accent); }
 
 /* Zen word count: faint, bottom corner, never in the way. */
@@ -599,7 +586,7 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 /* Focus view: everything except the text column of the writing pane is dimmed. */
 .wr-fbackdrop { position: fixed; inset: 0; z-index: 44; pointer-events: none; }
 .wr-fm { position: fixed; background: rgba(0, 0, 0, var(--wr-fdim, 0.8)); pointer-events: auto; }
-.wr-focus .view-header, .wr-focus .wr-denbar { display: none !important; }
+.wr-focus .view-header:not(#wr-weight), .wr-focus .wr-denbar:not(#wr-weight) { display: none; }
 .wr-fbar { position: fixed; left: 0; right: 0; bottom: 0; height: 44px; z-index: 46; display: flex; align-items: center; justify-content: center; gap: 28px; padding: 0 16px; background: rgba(0, 0, 0, 0.85); color: #cfc3b0; font: 11px var(--font-interface); opacity: 0.45; transition: opacity 0.2s ease; }
 .wr-fbar:hover { opacity: 1; }
 .wr-fbar-item { display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -717,14 +704,16 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-wk-empty { max-width: 520px; margin: 90px auto 0; text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; }
 .wr-wk-empty-btns { display: flex; gap: 10px; }
 .wr-wk-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.wr-wk-title { flex: 1; min-width: 200px; font-size: 1.9em; font-weight: 700; border: none !important; border-bottom: 1px solid var(--background-modifier-border) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; padding-inline: 0; }
+.wr-wk-title { flex: 1; min-width: 200px; font-size: 1.9em; font-weight: 700; padding-inline: 0; }
+.wr-wk-title:not(#wr-weight) { border: none; border-bottom: 1px solid var(--background-modifier-border); border-radius: 0; background: transparent; box-shadow: none; }
 .wr-wk-desc { width: 100%; margin: 10px 0 4px; }
 .wr-wk-aliases { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0; }
 .wr-wk-lab { font-size: var(--font-ui-smaller); letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; margin-inline-end: 4px; }
 .wr-wk-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; background: var(--background-modifier-hover); }
 .wr-wk-chip-x { cursor: pointer; color: var(--text-muted); }
 .wr-wk-chip-x:hover { color: var(--text-normal); }
-.wr-wk-chip-in { width: 130px; background: transparent !important; border: 1px dashed var(--background-modifier-border) !important; border-radius: 999px !important; padding: 2px 10px !important; height: auto !important; }
+.wr-wk-chip-in { width: 130px; }
+.wr-wk-chip-in:not(#wr-weight) { background: transparent; border: 1px dashed var(--background-modifier-border); border-radius: 999px; padding: 2px 10px; height: auto; }
 .wr-wk-facts { margin: 14px 0; padding: 12px 14px; border-radius: 8px; background: var(--background-secondary); max-width: 520px; }
 .wr-wk-fact { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
 .wr-wk-fact-k { width: 38%; font-weight: 600; }
@@ -767,7 +756,8 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-cs-sec { margin-bottom: 26px; }
 .wr-cs-sech { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
 .wr-cs-sp { flex: 1; }
-.wr-cs-sect { flex: 0 1 320px; font-size: 1.15em; font-weight: 600; background: transparent !important; border: none !important; box-shadow: none !important; padding: 2px 6px; }
+.wr-cs-sect { flex: 0 1 320px; font-size: 1.15em; font-weight: 600; padding: 2px 6px; }
+.wr-cs-sect:not(#wr-weight) { background: transparent; border: none; box-shadow: none; }
 .wr-cs-sq { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; padding: 0; background: transparent; border: 1px solid var(--background-modifier-border); border-radius: 5px; color: var(--text-muted); box-shadow: none; cursor: pointer; }
 .wr-cs-sq svg { width: 15px; height: 15px; }
 .wr-cs-sq:disabled { opacity: .35; cursor: default; }
@@ -782,7 +772,8 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-cs-card.is-dragging { opacity: .4; }
 .wr-cs-card.is-drop-before { box-shadow: -4px 0 0 var(--interactive-accent); }
 .wr-cs-card.is-drop-after { box-shadow: 4px 0 0 var(--interactive-accent); }
-.wr-cs-ct, .wr-cs-cb { background: transparent !important; border: none !important; box-shadow: none !important; color: inherit; padding: 2px 0 !important; width: 100%; }
+.wr-cs-ct, .wr-cs-cb { color: inherit; width: 100%; }
+.wr-cs-ct:not(#wr-weight), .wr-cs-cb:not(#wr-weight) { background: transparent; border: none; box-shadow: none; padding: 2px 0; }
 .wr-cs-ct { font-weight: 600; font-size: 1.05em; height: auto; }
 .wr-cs-cb { flex: 1; resize: none; min-height: 7em; font-size: .95em; line-height: 1.45; }
 .wr-cs-ct::placeholder, .wr-cs-cb::placeholder { color: rgba(60,50,40,.45); font-style: italic; }
@@ -812,7 +803,8 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-ms-ch { max-width: 720px; margin: 0 auto 36px; }
 .wr-ms-chh { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .wr-ms-cht { flex: 1; font-weight: 700; font-size: 1.15em; }
-.wr-ms-ta { width: 100%; min-height: 8em; resize: none; overflow: hidden; background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; font: inherit; font-size: 1.05em; line-height: 1.75; color: var(--text-normal); }
+.wr-ms-ta { width: 100%; min-height: 8em; resize: none; overflow: hidden; font: inherit; font-size: 1.05em; line-height: 1.75; color: var(--text-normal); }
+.wr-ms-ta:not(#wr-weight) { background: transparent; border: none; box-shadow: none; padding: 0; }
 .wr-ms-btns { display: flex; gap: 10px; margin-top: 10px; }
 .wr-ms-badge { position: absolute; top: 10px; right: 18px; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 16px; background: var(--background-primary); border: 1px solid var(--background-modifier-border); box-shadow: 0 1px 4px rgba(0,0,0,.15); cursor: pointer; }
 .wr-ms-badge-n { background: var(--interactive-accent); color: var(--text-on-accent); border-radius: 10px; padding: 0 7px; font-size: .8em; font-weight: 600; }
@@ -820,7 +812,8 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-ms-cm { position: relative; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--interactive-accent); border-radius: 8px; background: var(--background-secondary); }
 .wr-ms-cm-ch { font-size: .75em; color: var(--text-muted); margin-bottom: 4px; }
 .wr-ms-cm-q { font-size: .85em; font-style: italic; margin-bottom: 6px; padding: 2px 4px; background: rgba(255, 220, 90, .35); border-radius: 3px; cursor: pointer; }
-.wr-ms-cm-t { width: 100%; resize: none; overflow: hidden; background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; min-height: 1.6em; }
+.wr-ms-cm-t { width: 100%; resize: none; overflow: hidden; min-height: 1.6em; }
+.wr-ms-cm-t:not(#wr-weight) { background: transparent; border: none; box-shadow: none; padding: 0; }
 .wr-ms-cm .wr-cs-sq { position: absolute; top: 6px; right: 6px; border-color: transparent; }
 .wr-ms-tip { position: fixed; z-index: 1000; display: flex; gap: 2px; padding: 4px; background: var(--background-primary); border: 1px solid var(--background-modifier-border); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 .wr-ms-tipb { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; background: transparent; border: none; box-shadow: none; cursor: pointer; border-radius: 6px; }
@@ -839,7 +832,8 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-ms-ol-i.is-drop-after { box-shadow: 0 3px 0 var(--interactive-accent); }
 .wr-ms-comments { width: 340px; }
 .wr-ms-cm { padding: 12px 14px; }
-.wr-ms-cm-t { min-height: 7em !important; padding: 8px 10px !important; font-size: 1em; line-height: 1.5; background: var(--background-primary) !important; border: 1px solid var(--background-modifier-border) !important; border-radius: 6px; }
+.wr-ms-cm-t { font-size: 1em; line-height: 1.5; border-radius: 6px; }
+.wr-ms-cm-t:not(#wr-weight) { min-height: 7em; padding: 8px 10px; background: var(--background-primary); border: 1px solid var(--background-modifier-border); }
 .wr-ms-cm-new { width: 100%; min-height: 9em; margin-top: 8px; padding: 10px 12px; font-size: 1.05em; line-height: 1.5; resize: vertical; }
 .wr-ms-ol-g { display: inline-flex; color: var(--text-faint); margin-inline-end: 4px; cursor: grab; }
 .wr-ms-ol-g svg { width: 14px; height: 14px; }
@@ -951,7 +945,8 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-np-words { color: var(--text-muted); font-size: .85em; }
 .wr-np-new { align-self: flex-start; margin-top: 10px; background: transparent; box-shadow: none; border: 0; color: var(--text-muted); cursor: pointer; }
 .wr-np-new:hover { color: var(--text-normal); }
-.wr-np-ribbon { position: absolute; top: 0; right: 40px; width: 14px; height: 52px; background: var(--interactive-accent); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%); }
+/* A bookmark ribbon with a notched end, drawn with borders: the two side borders meet the clear bottom border at the notch (82% down, centred). */
+.wr-np-ribbon { position: absolute; top: 0; right: 40px; box-sizing: border-box; width: 14px; height: 52px; border: solid var(--interactive-accent); border-width: 0 7px 9.36px; border-bottom-color: transparent; }
 .wr-np-lines { padding-top: 4px; }
 .wr-np-actions { margin-top: auto; padding-top: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
 .wr-np-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 24px; font-style: italic; color: var(--text-muted); }

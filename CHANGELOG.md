@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.3
+
+Clean-up for Obsidian's automated review. Nothing should look or work differently.
+
+- **Release files.** A release now carries only main.js, manifest.json and styles.css, the three files Obsidian installs. If a release is first made by hand on GitHub, the release workflow replaces its files and removes any extra ones (0.4.2 had versions.json attached).
+- **styles.css without `!important`.** The rules that need to win over Obsidian's or a theme's styles now do it with a heavier selector instead. A check against Obsidian 1.10's own styles found no change in any computed style.
+- **New Project ribbon.** The small bookmark ribbon in the New Project window is drawn with borders instead of `clip-path`; the shape is the same.
+- Left as they are, because they are fully supported in Obsidian's desktop app and have no equivalent that looks the same: wavy underlines (`text-decoration`), the lamp glow's fade (`mask-image`) and hanging indents in reference lists and manuscript paragraphs (`text-indent`).
+
+## 0.4.2
+
+- Renamed to Writers Den.
 ## 0.4.1
 
 - **Clearer "source not found".** When a citation's key matches no source, the hover card says so, names where Writer's Den looked (Zotero, your reference file, or both) and suggests close keys ("did you mean @smith2020?"). In the editor, a click on a suggestion fixes the key. The export message lists the missing keys the same way.
