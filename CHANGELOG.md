@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.5
+
+For Obsidian's automated review, whose build check starts without main.js and expects the build to make it. Nothing looks or works differently, and the released main.js is the same code as before.
+
+- **The plugin's code is now `src/main.js`.** `npm run build` makes `main.js` from it as an exact, byte-for-byte copy (there is still nothing to compile) and checks manifest.json and styles.css. `main.js` is no longer stored in the repo; it is in every release, as before.
+- The tests and lint read `src/main.js`. The release workflow builds `main.js` and checks it matches `src/main.js` before attaching it.
+
 ## 0.4.4
 
 For Obsidian's automated review, which could not check the build because there was no build script. Nothing looks or works differently.

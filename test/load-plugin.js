@@ -1,5 +1,5 @@
 'use strict';
-// Loads main.js in Node for the tests, without changing it.
+// Loads src/main.js in Node for the tests, without changing it.
 // Obsidian and CodeMirror only exist inside the Obsidian app, so they are replaced by empty
 // stand-ins here. main.js keeps its helper functions to itself, so one line is added at the end
 // of the copy that is loaded (never to the file itself) to hand them to the tests.
@@ -25,7 +25,7 @@ const NAMES = [
 ];
 
 function loadPlugin() {
-  const file = path.join(__dirname, '..', 'main.js');
+  const file = path.join(__dirname, '..', 'src', 'main.js');
   const src = fs.readFileSync(file, 'utf8') +
     '\nmodule.exports.__test = { ' + NAMES.join(', ') + ' };\n';
   const m = new Module(file, module);

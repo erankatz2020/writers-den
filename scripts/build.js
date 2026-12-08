@@ -1,9 +1,9 @@
 // "npm run build" for Writers Den.
 //
-// The plugin is hand-written: main.js, manifest.json and styles.css in the repo
-// are exactly the files Obsidian installs, so there is nothing to compile.
-// This script only checks those three files and never changes them, so a
-// release built from the repo is byte-for-byte the same as the repo.
+// The plugin is hand-written, so there is nothing to compile or bundle. The build
+// makes main.js, the file Obsidian installs, as an exact copy of src/main.js, after
+// checking that it is valid JavaScript. manifest.json and styles.css are released
+// as they are in the repo; the build checks them and never changes them.
 "use strict";
 
 const fs = require("fs");
@@ -25,13 +25,14 @@ function read(name) {
   return text;
 }
 
-// main.js: must be valid JavaScript (parsed only, not run).
-const main = read("main.js");
-if (main) {
+// src/main.js: must be valid JavaScript (parsed only, not run).
+const mainBytes = fs.existsSync(path.join(root, "src/main.js")) ? fs.readFileSync(path.join(root, "src/main.js")) : null;
+if (!mainBytes) problems.push("src/main.js is missing");
+else {
   try {
-    new vm.Script(main, { filename: "main.js" });
+    new vm.Script(mainBytes.toString("utf8"), { filename: "src/main.js" });
   } catch (e) {
-    problems.push(`main.js does not parse: ${e.message}`);
+    problems.push(`src/main.js does not parse: ${e.message}`);
   }
 }
 
@@ -71,11 +72,14 @@ if (css) {
 }
 
 if (problems.length) {
-  console.error("Build check failed:\n- " + problems.join("\n- "));
+  console.error("Build failed:\n- " + problems.join("\n- "));
   process.exit(1);
 }
 
-console.log("Nothing to compile: these files are released exactly as they are in the repo.");
+// Byte-for-byte copy: the released main.js is exactly src/main.js.
+fs.writeFileSync(path.join(root, "main.js"), mainBytes);
+
+console.log("Built main.js (an exact copy of src/main.js). Release files:");
 for (const name of ["main.js", "manifest.json", "styles.css"]) {
   const bytes = fs.readFileSync(path.join(root, name));
   const sha = crypto.createHash("sha256").update(bytes).digest("hex");

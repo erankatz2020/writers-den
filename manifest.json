@@ -1,7 +1,7 @@
 {
   "id": "writing-den",
   "name": "Writers Den",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "minAppVersion": "1.5.0",
   "description": "Write long-form projects in plain Markdown: focus and typewriter modes, project shelf, organizer, corkboard, outline, writing log, prose check, wiki underlining, and citations from Zotero or BibTeX/RIS files. English and Hebrew.",
   "author": "Eran Katz",

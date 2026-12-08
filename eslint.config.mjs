@@ -1,19 +1,20 @@
 // Lints main.js with Obsidian's own rules (eslint-plugin-obsidianmd), which Obsidian
 // offers for checking a plugin before its automated review. Run: npm install, then npm run lint.
-// main.js is hand-written (no build step), so it is the source and is linted as CommonJS.
+// src/main.js is hand-written and linted as CommonJS; npm run build copies it to main.js
+// unchanged (that copy is not linted again).
 import { defineConfig, globalIgnores } from "eslint/config";
 import obsidianmd from "eslint-plugin-obsidianmd";
 import globals from "globals";
 
 export default defineConfig([
-  globalIgnores(["node_modules", "eslint.config.mjs"]),
+  globalIgnores(["node_modules", "eslint.config.mjs", "main.js"]),
   ...obsidianmd.configs.recommended,
   {
-    files: ["main.js"],
+    files: ["src/main.js"],
     languageOptions: {
       sourceType: "commonjs",
       globals: { ...globals.browser, ...globals.node },
-      parserOptions: { projectService: { allowDefaultProject: ["main.js"] } },
+      parserOptions: { projectService: { allowDefaultProject: ["src/main.js"] } },
     },
     rules: {
       // Obsidian loads main.js inside a function, so top-level declarations are not globals.
