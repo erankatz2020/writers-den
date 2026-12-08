@@ -1,7 +1,7 @@
 {
   "name": "writing-den",
   "private": true,
-  "description": "Dev tooling only: the plugin has no dependencies. npm run build makes main.js as an exact copy of src/main.js and checks manifest.json and styles.css.",
+  "description": "Dev tooling only: the plugin has no dependencies. npm run build makes main.js and styles.css as exact copies of src/plugin.js and src/plugin.css.",
   "license": "AGPL-3.0-only",
   "scripts": {
     "build": "node scripts/build.js",

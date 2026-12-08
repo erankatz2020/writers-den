@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.6
+
+For Obsidian's automated review, whose build check removes every file named main.js before building (0.4.5's build looked for src/main.js and so failed). Nothing looks or works differently; main.js and styles.css are the same files as in 0.4.5.
+
+- **The sources are now `src/plugin.js` and `src/plugin.css`.** `npm run build` makes `main.js` and `styles.css` from them as exact, byte-for-byte copies. Neither of those two files is stored in the repo any more; both are in every release, as before.
+- The tests, lint and release workflow use the new names.
+
 ## 0.4.5
 
 For Obsidian's automated review, whose build check starts without main.js and expects the build to make it. Nothing looks or works differently, and the released main.js is the same code as before.

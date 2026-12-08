@@ -18,10 +18,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Makes main.js as an exact copy of src/main.js and checks the other release files;
+      # Makes main.js and styles.css as exact copies of src/plugin.js and src/plugin.css;
       # cmp and git diff prove nothing else changed.
       - run: npm run build
-      - run: cmp main.js src/main.js && git diff --exit-code
+      - run: cmp main.js src/plugin.js && cmp styles.css src/plugin.css && git diff --exit-code
       # Obsidian's own rules; errors fail the check, warnings are listed.
       - run: npm run lint
       # Automatic tests of the citation and reference code (test/*.test.js).

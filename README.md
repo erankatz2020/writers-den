@@ -107,11 +107,11 @@ Writer’s Den is not in Obsidian’s Community plugins list yet. Until it is, i
 
 ## Developing
 
-The plugin's code is `src/main.js`, written by hand: there is no bundler and nothing to compile. `npm run build` makes `main.js`, the file Obsidian loads, as an exact copy of it (and checks `manifest.json` and `styles.css`). Edit `src/main.js` / `styles.css`, then run `npm run build`. With the Hot-Reload plugin and an empty `.hotreload` file in the plugin folder, changes reload on save. Use a test vault, not your working vault.
+The plugin's code is `src/plugin.js` and its styles are `src/plugin.css`, written by hand: there is no bundler and nothing to compile. `npm run build` makes `main.js` and `styles.css`, the files Obsidian loads, as exact copies of them (and checks `manifest.json`). Those two files are not stored in the repo; they are in every release. Edit the files in `src/`, then run `npm run build`. With the Hot-Reload plugin and an empty `.hotreload` file in the plugin folder, changes reload on save. Use a test vault, not your working vault.
 
 **Lint.** `npm install`, then `npm run lint`. It runs Obsidian’s own ESLint rules ([eslint-plugin-obsidianmd](https://github.com/obsidianmd/eslint-plugin)), the checks Obsidian publishes for testing a plugin before its automated review (the Community directory reviews every release). Node is only needed for this; the plugin itself has no dependencies. The *Lint* check runs it on every pull request.
 
-**Tests.** `npm test` runs the automatic tests in `test/` with Node’s built-in test runner (no extra packages). They cover the citation code: finding `[@key]` citations, reading `.bib`, `.ris` and `.json` reference files (samples in `test/fixtures`), formatting in each citation style including footnotes, and the “did you mean…?” suggestions for a key with no source. The tests load `src/main.js` as it is, with stand-ins for Obsidian, so nothing in the plugin changes for them. The *Lint and tests* check runs them on every pull request.
+**Tests.** `npm test` runs the automatic tests in `test/` with Node’s built-in test runner (no extra packages). They cover the citation code: finding `[@key]` citations, reading `.bib`, `.ris` and `.json` reference files (samples in `test/fixtures`), formatting in each citation style including footnotes, and the “did you mean…?” suggestions for a key with no source. The tests load `src/plugin.js` as it is, with stand-ins for Obsidian, so nothing in the plugin changes for them. The *Lint and tests* check runs them on every pull request.
 
 **Release.**
 1. Bump `version` in `manifest.json` and add the same version to `versions.json` (version → `minAppVersion`).
