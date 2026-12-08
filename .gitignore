@@ -4,3 +4,6 @@ node_modules/
 .DS_Store
 *.bak*
 .hotreload
+
+# made by "npm run build" from src/main.js; released, not stored in the repo
+/main.js
