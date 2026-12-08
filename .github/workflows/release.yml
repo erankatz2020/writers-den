@@ -25,12 +25,13 @@ jobs:
           listed=$(node -p "require('./versions.json')['$v'] || ''")
           [ "$tag" = "$v" ] || { echo "Tag $tag does not match manifest.json version $v"; exit 1; }
           [ "$listed" = "$min" ] || { echo "versions.json needs \"$v\": \"$min\""; exit 1; }
-      # The same build Obsidian's review runs: main.js is made as an exact copy of
-      # src/main.js; manifest.json and styles.css are checked and stay as in the repo.
+      # The same build Obsidian's review runs: main.js and styles.css are made as exact
+      # copies of src/plugin.js and src/plugin.css; manifest.json stays as in the repo.
       - name: Build
         run: |
           npm run build
-          cmp main.js src/main.js
+          cmp main.js src/plugin.js
+          cmp styles.css src/plugin.css
           git diff --exit-code
       - uses: actions/attest-build-provenance@v2
         with:
