@@ -18,6 +18,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Nothing to compile; checks main.js, manifest.json and styles.css and changes nothing.
+      - run: npm run build
+      - run: git diff --exit-code
       # Obsidian's own rules; errors fail the check, warnings are listed.
       - run: npm run lint
       # Automatic tests of the citation and reference code (test/*.test.js).

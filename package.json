@@ -1,9 +1,10 @@
 {
   "name": "writing-den",
   "private": true,
-  "description": "Dev tooling only: the plugin itself has no dependencies and no build step.",
+  "description": "Dev tooling only: the plugin itself has no dependencies. There is nothing to compile; npm run build only checks the release files.",
   "license": "AGPL-3.0-only",
   "scripts": {
+    "build": "node scripts/build.js",
     "lint": "eslint .",
     "test": "node --test"
   },

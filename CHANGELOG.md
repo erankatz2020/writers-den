@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.4
+
+For Obsidian's automated review, which could not check the build because there was no build script. Nothing looks or works differently.
+
+- **`npm run build`.** Writers Den has nothing to compile: main.js, manifest.json and styles.css are released exactly as they are in the repo. The new build script only checks them (main.js is valid JavaScript, manifest.json and versions.json agree, styles.css is well formed) and prints each file's size and fingerprint (SHA-256) so they can be compared with the release. It never changes the files.
+- The checks on every change and the release workflow run this build too, and stop if it changed anything.
+
 ## 0.4.3
 
 Clean-up for Obsidian's automated review. Nothing should look or work differently.
