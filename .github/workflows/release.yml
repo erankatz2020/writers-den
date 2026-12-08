@@ -31,7 +31,22 @@ jobs:
             main.js
             manifest.json
             styles.css
-      - name: Create release
+      # Obsidian installs only these three files, and its review flags anything
+      # else attached to a release (such as versions.json, which stays in the repo).
+      # If the release was already made by hand on GitHub, this replaces its files
+      # with the three above and takes off any other file instead of failing.
+      - name: Create or update release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css --title "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          tag="$GITHUB_REF_NAME"
+          files="main.js manifest.json styles.css"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" $files --clobber
+            for a in $(gh release view "$tag" --json assets --jq '.assets[].name'); do
+              case " $files " in *" $a "*) ;; *) echo "Removing $a"; gh release delete-asset "$tag" "$a" --yes ;; esac
+            done
+          else
+            gh release create "$tag" $files --title "$tag" --generate-notes
+          fi
+          echo "Attached files:"; gh release view "$tag" --json assets --jq '.assets[].name'
