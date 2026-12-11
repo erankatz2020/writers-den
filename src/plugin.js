@@ -5932,8 +5932,45 @@ function rpWikiNameProblem(name) {
 // Undo for one note: its text from before the replace, but only if nobody has changed it since (otherwise null).
 function rpRestore(current, change) { return current === change.after ? change.before : null; }
 
+// A note was renamed: its old and new names, or null when only its folder changed (moved to another category).
+function rpRenamed(oldPath, newPath) {
+  const base = (x) => String(x || '').split('/').pop().replace(/\.md$/i, '');
+  const from = base(oldPath), to = base(newPath);
+  return from && to && from !== to ? { from, to } : null;
+}
+// Whether to match case for a name: it also appears in all lower case in the book ("Rose" and "a rose"), so the everyday word is left alone.
+// found: the text of every match found without matching case.
+function rpCaseMatters(name, found) {
+  const low = String(name).toLowerCase();
+  return low !== String(name) && (found || []).some((t) => t === low);
+}
+
+// "Update 3 mentions of “Anna” in the book?", asked after a wiki entry is renamed. Yes opens Replace in project, filled in.
+class RenameMentionsModal extends Modal {
+  // ask: { folder, find, replace, matchCase, n, files }, from rpRenameCheck.
+  constructor(plugin, ask) { super(plugin.app); this.plugin = plugin; this.ask = ask; }
+  onOpen() {
+    const a = this.ask, c = this.contentEl;
+    this.titleEl.setText('Update ' + a.n + (a.n === 1 ? ' mention' : ' mentions') + ' of “' + a.find + '” in the book?');
+    c.createEl('p', { text: 'You renamed the wiki entry “' + a.find + '” to “' + a.replace + '”. Links to it already follow the new name, but the old name still appears as plain text ' +
+      (a.n === 1 ? 'once' : a.n + ' times') + ' in ' + a.files + (a.files === 1 ? ' note' : ' notes') + ' of ' + a.folder.name + '.', attr: { dir: 'auto' } });
+    c.createEl('p', { cls: 'wr-np-hint', text: 'You will see every mention before anything changes, and can undo afterwards.' +
+      (a.matchCase ? ' “' + a.find.toLowerCase() + '” in lower case is left alone (Match case is on).' : '') });
+    const foot = c.createDiv({ cls: 'modal-button-container' });
+    foot.createEl('button', { text: 'No' }).addEventListener('click', () => this.close());
+    const yes = foot.createEl('button', { text: 'Yes, show me', cls: 'mod-cta' });
+    yes.addEventListener('click', () => {
+      this.close();
+      new ReplaceModal(this.plugin, a.folder, { find: a.find, replace: a.replace, wholeWord: true, matchCase: a.matchCase, wiki: false, noWiki: true }).open();
+    });
+    window.setTimeout(() => yes.focus(), 0);
+  }
+  onClose() { this.contentEl.empty(); }
+}
+
 class ReplaceModal extends Modal {
-  // init: { find, replace, wholeWord, matchCase, wiki } to start with something filled in.
+  // init: { find, replace, wholeWord, matchCase, wiki } to start with something filled in. noWiki: true leaves out "Also rename the wiki entry"
+  // (used after a wiki entry was renamed, when the entry already has its new name).
   constructor(plugin, folder, init) {
     super(plugin.app);
     this.plugin = plugin; this.folder = folder;
@@ -5985,7 +6022,7 @@ class ReplaceModal extends Modal {
     const plan = await this.plugin.rpScan(this.folder, this.o.find, this.o);
     if (run !== this.run) return;
     for (const it of plan) for (const m of it.matches) m.on = true;
-    const hits = this.plugin.rpWikiFind(this.folder, this.o.find, this.o.matchCase), was = new Map((this.wiki || []).map((h) => [h.file.path + '|' + (h.alias || ''), h.on]));
+    const hits = this.o.noWiki ? [] : this.plugin.rpWikiFind(this.folder, this.o.find, this.o.matchCase), was = new Map((this.wiki || []).map((h) => [h.file.path + '|' + (h.alias || ''), h.on]));
     for (const h of hits) { const k = h.file.path + '|' + (h.alias || ''); h.on = was.has(k) ? was.get(k) : true; }
     this.wiki = hits;
     this.plan = plan; this.expanded = new Set(plan.length <= 3 ? plan.map((it) => it.file.path) : []);
@@ -6206,6 +6243,7 @@ module.exports = class WritersDen extends Plugin {
     // Notepad
     this.lastMdLeaf = null;
     this.app.workspace.onLayoutReady(() => this.migrateRenames());
+    this.registerEvent(this.app.vault.on('rename', (f, oldPath) => this.rpOnRename(f, oldPath)));
     this.registerEvent(this.app.vault.on('rename', (f, oldPath) => { if (f instanceof TFile && f.extension !== 'md' && !f.name.startsWith('_')) this.followDescFile(oldPath, f).catch((e) => console.error('Writer\u2019s Den description move', e)); }));
     this.registerView(NP_VIEW, (leaf) => new NotepadView(leaf, this));
     this.registerView(LG_VIEW, (leaf) => new WritingLogView(leaf, this));
@@ -8465,6 +8503,7 @@ module.exports = class WritersDen extends Plugin {
       if (this.rpWikiProblem(h, replacement)) continue;
       const from = h.file.path, dest = normalizePath(h.file.parent.path + '/' + rpWikiTarget(h, replacement) + '.md');
       if (dest === from) continue;
+      this.rpOwnRename(dest);
       await this.app.fileManager.renameFile(h.file, dest);
       renames.push({ from, to: dest });
       for (const c of changes) if (c.path === from) c.path = dest;
@@ -8487,7 +8526,7 @@ module.exports = class WritersDen extends Plugin {
     }
     for (const r of (rec.renames || []).slice().reverse()) {
       const f = this.app.vault.getAbstractFileByPath(r.to);
-      if (f instanceof TFile && !this.app.vault.getAbstractFileByPath(r.from)) await this.app.fileManager.renameFile(f, r.from);
+      if (f instanceof TFile && !this.app.vault.getAbstractFileByPath(r.from)) { this.rpOwnRename(r.from); await this.app.fileManager.renameFile(f, r.from); }
       else kept.push(r.to);
     }
     if (this.rpLast === rec) this.rpLast = null;
@@ -8513,6 +8552,43 @@ module.exports = class WritersDen extends Plugin {
     if (rn) msg += rn === 1 ? ' The wiki entry has its old name again.' : ' The wiki entries have their old names again.';
     if (kept.length) msg += ' Left as they are, because they were edited after the replace: ' + kept.map((p) => p.split('/').pop().replace(/\.md$/, '')).join(', ') + '.';
     new Notice(msg, kept.length ? 15000 : 6000);
+  }
+  // ---- After a wiki entry is renamed: offer to update the mentions of its old name in the book ----
+  // Replace in project renames entries itself (and undo renames them back); those renames are noted here so they do not ask again.
+  rpOwnRename(path) { if (!this.rpOwn) this.rpOwn = new Set(); this.rpOwn.add(path); }
+  // Any rename in Obsidian (the Wiki view, the file list, a note's title). Waits a moment, so Obsidian has finished updating [[links]].
+  // Renamed twice in that moment ("Rose" to "Lily" to "Iris"): one question, about the first name.
+  rpOnRename(f, oldPath) {
+    if (!(f instanceof TFile) || f.extension !== 'md') return;
+    if (this.rpOwn && this.rpOwn.delete(f.path)) return;
+    if (!this.rpPending) this.rpPending = new Map();
+    const prev = this.rpPending.get(oldPath), origin = prev ? prev.origin : oldPath, path = f.path;
+    if (prev) { window.clearTimeout(prev.timer); this.rpPending.delete(oldPath); }
+    if (!rpRenamed(origin, path)) return;
+    const timer = window.setTimeout(() => {
+      this.rpPending.delete(path);
+      this.rpRenameCheck(f, origin, path).then((ask) => { if (ask) new RenameMentionsModal(this, ask).open(); })
+        .catch((e) => console.error('Writer\u2019s Den rename mentions', e));
+    }, 800);
+    this.rpPending.set(path, { origin, timer });
+  }
+  // What to ask after a rename: { folder, find, replace, matchCase, n, files }, or null when there is nothing to ask:
+  // not a wiki entry, only moved to another folder, not inside a project, renamed again since, or the old name is not in the book.
+  // Only the old file name is looked for (whole word); mentions by an alias stay as they are. Match case is on when the
+  // name also appears in lower case in the book ("Rose" the person and "a rose").
+  // path: where the rename put the note; if it has moved again since, there is nothing to ask (the later rename asks).
+  async rpRenameCheck(f, oldPath, path) {
+    const names = rpRenamed(oldPath, f.path);
+    if (!names || (path && f.path !== path) || this.app.vault.getAbstractFileByPath(f.path) !== f) return null;
+    const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
+    if (!fm || fm.type !== 'wiki') return null;
+    const folder = this.projectFolder(f);
+    if (!folder) return null;
+    const loose = await this.rpScan(folder, names.from, { wholeWord: true });
+    const matchCase = rpCaseMatters(names.from, loose.flatMap((it) => it.matches.map((m) => m.text)));
+    const plan = matchCase ? await this.rpScan(folder, names.from, { wholeWord: true, matchCase: true }) : loose;
+    const n = plan.reduce((s, it) => s + it.matches.length, 0);
+    return n ? { folder, find: names.from, replace: names.to, matchCase, n, files: plan.length } : null;
   }
   async openCompile(folder, only) {
     if (!folder) {

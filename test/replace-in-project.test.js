@@ -239,3 +239,100 @@ test('renaming a surname: the entry is renamed and the alias changed, links foll
   await p.rpUndo(rec);
   assert.deepEqual([...store.entries()].sort(), Object.entries(files).sort());
 });
+
+// ---- After a wiki entry is renamed: "Update N mentions of 'Old' in the book?" ----
+
+test('a rename counts only when the name changed, not a move to another folder', () => {
+  assert.deepEqual(L.rpRenamed('Book/Wiki/Anna.md', 'Book/Wiki/Lena.md'), { from: 'Anna', to: 'Lena' });
+  assert.equal(L.rpRenamed('Book/Wiki/Anna.md', 'Book/Wiki/People/Anna.md'), null);
+  assert.deepEqual(L.rpRenamed('Book/Wiki/Ebenezer Scrooge.md', 'Book/Wiki/People/Ebenezer Marley.md'), { from: 'Ebenezer Scrooge', to: 'Ebenezer Marley' });
+});
+
+test('match case is turned on when the name is also an everyday word in the book', () => {
+  assert.equal(L.rpCaseMatters('Rose', ['Rose', 'rose']), true);
+  assert.equal(L.rpCaseMatters('Rose', ['Rose', 'ROSE']), false);
+  assert.equal(L.rpCaseMatters('Anna', ['Anna']), false);
+  assert.equal(L.rpCaseMatters('דני', ['דני']), false);
+});
+
+// The project after Obsidian renamed the entry (and updated [[links]]), as the rename check sees it.
+function renamed(files, from, to) {
+  const t = project(files), f = t.file(from);
+  return t.p.app.fileManager.renameFile(f, to).then(() => {
+    t.p.projectFolder = (x) => (x.path.startsWith('Book/') ? t.folder : null);
+    return { ...t, f };
+  });
+}
+const ROSE_BOOK = {
+  'Book/_project.md': '',
+  'Book/One.md': 'Rose picked a rose. [[Rose]] smiled. Rosie waved.',
+  'Book/Two.md': 'Rose’s garden.',
+  'Book/Wiki/Rose.md': '---\ntype: wiki\naliases: [Rosie]\n---\nRose is the gardener.',
+  'Book/Wiki/Places/Garden.md': '---\ntype: wiki\n---\nA garden.',
+  'Book/Notes.md': 'Rose.',
+  'Loose/Wiki/Tom.md': '---\ntype: wiki\n---\nTom.',
+  'Loose/Story.md': 'Tom ran.',
+};
+
+test('after renaming a wiki entry: counts the old name in the book, whole word, match case for an everyday word', async () => {
+  const { p, f } = await renamed(ROSE_BOOK, 'Book/Wiki/Rose.md', 'Book/Wiki/Lily.md');
+  const ask = await p.rpRenameCheck(f, 'Book/Wiki/Rose.md');
+  assert.equal(ask.find, 'Rose'); assert.equal(ask.replace, 'Lily');
+  assert.equal(ask.matchCase, true);   // "a rose" stays
+  assert.equal(ask.n, 3);              // One.md (Rose, not [[Rose]], not Rosie), Two.md (Rose’s), Notes.md
+  assert.equal(ask.files, 3);
+});
+
+test('after renaming: the preview and undo it opens change only the mentions of the old name', async () => {
+  const { p, store, f } = await renamed(ROSE_BOOK, 'Book/Wiki/Rose.md', 'Book/Wiki/Lily.md');
+  const ask = await p.rpRenameCheck(f, 'Book/Wiki/Rose.md');
+  const plan = await p.rpScan(ask.folder, ask.find, { wholeWord: true, matchCase: ask.matchCase });
+  const { rec } = await p.rpReplace(plan, ask.replace, ask.find);
+  assert.equal(store.get('Book/One.md'), 'Lily picked a rose. [[Lily]] smiled. Rosie waved.');
+  assert.equal(store.get('Book/Two.md'), 'Lily’s garden.');
+  await p.rpUndo(rec);
+  assert.equal(store.get('Book/One.md'), 'Rose picked a rose. [[Lily]] smiled. Rosie waved.');
+});
+
+test('after renaming: no question when there is nothing to ask', async () => {
+  // Moved to another category only.
+  let t = await renamed(ROSE_BOOK, 'Book/Wiki/Rose.md', 'Book/Wiki/Places/Rose.md');
+  assert.equal(await t.p.rpRenameCheck(t.f, 'Book/Wiki/Rose.md'), null);
+  // Not a wiki entry.
+  t = await renamed(ROSE_BOOK, 'Book/Notes.md', 'Book/Ideas.md');
+  assert.equal(await t.p.rpRenameCheck(t.f, 'Book/Notes.md'), null);
+  // A wiki entry outside any book.
+  t = await renamed(ROSE_BOOK, 'Loose/Wiki/Tom.md', 'Loose/Wiki/Tim.md');
+  assert.equal(await t.p.rpRenameCheck(t.f, 'Loose/Wiki/Tom.md'), null);
+  // No mentions of the old name.
+  t = await renamed(ROSE_BOOK, 'Book/Wiki/Places/Garden.md', 'Book/Wiki/Places/Orchard.md');
+  assert.equal(await t.p.rpRenameCheck(t.f, 'Book/Wiki/Places/Garden.md'), null);
+  // Renamed again before the question came up.
+  t = await renamed(ROSE_BOOK, 'Book/Wiki/Rose.md', 'Book/Wiki/Lily.md');
+  await t.p.app.fileManager.renameFile(t.f, 'Book/Wiki/Iris.md');
+  assert.equal(await t.p.rpRenameCheck(t.f, 'Book/Wiki/Rose.md', 'Book/Wiki/Lily.md'), null);
+});
+
+test('a rename made by Replace in project (or its undo) does not ask again', async () => {
+  const { p, folder, file } = project(WIKI_BOOK);
+  const waits = [];
+  global.window = { setTimeout: (fn) => { waits.push(fn); return waits.length; }, clearTimeout: (n) => { waits[n - 1] = null; } };
+  try {
+    const { rec } = await p.rpReplace(await p.rpScan(folder, 'Anna', WW), 'Lena', 'Anna', p.rpWikiFind(folder, 'Anna'));
+    const f = Object.assign(file('Book/Wiki/Lena.md'), { extension: 'md' });
+    p.rpOnRename(f, 'Book/Wiki/Anna.md');
+    assert.equal(waits.length, 0);
+    await p.rpUndo(rec);
+    p.rpOnRename(Object.assign(file('Book/Wiki/Anna.md'), { extension: 'md' }), 'Book/Wiki/Lena.md');
+    assert.equal(waits.length, 0);
+    // A rename made by the writer does ask (after a moment): Lena (as it was before the undo) to Anna, here.
+    p.rpOnRename(f, 'Book/Wiki/Lena.md');
+    assert.equal(waits.length, 1);
+    // Renamed twice in a row: one question, about the first name.
+    const asked = [];
+    p.rpRenameCheck = async (x, from, to) => { asked.push(from + ' > ' + to); return null; };
+    p.rpOnRename(Object.assign(f, { path: 'Book/Wiki/Iris.md', basename: 'Iris' }), 'Book/Wiki/Anna.md');
+    waits.filter(Boolean).forEach((fn) => fn());
+    assert.deepEqual(asked, ['Book/Wiki/Lena.md > Book/Wiki/Iris.md']);
+  } finally { delete global.window; }
+});
