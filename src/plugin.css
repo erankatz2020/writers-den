@@ -574,6 +574,21 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-ex-words { font-size: var(--font-ui-smaller); color: var(--text-faint); }
 .wr-ex-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .wr-ex-status { flex: 1; color: var(--text-muted); font-size: var(--font-ui-small); }
+/* Replace in project */
+.wr-rp { min-width: 520px; }
+.wr-rp-list { max-height: 340px; }
+.wr-rp-file { font-weight: 600; }
+.wr-rp-tw { display: inline-flex; color: var(--text-faint); }
+.wr-rp-tw svg { width: 14px; height: 14px; }
+.wr-rp-hit { padding-left: 32px; font-size: var(--font-ui-small); align-items: flex-start; }
+.wr-rp-hit > input { margin-top: 3px; }
+.wr-rp-hit.is-off .wr-rp-snip { opacity: 0.5; }
+.wr-rp-snip { flex: 1; min-width: 0; color: var(--text-muted); overflow-wrap: anywhere; }
+.wr-rp-snip del { color: var(--text-error); }
+.wr-rp-snip ins { color: var(--text-success); text-decoration: none; background: rgba(var(--color-green-rgb), 0.15); border-radius: 3px; padding: 0 2px; margin-left: 3px; }
+.wr-rp-hit.is-off .wr-rp-snip del { color: inherit; text-decoration: none; }
+.wr-rp .wr-np-hint { margin-top: 6px; }
+.wr-rp-notice button { margin-top: 6px; }
 
 /* Settings: collapsible sections */
 .wr-sec-bar { display: flex; gap: 8px; justify-content: flex-end; margin-bottom: 6px; }

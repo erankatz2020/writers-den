@@ -14,6 +14,7 @@ const stub = new Proxy({}, {
     return target[name];
   },
 });
+stub.normalizePath = (p) => p.replace(/\/+/g, '/');   // enough of Obsidian's for the tests
 const FAKE = { obsidian: stub, '@codemirror/view': stub, '@codemirror/state': stub };
 
 // The helpers the tests use. A name missing from main.js fails loudly here, not in a test.
@@ -22,6 +23,7 @@ const NAMES = [
   'citeJoin', 'citeNotePage', 'citeScan', 'citeReplaceText', 'citeLocParts', 'citeIsNoteStyle', 'citeRefTitle', 'citeFallbackBib', 'citeBibMd',
   'refTex', 'refBibName', 'refParseBib', 'refParseCsl', 'refParseRis', 'refParse', 'refFamily', 'refFormat', 'refPlain',
   'exFootnotes', 'FN_RE',
+  'rpRegex', 'rpFind', 'rpSnippet', 'rpApply', 'rpRestore', 'rpWikiHits', 'rpWikiNameProblem', 'rpWikiTarget',
 ];
 
 function loadPlugin() {
@@ -46,4 +48,4 @@ function fakePlugin(WritersDen, items, cite) {
   return p;
 }
 
-module.exports = { loadPlugin, fakePlugin, fixture: (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8') };
+module.exports = { loadPlugin, fakePlugin, obsidian: stub, fixture: (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8') };
