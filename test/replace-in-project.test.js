@@ -336,3 +336,16 @@ test('a rename made by Replace in project (or its undo) does not ask again', asy
     assert.deepEqual(asked, ['Book/Wiki/Lena.md > Book/Wiki/Iris.md']);
   } finally { delete global.window; }
 });
+
+test('after renaming a two-word entry with a list of aliases (the Demo Vault case): asks about the full old name only', async () => {
+  const files = {
+    'Book/_project.md': '---\ntype: project\n---\n',
+    'Book/01-stave-one.md': '---\nchapter: 1\n---\n“It comes from other regions, Ebenezer Scrooge,” said Scrooge.',
+    'Book/02-stave-two.md': 'Pay to Mr. Ebenezer Scrooge or his order. Ebenezer laughed.',
+    'Book/Wiki/Ebenezer Scrooge.md': '---\ntype: wiki\naliases:\n  - Scrooge\n---\nA miser.',
+  };
+  const { p, f } = await renamed(files, 'Book/Wiki/Ebenezer Scrooge.md', 'Book/Wiki/Ebinezer Scrooge.md');
+  const ask = await p.rpRenameCheck(f, 'Book/Wiki/Ebenezer Scrooge.md', 'Book/Wiki/Ebinezer Scrooge.md');
+  assert.deepEqual({ find: ask.find, replace: ask.replace, matchCase: ask.matchCase, n: ask.n, files: ask.files },
+    { find: 'Ebenezer Scrooge', replace: 'Ebinezer Scrooge', matchCase: false, n: 2, files: 2 });
+});
