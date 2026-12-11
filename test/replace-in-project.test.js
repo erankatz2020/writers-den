@@ -213,3 +213,29 @@ test('the wiki entry can be renamed even with no mentions in the text', async ()
   await p.rpUndo(rec);
   assert.ok(store.has('Book/Wiki/Zed.md') && !store.has('Book/Wiki/Zara.md'));
 });
+
+test('a word inside the entry\'s name: offers to rename just that word, and to change the matching alias', () => {
+  const e = [{ file: { basename: 'Ebenezer Scrooge' }, aliases: ['Scrooge', 'Mr. Scrooge'] }, { file: { basename: 'Scroogeson' }, aliases: [] }];
+  const hits = L.rpWikiHits(e, 'Scrooge');
+  assert.deepEqual(hits.map((h) => h.kind + ':' + (h.alias || h.file.basename) + (h.part ? ' (part)' : '')), ['name:Ebenezer Scrooge (part)', 'alias:Scrooge']);
+  assert.equal(L.rpWikiTarget(hits[0], 'Marley'), 'Ebenezer Marley');
+  assert.equal(L.rpWikiTarget(hits[0], ''), 'Ebenezer');
+  assert.equal(L.rpWikiTarget(hits[1], ' Marley '), 'Marley');
+  assert.deepEqual(L.rpWikiHits(e, 'scrooge', true), []);
+});
+
+test('renaming a surname: the entry is renamed and the alias changed, links follow, one undo puts it all back', async () => {
+  const files = {
+    'Book/_project.md': '',
+    'Book/One.md': 'Scrooge sat. [[Ebenezer Scrooge]] was cold.',
+    'Book/Wiki/Ebenezer Scrooge.md': '---\ntype: wiki\naliases: [Scrooge]\n---\nA miser.',
+  };
+  const { p, store, folder } = project(files);
+  const hits = p.rpWikiFind(folder, 'Scrooge', false);
+  assert.deepEqual(hits.map((h) => h.kind), ['name', 'alias']);
+  const { rec } = await p.rpReplace(await p.rpScan(folder, 'Scrooge', WW), 'Marley', 'Scrooge', hits);
+  assert.equal(store.get('Book/One.md'), 'Marley sat. [[Ebenezer Marley]] was cold.');
+  assert.equal(store.get('Book/Wiki/Ebenezer Marley.md'), '---\ntype: wiki\naliases: [Marley]\n---\nA miser.');
+  await p.rpUndo(rec);
+  assert.deepEqual([...store.entries()].sort(), Object.entries(files).sort());
+});

@@ -5902,16 +5902,25 @@ function rpApply(text, matches, replacement) {
   }
   return out + text.slice(at);
 }
-// Wiki entries whose name or alias is the text being replaced: [{ file, kind: 'name' | 'alias', alias }].
-// entries: [{ file, names: [basename, ...aliases] }]. Same letters, ignoring case unless matchCase.
+// Wiki entries whose name or alias is the text being replaced: [{ file, kind: 'name' | 'alias', alias, part }].
+// entries: [{ file, aliases }]. Same letters, ignoring case unless matchCase. part: the text is a whole word inside the
+// entry's name ("Scrooge" in "Ebenezer Scrooge"), so only that word of the name changes.
 function rpWikiHits(entries, find, matchCase) {
   const norm = (x) => (matchCase ? String(x).trim() : String(x).trim().toLowerCase()), want = norm(find), out = [];
   if (!want) return out;
+  const re = rpRegex(String(find).trim(), { wholeWord: true, matchCase });
   for (const e of entries) {
     if (norm(e.file.basename) === want) out.push({ file: e.file, kind: 'name' });
+    else if (rpFind(e.file.basename, re).length) out.push({ file: e.file, kind: 'name', part: true, find: String(find).trim(), matchCase: !!matchCase });
     for (const a of e.aliases || []) if (norm(a) === want) out.push({ file: e.file, kind: 'alias', alias: a });
   }
   return out;
+}
+// The entry's new name: the replacement, or for a part of the name, the name with that word replaced.
+function rpWikiTarget(hit, replacement) {
+  const to = String(replacement || '').trim(), name = hit.file.basename;
+  if (!hit.part) return to;
+  return rpApply(name, rpFind(name, rpRegex(hit.find, { wholeWord: true, matchCase: hit.matchCase })), to).replace(/\s+/g, ' ').trim();
 }
 // Why a wiki entry cannot take the new name ('' if it can).
 function rpWikiNameProblem(name) {
@@ -6030,7 +6039,7 @@ class ReplaceModal extends Modal {
       i.addEventListener('change', () => { h.on = i.checked; this.drawList(); });
       const to = this.o.replace.trim();
       l.createSpan({ text: h.kind === 'name'
-        ? 'Also rename the wiki entry “' + h.file.basename + '”' + (ok ? ' to “' + to + '” (links to it follow)' : '')
+        ? 'Also rename the wiki entry “' + h.file.basename + '”' + (ok ? ' to “' + rpWikiTarget(h, to) + '” (links to it follow)' : '')
         : 'Also change the alias “' + h.alias + '”' + (ok ? ' to “' + to + '”' : '') + ' in the wiki entry “' + h.file.basename + '”' });
       if (why) l.createSpan({ cls: 'wr-np-hint', text: '(' + why + ')' });
       if (ok && h.on) n++;
@@ -8422,9 +8431,10 @@ module.exports = class WritersDen extends Plugin {
   rpWikiProblem(hit, replacement) {
     const why = rpWikiNameProblem(replacement);
     if (why || hit.kind !== 'name') return why;
-    const to = normalizePath(hit.file.parent.path + '/' + replacement.trim() + '.md');
-    const ex = this.app.vault.getAbstractFileByPath(to);
-    return ex && ex !== hit.file ? 'a note called “' + replacement.trim() + '” is already there' : '';
+    const name = rpWikiTarget(hit, replacement);
+    if (!name) return 'the new name would be empty';
+    const ex = this.app.vault.getAbstractFileByPath(normalizePath(hit.file.parent.path + '/' + name + '.md'));
+    return ex && ex !== hit.file ? 'a note called “' + name + '” is already there' : '';
   }
   // Replace the given matches ([{ file, text, matches }], as from rpScan). A note changed since the scan is left alone and listed in skipped.
   // wiki (optional): entries from rpWikiFind to rename too. A name is changed with Obsidian's own rename, so [[links]] to it follow; an alias is changed in the entry's properties.
@@ -8453,7 +8463,7 @@ module.exports = class WritersDen extends Plugin {
     }
     for (const h of (wiki || []).filter((x) => x.kind === 'name')) {
       if (this.rpWikiProblem(h, replacement)) continue;
-      const from = h.file.path, dest = normalizePath(h.file.parent.path + '/' + to + '.md');
+      const from = h.file.path, dest = normalizePath(h.file.parent.path + '/' + rpWikiTarget(h, replacement) + '.md');
       if (dest === from) continue;
       await this.app.fileManager.renameFile(h.file, dest);
       renames.push({ from, to: dest });

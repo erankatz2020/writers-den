@@ -23,7 +23,7 @@ const NAMES = [
   'citeJoin', 'citeNotePage', 'citeScan', 'citeReplaceText', 'citeLocParts', 'citeIsNoteStyle', 'citeRefTitle', 'citeFallbackBib', 'citeBibMd',
   'refTex', 'refBibName', 'refParseBib', 'refParseCsl', 'refParseRis', 'refParse', 'refFamily', 'refFormat', 'refPlain',
   'exFootnotes', 'FN_RE',
-  'rpRegex', 'rpFind', 'rpSnippet', 'rpApply', 'rpRestore', 'rpWikiHits', 'rpWikiNameProblem',
+  'rpRegex', 'rpFind', 'rpSnippet', 'rpApply', 'rpRestore', 'rpWikiHits', 'rpWikiNameProblem', 'rpWikiTarget',
 ];
 
 function loadPlugin() {
