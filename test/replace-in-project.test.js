@@ -62,9 +62,16 @@ test('the preview shows the words around a match on its own line', () => {
 });
 
 // A small project in memory: Book/_project.md, two chapters, a chapter in a subfolder, a wiki entry, an outline and an export.
+// Reads "type: x" and "aliases: [a, b]" from a note's properties.
+function fmOf(text) {
+  const m = /^---\n([\s\S]*?)\n---/.exec(text || ''); if (!m) return null;
+  const fm = {};
+  for (const ln of m[1].split('\n')) { const [k, v] = ln.split(/:\s*/); fm[k] = /^\[/.test(v) ? v.slice(1, -1).split(',').map((x) => x.trim()).filter(Boolean) : v; }
+  return fm;
+}
 function project(files) {
   const store = new Map(Object.entries(files));
-  const mk = (path) => Object.assign(new obsidian.TFile(), { path, basename: path.split('/').pop().replace(/\.md$/, '') });
+  const mk = (path) => Object.assign(new obsidian.TFile(), { path, name: path.split('/').pop(), basename: path.split('/').pop().replace(/\.md$/, ''), parent: { path: path.slice(0, path.lastIndexOf('/')) } });
   const fileOf = new Map([...store.keys()].map((p) => [p, mk(p)]));
   const app = {
     vault: {
@@ -73,7 +80,21 @@ function project(files) {
       read: async (f) => store.get(f.path),
       process: async (f, fn) => { const out = fn(store.get(f.path)); store.set(f.path, out); return out; },
     },
-    metadataCache: { getFileCache: (f) => { const m = /^---\ntype: (\w+)\n---/.exec(store.get(f.path)); return m ? { frontmatter: { type: m[1] } } : {}; } },
+    metadataCache: { getFileCache: (f) => { const fm = fmOf(store.get(f.path)); return fm ? { frontmatter: fm } : {}; } },
+    fileManager: {
+      // Like Obsidian: move the note, and update [[links]] to it in every note.
+      renameFile: async (f, to) => {
+        const old = f.basename, nb = to.split('/').pop().replace(/\.md$/, '');
+        store.set(to, store.get(f.path)); store.delete(f.path); fileOf.delete(f.path);
+        Object.assign(f, { path: to, basename: nb, parent: { path: to.slice(0, to.lastIndexOf('/')) } }); fileOf.set(to, f);
+        for (const [k, v] of store) store.set(k, v.split('[[' + old + ']]').join('[[' + nb + ']]'));
+      },
+      processFrontMatter: async (f, fn) => {
+        const fm = fmOf(store.get(f.path)); fn(fm);
+        const body = store.get(f.path).replace(/^---\n[\s\S]*?\n---\n/, '');
+        store.set(f.path, '---\ntype: ' + fm.type + (fm.aliases ? '\naliases: [' + fm.aliases.join(', ') + ']' : '') + '\n---\n' + body);
+      },
+    },
   };
   const p = Object.create(L.WritersDen.prototype);
   p.app = app;
@@ -134,4 +155,61 @@ test('only the ticked matches of a file are replaced', async () => {
   await p.rpReplace(picked, 'Lena', 'Anna');
   assert.equal(store.get('Book/Part 2/Three.md'), 'Anna’s turn. Lena again.');
   assert.equal(store.get('Book/One.md'), BOOK['Book/One.md']);
+});
+
+test('spots a wiki entry whose name or alias is the text being replaced', () => {
+  const e = [{ file: { basename: 'Anna' }, aliases: ['Annie'] }, { file: { basename: 'Rose' }, aliases: [] }];
+  assert.deepEqual(L.rpWikiHits(e, 'anna').map((h) => h.kind + ':' + h.file.basename), ['name:Anna']);
+  assert.deepEqual(L.rpWikiHits(e, 'anna', true), []);
+  assert.deepEqual(L.rpWikiHits(e, ' Annie ').map((h) => h.kind + ':' + h.alias), ['alias:Annie']);
+  assert.deepEqual(L.rpWikiHits(e, 'Ann'), []);
+  assert.equal(L.rpWikiNameProblem('Lena'), '');
+  assert.match(L.rpWikiNameProblem('Lena/2'), /cannot contain/);
+  assert.match(L.rpWikiNameProblem(' '), /empty/);
+});
+
+const WIKI_BOOK = {
+  'Book/_project.md': '',
+  'Book/One.md': 'Anna met [[Anna]]. Annie laughed.',
+  'Book/Two.md': 'See [[Anna]] later.',
+  'Book/Wiki/Anna.md': '---\ntype: wiki\naliases: [Annie, Ann]\n---\nAnna is the hero.',
+  'Book/Wiki/Bob.md': '---\ntype: wiki\n---\nBob.',
+};
+
+test('renames the wiki entry too, links follow, and undo puts it all back', async () => {
+  const { p, store, folder } = project(WIKI_BOOK);
+  const hits = p.rpWikiFind(folder, 'Anna', false);
+  assert.deepEqual(hits.map((h) => h.kind + ':' + h.file.path), ['name:Book/Wiki/Anna.md']);
+  assert.equal(p.rpWikiProblem(hits[0], 'Lena'), '');
+  assert.match(p.rpWikiProblem(hits[0], 'Bob'), /already there/);
+  const plan = await p.rpScan(folder, 'Anna', WW);
+  const { rec } = await p.rpReplace(plan, 'Lena', 'Anna', hits);
+  assert.equal(store.get('Book/One.md'), 'Lena met [[Lena]]. Annie laughed.');
+  assert.equal(store.get('Book/Two.md'), 'See [[Lena]] later.');
+  assert.ok(store.has('Book/Wiki/Lena.md') && !store.has('Book/Wiki/Anna.md'));
+  assert.deepEqual(rec.renames, [{ from: 'Book/Wiki/Anna.md', to: 'Book/Wiki/Lena.md' }]);
+  const res = await p.rpUndo(rec);
+  assert.deepEqual(res.kept, []);
+  assert.deepEqual([...store.entries()].sort(), Object.entries(WIKI_BOOK).sort());
+});
+
+test('changes a matching alias in the wiki entry, and undo puts it back', async () => {
+  const { p, store, folder } = project(WIKI_BOOK);
+  const hits = p.rpWikiFind(folder, 'Annie', true);
+  assert.deepEqual(hits.map((h) => h.kind + ':' + h.alias), ['alias:Annie']);
+  const plan = await p.rpScan(folder, 'Annie', WW);
+  const { rec } = await p.rpReplace(plan, 'Lenny', 'Annie', hits);
+  assert.equal(store.get('Book/One.md'), 'Anna met [[Anna]]. Lenny laughed.');
+  assert.equal(store.get('Book/Wiki/Anna.md'), '---\ntype: wiki\naliases: [Lenny, Ann]\n---\nAnna is the hero.');
+  await p.rpUndo(rec);
+  assert.deepEqual([...store.entries()].sort(), Object.entries(WIKI_BOOK).sort());
+});
+
+test('the wiki entry can be renamed even with no mentions in the text', async () => {
+  const { p, store, folder } = project({ 'Book/_project.md': '', 'Book/Wiki/Zed.md': '---\ntype: wiki\n---\nZed.' });
+  const { rec } = await p.rpReplace([], 'Zara', 'Zed', p.rpWikiFind(folder, 'Zed'));
+  assert.ok(store.has('Book/Wiki/Zara.md'));
+  assert.equal(p.rpLast, rec);
+  await p.rpUndo(rec);
+  assert.ok(store.has('Book/Wiki/Zed.md') && !store.has('Book/Wiki/Zara.md'));
 });
