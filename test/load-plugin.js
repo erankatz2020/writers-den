@@ -22,6 +22,7 @@ const NAMES = [
   'citeJoin', 'citeNotePage', 'citeScan', 'citeReplaceText', 'citeLocParts', 'citeIsNoteStyle', 'citeRefTitle', 'citeFallbackBib', 'citeBibMd',
   'refTex', 'refBibName', 'refParseBib', 'refParseCsl', 'refParseRis', 'refParse', 'refFamily', 'refFormat', 'refPlain',
   'exFootnotes', 'FN_RE',
+  'rpRegex', 'rpFind', 'rpSnippet', 'rpApply', 'rpRestore',
 ];
 
 function loadPlugin() {
@@ -46,4 +47,4 @@ function fakePlugin(WritersDen, items, cite) {
   return p;
 }
 
-module.exports = { loadPlugin, fakePlugin, fixture: (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8') };
+module.exports = { loadPlugin, fakePlugin, obsidian: stub, fixture: (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8') };

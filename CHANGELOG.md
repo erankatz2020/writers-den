@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Replace in project.** A new command finds and replaces text in every chapter of the current project, and nowhere else in the vault. Options: whole word only ("Anna" also finds "Anna's" and, in Hebrew, "ודני", but not "Hannah"), match case, and include wiki entries, outlines and cards. A preview lists each note with how many matches it has and the words around each one; untick a note or a single match to leave it alone. After replacing, **Undo** (in the message that appears, or the command "Undo the last replace in project") puts every changed note back. Properties at the top of a note, `[[links]]` and `code` are never changed, and a note edited in the meantime is left alone rather than overwritten.
+
 ## 0.4.6
 
 For Obsidian's automated review, whose build check removes every file named main.js before building (0.4.5's build looked for src/main.js and so failed). Nothing looks or works differently; main.js and styles.css are the same files as in 0.4.5.
