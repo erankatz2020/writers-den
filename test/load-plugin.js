@@ -24,7 +24,7 @@ const NAMES = [
   'refTex', 'refBibName', 'refParseBib', 'refParseCsl', 'refParseRis', 'refParse', 'refFamily', 'refFormat', 'refPlain',
   'exFootnotes', 'FN_RE',
   'rpRegex', 'rpFind', 'rpSnippet', 'rpApply', 'rpRestore', 'rpWikiHits', 'rpWikiNameProblem', 'rpWikiTarget',
-  'rpRenamed', 'rpCaseMatters',
+  'rpRenamed', 'rpCaseMatters', 'rpDist', 'rpNear', 'rpNearList', 'rpNearOk',
 ];
 
 function loadPlugin() {

@@ -349,3 +349,74 @@ test('after renaming a two-word entry with a list of aliases (the Demo Vault cas
   assert.deepEqual({ find: ask.find, replace: ask.replace, matchCase: ask.matchCase, n: ask.n, files: ask.files },
     { find: 'Ebenezer Scrooge', replace: 'Ebinezer Scrooge', matchCase: false, n: 2, files: 2 });
 });
+
+// ---- Close spellings ("Ebenezer" in the book, "Ebinezer" in the wiki) ----
+
+const near = (text, name) => L.rpNearList(L.rpNear(text, name), [name]);
+
+test('typo distance: changed, added, left out, and swapped letters', () => {
+  assert.equal(L.rpDist('ebenezer', 'ebinezer', 2), 1);
+  assert.equal(L.rpDist('scrooge', 'scroge', 2), 1);
+  assert.equal(L.rpDist('marley', 'mraley', 2), 1);
+  assert.equal(L.rpDist('marley', 'marlie', 2), 2);
+  assert.equal(L.rpDist('cratchit', 'tim', 1), 2);   // stops counting above the limit
+});
+
+test('finds close spellings of a name: same words, a small typo each, case alone does not count', () => {
+  const t = 'Pay Mr. Ebenezer Scrooge now. Ebinezer Scrooge here, EBINEZER SCROOGE there. Ebenezer Scroge too. Ebenezer’s hat. Ebenezer\nScrooge.';
+  assert.deepEqual(near(t, 'Ebinezer Scrooge'), [{ text: 'Ebenezer Scroge', n: 1 }, { text: 'Ebenezer Scrooge', n: 1 }]);
+});
+
+test('close spellings stay careful: short names, other first letters, lower-case words, links and properties', () => {
+  assert.deepEqual(near('Tom met Tim.', 'Tom'), []);                       // too short to check
+  assert.deepEqual(near('Marley and Harley.', 'Marley'), []);              // a different first letter is another name
+  assert.deepEqual(near('Belle ate. Her belly ached.', 'Belle'), []);       // a lower-case word is not the name
+  assert.deepEqual(near('Bella came.', 'Belle'), [{ text: 'Bella', n: 1 }]);
+  assert.deepEqual(near('---\nname: Ebenezer Scrooge\n---\n[[Ebenezer Scrooge]] `Ebenezer Scrooge`', 'Ebinezer Scrooge'), []);
+  assert.deepEqual(near('Ebenezer Marley', 'Ebinezer Scrooge'), []);       // every word must be close
+  assert.deepEqual(near('Ebenezer', 'Ebinezer Scrooge'), []);              // same number of words
+  assert.equal(L.rpNearOk('Bob'), false); assert.equal(L.rpNearOk('Ebinezer Scrooge'), true);
+});
+
+const CAROL = {
+  'Book/_project.md': '',
+  'Book/01.md': 'Mr. Ebenezer Scrooge sat. Ebenezer Scrooge rose. Jacob Marley was dead.',
+  'Book/02.md': 'Pay Ebenezer Scrooge. Jacob Marly again.',
+  'Book/Wiki/Ebinezer Scrooge.md': '---\ntype: wiki\naliases: [Scrooge]\n---\nA miser.',
+  'Book/Wiki/Jacob Marley.md': '---\ntype: wiki\n---\nHis partner.',
+  'Book/Wiki/Belle.md': '---\ntype: wiki\n---\nHis fiancée.',
+  'Book/Wiki/Bella.md': '---\ntype: wiki\n---\nSomeone else.',
+};
+
+test('after renaming with no exact mentions: offers the close spellings of the old name, but never the new name', async () => {
+  // "Ebinezer Scrooge" renamed to "Ebenezar Scrooge": the book's "Ebenezer Scrooge" is a close spelling of the old name.
+  let t = await renamed(CAROL, 'Book/Wiki/Ebinezer Scrooge.md', 'Book/Wiki/Ebenezar Scrooge.md');
+  let ask = await t.p.rpRenameCheck(t.f, 'Book/Wiki/Ebinezer Scrooge.md', 'Book/Wiki/Ebenezar Scrooge.md');
+  assert.equal(ask.n, 0);
+  assert.deepEqual(ask.near, [{ text: 'Ebenezer Scrooge', n: 3 }]);
+  // The preview it opens finds them, and replacing them works with undo.
+  const plan = await t.p.rpScan(ask.folder, ask.find, { wholeWord: true, also: ask.near.map((x) => x.text) });
+  assert.equal(plan.reduce((s, it) => s + it.matches.length, 0), 3);
+  const { rec } = await t.p.rpReplace(plan, ask.replace, ask.find);
+  assert.equal(t.store.get('Book/01.md'), 'Mr. Ebenezar Scrooge sat. Ebenezar Scrooge rose. Jacob Marley was dead.');
+  await t.p.rpUndo(rec);
+  assert.equal(t.store.get('Book/01.md'), CAROL['Book/01.md']);
+  // Fixing the typo the other way ("Ebinezer" to the book's "Ebenezer"): nothing to ask.
+  t = await renamed(CAROL, 'Book/Wiki/Ebinezer Scrooge.md', 'Book/Wiki/Ebenezer Scrooge.md');
+  assert.equal(await t.p.rpRenameCheck(t.f, 'Book/Wiki/Ebinezer Scrooge.md', 'Book/Wiki/Ebenezer Scrooge.md'), null);
+});
+
+test('also-spellings in one scan: overlapping matches are counted once', async () => {
+  const { p, folder } = project({ 'Book/_project.md': '', 'Book/One.md': 'Ebenezer Scrooge and Ebinezer Scrooge.' });
+  const plan = await p.rpScan(folder, 'Ebinezer Scrooge', { wholeWord: true, also: ['Ebenezer Scrooge', 'Ebinezer Scrooge'] });
+  assert.deepEqual(plan[0].matches.map((m) => m.text), ['Ebenezer Scrooge', 'Ebinezer Scrooge']);
+});
+
+test('Check wiki spellings: lists names the book spells differently, never another entry\'s name', async () => {
+  const { p, folder } = project(CAROL);
+  const rows = await p.rpSpellCheck(folder);
+  assert.deepEqual(rows.map((r) => [r.name, r.kind, r.exact, r.near.map((x) => x.text + ':' + x.n).join(', ')]), [
+    ['Ebinezer Scrooge', 'name', 0, 'Ebenezer Scrooge:3'],
+    ['Jacob Marley', 'name', 1, 'Jacob Marly:1'],
+  ]);
+});
