@@ -1,0 +1,329 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "id": "arrest",
+      "title": "Mira's father is arrested",
+      "date": {
+        "type": "year",
+        "y": 2016
+      },
+      "characters": [
+        "mira"
+      ],
+      "location": "station",
+      "arcs": [
+        "backstory"
+      ],
+      "summary": "",
+      "note": null,
+      "chapter": null
+    },
+    {
+      "id": "meet1",
+      "title": "Mira meets Avi",
+      "date": {
+        "type": "month",
+        "y": 2017,
+        "m": 3
+      },
+      "characters": [
+        "mira",
+        "avi"
+      ],
+      "location": "cafe",
+      "arcs": [
+        "robbery"
+      ],
+      "summary": "",
+      "note": null,
+      "chapter": null
+    },
+    {
+      "id": "meet2",
+      "title": "Second meeting at the café",
+      "date": {
+        "type": "day",
+        "y": 2017,
+        "m": 4,
+        "d": 12
+      },
+      "characters": [
+        "mira",
+        "avi",
+        "dana"
+      ],
+      "location": "cafe",
+      "arcs": [
+        "robbery"
+      ],
+      "summary": "",
+      "note": null,
+      "chapter": null
+    },
+    {
+      "id": "dana",
+      "title": "Dana joins the crew",
+      "date": {
+        "type": "rel",
+        "anchor": "meet2",
+        "n": 2,
+        "unit": "weeks"
+      },
+      "characters": [
+        "dana",
+        "mira"
+      ],
+      "location": "flat",
+      "arcs": [],
+      "summary": "",
+      "note": null,
+      "chapter": null
+    },
+    {
+      "id": "rehearsal",
+      "title": "Rehearsal at the warehouse",
+      "date": {
+        "type": "day",
+        "y": 2017,
+        "m": 6,
+        "d": 3
+      },
+      "characters": [
+        "mira",
+        "avi",
+        "dana",
+        "yossi"
+      ],
+      "location": "warehouse",
+      "arcs": [
+        "robbery"
+      ],
+      "summary": "",
+      "note": null,
+      "chapter": null
+    },
+    {
+      "id": "robbery",
+      "title": "The bank robbery",
+      "date": {
+        "type": "day",
+        "y": 2017,
+        "m": 7,
+        "d": 14
+      },
+      "characters": [
+        "mira",
+        "avi",
+        "dana",
+        "yossi"
+      ],
+      "location": "bank",
+      "arcs": [
+        "robbery"
+      ],
+      "summary": "",
+      "note": null,
+      "chapter": null
+    },
+    {
+      "id": "split",
+      "title": "Splitting the goods",
+      "date": {
+        "type": "rel",
+        "anchor": "robbery",
+        "n": 3,
+        "unit": "days"
+      },
+      "characters": [
+        "mira",
+        "avi",
+        "dana",
+        "yossi"
+      ],
+      "location": "warehouse",
+      "arcs": [
+        "robbery",
+        "betrayal"
+      ],
+      "summary": "",
+      "note": null,
+      "chapter": null
+    },
+    {
+      "id": "levin",
+      "title": "Levin reopens the case",
+      "date": {
+        "type": "month",
+        "y": 2017,
+        "m": 11
+      },
+      "characters": [
+        "levin"
+      ],
+      "location": "station",
+      "arcs": [
+        "investigation"
+      ],
+      "summary": "",
+      "note": null,
+      "chapter": null
+    },
+    {
+      "id": "betray",
+      "title": "Avi betrays Mira",
+      "date": {
+        "type": "rel",
+        "anchor": "robbery",
+        "n": 8,
+        "unit": "months"
+      },
+      "characters": [
+        "avi",
+        "mira"
+      ],
+      "location": "flat",
+      "arcs": [
+        "betrayal"
+      ],
+      "summary": "",
+      "note": null,
+      "chapter": null
+    },
+    {
+      "id": "reckon",
+      "title": "The reckoning",
+      "date": {
+        "type": "day",
+        "y": 2018,
+        "m": 9,
+        "d": 21
+      },
+      "characters": [
+        "mira",
+        "avi",
+        "levin"
+      ],
+      "location": "bank",
+      "arcs": [
+        "betrayal",
+        "investigation"
+      ],
+      "summary": "",
+      "note": null,
+      "chapter": null
+    }
+  ],
+  "arcs": [
+    {
+      "id": "robbery",
+      "name": "Robbery",
+      "order": [],
+      "description": ""
+    },
+    {
+      "id": "betrayal",
+      "name": "Betrayal",
+      "order": [],
+      "description": ""
+    },
+    {
+      "id": "investigation",
+      "name": "Investigation",
+      "order": [],
+      "description": ""
+    },
+    {
+      "id": "backstory",
+      "name": "Backstory",
+      "order": [],
+      "description": ""
+    }
+  ],
+  "characters": [
+    {
+      "id": "mira",
+      "name": "Mira Shalev",
+      "note": null
+    },
+    {
+      "id": "avi",
+      "name": "Avi Ben-David",
+      "note": null
+    },
+    {
+      "id": "dana",
+      "name": "Dana Roth",
+      "note": null
+    },
+    {
+      "id": "yossi",
+      "name": "Yossi",
+      "note": null
+    },
+    {
+      "id": "levin",
+      "name": "Det. Levin",
+      "note": null
+    }
+  ],
+  "locations": [
+    {
+      "id": "flat",
+      "name": "Mira's flat",
+      "note": null
+    },
+    {
+      "id": "cafe",
+      "name": "Café Nahum",
+      "note": null
+    },
+    {
+      "id": "warehouse",
+      "name": "The warehouse",
+      "note": null
+    },
+    {
+      "id": "bank",
+      "name": "The harbour bank",
+      "note": null
+    },
+    {
+      "id": "station",
+      "name": "Police station",
+      "note": null
+    }
+  ],
+  "relationships": [
+    {
+      "a": "mira",
+      "b": "avi",
+      "phases": [
+        {
+          "from": "meet1",
+          "kind": "friend",
+          "label": "friends"
+        },
+        {
+          "from": "betray",
+          "kind": "enemy",
+          "label": "enemies"
+        }
+      ]
+    }
+  ],
+  "colors": {
+    "colorBy": "char",
+    "items": {
+      "char:mira": "#e0a04f"
+    }
+  },
+  "view": {
+    "tab": "main",
+    "orient": "h",
+    "res": "years",
+    "chars": [],
+    "arcs": [],
+    "arcSpacing": "even"
+  }
+}

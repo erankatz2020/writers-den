@@ -1,0 +1,11725 @@
+{
+ "version": 1,
+ "events": [
+  {
+   "id": "e0",
+   "title": "Event 0: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 6,
+    "d": 5
+   },
+   "characters": [
+    "c1",
+    "c2",
+    "c17",
+    "c3"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e1",
+   "title": "Event 1: The bank robbery",
+   "date": {
+    "type": "month",
+    "y": 2010,
+    "m": 4
+   },
+   "characters": [
+    "c2"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a3",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e2",
+   "title": "Event 2: The betrayal",
+   "date": {
+    "type": "year",
+    "y": 2010
+   },
+   "characters": [
+    "c1",
+    "c18",
+    "c3",
+    "c7"
+   ],
+   "location": "l5",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e3",
+   "title": "Event 3: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 1,
+    "d": 8
+   },
+   "characters": [
+    "c17"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e4",
+   "title": "Event 4: A quiet argument",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 9,
+    "d": 4
+   },
+   "characters": [
+    "c17",
+    "c5",
+    "c3"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e5",
+   "title": "Event 5: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 12,
+    "d": 3
+   },
+   "characters": [
+    "c19"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e6",
+   "title": "Event 6: The bank robbery",
+   "date": {
+    "type": "month",
+    "y": 2010,
+    "m": 6
+   },
+   "characters": [
+    "c18",
+    "c14",
+    "c11",
+    "c9"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e7",
+   "title": "Event 7: A quiet argument",
+   "date": {
+    "type": "year",
+    "y": 2010
+   },
+   "characters": [
+    "c16",
+    "c15",
+    "c10"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a2",
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e8",
+   "title": "Event 8: A quiet argument",
+   "date": {
+    "type": "rel",
+    "anchor": "e4",
+    "n": 3,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c15",
+    "c13"
+   ],
+   "location": "l7",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e9",
+   "title": "Event 9: Splitting the goods",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 10,
+    "d": 26
+   },
+   "characters": [
+    "c10",
+    "c11",
+    "c15"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a0",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e10",
+   "title": "Event 10: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 12,
+    "d": 22
+   },
+   "characters": [
+    "c1"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e11",
+   "title": "Event 11: A quiet argument",
+   "date": {
+    "type": "month",
+    "y": 2010,
+    "m": 5
+   },
+   "characters": [
+    "c11",
+    "c0",
+    "c14",
+    "c19"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e12",
+   "title": "Event 12: The bank robbery",
+   "date": {
+    "type": "year",
+    "y": 2010
+   },
+   "characters": [
+    "c6"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e13",
+   "title": "Event 13: The long drive",
+   "date": {
+    "type": "rel",
+    "anchor": "e9",
+    "n": 8,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c14",
+    "c12"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e14",
+   "title": "Event 14: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 5,
+    "d": 23
+   },
+   "characters": [
+    "c11",
+    "c12",
+    "c7",
+    "c4"
+   ],
+   "location": "l1",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e15",
+   "title": "Event 15: Splitting the goods",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 4,
+    "d": 22
+   },
+   "characters": [
+    "c0",
+    "c15"
+   ],
+   "location": null,
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e16",
+   "title": "Event 16: Border crossing",
+   "date": {
+    "type": "month",
+    "y": 2010,
+    "m": 3
+   },
+   "characters": [
+    "c17",
+    "c11",
+    "c10",
+    "c4"
+   ],
+   "location": "l7",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e17",
+   "title": "Event 17: The meeting",
+   "date": {
+    "type": "year",
+    "y": 2010
+   },
+   "characters": [
+    "c12",
+    "c19",
+    "c18",
+    "c3"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a5",
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e18",
+   "title": "Event 18: A quiet argument",
+   "date": {
+    "type": "rel",
+    "anchor": "e17",
+    "n": 4,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c3",
+    "c10"
+   ],
+   "location": null,
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e19",
+   "title": "Event 19: A quiet argument",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 10,
+    "d": 5
+   },
+   "characters": [
+    "c11"
+   ],
+   "location": "l2",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e20",
+   "title": "Event 20: A quiet argument",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 10,
+    "d": 13
+   },
+   "characters": [
+    "c8",
+    "c11"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e21",
+   "title": "Event 21: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2010,
+    "m": 8
+   },
+   "characters": [
+    "c15",
+    "c19",
+    "c9",
+    "c2"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e22",
+   "title": "Event 22: Hospital visit",
+   "date": {
+    "type": "year",
+    "y": 2010
+   },
+   "characters": [
+    "c5",
+    "c16",
+    "c0",
+    "c6"
+   ],
+   "location": null,
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e23",
+   "title": "Event 23: Hospital visit",
+   "date": {
+    "type": "rel",
+    "anchor": "e20",
+    "n": 2,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c16",
+    "c11",
+    "c5"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e24",
+   "title": "Event 24: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 9,
+    "d": 11
+   },
+   "characters": [
+    "c19",
+    "c6"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e25",
+   "title": "Event 25: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 9,
+    "d": 16
+   },
+   "characters": [
+    "c0",
+    "c19",
+    "c8"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a2",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e26",
+   "title": "Event 26: The bank robbery",
+   "date": {
+    "type": "month",
+    "y": 2010,
+    "m": 8
+   },
+   "characters": [
+    "c11",
+    "c2",
+    "c7"
+   ],
+   "location": "l6",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e27",
+   "title": "Event 27: The meeting",
+   "date": {
+    "type": "year",
+    "y": 2010
+   },
+   "characters": [
+    "c10",
+    "c6"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a4",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e28",
+   "title": "Event 28: Rehearsal at the warehouse",
+   "date": {
+    "type": "rel",
+    "anchor": "e25",
+    "n": 2,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c12"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e29",
+   "title": "Event 29: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 11,
+    "d": 11
+   },
+   "characters": [
+    "c12"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a3",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e30",
+   "title": "Event 30: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 3,
+    "d": 1
+   },
+   "characters": [
+    "c18",
+    "c14"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e31",
+   "title": "Event 31: The meeting",
+   "date": {
+    "type": "month",
+    "y": 2010,
+    "m": 11
+   },
+   "characters": [
+    "c4",
+    "c17",
+    "c18"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e32",
+   "title": "Event 32: Splitting the goods",
+   "date": {
+    "type": "year",
+    "y": 2010
+   },
+   "characters": [
+    "c13",
+    "c6"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e33",
+   "title": "Event 33: A letter arrives",
+   "date": {
+    "type": "rel",
+    "anchor": "e30",
+    "n": 9,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c8",
+    "c17",
+    "c13"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e34",
+   "title": "Event 34: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 11,
+    "d": 19
+   },
+   "characters": [
+    "c16",
+    "c4",
+    "c17",
+    "c18"
+   ],
+   "location": "l1",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e35",
+   "title": "Event 35: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 10,
+    "d": 1
+   },
+   "characters": [
+    "c5",
+    "c4"
+   ],
+   "location": null,
+   "arcs": [
+    "a4",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e36",
+   "title": "Event 36: The meeting",
+   "date": {
+    "type": "month",
+    "y": 2010,
+    "m": 6
+   },
+   "characters": [
+    "c3",
+    "c17",
+    "c1",
+    "c7"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e37",
+   "title": "Event 37: Hospital visit",
+   "date": {
+    "type": "year",
+    "y": 2010
+   },
+   "characters": [
+    "c17",
+    "c0",
+    "c2",
+    "c14"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e38",
+   "title": "Event 38: Rehearsal at the warehouse",
+   "date": {
+    "type": "rel",
+    "anchor": "e36",
+    "n": 5,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c16",
+    "c7",
+    "c19",
+    "c8"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e39",
+   "title": "Event 39: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 2,
+    "d": 13
+   },
+   "characters": [
+    "c10",
+    "c2",
+    "c7",
+    "c13"
+   ],
+   "location": "l3",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e40",
+   "title": "Event 40: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 2,
+    "d": 25
+   },
+   "characters": [
+    "c11",
+    "c4"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e41",
+   "title": "Event 41: Rehearsal at the warehouse",
+   "date": {
+    "type": "month",
+    "y": 2010,
+    "m": 12
+   },
+   "characters": [
+    "c12"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a1",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e42",
+   "title": "Event 42: A letter arrives",
+   "date": {
+    "type": "year",
+    "y": 2010
+   },
+   "characters": [
+    "c10",
+    "c13",
+    "c6",
+    "c11"
+   ],
+   "location": null,
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e43",
+   "title": "Event 43: A quiet argument",
+   "date": {
+    "type": "rel",
+    "anchor": "e40",
+    "n": 9,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c0",
+    "c12",
+    "c10",
+    "c16"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e44",
+   "title": "Event 44: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 4,
+    "d": 4
+   },
+   "characters": [
+    "c8"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e45",
+   "title": "Event 45: A quiet argument",
+   "date": {
+    "type": "day",
+    "y": 2010,
+    "m": 3,
+    "d": 27
+   },
+   "characters": [
+    "c8",
+    "c12",
+    "c4",
+    "c16"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a5",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e46",
+   "title": "Event 46: A quiet argument",
+   "date": {
+    "type": "month",
+    "y": 2011,
+    "m": 1
+   },
+   "characters": [
+    "c13",
+    "c2"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e47",
+   "title": "Event 47: Splitting the goods",
+   "date": {
+    "type": "year",
+    "y": 2011
+   },
+   "characters": [
+    "c19"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e48",
+   "title": "Event 48: Rehearsal at the warehouse",
+   "date": {
+    "type": "rel",
+    "anchor": "e44",
+    "n": 1,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c8",
+    "c4",
+    "c1",
+    "c16"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e49",
+   "title": "Event 49: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 1,
+    "d": 6
+   },
+   "characters": [
+    "c9",
+    "c19"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e50",
+   "title": "Event 50: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 11,
+    "d": 6
+   },
+   "characters": [
+    "c11",
+    "c0",
+    "c8"
+   ],
+   "location": null,
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e51",
+   "title": "Event 51: A quiet argument",
+   "date": {
+    "type": "month",
+    "y": 2011,
+    "m": 12
+   },
+   "characters": [
+    "c16",
+    "c15"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e52",
+   "title": "Event 52: A letter arrives",
+   "date": {
+    "type": "year",
+    "y": 2011
+   },
+   "characters": [
+    "c17",
+    "c12",
+    "c16",
+    "c9"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e53",
+   "title": "Event 53: A quiet argument",
+   "date": {
+    "type": "rel",
+    "anchor": "e51",
+    "n": 7,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c4"
+   ],
+   "location": "l3",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e54",
+   "title": "Event 54: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 7,
+    "d": 6
+   },
+   "characters": [
+    "c2"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a4",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e55",
+   "title": "Event 55: Splitting the goods",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 12,
+    "d": 10
+   },
+   "characters": [
+    "c14"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e56",
+   "title": "Event 56: The meeting",
+   "date": {
+    "type": "month",
+    "y": 2011,
+    "m": 1
+   },
+   "characters": [
+    "c11",
+    "c10",
+    "c17"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e57",
+   "title": "Event 57: A letter arrives",
+   "date": {
+    "type": "year",
+    "y": 2011
+   },
+   "characters": [
+    "c11",
+    "c5"
+   ],
+   "location": "l5",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e58",
+   "title": "Event 58: A quiet argument",
+   "date": {
+    "type": "rel",
+    "anchor": "e57",
+    "n": 8,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c7",
+    "c16"
+   ],
+   "location": "l3",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e59",
+   "title": "Event 59: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 2,
+    "d": 5
+   },
+   "characters": [
+    "c18",
+    "c1",
+    "c12",
+    "c0"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e60",
+   "title": "Event 60: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 10,
+    "d": 17
+   },
+   "characters": [
+    "c19",
+    "c12"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e61",
+   "title": "Event 61: Rehearsal at the warehouse",
+   "date": {
+    "type": "month",
+    "y": 2011,
+    "m": 5
+   },
+   "characters": [
+    "c1",
+    "c16"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a5",
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e62",
+   "title": "Event 62: The meeting",
+   "date": {
+    "type": "year",
+    "y": 2011
+   },
+   "characters": [
+    "c18"
+   ],
+   "location": null,
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e63",
+   "title": "Event 63: Splitting the goods",
+   "date": {
+    "type": "rel",
+    "anchor": "e61",
+    "n": 6,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c14",
+    "c17",
+    "c1",
+    "c0"
+   ],
+   "location": null,
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e64",
+   "title": "Event 64: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 8,
+    "d": 26
+   },
+   "characters": [
+    "c16"
+   ],
+   "location": "l0",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e65",
+   "title": "Event 65: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 12,
+    "d": 24
+   },
+   "characters": [
+    "c8",
+    "c2",
+    "c19",
+    "c7"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e66",
+   "title": "Event 66: The betrayal",
+   "date": {
+    "type": "month",
+    "y": 2011,
+    "m": 7
+   },
+   "characters": [
+    "c15"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e67",
+   "title": "Event 67: Splitting the goods",
+   "date": {
+    "type": "year",
+    "y": 2011
+   },
+   "characters": [
+    "c19"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e68",
+   "title": "Event 68: A quiet argument",
+   "date": {
+    "type": "rel",
+    "anchor": "e66",
+    "n": 1,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c15"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e69",
+   "title": "Event 69: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 11,
+    "d": 16
+   },
+   "characters": [
+    "c16",
+    "c9",
+    "c14"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a3",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e70",
+   "title": "Event 70: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 5,
+    "d": 3
+   },
+   "characters": [
+    "c0",
+    "c9",
+    "c14",
+    "c2"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a2",
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e71",
+   "title": "Event 71: Rehearsal at the warehouse",
+   "date": {
+    "type": "month",
+    "y": 2011,
+    "m": 2
+   },
+   "characters": [
+    "c4"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e72",
+   "title": "Event 72: The meeting",
+   "date": {
+    "type": "year",
+    "y": 2011
+   },
+   "characters": [
+    "c3",
+    "c11",
+    "c7"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a3",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e73",
+   "title": "Event 73: A letter arrives",
+   "date": {
+    "type": "rel",
+    "anchor": "e72",
+    "n": 8,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c12",
+    "c9",
+    "c4",
+    "c13"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e74",
+   "title": "Event 74: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 6,
+    "d": 1
+   },
+   "characters": [
+    "c10",
+    "c12",
+    "c3"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e75",
+   "title": "Event 75: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 5,
+    "d": 12
+   },
+   "characters": [
+    "c12"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a4",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e76",
+   "title": "Event 76: The meeting",
+   "date": {
+    "type": "month",
+    "y": 2011,
+    "m": 5
+   },
+   "characters": [
+    "c8"
+   ],
+   "location": "l3",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e77",
+   "title": "Event 77: The bank robbery",
+   "date": {
+    "type": "year",
+    "y": 2011
+   },
+   "characters": [
+    "c7",
+    "c8"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a4",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e78",
+   "title": "Event 78: The long drive",
+   "date": {
+    "type": "rel",
+    "anchor": "e74",
+    "n": 1,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c17",
+    "c19",
+    "c6",
+    "c2"
+   ],
+   "location": "l6",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e79",
+   "title": "Event 79: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 10,
+    "d": 25
+   },
+   "characters": [
+    "c9",
+    "c15"
+   ],
+   "location": "l1",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e80",
+   "title": "Event 80: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 3,
+    "d": 16
+   },
+   "characters": [
+    "c10",
+    "c9",
+    "c18",
+    "c8"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e81",
+   "title": "Event 81: Border crossing",
+   "date": {
+    "type": "month",
+    "y": 2011,
+    "m": 8
+   },
+   "characters": [
+    "c3",
+    "c5",
+    "c18",
+    "c2"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e82",
+   "title": "Event 82: Hospital visit",
+   "date": {
+    "type": "year",
+    "y": 2011
+   },
+   "characters": [
+    "c14",
+    "c10"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a3",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e83",
+   "title": "Event 83: Splitting the goods",
+   "date": {
+    "type": "rel",
+    "anchor": "e81",
+    "n": 2,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c17",
+    "c2",
+    "c10"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e84",
+   "title": "Event 84: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 1,
+    "d": 24
+   },
+   "characters": [
+    "c12",
+    "c13",
+    "c16",
+    "c6"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a2",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e85",
+   "title": "Event 85: Splitting the goods",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 5,
+    "d": 19
+   },
+   "characters": [
+    "c4",
+    "c16",
+    "c18"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e86",
+   "title": "Event 86: The long drive",
+   "date": {
+    "type": "month",
+    "y": 2011,
+    "m": 7
+   },
+   "characters": [
+    "c14",
+    "c13",
+    "c9",
+    "c0"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e87",
+   "title": "Event 87: A quiet argument",
+   "date": {
+    "type": "year",
+    "y": 2011
+   },
+   "characters": [
+    "c0",
+    "c2",
+    "c12",
+    "c16"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a3",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e88",
+   "title": "Event 88: Hospital visit",
+   "date": {
+    "type": "rel",
+    "anchor": "e86",
+    "n": 3,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c14"
+   ],
+   "location": null,
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e89",
+   "title": "Event 89: Splitting the goods",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 1,
+    "d": 26
+   },
+   "characters": [
+    "c7",
+    "c18"
+   ],
+   "location": "l1",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e90",
+   "title": "Event 90: Splitting the goods",
+   "date": {
+    "type": "day",
+    "y": 2011,
+    "m": 11,
+    "d": 9
+   },
+   "characters": [
+    "c3",
+    "c19",
+    "c2",
+    "c9"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e91",
+   "title": "Event 91: Splitting the goods",
+   "date": {
+    "type": "month",
+    "y": 2012,
+    "m": 10
+   },
+   "characters": [
+    "c0"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e92",
+   "title": "Event 92: The bank robbery",
+   "date": {
+    "type": "year",
+    "y": 2012
+   },
+   "characters": [
+    "c15",
+    "c16"
+   ],
+   "location": null,
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e93",
+   "title": "Event 93: A quiet argument",
+   "date": {
+    "type": "rel",
+    "anchor": "e89",
+    "n": 5,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c6"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a5",
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e94",
+   "title": "Event 94: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 4,
+    "d": 22
+   },
+   "characters": [
+    "c11",
+    "c7",
+    "c15",
+    "c1"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e95",
+   "title": "Event 95: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 11,
+    "d": 13
+   },
+   "characters": [
+    "c0",
+    "c9"
+   ],
+   "location": "l6",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e96",
+   "title": "Event 96: Splitting the goods",
+   "date": {
+    "type": "month",
+    "y": 2012,
+    "m": 4
+   },
+   "characters": [
+    "c6",
+    "c7",
+    "c14"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e97",
+   "title": "Event 97: The betrayal",
+   "date": {
+    "type": "year",
+    "y": 2012
+   },
+   "characters": [
+    "c19",
+    "c5",
+    "c7",
+    "c15"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a5",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e98",
+   "title": "Event 98: The meeting",
+   "date": {
+    "type": "rel",
+    "anchor": "e94",
+    "n": 1,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c19"
+   ],
+   "location": null,
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e99",
+   "title": "Event 99: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 3,
+    "d": 13
+   },
+   "characters": [
+    "c10",
+    "c3",
+    "c2",
+    "c5"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e100",
+   "title": "Event 100: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 12,
+    "d": 15
+   },
+   "characters": [
+    "c9"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a2",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e101",
+   "title": "Event 101: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2012,
+    "m": 2
+   },
+   "characters": [
+    "c2"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e102",
+   "title": "Event 102: A letter arrives",
+   "date": {
+    "type": "year",
+    "y": 2012
+   },
+   "characters": [
+    "c17"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e103",
+   "title": "Event 103: A letter arrives",
+   "date": {
+    "type": "rel",
+    "anchor": "e99",
+    "n": 2,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c6",
+    "c11",
+    "c17",
+    "c14"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e104",
+   "title": "Event 104: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 1,
+    "d": 21
+   },
+   "characters": [
+    "c7",
+    "c12",
+    "c1",
+    "c18"
+   ],
+   "location": "l0",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e105",
+   "title": "Event 105: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 1,
+    "d": 9
+   },
+   "characters": [
+    "c2",
+    "c10"
+   ],
+   "location": null,
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e106",
+   "title": "Event 106: The meeting",
+   "date": {
+    "type": "month",
+    "y": 2012,
+    "m": 5
+   },
+   "characters": [
+    "c8",
+    "c9",
+    "c0"
+   ],
+   "location": "l2",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e107",
+   "title": "Event 107: The long drive",
+   "date": {
+    "type": "year",
+    "y": 2012
+   },
+   "characters": [
+    "c15"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a3",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e108",
+   "title": "Event 108: The bank robbery",
+   "date": {
+    "type": "rel",
+    "anchor": "e106",
+    "n": 8,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c9"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e109",
+   "title": "Event 109: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 6,
+    "d": 15
+   },
+   "characters": [
+    "c19",
+    "c2",
+    "c16"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e110",
+   "title": "Event 110: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 7,
+    "d": 3
+   },
+   "characters": [
+    "c15"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e111",
+   "title": "Event 111: The long drive",
+   "date": {
+    "type": "month",
+    "y": 2012,
+    "m": 2
+   },
+   "characters": [
+    "c19",
+    "c2",
+    "c6"
+   ],
+   "location": "l6",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e112",
+   "title": "Event 112: Hospital visit",
+   "date": {
+    "type": "year",
+    "y": 2012
+   },
+   "characters": [
+    "c5",
+    "c7",
+    "c4",
+    "c13"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a4",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e113",
+   "title": "Event 113: The bank robbery",
+   "date": {
+    "type": "rel",
+    "anchor": "e110",
+    "n": 5,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c11",
+    "c8",
+    "c18"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e114",
+   "title": "Event 114: A quiet argument",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 4,
+    "d": 8
+   },
+   "characters": [
+    "c9",
+    "c18"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e115",
+   "title": "Event 115: A quiet argument",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 5,
+    "d": 8
+   },
+   "characters": [
+    "c3",
+    "c14"
+   ],
+   "location": null,
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e116",
+   "title": "Event 116: Splitting the goods",
+   "date": {
+    "type": "month",
+    "y": 2012,
+    "m": 8
+   },
+   "characters": [
+    "c14",
+    "c11"
+   ],
+   "location": "l2",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e117",
+   "title": "Event 117: The betrayal",
+   "date": {
+    "type": "year",
+    "y": 2012
+   },
+   "characters": [
+    "c1"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e118",
+   "title": "Event 118: A quiet argument",
+   "date": {
+    "type": "rel",
+    "anchor": "e117",
+    "n": 6,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c14",
+    "c8"
+   ],
+   "location": "l4",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e119",
+   "title": "Event 119: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 4,
+    "d": 2
+   },
+   "characters": [
+    "c10",
+    "c4",
+    "c1"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e120",
+   "title": "Event 120: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 1,
+    "d": 27
+   },
+   "characters": [
+    "c13",
+    "c11",
+    "c5"
+   ],
+   "location": null,
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e121",
+   "title": "Event 121: Hospital visit",
+   "date": {
+    "type": "month",
+    "y": 2012,
+    "m": 8
+   },
+   "characters": [
+    "c2",
+    "c13",
+    "c3",
+    "c12"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e122",
+   "title": "Event 122: The long drive",
+   "date": {
+    "type": "year",
+    "y": 2012
+   },
+   "characters": [
+    "c12",
+    "c8"
+   ],
+   "location": null,
+   "arcs": [
+    "a2",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e123",
+   "title": "Event 123: The long drive",
+   "date": {
+    "type": "rel",
+    "anchor": "e120",
+    "n": 6,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c0",
+    "c11",
+    "c6",
+    "c12"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a1",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e124",
+   "title": "Event 124: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 7,
+    "d": 4
+   },
+   "characters": [
+    "c12"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e125",
+   "title": "Event 125: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 1,
+    "d": 2
+   },
+   "characters": [
+    "c12",
+    "c2"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e126",
+   "title": "Event 126: A quiet argument",
+   "date": {
+    "type": "month",
+    "y": 2012,
+    "m": 3
+   },
+   "characters": [
+    "c9",
+    "c5",
+    "c16"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e127",
+   "title": "Event 127: The betrayal",
+   "date": {
+    "type": "year",
+    "y": 2012
+   },
+   "characters": [
+    "c6",
+    "c9",
+    "c4",
+    "c1"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a2",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e128",
+   "title": "Event 128: Rehearsal at the warehouse",
+   "date": {
+    "type": "rel",
+    "anchor": "e127",
+    "n": 3,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c19",
+    "c12"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e129",
+   "title": "Event 129: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 1,
+    "d": 13
+   },
+   "characters": [
+    "c12",
+    "c11"
+   ],
+   "location": "l2",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e130",
+   "title": "Event 130: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 12,
+    "d": 27
+   },
+   "characters": [
+    "c1",
+    "c17"
+   ],
+   "location": "l0",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e131",
+   "title": "Event 131: The long drive",
+   "date": {
+    "type": "month",
+    "y": 2012,
+    "m": 7
+   },
+   "characters": [
+    "c17",
+    "c9",
+    "c13",
+    "c18"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e132",
+   "title": "Event 132: The betrayal",
+   "date": {
+    "type": "year",
+    "y": 2012
+   },
+   "characters": [
+    "c16",
+    "c14",
+    "c5",
+    "c0"
+   ],
+   "location": "l6",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e133",
+   "title": "Event 133: Rehearsal at the warehouse",
+   "date": {
+    "type": "rel",
+    "anchor": "e129",
+    "n": 4,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c5",
+    "c15",
+    "c12",
+    "c3"
+   ],
+   "location": "l4",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e134",
+   "title": "Event 134: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 7,
+    "d": 12
+   },
+   "characters": [
+    "c14"
+   ],
+   "location": "l1",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e135",
+   "title": "Event 135: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2012,
+    "m": 2,
+    "d": 24
+   },
+   "characters": [
+    "c16",
+    "c2",
+    "c1"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a5",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e136",
+   "title": "Event 136: Splitting the goods",
+   "date": {
+    "type": "month",
+    "y": 2012,
+    "m": 10
+   },
+   "characters": [
+    "c6"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e137",
+   "title": "Event 137: A letter arrives",
+   "date": {
+    "type": "year",
+    "y": 2013
+   },
+   "characters": [
+    "c2",
+    "c11"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e138",
+   "title": "Event 138: A letter arrives",
+   "date": {
+    "type": "rel",
+    "anchor": "e134",
+    "n": 3,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c6",
+    "c18",
+    "c8",
+    "c16"
+   ],
+   "location": null,
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e139",
+   "title": "Event 139: A quiet argument",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 4,
+    "d": 6
+   },
+   "characters": [
+    "c5",
+    "c8",
+    "c10",
+    "c12"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e140",
+   "title": "Event 140: Splitting the goods",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 1,
+    "d": 21
+   },
+   "characters": [
+    "c14",
+    "c17",
+    "c16"
+   ],
+   "location": "l7",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e141",
+   "title": "Event 141: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2013,
+    "m": 11
+   },
+   "characters": [
+    "c11",
+    "c8",
+    "c12",
+    "c19"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e142",
+   "title": "Event 142: The betrayal",
+   "date": {
+    "type": "year",
+    "y": 2013
+   },
+   "characters": [
+    "c7",
+    "c5",
+    "c1",
+    "c9"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e143",
+   "title": "Event 143: The meeting",
+   "date": {
+    "type": "rel",
+    "anchor": "e142",
+    "n": 1,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c9",
+    "c13"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a4",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e144",
+   "title": "Event 144: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 8,
+    "d": 8
+   },
+   "characters": [
+    "c0"
+   ],
+   "location": "l4",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e145",
+   "title": "Event 145: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 5,
+    "d": 4
+   },
+   "characters": [
+    "c17",
+    "c7",
+    "c13"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e146",
+   "title": "Event 146: A quiet argument",
+   "date": {
+    "type": "month",
+    "y": 2013,
+    "m": 6
+   },
+   "characters": [
+    "c5",
+    "c4",
+    "c0",
+    "c7"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e147",
+   "title": "Event 147: The meeting",
+   "date": {
+    "type": "year",
+    "y": 2013
+   },
+   "characters": [
+    "c8",
+    "c12"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e148",
+   "title": "Event 148: Hospital visit",
+   "date": {
+    "type": "rel",
+    "anchor": "e145",
+    "n": 8,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c7",
+    "c5",
+    "c0",
+    "c1"
+   ],
+   "location": null,
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e149",
+   "title": "Event 149: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 7,
+    "d": 6
+   },
+   "characters": [
+    "c5",
+    "c1"
+   ],
+   "location": "l7",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e150",
+   "title": "Event 150: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 11,
+    "d": 7
+   },
+   "characters": [
+    "c13",
+    "c6"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a4",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e151",
+   "title": "Event 151: The long drive",
+   "date": {
+    "type": "month",
+    "y": 2013,
+    "m": 2
+   },
+   "characters": [
+    "c1",
+    "c15",
+    "c17"
+   ],
+   "location": "l5",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e152",
+   "title": "Event 152: Splitting the goods",
+   "date": {
+    "type": "year",
+    "y": 2013
+   },
+   "characters": [
+    "c2",
+    "c14",
+    "c5",
+    "c7"
+   ],
+   "location": "l2",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e153",
+   "title": "Event 153: Splitting the goods",
+   "date": {
+    "type": "rel",
+    "anchor": "e152",
+    "n": 2,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c1",
+    "c8",
+    "c17"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a5",
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e154",
+   "title": "Event 154: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 11,
+    "d": 7
+   },
+   "characters": [
+    "c16"
+   ],
+   "location": "l3",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e155",
+   "title": "Event 155: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 4,
+    "d": 27
+   },
+   "characters": [
+    "c5",
+    "c10"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e156",
+   "title": "Event 156: The betrayal",
+   "date": {
+    "type": "month",
+    "y": 2013,
+    "m": 7
+   },
+   "characters": [
+    "c15",
+    "c16",
+    "c0",
+    "c17"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a5",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e157",
+   "title": "Event 157: The betrayal",
+   "date": {
+    "type": "year",
+    "y": 2013
+   },
+   "characters": [
+    "c12",
+    "c18"
+   ],
+   "location": "l1",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e158",
+   "title": "Event 158: Rehearsal at the warehouse",
+   "date": {
+    "type": "rel",
+    "anchor": "e156",
+    "n": 1,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c3"
+   ],
+   "location": null,
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e159",
+   "title": "Event 159: A quiet argument",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 1,
+    "d": 2
+   },
+   "characters": [
+    "c1",
+    "c2"
+   ],
+   "location": "l4",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e160",
+   "title": "Event 160: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 4,
+    "d": 27
+   },
+   "characters": [
+    "c12"
+   ],
+   "location": "l2",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e161",
+   "title": "Event 161: A quiet argument",
+   "date": {
+    "type": "month",
+    "y": 2013,
+    "m": 4
+   },
+   "characters": [
+    "c1"
+   ],
+   "location": "l3",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e162",
+   "title": "Event 162: A letter arrives",
+   "date": {
+    "type": "year",
+    "y": 2013
+   },
+   "characters": [
+    "c3",
+    "c4",
+    "c19",
+    "c6"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e163",
+   "title": "Event 163: Hospital visit",
+   "date": {
+    "type": "rel",
+    "anchor": "e160",
+    "n": 1,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c9",
+    "c1",
+    "c11"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e164",
+   "title": "Event 164: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 5,
+    "d": 20
+   },
+   "characters": [
+    "c13"
+   ],
+   "location": "l7",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e165",
+   "title": "Event 165: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 2,
+    "d": 12
+   },
+   "characters": [
+    "c1",
+    "c17",
+    "c6",
+    "c2"
+   ],
+   "location": null,
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e166",
+   "title": "Event 166: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2013,
+    "m": 9
+   },
+   "characters": [
+    "c9",
+    "c1"
+   ],
+   "location": "l6",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e167",
+   "title": "Event 167: The betrayal",
+   "date": {
+    "type": "year",
+    "y": 2013
+   },
+   "characters": [
+    "c15"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e168",
+   "title": "Event 168: A quiet argument",
+   "date": {
+    "type": "rel",
+    "anchor": "e165",
+    "n": 3,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c7",
+    "c15"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e169",
+   "title": "Event 169: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 12,
+    "d": 18
+   },
+   "characters": [
+    "c10"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e170",
+   "title": "Event 170: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 12,
+    "d": 3
+   },
+   "characters": [
+    "c0",
+    "c11",
+    "c6",
+    "c9"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e171",
+   "title": "Event 171: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2013,
+    "m": 3
+   },
+   "characters": [
+    "c7",
+    "c14",
+    "c4",
+    "c1"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e172",
+   "title": "Event 172: Border crossing",
+   "date": {
+    "type": "year",
+    "y": 2013
+   },
+   "characters": [
+    "c14",
+    "c17"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e173",
+   "title": "Event 173: Splitting the goods",
+   "date": {
+    "type": "rel",
+    "anchor": "e170",
+    "n": 4,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c14",
+    "c7",
+    "c16"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e174",
+   "title": "Event 174: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 12,
+    "d": 5
+   },
+   "characters": [
+    "c10",
+    "c16"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e175",
+   "title": "Event 175: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 4,
+    "d": 9
+   },
+   "characters": [
+    "c5"
+   ],
+   "location": "l5",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e176",
+   "title": "Event 176: A quiet argument",
+   "date": {
+    "type": "month",
+    "y": 2013,
+    "m": 3
+   },
+   "characters": [
+    "c9",
+    "c19"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a2",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e177",
+   "title": "Event 177: The meeting",
+   "date": {
+    "type": "year",
+    "y": 2013
+   },
+   "characters": [
+    "c6",
+    "c12",
+    "c14"
+   ],
+   "location": "l5",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e178",
+   "title": "Event 178: The long drive",
+   "date": {
+    "type": "rel",
+    "anchor": "e174",
+    "n": 4,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c14",
+    "c0",
+    "c4"
+   ],
+   "location": null,
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e179",
+   "title": "Event 179: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 12,
+    "d": 8
+   },
+   "characters": [
+    "c18",
+    "c19",
+    "c13",
+    "c7"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e180",
+   "title": "Event 180: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2013,
+    "m": 8,
+    "d": 14
+   },
+   "characters": [
+    "c8",
+    "c3",
+    "c13"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e181",
+   "title": "Event 181: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2013,
+    "m": 7
+   },
+   "characters": [
+    "c14",
+    "c0",
+    "c13",
+    "c16"
+   ],
+   "location": null,
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e182",
+   "title": "Event 182: The bank robbery",
+   "date": {
+    "type": "year",
+    "y": 2014
+   },
+   "characters": [
+    "c15",
+    "c3",
+    "c1",
+    "c8"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e183",
+   "title": "Event 183: A letter arrives",
+   "date": {
+    "type": "rel",
+    "anchor": "e180",
+    "n": 2,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c17",
+    "c6",
+    "c15",
+    "c16"
+   ],
+   "location": "l7",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e184",
+   "title": "Event 184: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 6,
+    "d": 14
+   },
+   "characters": [
+    "c6",
+    "c5",
+    "c12",
+    "c16"
+   ],
+   "location": "l4",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e185",
+   "title": "Event 185: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 11,
+    "d": 2
+   },
+   "characters": [
+    "c8",
+    "c12",
+    "c18"
+   ],
+   "location": "l0",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e186",
+   "title": "Event 186: The long drive",
+   "date": {
+    "type": "month",
+    "y": 2014,
+    "m": 7
+   },
+   "characters": [
+    "c11",
+    "c18",
+    "c8",
+    "c3"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e187",
+   "title": "Event 187: Rehearsal at the warehouse",
+   "date": {
+    "type": "year",
+    "y": 2014
+   },
+   "characters": [
+    "c12",
+    "c14"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e188",
+   "title": "Event 188: Hospital visit",
+   "date": {
+    "type": "rel",
+    "anchor": "e186",
+    "n": 8,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c4",
+    "c11"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a3",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e189",
+   "title": "Event 189: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 8,
+    "d": 12
+   },
+   "characters": [
+    "c8",
+    "c12"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e190",
+   "title": "Event 190: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 1,
+    "d": 26
+   },
+   "characters": [
+    "c11",
+    "c7",
+    "c9"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e191",
+   "title": "Event 191: The long drive",
+   "date": {
+    "type": "month",
+    "y": 2014,
+    "m": 10
+   },
+   "characters": [
+    "c11"
+   ],
+   "location": null,
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e192",
+   "title": "Event 192: Hospital visit",
+   "date": {
+    "type": "year",
+    "y": 2014
+   },
+   "characters": [
+    "c18"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e193",
+   "title": "Event 193: A quiet argument",
+   "date": {
+    "type": "rel",
+    "anchor": "e192",
+    "n": 1,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c9"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e194",
+   "title": "Event 194: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 4,
+    "d": 6
+   },
+   "characters": [
+    "c11",
+    "c4",
+    "c6",
+    "c12"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e195",
+   "title": "Event 195: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 11,
+    "d": 18
+   },
+   "characters": [
+    "c6",
+    "c15",
+    "c19"
+   ],
+   "location": "l0",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e196",
+   "title": "Event 196: Border crossing",
+   "date": {
+    "type": "month",
+    "y": 2014,
+    "m": 9
+   },
+   "characters": [
+    "c8"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a1",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e197",
+   "title": "Event 197: The bank robbery",
+   "date": {
+    "type": "year",
+    "y": 2014
+   },
+   "characters": [
+    "c15"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a1",
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e198",
+   "title": "Event 198: The betrayal",
+   "date": {
+    "type": "rel",
+    "anchor": "e196",
+    "n": 9,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c5"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e199",
+   "title": "Event 199: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 11,
+    "d": 10
+   },
+   "characters": [
+    "c11",
+    "c13",
+    "c18",
+    "c2"
+   ],
+   "location": null,
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e200",
+   "title": "Event 200: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 1,
+    "d": 20
+   },
+   "characters": [
+    "c10"
+   ],
+   "location": "l6",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e201",
+   "title": "Event 201: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2014,
+    "m": 8
+   },
+   "characters": [
+    "c1",
+    "c6"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a5",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e202",
+   "title": "Event 202: The long drive",
+   "date": {
+    "type": "year",
+    "y": 2014
+   },
+   "characters": [
+    "c10",
+    "c15",
+    "c16"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e203",
+   "title": "Event 203: Border crossing",
+   "date": {
+    "type": "rel",
+    "anchor": "e199",
+    "n": 5,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c9"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e204",
+   "title": "Event 204: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 6,
+    "d": 17
+   },
+   "characters": [
+    "c16",
+    "c11",
+    "c6"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a0",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e205",
+   "title": "Event 205: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 12,
+    "d": 10
+   },
+   "characters": [
+    "c18",
+    "c2"
+   ],
+   "location": "l7",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e206",
+   "title": "Event 206: The meeting",
+   "date": {
+    "type": "month",
+    "y": 2014,
+    "m": 7
+   },
+   "characters": [
+    "c12"
+   ],
+   "location": null,
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e207",
+   "title": "Event 207: The betrayal",
+   "date": {
+    "type": "year",
+    "y": 2014
+   },
+   "characters": [
+    "c15",
+    "c1"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a4",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e208",
+   "title": "Event 208: A letter arrives",
+   "date": {
+    "type": "rel",
+    "anchor": "e206",
+    "n": 1,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c5",
+    "c3",
+    "c19",
+    "c1"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a0",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e209",
+   "title": "Event 209: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 5,
+    "d": 18
+   },
+   "characters": [
+    "c9",
+    "c5",
+    "c13"
+   ],
+   "location": null,
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e210",
+   "title": "Event 210: A quiet argument",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 7,
+    "d": 19
+   },
+   "characters": [
+    "c15"
+   ],
+   "location": "l5",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e211",
+   "title": "Event 211: The long drive",
+   "date": {
+    "type": "month",
+    "y": 2014,
+    "m": 10
+   },
+   "characters": [
+    "c14",
+    "c2",
+    "c0",
+    "c12"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e212",
+   "title": "Event 212: The meeting",
+   "date": {
+    "type": "year",
+    "y": 2014
+   },
+   "characters": [
+    "c2"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a1",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e213",
+   "title": "Event 213: Rehearsal at the warehouse",
+   "date": {
+    "type": "rel",
+    "anchor": "e212",
+    "n": 1,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c2"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e214",
+   "title": "Event 214: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 1,
+    "d": 9
+   },
+   "characters": [
+    "c14",
+    "c5"
+   ],
+   "location": "l1",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e215",
+   "title": "Event 215: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 12,
+    "d": 25
+   },
+   "characters": [
+    "c9"
+   ],
+   "location": null,
+   "arcs": [
+    "a3",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e216",
+   "title": "Event 216: The long drive",
+   "date": {
+    "type": "month",
+    "y": 2014,
+    "m": 1
+   },
+   "characters": [
+    "c0"
+   ],
+   "location": "l3",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e217",
+   "title": "Event 217: A letter arrives",
+   "date": {
+    "type": "year",
+    "y": 2014
+   },
+   "characters": [
+    "c19",
+    "c5",
+    "c15"
+   ],
+   "location": "l4",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e218",
+   "title": "Event 218: Rehearsal at the warehouse",
+   "date": {
+    "type": "rel",
+    "anchor": "e214",
+    "n": 8,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c4",
+    "c3"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e219",
+   "title": "Event 219: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 8,
+    "d": 13
+   },
+   "characters": [
+    "c8",
+    "c18",
+    "c10",
+    "c9"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e220",
+   "title": "Event 220: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 10,
+    "d": 24
+   },
+   "characters": [
+    "c4"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e221",
+   "title": "Event 221: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2014,
+    "m": 7
+   },
+   "characters": [
+    "c12",
+    "c7",
+    "c14",
+    "c9"
+   ],
+   "location": "l3",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e222",
+   "title": "Event 222: The betrayal",
+   "date": {
+    "type": "year",
+    "y": 2014
+   },
+   "characters": [
+    "c13",
+    "c5",
+    "c1"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e223",
+   "title": "Event 223: Splitting the goods",
+   "date": {
+    "type": "rel",
+    "anchor": "e220",
+    "n": 9,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c11",
+    "c17",
+    "c2",
+    "c15"
+   ],
+   "location": null,
+   "arcs": [
+    "a1",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e224",
+   "title": "Event 224: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 11,
+    "d": 13
+   },
+   "characters": [
+    "c6",
+    "c8",
+    "c0",
+    "c12"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a4",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e225",
+   "title": "Event 225: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2014,
+    "m": 2,
+    "d": 8
+   },
+   "characters": [
+    "c18",
+    "c16",
+    "c8",
+    "c19"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e226",
+   "title": "Event 226: Splitting the goods",
+   "date": {
+    "type": "month",
+    "y": 2014,
+    "m": 4
+   },
+   "characters": [
+    "c6",
+    "c2"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e227",
+   "title": "Event 227: Border crossing",
+   "date": {
+    "type": "year",
+    "y": 2014
+   },
+   "characters": [
+    "c12",
+    "c16",
+    "c4"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e228",
+   "title": "Event 228: Hospital visit",
+   "date": {
+    "type": "rel",
+    "anchor": "e227",
+    "n": 6,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c2",
+    "c4",
+    "c10",
+    "c0"
+   ],
+   "location": null,
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e229",
+   "title": "Event 229: Splitting the goods",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 2,
+    "d": 2
+   },
+   "characters": [
+    "c18",
+    "c15"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e230",
+   "title": "Event 230: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 2,
+    "d": 15
+   },
+   "characters": [
+    "c8",
+    "c1"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e231",
+   "title": "Event 231: Hospital visit",
+   "date": {
+    "type": "month",
+    "y": 2015,
+    "m": 2
+   },
+   "characters": [
+    "c1"
+   ],
+   "location": "l4",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e232",
+   "title": "Event 232: Splitting the goods",
+   "date": {
+    "type": "year",
+    "y": 2015
+   },
+   "characters": [
+    "c15",
+    "c2",
+    "c12",
+    "c3"
+   ],
+   "location": "l4",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e233",
+   "title": "Event 233: The bank robbery",
+   "date": {
+    "type": "rel",
+    "anchor": "e231",
+    "n": 2,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c5",
+    "c14",
+    "c19",
+    "c11"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e234",
+   "title": "Event 234: Splitting the goods",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 1,
+    "d": 9
+   },
+   "characters": [
+    "c1",
+    "c17",
+    "c0"
+   ],
+   "location": "l7",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e235",
+   "title": "Event 235: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 12,
+    "d": 24
+   },
+   "characters": [
+    "c1",
+    "c3",
+    "c4",
+    "c10"
+   ],
+   "location": "l3",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e236",
+   "title": "Event 236: A quiet argument",
+   "date": {
+    "type": "month",
+    "y": 2015,
+    "m": 10
+   },
+   "characters": [
+    "c3",
+    "c15",
+    "c10",
+    "c11"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e237",
+   "title": "Event 237: The meeting",
+   "date": {
+    "type": "year",
+    "y": 2015
+   },
+   "characters": [
+    "c12",
+    "c5",
+    "c14",
+    "c7"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e238",
+   "title": "Event 238: A quiet argument",
+   "date": {
+    "type": "rel",
+    "anchor": "e236",
+    "n": 1,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c2",
+    "c11"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e239",
+   "title": "Event 239: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 1,
+    "d": 21
+   },
+   "characters": [
+    "c14"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e240",
+   "title": "Event 240: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 2,
+    "d": 21
+   },
+   "characters": [
+    "c4",
+    "c10",
+    "c7"
+   ],
+   "location": "l6",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e241",
+   "title": "Event 241: The long drive",
+   "date": {
+    "type": "month",
+    "y": 2015,
+    "m": 9
+   },
+   "characters": [
+    "c14",
+    "c4"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e242",
+   "title": "Event 242: Rehearsal at the warehouse",
+   "date": {
+    "type": "year",
+    "y": 2015
+   },
+   "characters": [
+    "c0",
+    "c8"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e243",
+   "title": "Event 243: The bank robbery",
+   "date": {
+    "type": "rel",
+    "anchor": "e239",
+    "n": 2,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c15",
+    "c3",
+    "c4",
+    "c16"
+   ],
+   "location": "l7",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e244",
+   "title": "Event 244: Splitting the goods",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 8,
+    "d": 27
+   },
+   "characters": [
+    "c3",
+    "c8",
+    "c6"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e245",
+   "title": "Event 245: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 4,
+    "d": 4
+   },
+   "characters": [
+    "c9",
+    "c13",
+    "c5",
+    "c1"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e246",
+   "title": "Event 246: Hospital visit",
+   "date": {
+    "type": "month",
+    "y": 2015,
+    "m": 9
+   },
+   "characters": [
+    "c16",
+    "c4",
+    "c14"
+   ],
+   "location": "l3",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e247",
+   "title": "Event 247: The long drive",
+   "date": {
+    "type": "year",
+    "y": 2015
+   },
+   "characters": [
+    "c11",
+    "c13"
+   ],
+   "location": "l2",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e248",
+   "title": "Event 248: The betrayal",
+   "date": {
+    "type": "rel",
+    "anchor": "e245",
+    "n": 3,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c16",
+    "c7"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e249",
+   "title": "Event 249: Splitting the goods",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 2,
+    "d": 20
+   },
+   "characters": [
+    "c8",
+    "c5",
+    "c6",
+    "c4"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e250",
+   "title": "Event 250: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 1,
+    "d": 3
+   },
+   "characters": [
+    "c1",
+    "c16",
+    "c11",
+    "c10"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e251",
+   "title": "Event 251: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2015,
+    "m": 1
+   },
+   "characters": [
+    "c15",
+    "c4",
+    "c8",
+    "c7"
+   ],
+   "location": null,
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e252",
+   "title": "Event 252: A letter arrives",
+   "date": {
+    "type": "year",
+    "y": 2015
+   },
+   "characters": [
+    "c11",
+    "c18"
+   ],
+   "location": "l7",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e253",
+   "title": "Event 253: The long drive",
+   "date": {
+    "type": "rel",
+    "anchor": "e249",
+    "n": 9,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c11"
+   ],
+   "location": null,
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e254",
+   "title": "Event 254: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 5,
+    "d": 28
+   },
+   "characters": [
+    "c15"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a4",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e255",
+   "title": "Event 255: A quiet argument",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 3,
+    "d": 1
+   },
+   "characters": [
+    "c2",
+    "c7"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e256",
+   "title": "Event 256: The bank robbery",
+   "date": {
+    "type": "month",
+    "y": 2015,
+    "m": 5
+   },
+   "characters": [
+    "c0"
+   ],
+   "location": "l3",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e257",
+   "title": "Event 257: Border crossing",
+   "date": {
+    "type": "year",
+    "y": 2015
+   },
+   "characters": [
+    "c19"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a4",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e258",
+   "title": "Event 258: Border crossing",
+   "date": {
+    "type": "rel",
+    "anchor": "e255",
+    "n": 2,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c1",
+    "c8"
+   ],
+   "location": "l6",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e259",
+   "title": "Event 259: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 10,
+    "d": 17
+   },
+   "characters": [
+    "c3",
+    "c19",
+    "c18"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a1",
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e260",
+   "title": "Event 260: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 4,
+    "d": 5
+   },
+   "characters": [
+    "c12",
+    "c5",
+    "c0",
+    "c19"
+   ],
+   "location": null,
+   "arcs": [
+    "a4",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e261",
+   "title": "Event 261: The bank robbery",
+   "date": {
+    "type": "month",
+    "y": 2015,
+    "m": 7
+   },
+   "characters": [
+    "c11"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e262",
+   "title": "Event 262: Rehearsal at the warehouse",
+   "date": {
+    "type": "year",
+    "y": 2015
+   },
+   "characters": [
+    "c18",
+    "c10",
+    "c12",
+    "c1"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e263",
+   "title": "Event 263: Hospital visit",
+   "date": {
+    "type": "rel",
+    "anchor": "e261",
+    "n": 7,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c11"
+   ],
+   "location": "l1",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e264",
+   "title": "Event 264: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 2,
+    "d": 11
+   },
+   "characters": [
+    "c6",
+    "c16",
+    "c0",
+    "c7"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e265",
+   "title": "Event 265: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 11,
+    "d": 2
+   },
+   "characters": [
+    "c1"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e266",
+   "title": "Event 266: Splitting the goods",
+   "date": {
+    "type": "month",
+    "y": 2015,
+    "m": 11
+   },
+   "characters": [
+    "c19"
+   ],
+   "location": "l0",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e267",
+   "title": "Event 267: Splitting the goods",
+   "date": {
+    "type": "year",
+    "y": 2015
+   },
+   "characters": [
+    "c13"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e268",
+   "title": "Event 268: Border crossing",
+   "date": {
+    "type": "rel",
+    "anchor": "e265",
+    "n": 6,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c3",
+    "c1"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e269",
+   "title": "Event 269: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 3,
+    "d": 15
+   },
+   "characters": [
+    "c16"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e270",
+   "title": "Event 270: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2015,
+    "m": 5,
+    "d": 8
+   },
+   "characters": [
+    "c17"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e271",
+   "title": "Event 271: Border crossing",
+   "date": {
+    "type": "month",
+    "y": 2015,
+    "m": 11
+   },
+   "characters": [
+    "c6",
+    "c17",
+    "c11",
+    "c14"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e272",
+   "title": "Event 272: Hospital visit",
+   "date": {
+    "type": "year",
+    "y": 2015
+   },
+   "characters": [
+    "c0",
+    "c7",
+    "c10"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e273",
+   "title": "Event 273: Splitting the goods",
+   "date": {
+    "type": "rel",
+    "anchor": "e269",
+    "n": 7,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c5",
+    "c7",
+    "c10"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e274",
+   "title": "Event 274: A quiet argument",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 4,
+    "d": 10
+   },
+   "characters": [
+    "c0"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e275",
+   "title": "Event 275: A quiet argument",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 8,
+    "d": 22
+   },
+   "characters": [
+    "c16"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a3",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e276",
+   "title": "Event 276: The bank robbery",
+   "date": {
+    "type": "month",
+    "y": 2016,
+    "m": 4
+   },
+   "characters": [
+    "c13",
+    "c10"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e277",
+   "title": "Event 277: Rehearsal at the warehouse",
+   "date": {
+    "type": "year",
+    "y": 2016
+   },
+   "characters": [
+    "c15"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e278",
+   "title": "Event 278: The long drive",
+   "date": {
+    "type": "rel",
+    "anchor": "e277",
+    "n": 1,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c15"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a4",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e279",
+   "title": "Event 279: Splitting the goods",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 10,
+    "d": 20
+   },
+   "characters": [
+    "c12"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a5",
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e280",
+   "title": "Event 280: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 5,
+    "d": 12
+   },
+   "characters": [
+    "c16",
+    "c17",
+    "c12",
+    "c10"
+   ],
+   "location": "l5",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e281",
+   "title": "Event 281: The betrayal",
+   "date": {
+    "type": "month",
+    "y": 2016,
+    "m": 8
+   },
+   "characters": [
+    "c5",
+    "c17",
+    "c9"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e282",
+   "title": "Event 282: The bank robbery",
+   "date": {
+    "type": "year",
+    "y": 2016
+   },
+   "characters": [
+    "c2",
+    "c10"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e283",
+   "title": "Event 283: Border crossing",
+   "date": {
+    "type": "rel",
+    "anchor": "e281",
+    "n": 7,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c1"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e284",
+   "title": "Event 284: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 9,
+    "d": 25
+   },
+   "characters": [
+    "c17",
+    "c13",
+    "c16"
+   ],
+   "location": null,
+   "arcs": [
+    "a3",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e285",
+   "title": "Event 285: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 10,
+    "d": 22
+   },
+   "characters": [
+    "c14",
+    "c0",
+    "c2"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e286",
+   "title": "Event 286: Border crossing",
+   "date": {
+    "type": "month",
+    "y": 2016,
+    "m": 9
+   },
+   "characters": [
+    "c17",
+    "c18",
+    "c4",
+    "c6"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a3",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e287",
+   "title": "Event 287: A letter arrives",
+   "date": {
+    "type": "year",
+    "y": 2016
+   },
+   "characters": [
+    "c5"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e288",
+   "title": "Event 288: The long drive",
+   "date": {
+    "type": "rel",
+    "anchor": "e285",
+    "n": 9,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c9"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e289",
+   "title": "Event 289: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 9,
+    "d": 10
+   },
+   "characters": [
+    "c16",
+    "c6"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a1",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e290",
+   "title": "Event 290: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 6,
+    "d": 19
+   },
+   "characters": [
+    "c13"
+   ],
+   "location": "l3",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e291",
+   "title": "Event 291: The meeting",
+   "date": {
+    "type": "month",
+    "y": 2016,
+    "m": 12
+   },
+   "characters": [
+    "c9"
+   ],
+   "location": null,
+   "arcs": [
+    "a0",
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e292",
+   "title": "Event 292: Hospital visit",
+   "date": {
+    "type": "year",
+    "y": 2016
+   },
+   "characters": [
+    "c5",
+    "c15"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e293",
+   "title": "Event 293: Hospital visit",
+   "date": {
+    "type": "rel",
+    "anchor": "e291",
+    "n": 4,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c4"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e294",
+   "title": "Event 294: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 1,
+    "d": 4
+   },
+   "characters": [
+    "c5"
+   ],
+   "location": null,
+   "arcs": [
+    "a3",
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e295",
+   "title": "Event 295: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 11,
+    "d": 1
+   },
+   "characters": [
+    "c4",
+    "c7",
+    "c11"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e296",
+   "title": "Event 296: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2016,
+    "m": 11
+   },
+   "characters": [
+    "c18"
+   ],
+   "location": "l2",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e297",
+   "title": "Event 297: The betrayal",
+   "date": {
+    "type": "year",
+    "y": 2016
+   },
+   "characters": [
+    "c19",
+    "c12",
+    "c0",
+    "c1"
+   ],
+   "location": null,
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e298",
+   "title": "Event 298: Rehearsal at the warehouse",
+   "date": {
+    "type": "rel",
+    "anchor": "e294",
+    "n": 1,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c7",
+    "c19"
+   ],
+   "location": "l1",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e299",
+   "title": "Event 299: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 6,
+    "d": 1
+   },
+   "characters": [
+    "c9",
+    "c13",
+    "c8",
+    "c15"
+   ],
+   "location": "l5",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e300",
+   "title": "Event 300: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 11,
+    "d": 23
+   },
+   "characters": [
+    "c13",
+    "c9"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a5",
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e301",
+   "title": "Event 301: Splitting the goods",
+   "date": {
+    "type": "month",
+    "y": 2016,
+    "m": 2
+   },
+   "characters": [
+    "c5",
+    "c11"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a1",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e302",
+   "title": "Event 302: A quiet argument",
+   "date": {
+    "type": "year",
+    "y": 2016
+   },
+   "characters": [
+    "c3",
+    "c10",
+    "c17"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a2",
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e303",
+   "title": "Event 303: The bank robbery",
+   "date": {
+    "type": "rel",
+    "anchor": "e299",
+    "n": 6,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c12",
+    "c6"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a2",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e304",
+   "title": "Event 304: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 1,
+    "d": 9
+   },
+   "characters": [
+    "c10"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e305",
+   "title": "Event 305: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 4,
+    "d": 9
+   },
+   "characters": [
+    "c17",
+    "c14"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a1",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e306",
+   "title": "Event 306: The bank robbery",
+   "date": {
+    "type": "month",
+    "y": 2016,
+    "m": 4
+   },
+   "characters": [
+    "c12",
+    "c18",
+    "c6",
+    "c9"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a4",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e307",
+   "title": "Event 307: The bank robbery",
+   "date": {
+    "type": "year",
+    "y": 2016
+   },
+   "characters": [
+    "c8",
+    "c14"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e308",
+   "title": "Event 308: The long drive",
+   "date": {
+    "type": "rel",
+    "anchor": "e306",
+    "n": 3,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c17"
+   ],
+   "location": null,
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e309",
+   "title": "Event 309: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 11,
+    "d": 23
+   },
+   "characters": [
+    "c9",
+    "c0"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a5",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e310",
+   "title": "Event 310: Splitting the goods",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 6,
+    "d": 7
+   },
+   "characters": [
+    "c2"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e311",
+   "title": "Event 311: The long drive",
+   "date": {
+    "type": "month",
+    "y": 2016,
+    "m": 2
+   },
+   "characters": [
+    "c2",
+    "c7",
+    "c9"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e312",
+   "title": "Event 312: The meeting",
+   "date": {
+    "type": "year",
+    "y": 2016
+   },
+   "characters": [
+    "c12",
+    "c14",
+    "c4"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e313",
+   "title": "Event 313: A quiet argument",
+   "date": {
+    "type": "rel",
+    "anchor": "e310",
+    "n": 7,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c7",
+    "c12",
+    "c11",
+    "c3"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e314",
+   "title": "Event 314: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 10,
+    "d": 24
+   },
+   "characters": [
+    "c1",
+    "c12"
+   ],
+   "location": "l1",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e315",
+   "title": "Event 315: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2016,
+    "m": 7,
+    "d": 7
+   },
+   "characters": [
+    "c4",
+    "c12",
+    "c1"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e316",
+   "title": "Event 316: A quiet argument",
+   "date": {
+    "type": "month",
+    "y": 2016,
+    "m": 10
+   },
+   "characters": [
+    "c16",
+    "c8",
+    "c13",
+    "c11"
+   ],
+   "location": "l3",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e317",
+   "title": "Event 317: The bank robbery",
+   "date": {
+    "type": "year",
+    "y": 2016
+   },
+   "characters": [
+    "c18"
+   ],
+   "location": "l0",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e318",
+   "title": "Event 318: Hospital visit",
+   "date": {
+    "type": "rel",
+    "anchor": "e317",
+    "n": 6,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c2",
+    "c13",
+    "c12"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e319",
+   "title": "Event 319: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 6,
+    "d": 14
+   },
+   "characters": [
+    "c10",
+    "c16",
+    "c14",
+    "c18"
+   ],
+   "location": "l5",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e320",
+   "title": "Event 320: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 11,
+    "d": 17
+   },
+   "characters": [
+    "c15",
+    "c6"
+   ],
+   "location": "l3",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e321",
+   "title": "Event 321: The meeting",
+   "date": {
+    "type": "month",
+    "y": 2017,
+    "m": 3
+   },
+   "characters": [
+    "c7",
+    "c17"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e322",
+   "title": "Event 322: Splitting the goods",
+   "date": {
+    "type": "year",
+    "y": 2017
+   },
+   "characters": [
+    "c11",
+    "c13",
+    "c2"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e323",
+   "title": "Event 323: Splitting the goods",
+   "date": {
+    "type": "rel",
+    "anchor": "e321",
+    "n": 8,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c7",
+    "c19",
+    "c0",
+    "c16"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a1",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e324",
+   "title": "Event 324: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 12,
+    "d": 5
+   },
+   "characters": [
+    "c10",
+    "c3"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a1",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e325",
+   "title": "Event 325: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 7,
+    "d": 27
+   },
+   "characters": [
+    "c3",
+    "c9"
+   ],
+   "location": "l6",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e326",
+   "title": "Event 326: The bank robbery",
+   "date": {
+    "type": "month",
+    "y": 2017,
+    "m": 4
+   },
+   "characters": [
+    "c1"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e327",
+   "title": "Event 327: Border crossing",
+   "date": {
+    "type": "year",
+    "y": 2017
+   },
+   "characters": [
+    "c14",
+    "c3",
+    "c5"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e328",
+   "title": "Event 328: Border crossing",
+   "date": {
+    "type": "rel",
+    "anchor": "e325",
+    "n": 3,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c1"
+   ],
+   "location": "l6",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e329",
+   "title": "Event 329: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 2,
+    "d": 24
+   },
+   "characters": [
+    "c18",
+    "c8",
+    "c3"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a3",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e330",
+   "title": "Event 330: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 6,
+    "d": 1
+   },
+   "characters": [
+    "c2",
+    "c9",
+    "c8"
+   ],
+   "location": null,
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e331",
+   "title": "Event 331: Splitting the goods",
+   "date": {
+    "type": "month",
+    "y": 2017,
+    "m": 1
+   },
+   "characters": [
+    "c4",
+    "c9",
+    "c11",
+    "c5"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e332",
+   "title": "Event 332: Hospital visit",
+   "date": {
+    "type": "year",
+    "y": 2017
+   },
+   "characters": [
+    "c5",
+    "c11",
+    "c10",
+    "c7"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e333",
+   "title": "Event 333: Border crossing",
+   "date": {
+    "type": "rel",
+    "anchor": "e330",
+    "n": 4,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c3"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a0",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e334",
+   "title": "Event 334: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 8,
+    "d": 24
+   },
+   "characters": [
+    "c9",
+    "c18"
+   ],
+   "location": "l2",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e335",
+   "title": "Event 335: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 3,
+    "d": 5
+   },
+   "characters": [
+    "c12",
+    "c2",
+    "c1",
+    "c14"
+   ],
+   "location": null,
+   "arcs": [
+    "a1",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e336",
+   "title": "Event 336: Border crossing",
+   "date": {
+    "type": "month",
+    "y": 2017,
+    "m": 1
+   },
+   "characters": [
+    "c4",
+    "c9",
+    "c2",
+    "c1"
+   ],
+   "location": null,
+   "arcs": [
+    "a2",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e337",
+   "title": "Event 337: Border crossing",
+   "date": {
+    "type": "year",
+    "y": 2017
+   },
+   "characters": [
+    "c5",
+    "c12"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e338",
+   "title": "Event 338: The betrayal",
+   "date": {
+    "type": "rel",
+    "anchor": "e336",
+    "n": 8,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c16",
+    "c14",
+    "c13"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e339",
+   "title": "Event 339: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 1,
+    "d": 24
+   },
+   "characters": [
+    "c19",
+    "c9",
+    "c13"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e340",
+   "title": "Event 340: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 6,
+    "d": 17
+   },
+   "characters": [
+    "c6"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e341",
+   "title": "Event 341: The bank robbery",
+   "date": {
+    "type": "month",
+    "y": 2017,
+    "m": 3
+   },
+   "characters": [
+    "c17",
+    "c18",
+    "c13"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e342",
+   "title": "Event 342: A quiet argument",
+   "date": {
+    "type": "year",
+    "y": 2017
+   },
+   "characters": [
+    "c8",
+    "c3",
+    "c7",
+    "c5"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e343",
+   "title": "Event 343: The betrayal",
+   "date": {
+    "type": "rel",
+    "anchor": "e340",
+    "n": 2,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c15",
+    "c7",
+    "c17"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a1",
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e344",
+   "title": "Event 344: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 12,
+    "d": 17
+   },
+   "characters": [
+    "c13"
+   ],
+   "location": "l1",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e345",
+   "title": "Event 345: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 9,
+    "d": 18
+   },
+   "characters": [
+    "c16"
+   ],
+   "location": "l5",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e346",
+   "title": "Event 346: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2017,
+    "m": 9
+   },
+   "characters": [
+    "c6",
+    "c18"
+   ],
+   "location": null,
+   "arcs": [
+    "a0",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e347",
+   "title": "Event 347: The betrayal",
+   "date": {
+    "type": "year",
+    "y": 2017
+   },
+   "characters": [
+    "c7",
+    "c1",
+    "c11",
+    "c18"
+   ],
+   "location": "l2",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e348",
+   "title": "Event 348: A quiet argument",
+   "date": {
+    "type": "rel",
+    "anchor": "e344",
+    "n": 5,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c13",
+    "c2"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e349",
+   "title": "Event 349: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 3,
+    "d": 12
+   },
+   "characters": [
+    "c0",
+    "c8",
+    "c3"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e350",
+   "title": "Event 350: A quiet argument",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 6,
+    "d": 24
+   },
+   "characters": [
+    "c1",
+    "c11",
+    "c3",
+    "c18"
+   ],
+   "location": null,
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e351",
+   "title": "Event 351: Border crossing",
+   "date": {
+    "type": "month",
+    "y": 2017,
+    "m": 11
+   },
+   "characters": [
+    "c8",
+    "c11"
+   ],
+   "location": null,
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e352",
+   "title": "Event 352: Splitting the goods",
+   "date": {
+    "type": "year",
+    "y": 2017
+   },
+   "characters": [
+    "c3",
+    "c0",
+    "c15",
+    "c19"
+   ],
+   "location": "l1",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e353",
+   "title": "Event 353: A letter arrives",
+   "date": {
+    "type": "rel",
+    "anchor": "e351",
+    "n": 9,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c4",
+    "c18",
+    "c8",
+    "c17"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a0",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e354",
+   "title": "Event 354: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 8,
+    "d": 17
+   },
+   "characters": [
+    "c1",
+    "c19",
+    "c2",
+    "c5"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a3",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e355",
+   "title": "Event 355: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 4,
+    "d": 28
+   },
+   "characters": [
+    "c11"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e356",
+   "title": "Event 356: Border crossing",
+   "date": {
+    "type": "month",
+    "y": 2017,
+    "m": 3
+   },
+   "characters": [
+    "c6"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e357",
+   "title": "Event 357: Border crossing",
+   "date": {
+    "type": "year",
+    "y": 2017
+   },
+   "characters": [
+    "c12",
+    "c11",
+    "c10",
+    "c0"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e358",
+   "title": "Event 358: Splitting the goods",
+   "date": {
+    "type": "rel",
+    "anchor": "e356",
+    "n": 1,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c19",
+    "c1",
+    "c4",
+    "c17"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e359",
+   "title": "Event 359: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 9,
+    "d": 9
+   },
+   "characters": [
+    "c18",
+    "c19",
+    "c16"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e360",
+   "title": "Event 360: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2017,
+    "m": 2,
+    "d": 28
+   },
+   "characters": [
+    "c13",
+    "c18"
+   ],
+   "location": "l3",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e361",
+   "title": "Event 361: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2017,
+    "m": 4
+   },
+   "characters": [
+    "c2",
+    "c9"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e362",
+   "title": "Event 362: A letter arrives",
+   "date": {
+    "type": "year",
+    "y": 2017
+   },
+   "characters": [
+    "c11",
+    "c17"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a2",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e363",
+   "title": "Event 363: The bank robbery",
+   "date": {
+    "type": "rel",
+    "anchor": "e359",
+    "n": 9,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c7",
+    "c11"
+   ],
+   "location": null,
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e364",
+   "title": "Event 364: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 11,
+    "d": 15
+   },
+   "characters": [
+    "c14",
+    "c12",
+    "c9",
+    "c5"
+   ],
+   "location": "l3",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e365",
+   "title": "Event 365: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 12,
+    "d": 10
+   },
+   "characters": [
+    "c18",
+    "c17",
+    "c10"
+   ],
+   "location": "l0",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e366",
+   "title": "Event 366: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2018,
+    "m": 10
+   },
+   "characters": [
+    "c9",
+    "c18"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e367",
+   "title": "Event 367: Splitting the goods",
+   "date": {
+    "type": "year",
+    "y": 2018
+   },
+   "characters": [
+    "c15"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e368",
+   "title": "Event 368: The long drive",
+   "date": {
+    "type": "rel",
+    "anchor": "e367",
+    "n": 3,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c7",
+    "c0",
+    "c6"
+   ],
+   "location": "l6",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e369",
+   "title": "Event 369: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 4,
+    "d": 20
+   },
+   "characters": [
+    "c16",
+    "c3",
+    "c6"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e370",
+   "title": "Event 370: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 10,
+    "d": 2
+   },
+   "characters": [
+    "c2"
+   ],
+   "location": null,
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e371",
+   "title": "Event 371: The bank robbery",
+   "date": {
+    "type": "month",
+    "y": 2018,
+    "m": 4
+   },
+   "characters": [
+    "c17",
+    "c0",
+    "c10"
+   ],
+   "location": "l4",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e372",
+   "title": "Event 372: The meeting",
+   "date": {
+    "type": "year",
+    "y": 2018
+   },
+   "characters": [
+    "c0",
+    "c15",
+    "c12"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e373",
+   "title": "Event 373: A letter arrives",
+   "date": {
+    "type": "rel",
+    "anchor": "e372",
+    "n": 2,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c15",
+    "c12",
+    "c8"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a0",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e374",
+   "title": "Event 374: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 1,
+    "d": 14
+   },
+   "characters": [
+    "c5",
+    "c2",
+    "c0"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e375",
+   "title": "Event 375: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 2,
+    "d": 12
+   },
+   "characters": [
+    "c13",
+    "c11",
+    "c17"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e376",
+   "title": "Event 376: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2018,
+    "m": 4
+   },
+   "characters": [
+    "c15",
+    "c1",
+    "c9"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a4",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e377",
+   "title": "Event 377: Rehearsal at the warehouse",
+   "date": {
+    "type": "year",
+    "y": 2018
+   },
+   "characters": [
+    "c4",
+    "c8",
+    "c0"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a0",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e378",
+   "title": "Event 378: Rehearsal at the warehouse",
+   "date": {
+    "type": "rel",
+    "anchor": "e374",
+    "n": 2,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c3",
+    "c1"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e379",
+   "title": "Event 379: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 10,
+    "d": 12
+   },
+   "characters": [
+    "c5",
+    "c19"
+   ],
+   "location": "l2",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e380",
+   "title": "Event 380: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 8,
+    "d": 28
+   },
+   "characters": [
+    "c6",
+    "c11",
+    "c12",
+    "c14"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e381",
+   "title": "Event 381: The meeting",
+   "date": {
+    "type": "month",
+    "y": 2018,
+    "m": 11
+   },
+   "characters": [
+    "c2"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a5",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e382",
+   "title": "Event 382: Splitting the goods",
+   "date": {
+    "type": "year",
+    "y": 2018
+   },
+   "characters": [
+    "c13",
+    "c12",
+    "c7",
+    "c0"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e383",
+   "title": "Event 383: Border crossing",
+   "date": {
+    "type": "rel",
+    "anchor": "e381",
+    "n": 4,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c10",
+    "c13"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e384",
+   "title": "Event 384: Splitting the goods",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 10,
+    "d": 26
+   },
+   "characters": [
+    "c15",
+    "c8"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e385",
+   "title": "Event 385: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 6,
+    "d": 1
+   },
+   "characters": [
+    "c7",
+    "c5",
+    "c10",
+    "c14"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e386",
+   "title": "Event 386: The meeting",
+   "date": {
+    "type": "month",
+    "y": 2018,
+    "m": 12
+   },
+   "characters": [
+    "c1",
+    "c14",
+    "c5"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a1",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e387",
+   "title": "Event 387: Hospital visit",
+   "date": {
+    "type": "year",
+    "y": 2018
+   },
+   "characters": [
+    "c0",
+    "c4"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e388",
+   "title": "Event 388: The betrayal",
+   "date": {
+    "type": "rel",
+    "anchor": "e387",
+    "n": 3,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c2",
+    "c13",
+    "c10",
+    "c12"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e389",
+   "title": "Event 389: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 4,
+    "d": 26
+   },
+   "characters": [
+    "c1"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e390",
+   "title": "Event 390: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 10,
+    "d": 14
+   },
+   "characters": [
+    "c0"
+   ],
+   "location": "l0",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e391",
+   "title": "Event 391: The long drive",
+   "date": {
+    "type": "month",
+    "y": 2018,
+    "m": 2
+   },
+   "characters": [
+    "c15"
+   ],
+   "location": null,
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e392",
+   "title": "Event 392: Hospital visit",
+   "date": {
+    "type": "year",
+    "y": 2018
+   },
+   "characters": [
+    "c7",
+    "c17"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e393",
+   "title": "Event 393: Splitting the goods",
+   "date": {
+    "type": "rel",
+    "anchor": "e392",
+    "n": 9,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c2",
+    "c11",
+    "c6",
+    "c7"
+   ],
+   "location": "l1",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e394",
+   "title": "Event 394: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 1,
+    "d": 9
+   },
+   "characters": [
+    "c2",
+    "c1",
+    "c6"
+   ],
+   "location": "l7",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e395",
+   "title": "Event 395: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 6,
+    "d": 9
+   },
+   "characters": [
+    "c10"
+   ],
+   "location": "l7",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e396",
+   "title": "Event 396: The long drive",
+   "date": {
+    "type": "month",
+    "y": 2018,
+    "m": 5
+   },
+   "characters": [
+    "c13",
+    "c8",
+    "c12"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a2",
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e397",
+   "title": "Event 397: The bank robbery",
+   "date": {
+    "type": "year",
+    "y": 2018
+   },
+   "characters": [
+    "c12",
+    "c19"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a1",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e398",
+   "title": "Event 398: The meeting",
+   "date": {
+    "type": "rel",
+    "anchor": "e395",
+    "n": 7,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c3",
+    "c2"
+   ],
+   "location": "l5",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e399",
+   "title": "Event 399: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 12,
+    "d": 18
+   },
+   "characters": [
+    "c14",
+    "c17",
+    "c10"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a4",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e400",
+   "title": "Event 400: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 9,
+    "d": 11
+   },
+   "characters": [
+    "c7",
+    "c12",
+    "c11",
+    "c2"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a4",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e401",
+   "title": "Event 401: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2018,
+    "m": 2
+   },
+   "characters": [
+    "c19",
+    "c8"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e402",
+   "title": "Event 402: The bank robbery",
+   "date": {
+    "type": "year",
+    "y": 2018
+   },
+   "characters": [
+    "c18",
+    "c7",
+    "c4",
+    "c2"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e403",
+   "title": "Event 403: The meeting",
+   "date": {
+    "type": "rel",
+    "anchor": "e401",
+    "n": 6,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c4",
+    "c14"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e404",
+   "title": "Event 404: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 7,
+    "d": 12
+   },
+   "characters": [
+    "c3",
+    "c13",
+    "c4",
+    "c8"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a0",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e405",
+   "title": "Event 405: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 9,
+    "d": 10
+   },
+   "characters": [
+    "c2",
+    "c8",
+    "c12",
+    "c9"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a5",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e406",
+   "title": "Event 406: Rehearsal at the warehouse",
+   "date": {
+    "type": "month",
+    "y": 2018,
+    "m": 12
+   },
+   "characters": [
+    "c16",
+    "c4"
+   ],
+   "location": "l4",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e407",
+   "title": "Event 407: Splitting the goods",
+   "date": {
+    "type": "year",
+    "y": 2018
+   },
+   "characters": [
+    "c16",
+    "c7",
+    "c11",
+    "c19"
+   ],
+   "location": null,
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e408",
+   "title": "Event 408: Hospital visit",
+   "date": {
+    "type": "rel",
+    "anchor": "e406",
+    "n": 1,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c1",
+    "c18",
+    "c5"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e409",
+   "title": "Event 409: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2018,
+    "m": 6,
+    "d": 9
+   },
+   "characters": [
+    "c8",
+    "c14"
+   ],
+   "location": "l6",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e410",
+   "title": "Event 410: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 2,
+    "d": 7
+   },
+   "characters": [
+    "c13",
+    "c9"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e411",
+   "title": "Event 411: Splitting the goods",
+   "date": {
+    "type": "month",
+    "y": 2019,
+    "m": 6
+   },
+   "characters": [
+    "c9"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a3",
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e412",
+   "title": "Event 412: The bank robbery",
+   "date": {
+    "type": "year",
+    "y": 2019
+   },
+   "characters": [
+    "c12",
+    "c18"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e413",
+   "title": "Event 413: Hospital visit",
+   "date": {
+    "type": "rel",
+    "anchor": "e412",
+    "n": 4,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c2"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a3",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e414",
+   "title": "Event 414: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 8,
+    "d": 21
+   },
+   "characters": [
+    "c3"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a3",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e415",
+   "title": "Event 415: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 3,
+    "d": 3
+   },
+   "characters": [
+    "c12",
+    "c15",
+    "c4",
+    "c16"
+   ],
+   "location": "l2",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e416",
+   "title": "Event 416: Border crossing",
+   "date": {
+    "type": "month",
+    "y": 2019,
+    "m": 7
+   },
+   "characters": [
+    "c9"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e417",
+   "title": "Event 417: The betrayal",
+   "date": {
+    "type": "year",
+    "y": 2019
+   },
+   "characters": [
+    "c7"
+   ],
+   "location": null,
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e418",
+   "title": "Event 418: The bank robbery",
+   "date": {
+    "type": "rel",
+    "anchor": "e417",
+    "n": 8,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c18",
+    "c14"
+   ],
+   "location": "l4",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e419",
+   "title": "Event 419: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 8,
+    "d": 28
+   },
+   "characters": [
+    "c17"
+   ],
+   "location": null,
+   "arcs": [
+    "a4",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e420",
+   "title": "Event 420: Rehearsal at the warehouse",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 11,
+    "d": 5
+   },
+   "characters": [
+    "c10",
+    "c6",
+    "c16"
+   ],
+   "location": "l7",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e421",
+   "title": "Event 421: Splitting the goods",
+   "date": {
+    "type": "month",
+    "y": 2019,
+    "m": 5
+   },
+   "characters": [
+    "c2",
+    "c10",
+    "c12"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e422",
+   "title": "Event 422: The long drive",
+   "date": {
+    "type": "year",
+    "y": 2019
+   },
+   "characters": [
+    "c16",
+    "c13",
+    "c1",
+    "c9"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e423",
+   "title": "Event 423: Border crossing",
+   "date": {
+    "type": "rel",
+    "anchor": "e420",
+    "n": 5,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c1",
+    "c6"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e424",
+   "title": "Event 424: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 6,
+    "d": 26
+   },
+   "characters": [
+    "c6",
+    "c14",
+    "c17"
+   ],
+   "location": null,
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e425",
+   "title": "Event 425: Splitting the goods",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 9,
+    "d": 3
+   },
+   "characters": [
+    "c18",
+    "c10",
+    "c1",
+    "c8"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e426",
+   "title": "Event 426: The bank robbery",
+   "date": {
+    "type": "month",
+    "y": 2019,
+    "m": 12
+   },
+   "characters": [
+    "c18",
+    "c14"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a5",
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e427",
+   "title": "Event 427: The meeting",
+   "date": {
+    "type": "year",
+    "y": 2019
+   },
+   "characters": [
+    "c5"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a5",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e428",
+   "title": "Event 428: The bank robbery",
+   "date": {
+    "type": "rel",
+    "anchor": "e427",
+    "n": 8,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c17"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e429",
+   "title": "Event 429: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 4,
+    "d": 18
+   },
+   "characters": [
+    "c4",
+    "c6"
+   ],
+   "location": "l0",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e430",
+   "title": "Event 430: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 4,
+    "d": 26
+   },
+   "characters": [
+    "c1"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a1",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e431",
+   "title": "Event 431: Rehearsal at the warehouse",
+   "date": {
+    "type": "month",
+    "y": 2019,
+    "m": 3
+   },
+   "characters": [
+    "c4"
+   ],
+   "location": "l6",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e432",
+   "title": "Event 432: Splitting the goods",
+   "date": {
+    "type": "year",
+    "y": 2019
+   },
+   "characters": [
+    "c7",
+    "c18",
+    "c10"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e433",
+   "title": "Event 433: Rehearsal at the warehouse",
+   "date": {
+    "type": "rel",
+    "anchor": "e431",
+    "n": 3,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c12",
+    "c1"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e434",
+   "title": "Event 434: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 4,
+    "d": 21
+   },
+   "characters": [
+    "c6"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a1",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e435",
+   "title": "Event 435: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 11,
+    "d": 13
+   },
+   "characters": [
+    "c1"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e436",
+   "title": "Event 436: Border crossing",
+   "date": {
+    "type": "month",
+    "y": 2019,
+    "m": 9
+   },
+   "characters": [
+    "c9"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a2",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e437",
+   "title": "Event 437: The betrayal",
+   "date": {
+    "type": "year",
+    "y": 2019
+   },
+   "characters": [
+    "c15",
+    "c8"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e438",
+   "title": "Event 438: The meeting",
+   "date": {
+    "type": "rel",
+    "anchor": "e437",
+    "n": 4,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c8",
+    "c7",
+    "c9",
+    "c1"
+   ],
+   "location": "l4",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e439",
+   "title": "Event 439: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 4,
+    "d": 5
+   },
+   "characters": [
+    "c1",
+    "c5",
+    "c10"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e440",
+   "title": "Event 440: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 6,
+    "d": 24
+   },
+   "characters": [
+    "c5",
+    "c3",
+    "c9"
+   ],
+   "location": "l6",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e441",
+   "title": "Event 441: The meeting",
+   "date": {
+    "type": "month",
+    "y": 2019,
+    "m": 2
+   },
+   "characters": [
+    "c5"
+   ],
+   "location": null,
+   "arcs": [
+    "a3",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e442",
+   "title": "Event 442: The betrayal",
+   "date": {
+    "type": "year",
+    "y": 2019
+   },
+   "characters": [
+    "c13"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e443",
+   "title": "Event 443: A letter arrives",
+   "date": {
+    "type": "rel",
+    "anchor": "e442",
+    "n": 6,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c11",
+    "c5"
+   ],
+   "location": null,
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e444",
+   "title": "Event 444: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 11,
+    "d": 28
+   },
+   "characters": [
+    "c9",
+    "c4",
+    "c8",
+    "c3"
+   ],
+   "location": "l0",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e445",
+   "title": "Event 445: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 3,
+    "d": 16
+   },
+   "characters": [
+    "c17",
+    "c19",
+    "c3"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e446",
+   "title": "Event 446: The bank robbery",
+   "date": {
+    "type": "month",
+    "y": 2019,
+    "m": 10
+   },
+   "characters": [
+    "c16"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e447",
+   "title": "Event 447: The meeting",
+   "date": {
+    "type": "year",
+    "y": 2019
+   },
+   "characters": [
+    "c17",
+    "c6",
+    "c4",
+    "c7"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e448",
+   "title": "Event 448: Splitting the goods",
+   "date": {
+    "type": "rel",
+    "anchor": "e447",
+    "n": 8,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c7",
+    "c2"
+   ],
+   "location": null,
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e449",
+   "title": "Event 449: A quiet argument",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 7,
+    "d": 13
+   },
+   "characters": [
+    "c9"
+   ],
+   "location": "l2",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e450",
+   "title": "Event 450: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 4,
+    "d": 8
+   },
+   "characters": [
+    "c7"
+   ],
+   "location": "l4",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e451",
+   "title": "Event 451: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2019,
+    "m": 2
+   },
+   "characters": [
+    "c6"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e452",
+   "title": "Event 452: A quiet argument",
+   "date": {
+    "type": "year",
+    "y": 2019
+   },
+   "characters": [
+    "c18",
+    "c5",
+    "c0",
+    "c10"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a3",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e453",
+   "title": "Event 453: The bank robbery",
+   "date": {
+    "type": "rel",
+    "anchor": "e451",
+    "n": 9,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c4",
+    "c11"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e454",
+   "title": "Event 454: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2019,
+    "m": 11,
+    "d": 11
+   },
+   "characters": [
+    "c0"
+   ],
+   "location": "l4",
+   "arcs": [
+    "a0",
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e455",
+   "title": "Event 455: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 2,
+    "d": 25
+   },
+   "characters": [
+    "c6"
+   ],
+   "location": "l5",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e456",
+   "title": "Event 456: Splitting the goods",
+   "date": {
+    "type": "month",
+    "y": 2020,
+    "m": 2
+   },
+   "characters": [
+    "c18",
+    "c5",
+    "c15"
+   ],
+   "location": null,
+   "arcs": [
+    "a1",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e457",
+   "title": "Event 457: The betrayal",
+   "date": {
+    "type": "year",
+    "y": 2020
+   },
+   "characters": [
+    "c18",
+    "c5",
+    "c13",
+    "c12"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e458",
+   "title": "Event 458: Border crossing",
+   "date": {
+    "type": "rel",
+    "anchor": "e457",
+    "n": 2,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c7",
+    "c6"
+   ],
+   "location": null,
+   "arcs": [
+    "a4",
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e459",
+   "title": "Event 459: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 7,
+    "d": 22
+   },
+   "characters": [
+    "c10",
+    "c12",
+    "c18",
+    "c2"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e460",
+   "title": "Event 460: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 5,
+    "d": 1
+   },
+   "characters": [
+    "c15",
+    "c0",
+    "c3"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a3",
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e461",
+   "title": "Event 461: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2020,
+    "m": 8
+   },
+   "characters": [
+    "c10",
+    "c17"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e462",
+   "title": "Event 462: Splitting the goods",
+   "date": {
+    "type": "year",
+    "y": 2020
+   },
+   "characters": [
+    "c19",
+    "c1",
+    "c9",
+    "c10"
+   ],
+   "location": "l1",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e463",
+   "title": "Event 463: The long drive",
+   "date": {
+    "type": "rel",
+    "anchor": "e459",
+    "n": 7,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c3",
+    "c6"
+   ],
+   "location": "l1",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e464",
+   "title": "Event 464: The betrayal",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 7,
+    "d": 9
+   },
+   "characters": [
+    "c4",
+    "c11",
+    "c5"
+   ],
+   "location": "l5",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e465",
+   "title": "Event 465: The meeting",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 5,
+    "d": 16
+   },
+   "characters": [
+    "c16",
+    "c6",
+    "c5"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a4",
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e466",
+   "title": "Event 466: A letter arrives",
+   "date": {
+    "type": "month",
+    "y": 2020,
+    "m": 2
+   },
+   "characters": [
+    "c14",
+    "c18"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e467",
+   "title": "Event 467: Splitting the goods",
+   "date": {
+    "type": "year",
+    "y": 2020
+   },
+   "characters": [
+    "c4",
+    "c8",
+    "c13",
+    "c2"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e468",
+   "title": "Event 468: The meeting",
+   "date": {
+    "type": "rel",
+    "anchor": "e465",
+    "n": 5,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c16",
+    "c1",
+    "c15",
+    "c17"
+   ],
+   "location": null,
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e469",
+   "title": "Event 469: Border crossing",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 11,
+    "d": 4
+   },
+   "characters": [
+    "c14",
+    "c9",
+    "c16",
+    "c4"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a0",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e470",
+   "title": "Event 470: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 1,
+    "d": 9
+   },
+   "characters": [
+    "c6",
+    "c18"
+   ],
+   "location": "l1",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e471",
+   "title": "Event 471: The long drive",
+   "date": {
+    "type": "month",
+    "y": 2020,
+    "m": 12
+   },
+   "characters": [
+    "c7",
+    "c9",
+    "c17"
+   ],
+   "location": "l7",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e472",
+   "title": "Event 472: Rehearsal at the warehouse",
+   "date": {
+    "type": "year",
+    "y": 2020
+   },
+   "characters": [
+    "c2",
+    "c12",
+    "c15",
+    "c11"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e473",
+   "title": "Event 473: Rehearsal at the warehouse",
+   "date": {
+    "type": "rel",
+    "anchor": "e472",
+    "n": 9,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c6",
+    "c16"
+   ],
+   "location": "l3",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e474",
+   "title": "Event 474: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 12,
+    "d": 17
+   },
+   "characters": [
+    "c9",
+    "c1"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e475",
+   "title": "Event 475: Splitting the goods",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 5,
+    "d": 10
+   },
+   "characters": [
+    "c6",
+    "c10",
+    "c14",
+    "c12"
+   ],
+   "location": "l4",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e476",
+   "title": "Event 476: The bank robbery",
+   "date": {
+    "type": "month",
+    "y": 2020,
+    "m": 7
+   },
+   "characters": [
+    "c12",
+    "c15",
+    "c8"
+   ],
+   "location": "l6",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e477",
+   "title": "Event 477: Border crossing",
+   "date": {
+    "type": "year",
+    "y": 2020
+   },
+   "characters": [
+    "c5",
+    "c10",
+    "c1",
+    "c4"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e478",
+   "title": "Event 478: Splitting the goods",
+   "date": {
+    "type": "rel",
+    "anchor": "e474",
+    "n": 2,
+    "unit": "weeks",
+    "dir": "after"
+   },
+   "characters": [
+    "c11",
+    "c12",
+    "c16",
+    "c9"
+   ],
+   "location": "l6",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e479",
+   "title": "Event 479: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 1,
+    "d": 2
+   },
+   "characters": [
+    "c11",
+    "c19",
+    "c8"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e480",
+   "title": "Event 480: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 10,
+    "d": 22
+   },
+   "characters": [
+    "c3",
+    "c9",
+    "c5",
+    "c17"
+   ],
+   "location": "l5",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e481",
+   "title": "Event 481: Rehearsal at the warehouse",
+   "date": {
+    "type": "month",
+    "y": 2020,
+    "m": 12
+   },
+   "characters": [
+    "c12",
+    "c19",
+    "c15"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e482",
+   "title": "Event 482: The long drive",
+   "date": {
+    "type": "year",
+    "y": 2020
+   },
+   "characters": [
+    "c9",
+    "c4",
+    "c6",
+    "c10"
+   ],
+   "location": "l0",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e483",
+   "title": "Event 483: The bank robbery",
+   "date": {
+    "type": "rel",
+    "anchor": "e482",
+    "n": 4,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c12",
+    "c6",
+    "c8",
+    "c4"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e484",
+   "title": "Event 484: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 2,
+    "d": 10
+   },
+   "characters": [
+    "c12"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e485",
+   "title": "Event 485: A letter arrives",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 12,
+    "d": 3
+   },
+   "characters": [
+    "c19",
+    "c6",
+    "c7"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e486",
+   "title": "Event 486: A quiet argument",
+   "date": {
+    "type": "month",
+    "y": 2020,
+    "m": 6
+   },
+   "characters": [
+    "c16"
+   ],
+   "location": "l4",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e487",
+   "title": "Event 487: Splitting the goods",
+   "date": {
+    "type": "year",
+    "y": 2020
+   },
+   "characters": [
+    "c0",
+    "c14"
+   ],
+   "location": "l7",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e488",
+   "title": "Event 488: The bank robbery",
+   "date": {
+    "type": "rel",
+    "anchor": "e487",
+    "n": 8,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c1"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a0",
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e489",
+   "title": "Event 489: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 11,
+    "d": 11
+   },
+   "characters": [
+    "c16",
+    "c18",
+    "c7"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e490",
+   "title": "Event 490: Hospital visit",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 10,
+    "d": 18
+   },
+   "characters": [
+    "c7"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e491",
+   "title": "Event 491: The long drive",
+   "date": {
+    "type": "month",
+    "y": 2020,
+    "m": 7
+   },
+   "characters": [
+    "c2",
+    "c8",
+    "c19"
+   ],
+   "location": "l5",
+   "arcs": [],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e492",
+   "title": "Event 492: Border crossing",
+   "date": {
+    "type": "year",
+    "y": 2020
+   },
+   "characters": [
+    "c7",
+    "c1",
+    "c11",
+    "c10"
+   ],
+   "location": "l1",
+   "arcs": [
+    "a0"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e493",
+   "title": "Event 493: The bank robbery",
+   "date": {
+    "type": "rel",
+    "anchor": "e489",
+    "n": 8,
+    "unit": "months",
+    "dir": "after"
+   },
+   "characters": [
+    "c6",
+    "c10",
+    "c19",
+    "c3"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a1",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e494",
+   "title": "Event 494: The bank robbery",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 12,
+    "d": 17
+   },
+   "characters": [
+    "c14"
+   ],
+   "location": "l3",
+   "arcs": [
+    "a5"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e495",
+   "title": "Event 495: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 4,
+    "d": 18
+   },
+   "characters": [
+    "c0",
+    "c19",
+    "c2"
+   ],
+   "location": null,
+   "arcs": [
+    "a1"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e496",
+   "title": "Event 496: Splitting the goods",
+   "date": {
+    "type": "month",
+    "y": 2020,
+    "m": 11
+   },
+   "characters": [
+    "c17",
+    "c11",
+    "c5"
+   ],
+   "location": "l0",
+   "arcs": [
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e497",
+   "title": "Event 497: The meeting",
+   "date": {
+    "type": "year",
+    "y": 2020
+   },
+   "characters": [
+    "c5"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a3"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e498",
+   "title": "Event 498: A letter arrives",
+   "date": {
+    "type": "rel",
+    "anchor": "e497",
+    "n": 6,
+    "unit": "days",
+    "dir": "after"
+   },
+   "characters": [
+    "c11",
+    "c15"
+   ],
+   "location": "l6",
+   "arcs": [
+    "a0",
+    "a2"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  },
+  {
+   "id": "e499",
+   "title": "Event 499: The long drive",
+   "date": {
+    "type": "day",
+    "y": 2020,
+    "m": 3,
+    "d": 28
+   },
+   "characters": [
+    "c16"
+   ],
+   "location": "l2",
+   "arcs": [
+    "a4"
+   ],
+   "summary": "",
+   "note": null,
+   "chapter": null
+  }
+ ],
+ "arcs": [
+  {
+   "id": "a0",
+   "name": "Robbery",
+   "order": [
+    "e1",
+    "e9",
+    "e21",
+    "e29",
+    "e31",
+    "e32",
+    "e33",
+    "e35",
+    "e42",
+    "e44",
+    "e46",
+    "e47",
+    "e48",
+    "e62",
+    "e66",
+    "e69",
+    "e75",
+    "e85",
+    "e86",
+    "e97",
+    "e101",
+    "e120",
+    "e123",
+    "e126",
+    "e127",
+    "e147",
+    "e168",
+    "e169",
+    "e204",
+    "e206",
+    "e208",
+    "e213",
+    "e219",
+    "e224",
+    "e227",
+    "e254",
+    "e267",
+    "e268",
+    "e285",
+    "e289",
+    "e291",
+    "e301",
+    "e309",
+    "e330",
+    "e331",
+    "e333",
+    "e336",
+    "e337",
+    "e346",
+    "e353",
+    "e362",
+    "e373",
+    "e377",
+    "e382",
+    "e388",
+    "e397",
+    "e399",
+    "e404",
+    "e405",
+    "e410",
+    "e427",
+    "e435",
+    "e436",
+    "e441",
+    "e447",
+    "e452",
+    "e454",
+    "e461",
+    "e465",
+    "e469",
+    "e479",
+    "e485",
+    "e488",
+    "e490",
+    "e492",
+    "e498"
+   ],
+   "description": ""
+  },
+  {
+   "id": "a1",
+   "name": "Betrayal",
+   "order": [
+    "e6",
+    "e12",
+    "e13",
+    "e22",
+    "e23",
+    "e25",
+    "e40",
+    "e41",
+    "e52",
+    "e55",
+    "e56",
+    "e65",
+    "e82",
+    "e87",
+    "e99",
+    "e110",
+    "e112",
+    "e123",
+    "e135",
+    "e137",
+    "e150",
+    "e156",
+    "e165",
+    "e172",
+    "e174",
+    "e176",
+    "e182",
+    "e187",
+    "e192",
+    "e196",
+    "e197",
+    "e201",
+    "e207",
+    "e212",
+    "e222",
+    "e223",
+    "e230",
+    "e245",
+    "e248",
+    "e255",
+    "e257",
+    "e259",
+    "e272",
+    "e276",
+    "e278",
+    "e289",
+    "e295",
+    "e301",
+    "e304",
+    "e305",
+    "e306",
+    "e312",
+    "e321",
+    "e323",
+    "e324",
+    "e332",
+    "e333",
+    "e335",
+    "e343",
+    "e346",
+    "e354",
+    "e363",
+    "e367",
+    "e372",
+    "e374",
+    "e386",
+    "e387",
+    "e397",
+    "e419",
+    "e422",
+    "e430",
+    "e434",
+    "e448",
+    "e453",
+    "e456",
+    "e458",
+    "e483",
+    "e484",
+    "e493",
+    "e495"
+   ],
+   "description": ""
+  },
+  {
+   "id": "a2",
+   "name": "Investigation",
+   "order": [
+    "e3",
+    "e4",
+    "e7",
+    "e15",
+    "e25",
+    "e36",
+    "e45",
+    "e49",
+    "e54",
+    "e59",
+    "e67",
+    "e70",
+    "e71",
+    "e77",
+    "e83",
+    "e84",
+    "e96",
+    "e100",
+    "e103",
+    "e105",
+    "e107",
+    "e114",
+    "e119",
+    "e122",
+    "e127",
+    "e138",
+    "e139",
+    "e141",
+    "e142",
+    "e143",
+    "e158",
+    "e162",
+    "e173",
+    "e176",
+    "e186",
+    "e188",
+    "e191",
+    "e202",
+    "e203",
+    "e204",
+    "e215",
+    "e228",
+    "e229",
+    "e239",
+    "e242",
+    "e253",
+    "e269",
+    "e275",
+    "e287",
+    "e302",
+    "e303",
+    "e313",
+    "e318",
+    "e323",
+    "e326",
+    "e336",
+    "e349",
+    "e356",
+    "e362",
+    "e376",
+    "e377",
+    "e380",
+    "e381",
+    "e383",
+    "e384",
+    "e386",
+    "e396",
+    "e400",
+    "e404",
+    "e430",
+    "e432",
+    "e436",
+    "e446",
+    "e451",
+    "e456",
+    "e464",
+    "e469",
+    "e472",
+    "e481",
+    "e493",
+    "e496",
+    "e498"
+   ],
+   "description": ""
+  },
+  {
+   "id": "a3",
+   "name": "Backstory",
+   "order": [
+    "e1",
+    "e5",
+    "e17",
+    "e20",
+    "e24",
+    "e28",
+    "e29",
+    "e38",
+    "e51",
+    "e63",
+    "e69",
+    "e70",
+    "e72",
+    "e73",
+    "e80",
+    "e82",
+    "e87",
+    "e90",
+    "e91",
+    "e93",
+    "e98",
+    "e102",
+    "e107",
+    "e109",
+    "e113",
+    "e124",
+    "e128",
+    "e131",
+    "e136",
+    "e146",
+    "e155",
+    "e167",
+    "e170",
+    "e180",
+    "e188",
+    "e189",
+    "e190",
+    "e197",
+    "e198",
+    "e211",
+    "e215",
+    "e225",
+    "e236",
+    "e238",
+    "e241",
+    "e244",
+    "e261",
+    "e264",
+    "e270",
+    "e273",
+    "e275",
+    "e279",
+    "e281",
+    "e284",
+    "e286",
+    "e294",
+    "e297",
+    "e300",
+    "e302",
+    "e327",
+    "e329",
+    "e338",
+    "e339",
+    "e354",
+    "e358",
+    "e366",
+    "e401",
+    "e407",
+    "e411",
+    "e413",
+    "e414",
+    "e416",
+    "e423",
+    "e425",
+    "e426",
+    "e428",
+    "e433",
+    "e439",
+    "e441",
+    "e442",
+    "e445",
+    "e452",
+    "e454",
+    "e460",
+    "e467",
+    "e474",
+    "e487",
+    "e488",
+    "e497"
+   ],
+   "description": ""
+  },
+  {
+   "id": "a4",
+   "name": "Romance",
+   "order": [
+    "e0",
+    "e7",
+    "e11",
+    "e27",
+    "e30",
+    "e35",
+    "e37",
+    "e43",
+    "e54",
+    "e61",
+    "e75",
+    "e77",
+    "e81",
+    "e92",
+    "e108",
+    "e112",
+    "e117",
+    "e143",
+    "e145",
+    "e150",
+    "e153",
+    "e163",
+    "e171",
+    "e178",
+    "e193",
+    "e194",
+    "e207",
+    "e220",
+    "e224",
+    "e249",
+    "e251",
+    "e254",
+    "e257",
+    "e259",
+    "e260",
+    "e262",
+    "e271",
+    "e274",
+    "e278",
+    "e282",
+    "e283",
+    "e288",
+    "e291",
+    "e293",
+    "e294",
+    "e306",
+    "e307",
+    "e310",
+    "e341",
+    "e342",
+    "e343",
+    "e348",
+    "e350",
+    "e355",
+    "e357",
+    "e376",
+    "e378",
+    "e385",
+    "e389",
+    "e391",
+    "e396",
+    "e399",
+    "e400",
+    "e402",
+    "e411",
+    "e412",
+    "e419",
+    "e437",
+    "e458",
+    "e465",
+    "e477",
+    "e489",
+    "e499"
+   ],
+   "description": ""
+  },
+  {
+   "id": "a5",
+   "name": "Cover-up",
+   "order": [
+    "e9",
+    "e10",
+    "e17",
+    "e27",
+    "e41",
+    "e45",
+    "e60",
+    "e61",
+    "e68",
+    "e72",
+    "e74",
+    "e84",
+    "e93",
+    "e94",
+    "e97",
+    "e100",
+    "e121",
+    "e122",
+    "e125",
+    "e135",
+    "e153",
+    "e156",
+    "e179",
+    "e181",
+    "e196",
+    "e199",
+    "e201",
+    "e208",
+    "e212",
+    "e218",
+    "e223",
+    "e226",
+    "e233",
+    "e237",
+    "e250",
+    "e260",
+    "e265",
+    "e277",
+    "e279",
+    "e284",
+    "e286",
+    "e292",
+    "e300",
+    "e303",
+    "e305",
+    "e308",
+    "e309",
+    "e311",
+    "e315",
+    "e322",
+    "e324",
+    "e329",
+    "e335",
+    "e340",
+    "e351",
+    "e353",
+    "e359",
+    "e361",
+    "e369",
+    "e370",
+    "e373",
+    "e375",
+    "e381",
+    "e392",
+    "e403",
+    "e405",
+    "e408",
+    "e413",
+    "e414",
+    "e421",
+    "e426",
+    "e427",
+    "e434",
+    "e457",
+    "e459",
+    "e460",
+    "e466",
+    "e468",
+    "e494"
+   ],
+   "description": ""
+  }
+ ],
+ "characters": [
+  {
+   "id": "c0",
+   "name": "Mira",
+   "note": null
+  },
+  {
+   "id": "c1",
+   "name": "Avi",
+   "note": null
+  },
+  {
+   "id": "c2",
+   "name": "Dana",
+   "note": null
+  },
+  {
+   "id": "c3",
+   "name": "Yossi",
+   "note": null
+  },
+  {
+   "id": "c4",
+   "name": "Levin",
+   "note": null
+  },
+  {
+   "id": "c5",
+   "name": "Noa",
+   "note": null
+  },
+  {
+   "id": "c6",
+   "name": "Omer",
+   "note": null
+  },
+  {
+   "id": "c7",
+   "name": "Talia",
+   "note": null
+  },
+  {
+   "id": "c8",
+   "name": "Ron",
+   "note": null
+  },
+  {
+   "id": "c9",
+   "name": "Shira",
+   "note": null
+  },
+  {
+   "id": "c10",
+   "name": "Gil",
+   "note": null
+  },
+  {
+   "id": "c11",
+   "name": "Maya",
+   "note": null
+  },
+  {
+   "id": "c12",
+   "name": "Eli",
+   "note": null
+  },
+  {
+   "id": "c13",
+   "name": "Tamar",
+   "note": null
+  },
+  {
+   "id": "c14",
+   "name": "Uri",
+   "note": null
+  },
+  {
+   "id": "c15",
+   "name": "Lior",
+   "note": null
+  },
+  {
+   "id": "c16",
+   "name": "Dov",
+   "note": null
+  },
+  {
+   "id": "c17",
+   "name": "Hila",
+   "note": null
+  },
+  {
+   "id": "c18",
+   "name": "Amit",
+   "note": null
+  },
+  {
+   "id": "c19",
+   "name": "Rotem",
+   "note": null
+  }
+ ],
+ "locations": [
+  {
+   "id": "l0",
+   "name": "Harbour",
+   "note": null
+  },
+  {
+   "id": "l1",
+   "name": "Warehouse",
+   "note": null
+  },
+  {
+   "id": "l2",
+   "name": "Bank",
+   "note": null
+  },
+  {
+   "id": "l3",
+   "name": "Cafe",
+   "note": null
+  },
+  {
+   "id": "l4",
+   "name": "Station",
+   "note": null
+  },
+  {
+   "id": "l5",
+   "name": "Villa",
+   "note": null
+  },
+  {
+   "id": "l6",
+   "name": "Office",
+   "note": null
+  },
+  {
+   "id": "l7",
+   "name": "Bridge",
+   "note": null
+  }
+ ],
+ "relationships": [
+  {
+   "a": "c11",
+   "b": "c8",
+   "phases": [
+    {
+     "from": "e336",
+     "kind": "friend",
+     "label": ""
+    },
+    {
+     "from": "e480",
+     "kind": "family",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c8",
+   "b": "c16",
+   "phases": [
+    {
+     "from": "e223",
+     "kind": "ally",
+     "label": ""
+    },
+    {
+     "from": "e371",
+     "kind": "rival",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c5",
+   "b": "c13",
+   "phases": [
+    {
+     "from": "e68",
+     "kind": "family",
+     "label": ""
+    },
+    {
+     "from": "e6",
+     "kind": "friend",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c6",
+   "b": "c18",
+   "phases": [
+    {
+     "from": "e272",
+     "kind": "rival",
+     "label": ""
+    },
+    {
+     "from": "e14",
+     "kind": "friend",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c2",
+   "b": "c14",
+   "phases": [
+    {
+     "from": "e399",
+     "kind": "friend",
+     "label": ""
+    },
+    {
+     "from": "e104",
+     "kind": "enemy",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c17",
+   "b": "c2",
+   "phases": [
+    {
+     "from": "e439",
+     "kind": "romance",
+     "label": ""
+    },
+    {
+     "from": "e173",
+     "kind": "enemy",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c17",
+   "b": "c14",
+   "phases": [
+    {
+     "from": "e248",
+     "kind": "ally",
+     "label": ""
+    },
+    {
+     "from": "e462",
+     "kind": "family",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c0",
+   "b": "c7",
+   "phases": [
+    {
+     "from": "e104",
+     "kind": "romance",
+     "label": ""
+    },
+    {
+     "from": "e195",
+     "kind": "friend",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c3",
+   "b": "c18",
+   "phases": [
+    {
+     "from": "e449",
+     "kind": "family",
+     "label": ""
+    },
+    {
+     "from": "e483",
+     "kind": "family",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c14",
+   "b": "c19",
+   "phases": [
+    {
+     "from": "e292",
+     "kind": "enemy",
+     "label": ""
+    },
+    {
+     "from": "e471",
+     "kind": "ally",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c14",
+   "b": "c2",
+   "phases": [
+    {
+     "from": "e291",
+     "kind": "ally",
+     "label": ""
+    },
+    {
+     "from": "e368",
+     "kind": "friend",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c15",
+   "b": "c5",
+   "phases": [
+    {
+     "from": "e204",
+     "kind": "ally",
+     "label": ""
+    },
+    {
+     "from": "e344",
+     "kind": "ally",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c7",
+   "b": "c15",
+   "phases": [
+    {
+     "from": "e354",
+     "kind": "rival",
+     "label": ""
+    },
+    {
+     "from": "e310",
+     "kind": "family",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c3",
+   "b": "c15",
+   "phases": [
+    {
+     "from": "e306",
+     "kind": "rival",
+     "label": ""
+    },
+    {
+     "from": "e32",
+     "kind": "ally",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c7",
+   "b": "c19",
+   "phases": [
+    {
+     "from": "e2",
+     "kind": "rival",
+     "label": ""
+    },
+    {
+     "from": "e289",
+     "kind": "ally",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c7",
+   "b": "c1",
+   "phases": [
+    {
+     "from": "e124",
+     "kind": "friend",
+     "label": ""
+    },
+    {
+     "from": "e464",
+     "kind": "family",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c0",
+   "b": "c1",
+   "phases": [
+    {
+     "from": "e238",
+     "kind": "friend",
+     "label": ""
+    },
+    {
+     "from": "e205",
+     "kind": "family",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c7",
+   "b": "c1",
+   "phases": [
+    {
+     "from": "e476",
+     "kind": "enemy",
+     "label": ""
+    },
+    {
+     "from": "e326",
+     "kind": "enemy",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c13",
+   "b": "c8",
+   "phases": [
+    {
+     "from": "e21",
+     "kind": "family",
+     "label": ""
+    },
+    {
+     "from": "e239",
+     "kind": "friend",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c15",
+   "b": "c3",
+   "phases": [
+    {
+     "from": "e388",
+     "kind": "ally",
+     "label": ""
+    },
+    {
+     "from": "e49",
+     "kind": "family",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c4",
+   "b": "c16",
+   "phases": [
+    {
+     "from": "e83",
+     "kind": "enemy",
+     "label": ""
+    },
+    {
+     "from": "e262",
+     "kind": "romance",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c3",
+   "b": "c16",
+   "phases": [
+    {
+     "from": "e402",
+     "kind": "rival",
+     "label": ""
+    },
+    {
+     "from": "e469",
+     "kind": "friend",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c2",
+   "b": "c0",
+   "phases": [
+    {
+     "from": "e284",
+     "kind": "ally",
+     "label": ""
+    },
+    {
+     "from": "e420",
+     "kind": "friend",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c16",
+   "b": "c17",
+   "phases": [
+    {
+     "from": "e317",
+     "kind": "enemy",
+     "label": ""
+    },
+    {
+     "from": "e304",
+     "kind": "enemy",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c2",
+   "b": "c1",
+   "phases": [
+    {
+     "from": "e338",
+     "kind": "enemy",
+     "label": ""
+    },
+    {
+     "from": "e314",
+     "kind": "romance",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c14",
+   "b": "c12",
+   "phases": [
+    {
+     "from": "e343",
+     "kind": "friend",
+     "label": ""
+    },
+    {
+     "from": "e286",
+     "kind": "ally",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c6",
+   "b": "c0",
+   "phases": [
+    {
+     "from": "e95",
+     "kind": "enemy",
+     "label": ""
+    },
+    {
+     "from": "e415",
+     "kind": "rival",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c6",
+   "b": "c3",
+   "phases": [
+    {
+     "from": "e362",
+     "kind": "ally",
+     "label": ""
+    },
+    {
+     "from": "e376",
+     "kind": "family",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c13",
+   "b": "c3",
+   "phases": [
+    {
+     "from": "e313",
+     "kind": "friend",
+     "label": ""
+    },
+    {
+     "from": "e279",
+     "kind": "enemy",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c11",
+   "b": "c3",
+   "phases": [
+    {
+     "from": "e44",
+     "kind": "ally",
+     "label": ""
+    },
+    {
+     "from": "e122",
+     "kind": "friend",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c2",
+   "b": "c11",
+   "phases": [
+    {
+     "from": "e140",
+     "kind": "romance",
+     "label": ""
+    },
+    {
+     "from": "e158",
+     "kind": "romance",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c4",
+   "b": "c15",
+   "phases": [
+    {
+     "from": "e310",
+     "kind": "enemy",
+     "label": ""
+    },
+    {
+     "from": "e171",
+     "kind": "family",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c0",
+   "b": "c2",
+   "phases": [
+    {
+     "from": "e38",
+     "kind": "friend",
+     "label": ""
+    },
+    {
+     "from": "e58",
+     "kind": "ally",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c19",
+   "b": "c6",
+   "phases": [
+    {
+     "from": "e266",
+     "kind": "rival",
+     "label": ""
+    },
+    {
+     "from": "e233",
+     "kind": "rival",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c19",
+   "b": "c18",
+   "phases": [
+    {
+     "from": "e332",
+     "kind": "family",
+     "label": ""
+    },
+    {
+     "from": "e469",
+     "kind": "ally",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c2",
+   "b": "c0",
+   "phases": [
+    {
+     "from": "e428",
+     "kind": "friend",
+     "label": ""
+    },
+    {
+     "from": "e366",
+     "kind": "ally",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c0",
+   "b": "c4",
+   "phases": [
+    {
+     "from": "e435",
+     "kind": "rival",
+     "label": ""
+    },
+    {
+     "from": "e410",
+     "kind": "friend",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c5",
+   "b": "c9",
+   "phases": [
+    {
+     "from": "e226",
+     "kind": "romance",
+     "label": ""
+    },
+    {
+     "from": "e361",
+     "kind": "family",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c8",
+   "b": "c9",
+   "phases": [
+    {
+     "from": "e433",
+     "kind": "romance",
+     "label": ""
+    },
+    {
+     "from": "e14",
+     "kind": "romance",
+     "label": ""
+    }
+   ]
+  },
+  {
+   "a": "c12",
+   "b": "c3",
+   "phases": [
+    {
+     "from": "e83",
+     "kind": "rival",
+     "label": ""
+    },
+    {
+     "from": "e83",
+     "kind": "ally",
+     "label": ""
+    }
+   ]
+  }
+ ],
+ "colors": {
+  "colorBy": "char",
+  "items": {}
+ },
+ "view": {
+  "tab": "main",
+  "orient": "h",
+  "res": "months",
+  "chars": [],
+  "arcs": [],
+  "arcSpacing": "even"
+ }
+}

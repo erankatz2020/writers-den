@@ -25,6 +25,8 @@ const NAMES = [
   'exFootnotes', 'FN_RE',
   'rpRegex', 'rpFind', 'rpSnippet', 'rpApply', 'rpRestore', 'rpWikiHits', 'rpWikiNameProblem', 'rpWikiTarget',
   'rpRenamed', 'rpCaseMatters', 'rpDist', 'rpNear', 'rpNearList', 'rpNearOk',
+  'TlResolver', 'tlResolveAll', 'tlDateProblem', 'tlFormat', 'tlSlug', 'tlParse', 'tlEmpty', 'tlSerialize', 'tlUTC', 'TL_FILE',
+  'tlHuman', 'tlScale', 'tlTicks', 'tlPack', 'tlGapHeight', 'tlIsRtl', 'tlConvertDate', 'tlDefaultDate', 'tlAddEvent', 'tlDeleteEvent', 'tlRestoreEvent', 'WK_CATS', 'WK_CAT_PROP', 'wkKey', 'wkIsBuiltin', 'wkLabel', 'wkCategoryOf', 'wkGroups', 'wkOptions', 'wkPlan', 'wkYamlValue', 'WK_RESERVED', 'tlNoteName', 'tlRemapPath', 'tlForgetPath', 'tlChapterLinks', 'wkNameParts', 'wkAliasesToAdd', 'TL_PALETTE', 'tlColorOf', 'tlTrackX', 'tlTickMode', 'tlSpanFit', 'tlArcBeats', 'tlArcFit', 'tlDefaultTracks', 'tlDefaultArc', 'tlHex', 'tlEventColor', 'tlEventDots', 'tlHasFullDates', 'tlCalKeys', 'tlCalMonth', 'tlMonthKey', 'wkCatColor', 'WK_CAT_COLORS', 'tlRelEdges', 'tlRelChanges', 'tlCirclePos', 'tlAddPhase', 'tlRemovePhase', 'tlPhasesAt', 'TL_KINDS', 'wkFindNames',
 ];
 
 function loadPlugin() {

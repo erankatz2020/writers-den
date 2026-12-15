@@ -8,7 +8,7 @@ const { Prec } = require('@codemirror/state');
 
 const DEFAULTS = {
   bubble: true,                   // selection bubble (comment, task, notepad, link, highlight)
-  wiki: { on: true },             // underline wiki names in chapters
+  wiki: { on: true, nameAliases: true, underline: 'one' },   // underline wiki names in chapters; a character's first and last names become aliases
   cite: { on: true, hover: true, formatted: true, color: '', style: 'apa', url: 'http://127.0.0.1:23119', keys: {}, recent: [], file: '' },   // citations from Zotero, or from a reference file (.bib, .json, .ris)
   prose: { on: false, seen: false, long: true, longN: 20, vlong: 30, adv: true, pas: true, fill: true, dup: true },   // Prose check
   scope: 'pinned',      // 'pinned' = only the pinned writing pane, 'all' = every note pane
@@ -43,6 +43,10 @@ const DEFAULTS = {
   shelfEdge: true,               // hover the shelf's edge to slide it in
   shelfSide: 'left',             // the edge the shelf slides in from: 'left' | 'right' | 'top' | 'bottom'
   shelfSort: 'manual',           // 'manual' | 'name' | 'recent'
+  timelineOrient: 'h',           // a new timeline opens horizontal ('h') or vertical ('v')
+  timelineRes: 'years',          // ...at this scale: years, months, weeks or days
+  timelineArcSpacing: 'even',    // ...and spaces a single arc's beats evenly ('even') or to scale ('scale')
+  timelineWeekStart: 1,          // the Timeline's weeks start on: 1 = Monday, 0 = Sunday
   slideEdge: true,                // hover the notepad's edge to slide it in (also outside Zen)
   slideSide: 'right',             // the edge the notepad slides in from: 'left' | 'right' | 'top' | 'bottom'
   askComment: true,               // ask for a comment when sending a selection to the notepad
@@ -602,11 +606,13 @@ const KINDS = [
   ['grid', 'Blank canvas', 'layout-dashboard', ''],
 ];
 class NewFileModal extends Modal {
-  constructor(app, folder, onCreate, kind, locked) { super(app); this.folder = folder; this.onCreate = onCreate; this.kind = kind || 'text'; this.locked = !!locked; }
+  // opts (for wiki entries): { cats: [[key, label]], cat: the one chosen to start with, where(key): the folder path an entry of that category goes in }
+  constructor(app, folder, onCreate, kind, locked, opts) { super(app); this.folder = folder; this.onCreate = onCreate; this.kind = kind || 'text'; this.locked = !!locked; this.opts = opts || null; }
   onOpen() {
     const c = this.contentEl;
     const kdef = KINDS.find((x) => x[0] === this.kind);
     c.createEl('h3', { text: this.locked && kdef ? 'New ' + (this.kind === 'text' ? 'chapter' : kdef[1].toLowerCase()) : 'New file' });
+    let showCat = null;
     const kinds = this.locked ? createDiv() : c.createDiv({ cls: 'wr-sh-kinds' });
     const draw = () => {
       kinds.empty();
@@ -614,11 +620,24 @@ class NewFileModal extends Modal {
         const b = kinds.createDiv({ cls: 'wr-sh-kind' + (this.kind === k ? ' is-active' : '') });
         setIcon(b.createDiv({ cls: 'wr-sh-kind-icon' }), icon);
         b.createDiv({ text: label });
-        b.addEventListener('click', () => { this.kind = k; draw(); });
+        b.addEventListener('click', () => { this.kind = k; draw(); if (showCat) showCat(); });
       }
     };
     draw();
-    c.createDiv({ cls: 'wr-np-hint', text: 'Creating in: ' + (this.folder.path === '/' ? 'Main' : this.folder.path) });
+    const where = c.createDiv({ cls: 'wr-np-hint', text: 'Creating in: ' + (this.folder.path === '/' ? 'Main' : this.folder.path) });
+    const o = this.opts;
+    let catSel = null, catNew = null;
+    const chosen = () => (catSel ? (catSel.value === '__new__' ? wkKey(catNew.value) : catSel.value) : '');
+    if (o && o.cats) {
+      const catWrap = c.createDiv();
+      showCat = () => catWrap.toggleClass('wr-hidden', this.kind !== 'wiki');
+      catWrap.createDiv({ cls: 'wr-np-hint', text: 'Category' });
+      catSel = catWrap.createEl('select', { cls: 'wr-sh-name', attr: { 'aria-label': 'Category' } });
+      for (const [k, l] of [['', 'None']].concat(o.cats, [['__new__', 'New category…']])) { const op = catSel.createEl('option', { text: l, value: k }); if (k === (o.cat || '')) op.selected = true; }
+      catNew = catWrap.createEl('input', { cls: 'wr-sh-name', attr: { type: 'text', placeholder: 'Name of the new category', dir: 'auto' } });
+      const sync = () => { catNew.toggleClass('wr-hidden', catSel.value !== '__new__'); if (o.where) where.setText('Creating in: ' + o.where(chosen())); };
+      catSel.addEventListener('change', sync); catNew.addEventListener('input', sync); sync(); showCat();
+    }
     this.name = c.createEl('input', { cls: 'wr-sh-name', attr: { type: 'text', placeholder: 'Name', dir: 'auto' } });
     this.desc = c.createEl('textarea', { cls: 'wr-sh-name wr-sh-desc', attr: { rows: '4', maxlength: '200', placeholder: 'Description (optional)', dir: 'auto' } });
     const count = c.createDiv({ cls: 'wr-np-hint wr-sh-desc-count', text: '0 / 200' });
@@ -631,7 +650,7 @@ class NewFileModal extends Modal {
       const n = this.name.value.trim();
       if (!n) { this.name.focus(); return; }
       this.close();
-      this.onCreate({ kind: this.kind, name: n, desc: this.desc.value.trim(), tags: this.tags.value.split(/[,\s]+/).map((x) => x.replace(/^#/, '').trim()).filter(Boolean) });
+      this.onCreate({ kind: this.kind, cat: this.kind === 'wiki' ? chosen() : '', name: n, desc: this.desc.value.trim(), tags: this.tags.value.split(/[,\s]+/).map((x) => x.replace(/^#/, '').trim()).filter(Boolean) });
     };
     b.addEventListener('click', go);
     for (const i of [this.name, this.desc, this.tags]) i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (i !== this.desc || e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } });
@@ -2271,6 +2290,7 @@ class HomeView extends ItemView {
   // Create something in the project through the usual dialog, then open it.
   createKind(k, folder, path) {
     const p = this.plugin;
+    if (k === 'wiki') { p.newWikiEntry(path, '', (f) => f && p.openWiki(path, f.path)); return; }
     new NewFileModal(this.app, folder, async (o) => {
       const f = await p.createKindFile(folder, o);
       if (!f) return;
@@ -2317,6 +2337,7 @@ class HomeView extends ItemView {
     rbtn('layout-grid', 'Corkboard', 'Open the corkboard', () => p.openCorkboard());
     rbtn('table', 'Organizer', 'Open the organizer', () => p.openOrganizer());
     rbtn('users', 'Wiki', 'Open the wiki', () => p.openWiki(path));
+    rbtn('clock', 'Timeline', 'Open the timeline', () => p.openTimeline(path));
     rbtn('plus', 'New', 'Create something new', (ev) => {
       const m = new Menu();
       m.addItem((i) => i.setTitle('Chapter').setIcon('file-text').onClick(() => this.createKind('text', folder, path)));
@@ -2397,17 +2418,175 @@ class HomeView extends ItemView {
     }
   }
 }
+// "Set wiki categories from folders": writes wiki-category into the entries of an older wiki whose only category is the folder they sit in.
+class WikiCategoryModal extends Modal {
+  constructor(plugin, projectPath, done) { super(plugin.app); this.plugin = plugin; this.projectPath = projectPath; this.done = done; }
+  onOpen() {
+    const c = this.contentEl, plan = this.plugin.wikiMigrationPlan(this.projectPath);
+    c.createEl('h3', { text: 'Set wiki categories from folders' });
+    if (!plan.length) { c.createDiv({ cls: 'wr-hm-sub', text: 'Nothing to do: every wiki entry either has a category already or is not in a category folder.' }); return; }
+    c.createDiv({ cls: 'wr-hm-sub', text: plan.length + (plan.length === 1 ? ' entry sits' : ' entries sit') + ' in a folder that works as its category, but ' + (plan.length === 1 ? 'has' : 'have') + ' no wiki-category property yet. This writes the category into each note’s properties. The notes stay where they are, and nothing else in them changes.' });
+    const box = c.createDiv({ cls: 'wr-wk-plan' });
+    for (const g of wkGroups(plan.map((x) => ({ key: x.key, name: x.file.basename })))) {
+      box.createDiv({ cls: 'wr-wk-plan-h', text: g.label + ' (' + g.items.length + ')' });
+      box.createDiv({ cls: 'wr-hm-sub', text: g.items.map((x) => x.name).join(', ') }).setAttribute('dir', 'auto');
+    }
+    const row = c.createDiv({ cls: 'wr-np-modal-row' });
+    row.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
+    const go = row.createEl('button', { text: 'Set categories', cls: 'mod-cta' });
+    go.addEventListener('click', async () => {
+      go.disabled = true;
+      try {
+        const done = await this.plugin.wikiApplyPlan(plan);
+        this.close();
+        const frag = activeDocument.createDocumentFragment(), nb = frag.createDiv({ cls: 'wr-rp-notice' });
+        nb.createDiv({ text: 'Set the category of ' + done.length + (done.length === 1 ? ' wiki entry.' : ' wiki entries.') });
+        let note = null;
+        if (done.length) nb.createEl('button', { text: 'Undo' }).addEventListener('click', async (e) => { e.stopPropagation(); if (note) note.hide(); const n = await this.plugin.wikiUndoPlan(done); new Notice('Undone: ' + n + (n === 1 ? ' entry' : ' entries') + ' back as before.'); if (this.done) this.done(); });
+        note = new Notice(frag, 20000);
+        if (this.done) this.done();
+      } catch (e) { console.error(e); new Notice('Could not set the categories: ' + (e && e.message ? e.message : e)); go.disabled = false; }
+    });
+  }
+  onClose() { this.contentEl.empty(); }
+}
 // ---------------------------------------------------------------------------------------------
 // Wiki tab: the story bible of one project. An index on the left (entries = notes with
 // type: wiki, categories = subfolders of the project's Wiki folder, drag to move) and the
 // selected entry on the right. Everything lives in the notes: title = file name, aliases and
 // quick facts = frontmatter, body = plain markdown.
 // ---------------------------------------------------------------------------------------------
+// ---- Wiki categories ----
+// A wiki entry's category is the property wiki-category in its note (character, location, event, object, group, term,
+// or any name the writer makes up). Older wikis used folders: an entry with no wiki-category takes the category of the
+// folder it sits in (the first folder under the project's Wiki folder). A wiki-category that is present but empty
+// means "no category", even in a folder.
+const WK_CAT_PROP = 'wiki-category';
+const WK_CATS = [['character', 'Character', 'Characters'], ['location', 'Location', 'Locations'], ['event', 'Event', 'Events'], ['object', 'Object', 'Objects'], ['group', 'Group', 'Groups'], ['term', 'Term', 'Terms']];
+// Other names for the built-in categories, in a property or as a folder name (lower case).
+const WK_ALIASES = {
+  character: ['characters', 'person', 'people', 'דמות', 'דמויות'],
+  location: ['locations', 'place', 'places', 'מקום', 'מקומות'],
+  event: ['events', 'אירוע', 'אירועים'],
+  object: ['objects', 'item', 'items', 'חפץ', 'חפצים'],
+  group: ['groups', 'organization', 'organizations', 'faction', 'factions', 'קבוצה', 'קבוצות'],
+  term: ['terms', 'concept', 'concepts', 'מונח', 'מונחים'],
+};
+// A category name as a key: trimmed and lower case, with the other names of a built-in category turned into it.
+function wkKey(v) {
+  const k = String(v == null ? '' : v).trim().replace(/\s+/g, ' ').toLowerCase();
+  for (const [id] of WK_CATS) if (k === id || WK_ALIASES[id].includes(k)) return id;
+  return k;
+}
+const wkIsBuiltin = (key) => WK_CATS.some((c) => c[0] === key);
+function wkLabel(key, plural) {
+  const c = WK_CATS.find((x) => x[0] === key);
+  if (c) return plural ? c[2] : c[1];
+  return key ? key.charAt(0).toUpperCase() + key.slice(1) : 'Uncategorized';
+}
+// The category a note has: { key, source }. source is 'property', 'folder', or '' (none). fm: the note's properties.
+function wkCategoryOf(fm, projectPath, path) {
+  if (fm && Object.prototype.hasOwnProperty.call(fm, WK_CAT_PROP)) {
+    const v = fm[WK_CAT_PROP];
+    return { key: typeof v === 'string' || typeof v === 'number' ? wkKey(v) : '', source: 'property' };
+  }
+  const dirs = String(path).slice(String(projectPath).length + 1).split('/').slice(0, -1);
+  if (dirs[0] === 'Wiki') dirs.shift();
+  const key = dirs.length ? wkKey(dirs[0]) : '';
+  return { key, source: key ? 'folder' : '' };
+}
+// Entries ([{ key, ... }]) in groups: the built-in categories first (in their order), then the writer's own by name, then no category.
+function wkGroups(items) {
+  const by = new Map();
+  for (const it of items) { if (!by.has(it.key)) by.set(it.key, { key: it.key, label: wkLabel(it.key, true), items: [] }); by.get(it.key).items.push(it); }
+  const rank = (g) => (g.key === '' ? 2 : wkIsBuiltin(g.key) ? 0 : 1);
+  return [...by.values()].sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? WK_CATS.findIndex((c) => c[0] === a.key) - WK_CATS.findIndex((c) => c[0] === b.key) : a.label.localeCompare(b.label)));
+}
+// The categories to offer in a menu: every built-in one, then the writer's own that notes use: [[key, label]].
+function wkOptions(usedKeys) {
+  const custom = [...new Set(usedKeys || [])].filter((k) => k && !wkIsBuiltin(k)).sort((a, b) => a.localeCompare(b));
+  return WK_CATS.map((c) => [c[0], c[1]]).concat(custom.map((k) => [k, wkLabel(k)]));
+}
+// What "Set wiki categories from folders" would do: the entries with a folder category and no property. list: [{ key, source, ... }].
+function wkPlan(list) { return list.filter((x) => x.source === 'folder' && x.key); }
+// A category as YAML: plain when that is safe, quoted otherwise.
+function wkYamlValue(v) { return /^[\p{L}][\p{L}\p{N} _-]*$/u.test(v) && !/^(true|false|null|yes|no|on|off|y|n)$/i.test(v) ? v : JSON.stringify(v); }
+
+// A character's name in parts: "Momo Kiki" gives Momo and Kiki, so each is underlined on its own. Left out: single words,
+// initials and titles ("J.", "Dr."), and particles ("van", "de", "בן") that would underline ordinary text.
+const WK_PARTICLES = new Set(['van', 'von', 'der', 'den', 'de', 'del', 'della', 'di', 'da', 'du', 'la', 'le', 'al', 'el', 'bin', 'ibn', 'abu', 'of', 'the', 'בן', 'בר', 'בת', 'אבו', 'אל', 'דה']);
+function wkNameParts(name) {
+  const words = String(name == null ? '' : name).trim().split(/\s+/).filter(Boolean), out = [];
+  if (words.length < 2) return out;
+  for (const w0 of words) {
+    const w = w0.replace(/^[("'“‘]+|[)"'”’,;:!?]+$/g, '');
+    if (w.length < 2 || w.endsWith('.') || WK_PARTICLES.has(w.toLowerCase())) continue;
+    if (w[0] === w[0].toLowerCase() && w[0] !== w[0].toUpperCase()) continue;   // a lower-case word in a Latin name is a particle
+    if (!out.some((x) => x.toLowerCase() === w.toLowerCase())) out.push(w);
+  }
+  return out;
+}
+// The parts to add as aliases: not already aliases of this entry, and not a name or alias of another entry (two Danas stay apart).
+function wkAliasesToAdd(name, have, taken) {
+  const h = new Set((have || []).map((x) => String(x).trim().toLowerCase())), t = taken || new Set();
+  return wkNameParts(name).filter((x) => !h.has(x.toLowerCase()) && !t.has(x.toLowerCase()));
+}
+
+// ---- Wiki hints: names that appear in the chapters but have no wiki entry ----
+// No AI: a name is a run of capitalised words (up to four) that the text never writes in lower case, seen often enough. A single
+// word also has to turn up somewhere other than the start of a sentence, where every word is capitalised. Writing without capitals
+// (Hebrew) gives nothing here; the timeline's own characters and locations cover that.
+const WK_NOT_NAMES = new Set(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december', 'mr', 'mrs', 'ms', 'dr', 'sir', 'madam', 'god', 'christmas', 'english', 'chapter']);
+function wkFindNames(texts, knownNames, opts) {
+  const o = opts || {}, minOne = o.minOne || 3, minMany = o.minMany || 2, limit = o.limit || 60;
+  const WORD = /\p{L}[\p{L}'’-]*/gu, SENT = /[.!?…:;"“”‘«»(—–-]/, lower = new Set(), midCap = new Set(), docs = [];
+  // pass 1: every word, whether it opens a sentence, the words the text writes in lower case, the capitalised words met mid-sentence
+  for (const text of texts) {
+    const t = String(text), words = [];
+    for (const m of t.matchAll(WORD)) {
+      const w = m[0].replace(/['’-]+$/, ''), pre = t.slice(0, m.index).replace(/[ \t\u00a0*_#>]+$/, '');
+      const start = pre === '' || /\n$/.test(pre) || SENT.test(pre[pre.length - 1]);
+      if (/^\p{Ll}/u.test(w)) lower.add(w.toLowerCase()); else if (/^\p{Lu}/u.test(w) && !start) midCap.add(w.toLowerCase());
+      words.push({ w, a: m.index, b: m.index + w.length, start });
+    }
+    docs.push({ t, words });
+  }
+  const known = new Set([...knownNames].map((n) => String(n).toLowerCase())), knownWords = new Set();
+  for (const n of known) for (const w of n.split(/\s+/)) knownWords.add(w);
+  const seen = new Map();
+  // pass 2: runs of capitalised words; a word that opens a sentence only counts as part of a name if it is a capitalised name elsewhere ("Then Avi" is Avi)
+  for (const { t, words } of docs) {
+    let i = 0;
+    while (i < words.length) {
+      if (!/^\p{Lu}/u.test(words[i].w)) { i++; continue; }
+      let j = i;
+      while (j + 1 < words.length && /^\p{Lu}/u.test(words[j + 1].w) && /^[ \u00a0]$/.test(t.slice(words[j].b, words[j + 1].a))) j++;
+      const bad = (k) => { const l = words[k].w.toLowerCase(); return lower.has(l) || WK_NOT_NAMES.has(l) || words[k].w.length < 2 || (words[k].start && !midCap.has(l)); };
+      let from = i, to = j;
+      while (from <= to && bad(from)) from++;
+      while (to >= from && bad(to)) to--;
+      if (from <= to && to - from < 4) {
+        const name = words.slice(from, to + 1).map((x) => x.w).join(' '), key = name.toLowerCase(), r = seen.get(key) || { name, count: 0, mid: 0, words: to - from + 1 };
+        r.count++; if (!words[from].start) r.mid++;
+        seen.set(key, r);
+      }
+      i = j + 1;
+    }
+  }
+  const out = [];
+  for (const [key, r] of seen) {
+    if (known.has(key) || key.split(' ').every((w) => knownWords.has(w))) continue;
+    if (r.words === 1 ? r.count < minOne || r.mid < 1 : r.count < minMany) continue;
+    out.push({ name: r.name, count: r.count });
+  }
+  return out.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, limit);
+}
+
 const WK_VIEW = 'writing-den-wiki';
-const WK_RESERVED = new Set(['type', 'aliases', 'alias', 'tags', 'description', 'cssclasses', 'detect', 'flag', 'target', 'favorite', 'created']);
+const WK_RESERVED = new Set(['type', 'aliases', 'alias', 'tags', 'description', 'cssclasses', 'detect', 'flag', 'target', 'favorite', 'created', WK_CAT_PROP, 'timeline-id']);
 class WikiView extends ItemView {
   constructor(leaf, plugin) {
-    super(leaf); this.plugin = plugin; this.projectPath = null; this.sel = null; this.q = ''; this.collapsed = new Set(); this.curFolder = null; this.drag = null; this._t = null; this._save = null;
+    super(leaf); this.plugin = plugin; this.projectPath = null; this.sel = null; this.q = ''; this.collapsed = new Set(); this.curCat = ''; this.drag = null; this._t = null; this._save = null;
   }
   getViewType() { return WK_VIEW; }
   getDisplayText() { return this.projectPath ? 'Wiki · ' + this.projectPath.split('/').pop() : 'Wiki'; }
@@ -2430,34 +2609,23 @@ class WikiView extends ItemView {
   async onClose() { window.clearTimeout(this._t); await this.flushBody(); }
   // ---- data ----
   get root() { return this.projectPath + '/Wiki'; }
+  catOf(f) { return wkCategoryOf(this.fmOf(f), this.projectPath, f.path).key; }
   fmOf(f) { return (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {}; }
   entries() {
     const p = this.projectPath + '/';
     return this.app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(p) && !f.name.startsWith('_') && this.fmOf(f).type === 'wiki').sort((a, b) => a.basename.localeCompare(b.basename));
   }
   aliasesOf(f) { let al = this.fmOf(f).aliases || this.fmOf(f).alias || []; if (typeof al === 'string') al = al.split(','); return al.map((x) => String(x).trim()).filter(Boolean); }
-  // The index as a tree keyed by real folder path; the Wiki folder (or the project root) is the top level.
-  buildTree() {
-    const root = { path: this.root, name: '', cats: new Map(), entries: [] }, nodes = new Map([[this.root, root], [this.projectPath, root]]);
-    const nodeFor = (path) => {
-      if (nodes.has(path)) return nodes.get(path);
-      const parent = nodeFor(path.slice(0, path.lastIndexOf('/')));
-      const n = { path, name: path.split('/').pop(), cats: new Map(), entries: [] };
-      parent.cats.set(path, n); nodes.set(path, n); return n;
-    };
-    const rf = this.app.vault.getAbstractFileByPath(this.root);
-    const walk = (fo) => { for (const ch of fo.children || []) if (ch.children && !ch.name.startsWith('_') && !ch.name.startsWith('.')) { nodeFor(ch.path); walk(ch); } };
-    if (rf && rf.children) walk(rf);
-    for (const f of this.entries()) nodeFor(f.parent.path).entries.push(f);
-    return root;
+  groups(files) {
+    const gs = wkGroups(files.map((f) => ({ f, key: this.catOf(f) })));
+    for (const k of this.plugin.wikiExtraCats(this.projectPath)) if (!gs.some((g) => g.key === k)) gs.push({ key: k, label: wkLabel(k, true), items: [] });   // a category made with "New category" shows at once, empty
+    return gs;
   }
-  count(n) { let c = n.entries.length; for (const k of n.cats.values()) c += this.count(k); return c; }
   // ---- drawing ----
   async draw() {
     const c = this.contentEl;
     c.empty();
     if (!this.projectPath) { c.createDiv({ cls: 'wr-hm-empty', text: 'Open the wiki from a project (Writing Projects, then a project, then Wiki).' }); return; }
-    if (!this.curFolder) this.curFolder = this.root;
     const p = this.plugin;
     const top = c.createDiv({ cls: 'wr-hm-top' });
     const back = top.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': 'Back to the project' } });
@@ -2466,7 +2634,7 @@ class WikiView extends ItemView {
     const h = top.createEl('h2'); const hl = h.createSpan({ cls: 'wr-hm-crumb is-link', text: this.projectPath.split('/').pop() + ' / ' }); hl.addEventListener('click', () => p.goProject(p.leafOf(c), this.projectPath)); h.createSpan({ text: 'Wiki' });
     const body = c.createDiv({ cls: 'wr-wk-body' });
     const side = body.createDiv({ cls: 'wr-wk-side' }), main = body.createDiv({ cls: 'wr-wk-main' });
-    this.drawIndex(side);
+    this.drawIndex(side); this.loadHints();
     const f = this.sel && this.app.vault.getAbstractFileByPath(this.sel);
     if (f instanceof TFile && this.fmOf(f).type === 'wiki') await this.drawEntry(main, f);
     else { this.sel = null; this.drawEmpty(main); }
@@ -2474,11 +2642,11 @@ class WikiView extends ItemView {
   drawEmpty(m) {
     const box = m.createDiv({ cls: 'wr-wk-empty' });
     box.createEl('h3', { text: 'Your story bible' });
-    box.createDiv({ cls: 'wr-hm-sub', text: 'Keep characters, places, objects and terms here. Their names are underlined in your chapters, and Cmd/Ctrl+click opens the entry. Categories are optional: a flat list of entries is a perfectly good wiki.' });
+    box.createDiv({ cls: 'wr-hm-sub', text: 'Keep characters, locations, events, objects and terms here. Their names are underlined in your chapters, and Cmd/Ctrl+click opens the entry. Categories are optional: a flat list of entries is a perfectly good wiki.' });
     const row = box.createDiv({ cls: 'wr-wk-empty-btns' });
     const a = row.createEl('button', { cls: 'mod-cta', text: '+ Add an entry' }); a.addEventListener('click', () => this.newEntry());
     const b = row.createEl('button', { text: 'Add a category' }); b.addEventListener('click', () => this.newCategory());
-    box.createDiv({ cls: 'wr-hm-sub', text: 'Drag rows in the index to move them. Right-click for rename and more.' });
+    box.createDiv({ cls: 'wr-hm-sub', text: 'Drag an entry onto a category to change its category. Right-click for more.' });
   }
   drawIndex(side) {
     const q = side.createEl('input', { cls: 'wr-wk-search', attr: { type: 'search', placeholder: 'Search wiki…', dir: 'auto' } });
@@ -2493,82 +2661,101 @@ class WikiView extends ItemView {
         for (const f of hits) this.entryRow(list, f, 0);
         return;
       }
-      const root = this.buildTree();
-      if (!this.count(root) && !root.cats.size) list.createDiv({ cls: 'wr-hm-sub wr-wk-none', text: 'Nothing here yet.' });
-      this.drawNode(list, root, 0);
-      list.addEventListener('dragover', (e) => { if (this.drag && e.target === list) { e.preventDefault(); list.addClass('is-drop'); } });
-      list.addEventListener('dragleave', (e) => { if (e.target === list) list.removeClass('is-drop'); });
-      list.addEventListener('drop', (e) => { if (this.drag && e.target === list) { e.preventDefault(); list.removeClass('is-drop'); this.moveTo(this.root); } });
+      const groups = this.groups(this.entries());
+      const extra = ['character', 'location'].filter((k) => this.hintsFor(k).length && !groups.some((g) => g.key === k));   // suggestions with no group to sit in yet
+      if (!groups.length && !extra.length) list.createDiv({ cls: 'wr-hm-sub wr-wk-none', text: 'Nothing here yet.' });
+      if (groups.length === 1 && groups[0].key === '') for (const it of groups[0].items) this.entryRow(list, it.f, 0);   // no categories: a flat list
+      else for (const g of groups) this.drawGroup(list, g);
+      for (const k of extra) this.drawGroup(list, { key: k, label: wkLabel(k, true), items: [] });
     };
+    this._fill = fill;
     q.addEventListener('input', () => { this.q = q.value; fill(); });
     fill();
     const foot = side.createDiv({ cls: 'wr-wk-foot' });
     const ne = foot.createEl('button', { cls: 'wr-hm-btn' }); setIcon(ne.createSpan({ cls: 'wr-hm-btn-icon' }), 'plus'); ne.createSpan({ text: 'New entry' }); ne.addEventListener('click', () => this.newEntry());
-    const nc = foot.createEl('button', { cls: 'wr-hm-btn' }); setIcon(nc.createSpan({ cls: 'wr-hm-btn-icon' }), 'folder-plus'); nc.createSpan({ text: 'New category' }); nc.addEventListener('click', () => this.newCategory());
+    const nc = foot.createEl('button', { cls: 'wr-hm-btn' }); setIcon(nc.createSpan({ cls: 'wr-hm-btn-icon' }), 'tag'); nc.createSpan({ text: 'New category' }); nc.addEventListener('click', () => this.newCategory());
+    const plan = this.plugin.wikiMigrationPlan(this.projectPath);
+    if (plan.length) { const mb = foot.createEl('button', { cls: 'wr-hm-btn', text: 'Set categories from folders (' + plan.length + ')', attr: { 'aria-label': 'Write the category of ' + plan.length + ' entries that only have a folder as their category' } }); mb.addEventListener('click', () => new WikiCategoryModal(this.plugin, this.projectPath, () => this.draw()).open()); }
   }
-  drawNode(list, node, depth) {
-    for (const cat of [...node.cats.values()].sort((a, b) => a.name.localeCompare(b.name))) {
-      const open = !this.collapsed.has(cat.path);
-      const row = list.createDiv({ cls: 'wr-wk-row wr-wk-cat' + (this.curFolder === cat.path ? ' is-cur' : '') });
-      row.style.paddingInlineStart = (8 + depth * 16) + 'px';
-      setIcon(row.createSpan({ cls: 'wr-wk-ico' }), open ? 'chevron-down' : 'chevron-right');
-      setIcon(row.createSpan({ cls: 'wr-wk-ico' }), 'folder');
-      row.createSpan({ cls: 'wr-wk-name', text: cat.name }).setAttribute('dir', 'auto');
-      row.createSpan({ cls: 'wr-wk-count', text: String(this.count(cat)) });
-      row.setAttribute('draggable', 'true');
-      row.addEventListener('click', () => { this.curFolder = cat.path; if (open) this.collapsed.add(cat.path); else this.collapsed.delete(cat.path); this.draw(); });
-      row.addEventListener('contextmenu', (e) => this.catMenu(e, cat));
-      row.addEventListener('dragstart', (e) => { this.drag = cat.path; e.dataTransfer.setData('text/plain', cat.path); });
-      row.addEventListener('dragend', () => { this.drag = null; });
-      row.addEventListener('dragover', (e) => { if (this.drag) { e.preventDefault(); row.addClass('is-drop'); } });
-      row.addEventListener('dragleave', () => row.removeClass('is-drop'));
-      row.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); row.removeClass('is-drop'); this.moveTo(cat.path); });
-      if (open) this.drawNode(list, cat, depth + 1);
-    }
-    for (const f of node.entries) this.entryRow(list, f, depth);
+  drawGroup(list, g) {
+    const open = !this.collapsed.has(g.key);
+    const row = list.createDiv({ cls: 'wr-wk-row wr-wk-cat' + (this.curCat === g.key ? ' is-cur' : '') });
+    setIcon(row.createSpan({ cls: 'wr-wk-ico' }), open ? 'chevron-down' : 'chevron-right');
+    setIcon(row.createSpan({ cls: 'wr-wk-ico' }), 'tag');
+    row.createSpan({ cls: 'wr-wk-name', text: g.label }).setAttribute('dir', 'auto');
+    row.createSpan({ cls: 'wr-wk-count', text: String(g.items.length) });
+    row.addEventListener('click', () => { this.curCat = g.key; if (open) this.collapsed.add(g.key); else this.collapsed.delete(g.key); this.draw(); });
+    row.addEventListener('contextmenu', (e) => this.catMenu(e, g));
+    row.addEventListener('dragover', (e) => { if (this.drag) { e.preventDefault(); row.addClass('is-drop'); } });
+    row.addEventListener('dragleave', () => row.removeClass('is-drop'));
+    row.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); row.removeClass('is-drop'); this.dropOn(g.key); });
+    if (open) { for (const it of g.items) this.entryRow(list, it.f, 1); for (const h of this.hintsFor(g.key)) this.hintRow(list, h); }
+  }
+  // ---- suggestions: names with no entry yet, greyed out ----
+  loadHints() {
+    const pp = this.projectPath;
+    this.plugin.wikiHints(pp).then((h) => {
+      if (this.projectPath !== pp || !this.contentEl.isConnected) return;
+      const same = JSON.stringify(h) === JSON.stringify(this.hints);
+      this.hints = h;
+      if (!same && this._fill && !this.q.trim()) this._fill();
+    }).catch((e) => console.error('Writer’s Den wiki hints', e));
+  }
+  // [{ name, count?, id?, kind }]: the timeline's first (they are certain), then names found in the text.
+  hintsFor(cat) {
+    const h = this.hints;
+    if (!h) return [];
+    if (cat === 'character') return h.timeline.character.map((x) => ({ name: x.name, id: x.id, kind: 'character', from: 'timeline' })).concat(h.text.map((x) => ({ name: x.name, count: x.count, from: 'text' })));
+    if (cat === 'location') return h.timeline.location.map((x) => ({ name: x.name, id: x.id, kind: 'location', from: 'timeline' }));
+    return [];
+  }
+  hintRow(list, h) {
+    const row = list.createDiv({ cls: 'wr-wk-row wr-wk-e1 wr-wk-hint', attr: { tabindex: '0', role: 'button', title: h.from === 'timeline' ? 'In your timeline, with no wiki entry. Click to make one.' : 'Appears ' + h.count + ' times in your chapters, with no wiki entry. Click to make a character note.' } });
+    setIcon(row.createSpan({ cls: 'wr-wk-ico' }), 'file-plus');
+    row.createSpan({ cls: 'wr-wk-name', text: h.name }).setAttribute('dir', 'auto');
+    row.createSpan({ cls: 'wr-wk-count', text: h.from === 'timeline' ? 'timeline' : '×' + h.count });
+    const make = (cat) => this.makeFromHint(h, cat);
+    row.addEventListener('click', () => make(h.kind || 'character'));
+    row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); make(h.kind || 'character'); } });
+    row.addEventListener('contextmenu', (e) => this.hintMenu(e, h, make));
+  }
+  hintMenu(e, h, make) {
+    e.preventDefault();
+    const m = new Menu();
+    for (const [k, l] of wkOptions([])) m.addItem((i) => i.setTitle('Make a ' + l.toLowerCase() + ' note').setIcon('file-plus').onClick(() => make(k)));
+    m.addSeparator();
+    m.addItem((i) => i.setTitle('Not a name: hide it').setIcon('eye-off').onClick(async () => { await this.plugin.wikiHideHint(this.projectPath, h.name); this.hints = null; this.loadHints(); this.draw(); }));
+    m.showAtMouseEvent(e);
+  }
+  async makeFromHint(h, cat) {
+    const f = await this.plugin.createWikiNote(this.projectPath, { cat, name: tlNoteName(h.name) });
+    if (!f) return;
+    if (h.id) await this.plugin.tlAttachNote(this.projectPath, h.kind === 'location' ? 'location' : 'character', h.id, f.path);
+    this.hints = null; this.sel = f.path; this.curCat = cat; this.draw();
   }
   entryRow(list, f, depth) {
     const row = list.createDiv({ cls: 'wr-wk-row' + (this.sel === f.path ? ' is-sel' : '') });
-    row.style.paddingInlineStart = (8 + depth * 16 + 18) + 'px';
+    row.addClass(depth ? 'wr-wk-e1' : 'wr-wk-e0');
     setIcon(row.createSpan({ cls: 'wr-wk-ico' }), 'file-text');
     row.createSpan({ cls: 'wr-wk-name', text: f.basename }).setAttribute('dir', 'auto');
     row.setAttribute('draggable', 'true');
-    row.addEventListener('click', async () => { await this.flushBody(); this.sel = f.path; this.curFolder = f.parent.path.startsWith(this.root) ? f.parent.path : this.root; this.draw(); });
+    row.addEventListener('click', async () => { await this.flushBody(); this.sel = f.path; this.curCat = this.catOf(f); this.draw(); });
     row.addEventListener('contextmenu', (e) => this.entryMenu(e, f));
     row.addEventListener('dragstart', (e) => { this.drag = f.path; e.dataTransfer.setData('text/plain', f.path); });
     row.addEventListener('dragend', () => { this.drag = null; });
   }
   // ---- actions ----
-  async ensureRoot() {
-    if (!this.app.vault.getAbstractFileByPath(this.root)) await this.app.vault.createFolder(this.root);
-    return this.app.vault.getAbstractFileByPath(this.root);
-  }
-  async newEntry() {
-    await this.ensureRoot();
-    const folder = this.app.vault.getAbstractFileByPath(this.curFolder || this.root) || await this.ensureRoot();
-    new NewFileModal(this.app, folder, async (o) => { const f = await this.plugin.createKindFile(folder, o); if (f) { this.sel = f.path; this.draw(); } }, 'wiki', true).open();
-  }
+  // New entry: the plugin asks for the name and category and makes the note (in Wiki, or the folder an older wiki kept that category in).
+  newEntry(cat) { this.plugin.newWikiEntry(this.projectPath, typeof cat === 'string' ? cat : this.curCat, (f) => { if (f) { this.sel = f.path; this.draw(); } }); }
   newCategory() {
-    new NameModal(this.app, 'New category', '', async (v) => {
-      await this.ensureRoot();
-      const parent = this.curFolder || this.root, path = parent + '/' + v;
-      if (this.app.vault.getAbstractFileByPath(path)) { new Notice('That name is taken.'); return; }
-      await this.app.vault.createFolder(path);
-      this.curFolder = path; this.draw();
-    }).open();
+    new NameModal(this.app, 'New category', '', async (v) => { const key = wkKey(v); if (!key) return; await this.plugin.wikiAddCat(this.projectPath, key); this.curCat = key; this.collapsed.delete(key); this.draw(); }).open();   // the category appears as an empty group; drag entries in, or use + New entry
   }
-  async moveTo(folderPath) {
+  // Sets an entry's category. An empty one is kept as an explicit "no category", so a folder does not bring one back.
+  async setCategory(f, key) { await this.setFm(f, (y) => { y[WK_CAT_PROP] = key; }); if (key === 'character') await this.plugin.wikiAddNameAliases(f, 'character'); }
+  async dropOn(key) {
     const src = this.drag; this.drag = null;
     const f = src && this.app.vault.getAbstractFileByPath(src);
-    if (!f) return;
-    if (f.parent && f.parent.path === folderPath) return;
-    if (f.children && (folderPath === f.path || folderPath.startsWith(f.path + '/'))) { new Notice('A category cannot go inside itself.'); return; }
-    const to = folderPath + '/' + f.name;
-    if (this.app.vault.getAbstractFileByPath(to)) { new Notice('"' + f.name + '" already exists there.'); return; }
-    await this.ensureRoot();
-    await this.app.fileManager.renameFile(f, to);
-    if (this.sel === src) this.sel = to;
-    this.draw();
+    if (f instanceof TFile && this.catOf(f) !== key) await this.setCategory(f, key);
   }
   entryMenu(e, f) {
     e.preventDefault();
@@ -2577,18 +2764,16 @@ class WikiView extends ItemView {
     m.addItem((i) => i.setTitle('Delete').setIcon('trash').onClick(async () => { await this.app.fileManager.trashFile(f); if (this.sel === f.path) this.sel = null; this.draw(); }));
     m.showAtMouseEvent(e);
   }
-  catMenu(e, cat) {
+  catMenu(e, g) {
     e.preventDefault();
     const m = new Menu();
-    m.addItem((i) => i.setTitle('Rename').setIcon('pencil').onClick(() => {
-      new NameModal(this.app, 'Rename category', cat.name, async (v) => {
-        const to = cat.path.slice(0, cat.path.lastIndexOf('/') + 1) + v;
-        if (this.app.vault.getAbstractFileByPath(to)) { new Notice('That name is taken.'); return; }
-        const fo = this.app.vault.getAbstractFileByPath(cat.path);
-        if (fo) { await this.app.fileManager.renameFile(fo, to); if (this.sel && this.sel.startsWith(cat.path + '/')) this.sel = to + this.sel.slice(cat.path.length); this.curFolder = this.root; this.draw(); }
-      }).open();
+    if (!g.items.length && g.key && !wkIsBuiltin(g.key)) m.addItem((i) => i.setTitle('Delete this empty category').setIcon('trash').onClick(async () => { await this.plugin.wikiDropCat(this.projectPath, g.key); this.draw(); }));
+    if (g.items.length && g.key && !wkIsBuiltin(g.key)) m.addItem((i) => i.setTitle('Rename category').setIcon('pencil').onClick(() => {
+      new NameModal(this.app, 'Rename category', g.label, async (v) => { const key = wkKey(v); if (!key || key === g.key) return; for (const it of g.items) await this.setCategory(it.f, key); this.draw(); }).open();
     }));
-    m.addItem((i) => i.setTitle('Delete category and its entries').setIcon('trash').onClick(async () => { const fo = this.app.vault.getAbstractFileByPath(cat.path); if (fo) { await this.app.fileManager.trashFile(fo); this.curFolder = this.root; this.draw(); } }));
+    if (g.key) m.addItem((i) => i.setTitle('Remove this category from its entries').setIcon('x').onClick(async () => { for (const it of g.items) await this.setCategory(it.f, ''); this.draw(); }));
+    if (g.key === 'character') m.addItem((i) => i.setTitle('Add first and last names as aliases').setIcon('tags').onClick(async () => { await this.plugin.wikiAddNameAliasesAll(this.projectPath); this.draw(); }));
+    m.addItem((i) => i.setTitle('New entry in ' + g.label.toLowerCase()).setIcon('plus').onClick(() => this.newEntry(g.key)));
     m.showAtMouseEvent(e);
   }
   async openNote(f) {
@@ -2616,6 +2801,15 @@ class WikiView extends ItemView {
     const open = head.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': 'Open this note in the editor' } });
     setIcon(open.createSpan({ cls: 'wr-hm-btn-icon' }), 'external-link'); open.createSpan({ text: 'Open in editor' });
     open.addEventListener('click', () => this.openNote(f));
+    const cr = m.createDiv({ cls: 'wr-wk-catrow' });
+    cr.createSpan({ cls: 'wr-wk-lab', text: 'Category' });
+    const cur = this.catOf(f), cs = cr.createEl('select', { cls: 'wr-wk-catsel', attr: { 'aria-label': 'Category' } });
+    for (const [k, l] of [['', 'None']].concat(wkOptions(this.entries().map((x) => this.catOf(x)).concat(cur, this.plugin.wikiExtraCats(this.projectPath))), [['__new__', 'New category…']])) { const o = cs.createEl('option', { text: l, value: k }); if (k === cur) o.selected = true; }
+    cs.addEventListener('change', () => {
+      if (cs.value !== '__new__') { this.setCategory(f, cs.value); return; }
+      cs.value = cur;
+      new NameModal(this.app, 'New category', '', (v) => { const key = wkKey(v); if (key) this.setCategory(f, key); }).open();
+    });
     const desc = m.createEl('input', { cls: 'wr-wk-desc', attr: { type: 'text', dir: 'auto', placeholder: 'Description (optional)', maxlength: '200' } });
     desc.value = fm.description ? String(fm.description) : '';
     desc.addEventListener('change', () => this.setFm(f, (x) => { const v = desc.value.trim(); if (v) x.description = v; else delete x.description; }));
@@ -3011,6 +3205,8 @@ class ShelfUI {
       const nm = label.createDiv({ cls: 'wr-sh-name-text', text: f.children ? f.name : f.basename });
       nm.setAttribute('dir', 'auto');
       if (flat && f.parent && f.parent.path !== (this.rootPath || '')) label.createDiv({ cls: 'wr-sh-sub', text: f.parent.path });
+      const tl = !f.children && this.plugin.tlLinkOf ? this.plugin.tlLinkOf(f.path) : null;
+      if (tl) { const ck = t.createDiv({ cls: 'wr-sh-tl', attr: { 'aria-label': 'Linked to an event on the timeline. Click to show it.' } }); setIcon(ck, 'clock'); ck.addEventListener('click', (e) => { e.stopPropagation(); this.plugin.openTimeline(tl.project, tl.id); }); }
       if (view === 'details' && !f.children) {
         const tg = this.tagsOf(f);
         if (tg.length) { const row = label.createDiv({ cls: 'wr-sh-tags' }); for (const x of tg) row.createSpan({ cls: 'wr-sh-tag', text: '#' + x }); }
@@ -3410,7 +3606,9 @@ class ShelfUI {
 
   // ---- creating and importing ----
   newFile(folder) {
-    new NewFileModal(this.app, folder, async (o) => { const f = await this.plugin.createKindFile(folder, o); if (f) { if (o.kind === 'outline') this.plugin.openOutline(f); else if (o.kind === 'cards') this.plugin.openCardstack(f); else if (o.kind === 'manuscript') this.plugin.openManuscript(f); else this.openItem(f, false); } }).open();
+    const pf = this.plugin.projectFolder({ parent: folder });
+    const opts = pf ? { cats: this.plugin.wikiCatOptions(pf.path), cat: '' } : null;   // a wiki entry made inside a project can pick its category
+    new NewFileModal(this.app, folder, async (o) => { const f = await this.plugin.createKindFile(folder, o); if (f) { if (o.kind === 'outline') this.plugin.openOutline(f); else if (o.kind === 'cards') this.plugin.openCardstack(f); else if (o.kind === 'manuscript') this.plugin.openManuscript(f); else this.openItem(f, false); } }, undefined, false, opts).open();
   }
   newFolder(folder) {
     new NameModal(this.app, 'New folder', '', async (v) => {
@@ -6206,6 +6404,1236 @@ class ReplaceModal extends Modal {
   onClose() { window.clearTimeout(this._t); this.run++; this.contentEl.empty(); }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Timeline data and dates (pure functions; the file I/O is in the plugin class).
+// All of a project's story-time data lives in _timeline.json beside _project.md. Every event date
+// is a year, a month, a full day, or relative to another event, and resolves to a span
+// [s, e) in UTC milliseconds on one shared day axis. A full day is a point, a month or year a span.
+// ---------------------------------------------------------------------------------------------
+const TL_FILE = '_timeline.json';
+const TL_VERSION = 1;
+const TL_DAY = 864e5;
+const TL_UNITS = ['days', 'weeks', 'months', 'years'];
+const TL_KINDS = ['friend', 'family', 'romance', 'rival', 'enemy', 'ally', 'other'];
+const TL_COLOR_BY = ['theme', 'char', 'arc', 'location', 'own'];
+const TL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const TL_RANK = { day: 0, month: 1, year: 2 };   // sorting: day before month before year
+
+// Midnight UTC of a date; m is a 0-based month. Overflowing months and days roll over, and years below 100 stay themselves.
+function tlUTC(y, m, d) { const t = new Date(0); t.setUTCFullYear(y, m, d == null ? 1 : d); return t.getTime(); }
+function tlIsInt(n) { return typeof n === 'number' && Number.isInteger(n); }
+function tlDaysIn(y, m1) { return Math.round((tlUTC(y, m1, 1) - tlUTC(y, m1 - 1, 1)) / TL_DAY); }
+
+// Is this a well-formed date object? Returns '' or the problem.
+function tlDateProblem(d) {
+  if (!d || typeof d !== 'object') return 'no date';
+  if (d.type === 'year') return tlIsInt(d.y) ? '' : 'the year is not a number';
+  if (d.type === 'month') return !tlIsInt(d.y) ? 'the year is not a number' : !tlIsInt(d.m) || d.m < 1 || d.m > 12 ? 'the month must be 1 to 12' : '';
+  if (d.type === 'day') {
+    if (!tlIsInt(d.y)) return 'the year is not a number';
+    if (!tlIsInt(d.m) || d.m < 1 || d.m > 12) return 'the month must be 1 to 12';
+    return !tlIsInt(d.d) || d.d < 1 || d.d > tlDaysIn(d.y, d.m) ? 'there is no day ' + d.d + ' in that month' : '';
+  }
+  if (d.type === 'rel') {
+    if (typeof d.anchor !== 'string' || !d.anchor) return 'no anchor event';
+    if (!tlIsInt(d.n)) return 'the offset is not a whole number';
+    return TL_UNITS.includes(d.unit) ? '' : 'the unit must be days, weeks, months or years';
+  }
+  return 'unknown date type';
+}
+
+// The span for a precision containing the instant t.
+function tlSpanAt(t, prec) {
+  const x = new Date(t), y = x.getUTCFullYear(), m = x.getUTCMonth();
+  if (prec === 'year') return { s: tlUTC(y, 0, 1), e: tlUTC(y + 1, 0, 1) };
+  if (prec === 'month') return { s: tlUTC(y, m, 1), e: tlUTC(y, m + 1, 1) };
+  const s = Math.floor(t / TL_DAY) * TL_DAY;
+  return { s, e: s + TL_DAY };
+}
+
+// How a date is written for people: "14 Jul 2017" for a day, "March 2018" for a month, "2016" for a year.
+function tlFormat(r) {
+  const x = new Date(r.s), y = x.getUTCFullYear();
+  if (r.prec === 'year') return String(y);
+  if (r.prec === 'month') return TL_MONTHS[x.getUTCMonth()] + ' ' + y;
+  return x.getUTCDate() + ' ' + TL_MONTHS[x.getUTCMonth()].slice(0, 3) + ' ' + y;
+}
+
+// Resolves events' dates, remembering each answer. Relative dates resolve their anchor first.
+// update(event) and remove(id) forget only that event and the events that depend on it.
+// resolve(id) is { placed: true, s, e, prec, how } or { placed: false, reason }.
+class TlResolver {
+  constructor(events) { this.by = new Map(); this.cache = new Map(); for (const ev of events || []) this.by.set(ev.id, ev); }
+  update(ev) { this.forget(ev.id); this.by.set(ev.id, ev); }
+  remove(id) { this.forget(id); this.by.delete(id); }
+  forget(id) {   // the event and everything that is, directly or not, relative to it
+    const todo = [id], seen = new Set();
+    while (todo.length) {
+      const cur = todo.pop();
+      if (seen.has(cur)) continue;
+      seen.add(cur); this.cache.delete(cur);
+      for (const ev of this.by.values()) if (ev.date && ev.date.type === 'rel' && ev.date.anchor === cur) todo.push(ev.id);
+    }
+  }
+  title(id) { const ev = this.by.get(id); return ev && ev.title ? ev.title : id; }
+  // The chain of anchors from id, if it comes back to id: [id, b, c, id]. Otherwise null.
+  cycle(id) {
+    const chain = [id], seen = new Set([id]);
+    let cur = this.by.get(id);
+    while (cur && cur.date && cur.date.type === 'rel') {
+      const next = cur.date.anchor;
+      chain.push(next);
+      if (next === id) return chain;
+      if (seen.has(next)) return null;   // loops further along, not through this event
+      seen.add(next); cur = this.by.get(next);
+    }
+    return null;
+  }
+  resolve(id) {
+    if (this.cache.has(id)) return this.cache.get(id);
+    const out = this.compute(id);
+    this.cache.set(id, out);
+    return out;
+  }
+  compute(id) {
+    const ev = this.by.get(id), no = (reason) => ({ placed: false, reason });
+    if (!ev) return no('no such event');
+    const d = ev.date, bad = tlDateProblem(d);
+    if (bad) return no(bad);
+    if (d.type !== 'rel') {
+      const prec = d.type, s = prec === 'year' ? tlUTC(d.y, 0, 1) : prec === 'month' ? tlUTC(d.y, d.m - 1, 1) : tlUTC(d.y, d.m - 1, d.d);
+      const r = Object.assign({ placed: true, prec }, tlSpanAt(s, prec));
+      return Object.assign(r, { how: tlFormat(r) });
+    }
+    const cyc = this.cycle(id);
+    if (cyc) return no('it is part of a cycle: ' + cyc.map((c) => '“' + this.title(c) + '”').join(' after '));
+    if (!this.by.has(d.anchor)) return no('its anchor event “' + d.anchor + '” does not exist');
+    const a = this.resolve(d.anchor);
+    if (!a.placed) return no('its anchor “' + this.title(d.anchor) + '” is not placed');
+    let prec, span;
+    if (d.unit === 'months' || d.unit === 'years') {
+      const x = new Date(a.s), y = x.getUTCFullYear(), m = x.getUTCMonth();
+      prec = d.unit === 'months' ? 'month' : 'year';
+      span = prec === 'month' ? tlSpanAt(tlUTC(y, m + d.n, 1), 'month') : tlSpanAt(tlUTC(y + d.n, 0, 1), 'year');
+    } else {
+      prec = a.prec;   // a day offset from a month-only anchor stays month precision
+      span = tlSpanAt(a.s + d.n * (d.unit === 'weeks' ? 7 : 1) * TL_DAY, prec);
+    }
+    const r = Object.assign({ placed: true, prec }, span);
+    const q = Math.abs(d.n) + ' ' + (Math.abs(d.n) === 1 ? d.unit.slice(0, -1) : d.unit) + (d.n < 0 ? ' before ' : ' after ');
+    r.how = q + this.title(d.anchor) + ' (' + tlFormat(a) + '), so ' + tlFormat(r);
+    return r;
+  }
+}
+
+// Every event resolved and ordered: { placed: [{ ev, r }] by start, then precision, then title; unplaced: [{ ev, reason }] }.
+function tlResolveAll(events) {
+  const rs = new TlResolver(events), placed = [], unplaced = [];
+  for (const ev of events) { const r = rs.resolve(ev.id); if (r.placed) placed.push({ ev, r }); else unplaced.push({ ev, reason: r.reason }); }
+  placed.sort((a, b) => a.r.s - b.r.s || TL_RANK[a.r.prec] - TL_RANK[b.r.prec] || String(a.ev.title).localeCompare(String(b.ev.title), undefined, { numeric: true, sensitivity: 'base' }));
+  return { placed, unplaced };
+}
+
+// A short stable id from a title that no existing id uses ("The bank robbery" -> "the-bank-robbery", then "-2").
+function tlSlug(title, taken) {
+  const base = String(title || '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'event';
+  const has = taken instanceof Set ? taken : new Set(taken || []);
+  let id = base, i = 2;
+  while (has.has(id)) id = base + '-' + i++;
+  return id;
+}
+
+const tlStr = (v) => (typeof v === 'string' ? v : '');
+const tlStrOrNull = (v) => (typeof v === 'string' && v ? v : null);
+const tlIds = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === 'string' && x))] : []);
+
+// What a fresh, empty _timeline.json holds.
+function tlEmpty() {
+  return { version: TL_VERSION, events: [], arcs: [], characters: [], locations: [], relationships: [], colors: { colorBy: 'char', items: {} }, view: { tab: 'main', orient: 'h', res: 'years', chars: [], arcs: [], arcSpacing: 'even' } };
+}
+
+// Reads the text of a _timeline.json. Gives { data, error, readOnly }.
+// Anything missing is filled in; fields this version does not know are kept so a newer file is not damaged.
+// error (not valid JSON, or not an object): data is null and the file must not be overwritten.
+// readOnly: the file comes from a newer version of the plugin; show it, but do not write it.
+function tlParse(text) {
+  if (text == null || !String(text).trim()) return { data: tlEmpty(), error: '', readOnly: false };
+  let raw;
+  try { raw = JSON.parse(text); } catch (e) { return { data: null, error: 'not valid JSON (' + e.message + ')', readOnly: false }; }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { data: null, error: 'not a JSON object', readOnly: false };
+  const base = tlEmpty(), data = Object.assign({}, raw);
+  data.version = tlIsInt(raw.version) ? raw.version : TL_VERSION;
+  const ids = new Set();
+  data.events = (Array.isArray(raw.events) ? raw.events : []).filter((e) => e && typeof e === 'object' && typeof e.id === 'string' && e.id && !ids.has(e.id) && ids.add(e.id)).map((e) => Object.assign({}, e, {
+    id: e.id, title: tlStr(e.title), date: e.date && typeof e.date === 'object' ? e.date : null, characters: tlIds(e.characters), location: tlStrOrNull(e.location), arcs: tlIds(e.arcs),
+    summary: tlStr(e.summary), note: tlStrOrNull(e.note), chapter: tlStrOrNull(e.chapter),
+  }));
+  data.arcs = (Array.isArray(raw.arcs) ? raw.arcs : []).filter((a) => a && typeof a.id === 'string' && a.id).map((a) => Object.assign({}, a, { name: tlStr(a.name), order: tlIds(a.order), description: tlStr(a.description) }));
+  for (const k of ['characters', 'locations']) data[k] = (Array.isArray(raw[k]) ? raw[k] : []).filter((c) => c && typeof c.id === 'string' && c.id).map((c) => Object.assign({}, c, { name: tlStr(c.name), note: tlStrOrNull(c.note) }));
+  data.relationships = (Array.isArray(raw.relationships) ? raw.relationships : []).filter((r) => r && typeof r.a === 'string' && typeof r.b === 'string').map((r) => Object.assign({}, r, {
+    phases: (Array.isArray(r.phases) ? r.phases : []).filter((p) => p && typeof p.from === 'string').map((p) => Object.assign({}, p, { kind: TL_KINDS.includes(p.kind) ? p.kind : 'other', label: tlStr(p.label) })),
+  }));
+  const col = raw.colors && typeof raw.colors === 'object' ? raw.colors : {};
+  data.colors = Object.assign({}, col, { colorBy: TL_COLOR_BY.includes(col.colorBy) ? col.colorBy : base.colors.colorBy, items: col.items && typeof col.items === 'object' && !Array.isArray(col.items) ? col.items : {} });
+  const vw = raw.view && typeof raw.view === 'object' ? raw.view : {};
+  data.view = Object.assign({}, base.view, vw, { chars: tlIds(vw.chars), arcs: tlIds(vw.arcs) });
+  return { data, error: '', readOnly: data.version > TL_VERSION };
+}
+
+// The text to write for a timeline: two-space JSON and a final newline, so a diff shows only what changed.
+function tlSerialize(data) { return JSON.stringify(data, null, 2) + '\n'; }
+
+// ---- Timeline layout and editing helpers (pure) ----
+const TL_RES = ['years', 'months', 'weeks', 'days'];
+const TL_MON3 = TL_MONTHS.map((m) => m.slice(0, 3));
+const tlClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+// A length of time in words: "3 days", "5 weeks", "8 months", "2 years", with "about" when asked.
+function tlHuman(days, fuzzy) {
+  let t;
+  if (days < 14) t = days + (days === 1 ? ' day' : ' days');
+  else if (days < 70) t = Math.round(days / 7) + ' weeks';
+  else if (days < 700) { const m = Math.round(days / 30.44); t = m + (m === 1 ? ' month' : ' months'); }
+  else { const y = Math.round(days / 365); t = y + (y === 1 ? ' year' : ' years'); }
+  return (fuzzy ? 'about ' : '') + t;
+}
+
+// The horizontal axis for a resolution. placed: tlResolveAll(...).placed. sel: the selected event's resolution, or null.
+// Years and Months show the whole book (padded to whole years); Weeks and Days are centred on the selected event.
+function tlScale(res, placed, sel, now) {
+  let s, e, ppd;
+  if (res === 'weeks' || res === 'days') {
+    const c0 = sel || (placed[0] && placed[0].r), c = c0 ? (c0.s + c0.e) / 2 : (now == null ? Date.now() : now), half = res === 'weeks' ? 84 : 24;
+    s = Math.floor(c / TL_DAY - half) * TL_DAY; e = s + half * 2 * TL_DAY; ppd = res === 'weeks' ? 8 : 30;
+  } else {
+    const t = now == null ? Date.now() : now;
+    const lo = placed.length ? Math.min(...placed.map((p) => p.r.s)) : t, hi = placed.length ? Math.max(...placed.map((p) => p.r.e)) : t;
+    s = tlUTC(new Date(lo).getUTCFullYear(), 0, 1); e = tlUTC(new Date(hi - 1).getUTCFullYear() + 1, 0, 1);
+    ppd = res === 'months' ? 2.7 : 1;
+  }
+  return { s, e, ppd, W: Math.round((e - s) / TL_DAY * ppd), x: (t) => Math.round((t - s) / TL_DAY * ppd) };
+}
+
+// Tick marks for a scale: [{ t, left, label, major }]. weekStart: 0 Sunday, 1 Monday.
+function tlTicks(sc, res, weekStart) {
+  const out = [], push = (t, label, major) => out.push({ t, left: sc.x(t), label, major });
+  const d0 = new Date(sc.s), ws = weekStart == null ? 1 : weekStart;
+  if (res === 'years') {
+    for (let y = d0.getUTCFullYear(); y <= new Date(sc.e).getUTCFullYear(); y++) for (let q = 0; q < 12; q += 3) { const t = tlUTC(y, q, 1); if (t >= sc.s && t <= sc.e) push(t, q === 0 ? String(y) : '', q === 0); }
+  } else if (res === 'months') {
+    let y = d0.getUTCFullYear(), m = d0.getUTCMonth();
+    for (;;) { const t = tlUTC(y, m, 1); if (t > sc.e) break; if (t >= sc.s) push(t, m === 0 ? 'Jan ' + y : TL_MON3[m], m === 0); if (++m > 11) { m = 0; y++; } }
+  } else if (res === 'weeks') {
+    let t = Math.ceil(sc.s / TL_DAY) * TL_DAY;
+    while (new Date(t).getUTCDay() !== ws) t += TL_DAY;
+    for (; t <= sc.e; t += 7 * TL_DAY) { const d = new Date(t); push(t, d.getUTCDate() + ' ' + TL_MON3[d.getUTCMonth()], d.getUTCDate() <= 7); }
+  } else {
+    for (let t = Math.ceil(sc.s / TL_DAY) * TL_DAY; t < sc.e; t += TL_DAY) { const d = new Date(t), first = d.getUTCDate() === 1; push(t + TL_DAY / 2, first ? TL_MON3[d.getUTCMonth()] + ' 1' : String(d.getUTCDate()), first || d.getUTCDay() === ws); }
+  }
+  return out;
+}
+
+// Packs cards into lanes so none overlap: items sorted by left get .lane; returns the number of lanes.
+function tlPack(items, w, gap) {
+  const lanes = [];
+  for (const a of items) { let i = 0; while (lanes[i] != null && lanes[i] > a.left - gap) i++; lanes[i] = a.left + w; a.lane = i; }
+  return Math.max(1, lanes.length);
+}
+
+// Vertical Main: the height of the gap between two events grows with the log of the days between them.
+function tlGapHeight(days) { return days < 1 ? 0 : Math.round(Math.min(120, 8 + 16 * Math.log(1 + days))); }
+
+// True when the text is mostly Hebrew, so the horizontal axis runs right to left.
+function tlIsRtl(texts) {
+  let heb = 0, lat = 0;
+  for (const ch of (texts || []).join(' ')) { if (/[֐-׿]/.test(ch)) heb++; else if (/[A-Za-z]/.test(ch)) lat++; }
+  return heb > lat;
+}
+
+// A date of the given type, starting from where the event is now (r, its resolution) so switching type keeps the day or year.
+// others: ids of the other events, for the anchor of a relative date.
+function tlConvertDate(cur, r, type, others, now) {
+  const t = new Date(r ? r.s : now == null ? Date.now() : now), y = t.getUTCFullYear(), m = t.getUTCMonth() + 1, d = t.getUTCDate();
+  if (type === 'year') return { type, y };
+  if (type === 'month') return { type, y, m };
+  if (type === 'day') return { type, y, m, d };
+  if (cur && cur.type === 'rel') return cur;
+  return { type: 'rel', anchor: (others || [])[0] || '', n: 1, unit: 'weeks' };
+}
+
+// The date a new event starts with: the selected event's date at its own precision, else today.
+function tlDefaultDate(r, now) {
+  const t = new Date(r ? r.s : now == null ? Date.now() : now), y = t.getUTCFullYear(), m = t.getUTCMonth() + 1, d = t.getUTCDate();
+  return r && r.prec === 'year' ? { type: 'year', y } : r && r.prec === 'month' ? { type: 'month', y, m } : { type: 'day', y, m, d };
+}
+
+function tlAddEvent(data, o) {
+  const ev = { id: tlSlug(o.title, data.events.map((e) => e.id)), title: o.title, date: o.date, characters: [], location: null, arcs: [], summary: '', note: null, chapter: null };
+  data.events.push(ev);
+  return ev;
+}
+
+// Removes an event, and it from arc orders and relationship phases. Returns what tlRestoreEvent needs to put it back.
+function tlDeleteEvent(data, id) {
+  const index = data.events.findIndex((e) => e.id === id);
+  if (index < 0) return null;
+  const rec = { ev: data.events[index], index, orders: [], phases: [], dependents: data.events.filter((e) => e.date && e.date.type === 'rel' && e.date.anchor === id).length };
+  data.events.splice(index, 1);
+  for (const a of data.arcs) { const i = a.order.indexOf(id); if (i >= 0) { a.order.splice(i, 1); rec.orders.push({ arc: a.id, index: i }); } }
+  for (const r of data.relationships) for (let i = r.phases.length - 1; i >= 0; i--) if (r.phases[i].from === id) { rec.phases.push({ a: r.a, b: r.b, index: i, phase: r.phases[i] }); r.phases.splice(i, 1); }
+  return rec;
+}
+function tlRestoreEvent(data, rec) {
+  if (!rec || data.events.some((e) => e.id === rec.ev.id)) return false;
+  data.events.splice(Math.min(rec.index, data.events.length), 0, rec.ev);
+  for (const o of rec.orders) { const a = data.arcs.find((x) => x.id === o.arc); if (a && !a.order.includes(rec.ev.id)) a.order.splice(Math.min(o.index, a.order.length), 0, rec.ev.id); }
+  for (const p of rec.phases.slice().reverse()) { const r = data.relationships.find((x) => x.a === p.a && x.b === p.b); if (r) r.phases.splice(Math.min(p.index, r.phases.length), 0, p.phase); }
+  return true;
+}
+
+// ---- Timeline and the wiki: note names, and following renamed or deleted files ----
+// A file name for an event's note: the title without the characters a file name or a [[link]] cannot hold.
+function tlNoteName(title) {
+  const n = String(title == null ? '' : title).replace(/[\\/:*?"<>|#^[\]]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+/, '').trim();
+  return n || 'Untitled event';
+}
+const tlBase = (path) => String(path).split('/').pop().replace(/\.md$/i, '');
+// Every place the data keeps a vault path: [{ o, k }] (the object and its key).
+function tlPathSlots(data) {
+  const out = [];
+  for (const e of data.events) { if (e.note) out.push({ o: e, k: 'note', ev: true }); if (e.chapter) out.push({ o: e, k: 'chapter' }); }
+  for (const l of ['characters', 'locations']) for (const c of data[l]) if (c.note) out.push({ o: c, k: 'note', ent: true });
+  return out;
+}
+// A file or folder was renamed or moved: paths follow it. A note that got a new name gives its new name to its event
+// (or person or location), unless that name already is the title. Returns true when anything changed.
+function tlRemapPath(data, from, to, isFile) {
+  let changed = false;
+  const renamed = isFile && tlBase(from) !== tlBase(to);
+  for (const { o, k, ev, ent } of tlPathSlots(data)) {
+    const p = o[k];
+    if (p !== from && !p.startsWith(from + '/')) continue;
+    o[k] = to + p.slice(from.length); changed = true;
+    if (renamed && p === from && ev && tlNoteName(o.title) !== tlBase(to)) o.title = tlBase(to);
+    if (renamed && p === from && ent && o.name === tlBase(from)) o.name = tlBase(to);
+  }
+  return changed;
+}
+// A file or folder was deleted: events, people and locations that pointed at it keep going, with no note or chapter.
+function tlForgetPath(data, path) {
+  let changed = false;
+  for (const { o, k } of tlPathSlots(data)) if (o[k] === path || o[k].startsWith(path + '/')) { o[k] = null; changed = true; }
+  return changed;
+}
+// The chapters events are linked to: Map of path to event id (the first event wins).
+function tlChapterLinks(data) {
+  const m = new Map();
+  for (const e of data.events) if (e.chapter && !m.has(e.chapter)) m.set(e.chapter, e.id);
+  return m;
+}
+
+// Deleting an event that has a wiki note: delete the note too, or keep it?
+class TlDeleteModal extends Modal {
+  constructor(app, title, noteName, done) { super(app); this.title = title; this.noteName = noteName; this.done = done; }
+  onOpen() {
+    const c = this.contentEl;
+    c.createEl('h3', { text: 'Delete “' + this.title + '”?' });
+    c.createDiv({ cls: 'wr-hm-sub', text: 'This event has a wiki note, “' + this.noteName + '”. You can keep the note (it stays in the wiki, no longer linked to the timeline) or move it to the trash too.' });
+    const row = c.createDiv({ cls: 'wr-np-modal-row' });
+    const pick = (v) => { this.picked = true; this.close(); this.done(v); };
+    row.createEl('button', { text: 'Cancel' }).addEventListener('click', () => { this.close(); });
+    row.createEl('button', { text: 'Delete event, keep note' }).addEventListener('click', () => pick('event'));
+    row.createEl('button', { text: 'Delete event and note', cls: 'mod-warning' }).addEventListener('click', () => pick('both'));
+  }
+  onClose() { this.contentEl.empty(); }
+}
+
+// ---- Timeline: characters and arcs ----
+// The ten story colors (the pane itself always follows the theme). A character, arc or location with no color of its own
+// takes one by its place in its list.
+const TL_PALETTE = [['Amber', '#e0a04f'], ['Blue', '#6aa6e8'], ['Purple', '#b08ae0'], ['Green', '#5fbf7f'], ['Coral', '#e07a78'], ['Teal', '#4fc1c0'], ['Pink', '#e58ac0'], ['Olive', '#c2b84f'], ['Sand', '#c9a27a'], ['Grey', '#a3abb6']];
+const TL_KIND_LIST = { char: 'characters', arc: 'arcs', location: 'locations' };
+function tlColorOf(data, kind, id) {
+  const own = data.colors && data.colors.items && data.colors.items[kind + ':' + id];
+  if (typeof own === 'string' && /^#[0-9a-f]{3,8}$/i.test(own)) return own;
+  const i = (data[TL_KIND_LIST[kind]] || []).findIndex((x) => x.id === id);
+  return TL_PALETTE[(i < 0 ? 0 : i) % TL_PALETTE.length][1];
+}
+// Where an event sits on a scale: the middle of a day, the start of a month or year.
+function tlTrackX(r, sc) {
+  return r.prec === 'day' ? tlClamp(Math.round((sc.x(r.s) + sc.x(r.e)) / 2), 0, sc.W) : tlClamp(sc.x(r.s), 0, sc.W);
+}
+// Tick kind for a stretch of days.
+const tlTickMode = (days) => (days > 700 ? 'years' : days > 80 ? 'months' : 'weeks');
+// A scale fitted to some spans, with a little room either side: several arcs on one axis.
+function tlSpanFit(rs) {
+  let s = Math.min(...rs.map((r) => r.s)), e = Math.max(...rs.map((r) => r.e));
+  const span = e - s; s -= span * 0.06 + 20 * TL_DAY; e += span * 0.06 + 20 * TL_DAY;
+  const days = (e - s) / TL_DAY, W = Math.max(960, Math.round(days * 1.6)), ppd = W / days;
+  return { s, e, ppd, W, days, x: (t) => Math.round((t - s) / TL_DAY * ppd) };
+}
+// An arc's events in beat order: those in the arc's own order first, then the rest by time. placed: tlResolveAll's list.
+function tlArcBeats(data, arcId, placed) {
+  const arc = data.arcs.find((a) => a.id === arcId);
+  if (!arc) return [];
+  const mine = placed.filter((x) => x.ev.arcs.includes(arcId)), pos = new Map((arc.order || []).map((id, i) => [id, i]));
+  return mine.filter((x) => pos.has(x.ev.id)).sort((a, b) => pos.get(a.ev.id) - pos.get(b.ev.id)).concat(mine.filter((x) => !pos.has(x.ev.id)));
+}
+// One arc's beats along an axis: 'even' spaces them evenly, 'scale' by their dates. rs: the beats' spans in beat order.
+function tlArcFit(rs, spacing) {
+  const n = rs.length;
+  if (spacing !== 'scale' || n < 2) {
+    const W = Math.max(720, n * 200), pad = 100, step = (W - 2 * pad) / Math.max(1, n - 1);
+    return { W, xs: rs.map((_, i) => (n === 1 ? Math.round(W / 2) : Math.round(pad + i * step))), sc: null };
+  }
+  let s = Math.min(...rs.map((r) => r.s)), e = Math.max(...rs.map((r) => r.e));
+  const span = e - s; s -= span * 0.08 + 20 * TL_DAY; e += span * 0.08 + 20 * TL_DAY;
+  const days = (e - s) / TL_DAY, W = 960, ppd = W / days, sc = { s, e, ppd, W, days, x: (t) => Math.round((t - s) / TL_DAY * ppd) };
+  return { W, xs: rs.map((r) => tlTrackX(r, sc)), sc };
+}
+// The characters to show first: up to n of those with the most events.
+function tlDefaultTracks(data, n) {
+  const count = new Map(data.characters.map((c) => [c.id, 0]));
+  for (const e of data.events) for (const id of e.characters) if (count.has(id)) count.set(id, count.get(id) + 1);
+  return data.characters.filter((c) => count.get(c.id) > 0).sort((a, b) => count.get(b.id) - count.get(a.id)).slice(0, n).map((c) => c.id);
+}
+// The arc to show first: the one with the most events.
+function tlDefaultArc(data) {
+  const n = (a) => data.events.filter((e) => e.arcs.includes(a.id)).length;
+  const best = data.arcs.slice().sort((a, b) => n(b) - n(a))[0];
+  return best && n(best) ? best.id : (data.arcs[0] && data.arcs[0].id) || null;
+}
+
+// ---- Timeline: event colors and the calendar ----
+const tlHex = (v) => (typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v) ? v : null);
+// The color an event is drawn in, by the "Color events by" choice; null means the theme accent.
+function tlEventColor(data, ev) {
+  const by = data.colors && data.colors.colorBy;
+  if (by === 'char') return ev.characters.length ? tlColorOf(data, 'char', ev.characters[0]) : null;
+  if (by === 'arc') return ev.arcs.length ? tlColorOf(data, 'arc', ev.arcs[0]) : null;
+  if (by === 'location') return ev.location ? tlColorOf(data, 'location', ev.location) : null;
+  if (by === 'own') return tlHex(data.colors.items && data.colors.items['event:' + ev.id]);
+  return null;
+}
+// The small dots on a card for the others beyond the first (the first sets the card's color): [{ color, name }].
+function tlEventDots(data, ev) {
+  const by = data.colors && data.colors.colorBy;
+  if (by === 'char') return ev.characters.slice(1).map((id) => { const x = data.characters.find((c) => c.id === id); return { color: tlColorOf(data, 'char', id), name: x && x.name ? x.name : id }; });
+  if (by === 'arc') return ev.arcs.slice(1).map((id) => { const x = data.arcs.find((a) => a.id === id); return { color: tlColorOf(data, 'arc', id), name: x && x.name ? x.name : id }; });
+  return [];
+}
+const TL_DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const tlMonthKey = (t) => { const d = new Date(t); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
+// The Calendar tab is offered only when some event has a full date.
+const tlHasFullDates = (placed) => placed.some((x) => x.r.prec === 'day');
+// The months that have an event with a day or a month, as sorted keys (year * 12 + month).
+function tlCalKeys(placed) {
+  return [...new Set(placed.filter((x) => x.r.prec === 'day' || x.r.prec === 'month').map((x) => tlMonthKey(x.r.s)))].sort((a, b) => a - b);
+}
+// One month of the calendar. ws: 0 Sunday, 1 Monday. cells hold null (outside the month) or { day, t, items }.
+function tlCalMonth(placed, key, ws) {
+  const cy = Math.floor(key / 12), cm = key % 12, w = ws === 0 ? 0 : 1;
+  const lead = (new Date(tlUTC(cy, cm, 1)).getUTCDay() - w + 7) % 7, dim = new Date(tlUTC(cy, cm + 1, 0)).getUTCDate();
+  const byDay = new Map();
+  for (const x of placed) if (x.r.prec === 'day') { if (!byDay.has(x.r.s)) byDay.set(x.r.s, []); byDay.get(x.r.s).push(x); }
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push(null);
+  for (let d = 1; d <= dim; d++) { const t = tlUTC(cy, cm, d); cells.push({ day: d, t, items: byDay.get(t) || [] }); }
+  while (cells.length % 7) cells.push(null);
+  return {
+    year: cy, month: cm, title: TL_MONTHS[cm] + ' ' + cy,
+    dows: Array.from({ length: 7 }, (_, i) => TL_DOW[(i + w) % 7]),
+    cells,
+    monthOnly: placed.filter((x) => x.r.prec === 'month' && tlMonthKey(x.r.s) === key),
+    yearOnly: placed.filter((x) => x.r.prec === 'year' && new Date(x.r.s).getUTCFullYear() === cy)
+  };
+}
+// Underline colors for wiki names in the text: by category (the same six hues as the timeline palette), or by the timeline's colors.
+const WK_CAT_COLORS = { character: '#e0a04f', location: '#6aa6e8', event: '#b08ae0', object: '#5fbf7f', group: '#e07a78', term: '#4fc1c0' };
+function wkCatColor(key) {
+  if (!key) return null;
+  if (WK_CAT_COLORS[key]) return WK_CAT_COLORS[key];
+  const spare = ['#e58ac0', '#c2b84f', '#c9a27a', '#a3abb6'];
+  let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return spare[h % spare.length];
+}
+
+// ---- Timeline: relationships ----
+// A relationship joins two characters and has phases; a phase starts at an event and lasts until the next phase starts.
+// "Now" is a point in the story, an event: the phase in force there is the latest one that started at or before it.
+const TL_DASHED_KINDS = new Set(['rival', 'enemy']);
+// The edges to draw as of event number asOf in time order (order: event ids in time order): [{ a, b, kind, label, dashed, changed, prev, from }].
+// changed: this phase starts at that very event. prev: the phase it replaced, if any.
+function tlRelEdges(data, order, asOf) {
+  const idx = new Map(order.map((id, i) => [id, i])), known = new Set(data.characters.map((c) => c.id)), out = [];
+  for (const r of data.relationships) {
+    if (!known.has(r.a) || !known.has(r.b) || r.a === r.b) continue;
+    const act = r.phases.map((p) => ({ p, i: idx.get(p.from) })).filter((x) => x.i != null && x.i <= asOf).sort((x, y) => x.i - y.i);
+    if (!act.length) continue;
+    const cur = act[act.length - 1];
+    out.push({ a: r.a, b: r.b, kind: cur.p.kind, label: cur.p.label || cur.p.kind, dashed: TL_DASHED_KINDS.has(cur.p.kind), changed: cur.i === asOf, prev: act.length > 1 ? act[act.length - 2].p : null, from: cur.p.from });
+  }
+  return out;
+}
+// The short list under the graph: what turns at this event.
+function tlRelChanges(data, edges) {
+  const nm = (id) => { const c = data.characters.find((x) => x.id === id); return c && c.name ? c.name : id; };
+  return edges.filter((e) => e.changed).map((e) => nm(e.a) + ' and ' + nm(e.b) + ': ' + (e.prev ? (e.prev.label || e.prev.kind) + ' → ' + e.label : 'now ' + e.label));
+}
+// Fixed positions for n characters on an ellipse inside w by h, starting at the top and going clockwise, so nodes never move.
+function tlCirclePos(n, w, h, margin) {
+  const cx = w / 2, cy = h / 2, rx = w / 2 - margin, ry = h / 2 - margin;
+  return Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(1, n); return { x: Math.round(cx + rx * Math.cos(a)), y: Math.round(cy + ry * Math.sin(a)) }; });
+}
+// Starts a phase at an event for a pair (either order); one that already starts at that event is changed instead.
+function tlAddPhase(data, a, b, from, kind, label) {
+  let r = data.relationships.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+  if (!r) { r = { a, b, phases: [] }; data.relationships.push(r); }
+  const k = TL_KINDS.includes(kind) ? kind : 'other', cur = r.phases.find((p) => p.from === from);
+  if (cur) { cur.kind = k; cur.label = String(label || ''); } else r.phases.push({ from, kind: k, label: String(label || '') });
+  return r;
+}
+// Takes away the phase that starts at an event; a pair left with no phase is dropped.
+function tlRemovePhase(data, a, b, from) {
+  const r = data.relationships.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+  if (!r) return false;
+  const n = r.phases.length; r.phases = r.phases.filter((p) => p.from !== from);
+  if (!r.phases.length) data.relationships = data.relationships.filter((x) => x !== r);
+  return r.phases.length !== n;
+}
+// The phases that start at an event: [{ rel, phase }].
+function tlPhasesAt(data, evId) {
+  const out = [];
+  for (const rel of data.relationships) for (const phase of rel.phases) if (phase.from === evId) out.push({ rel, phase });
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Timeline tab: one project's story time. The Main view (horizontal or vertical) and the details
+// panel for the selected event. Everything is saved to the project's _timeline.json at once.
+// ---------------------------------------------------------------------------------------------
+const TL_VIEW = 'writing-den-timeline';
+const TL_CARD_W = 178, TL_LANE = 76, TL_TOP = 70;
+const TL_TABS = [['main', 'Main timeline'], ['chars', 'Characters'], ['arcs', 'Arcs'], ['cal', 'Calendar']];
+const TL_TYPES = [['year', 'Year'], ['month', 'Month'], ['day', 'Full date'], ['rel', 'Relative']];
+const TL_BADGE = { year: 'Year only', month: 'Month', day: 'Full date', rel: 'Relative' };
+class TimelineView extends ItemView {
+  constructor(leaf, plugin) {
+    super(leaf); this.plugin = plugin; this.projectPath = null; this.data = null; this.error = ''; this.readOnly = false;
+    this.sel = null; this._save = null; this._text = null; this._reveal = false; this._focus = null;
+  }
+  getViewType() { return TL_VIEW; }
+  getDisplayText() { return this.projectPath ? 'Timeline · ' + this.projectPath.split('/').pop() : 'Timeline'; }
+  getIcon() { return 'clock'; }
+  getState() { return { project: this.projectPath, sel: this.sel }; }
+  async setState(state, result) {
+    await this.flush();
+    this.projectPath = state && state.project ? state.project : null;
+    this.sel = state && state.sel ? state.sel : null;
+    await super.setState(state, result);
+    await this.load();
+  }
+  async onOpen() {
+    this.contentEl.addClass('wr-tl');
+    this.registerEvent(this.app.vault.on('modify', (f) => { if (this.projectPath && f.path === this.plugin.timelinePath({ path: this.projectPath })) this.external(); }));
+    this.registerDomEvent(this.contentEl, 'keydown', (e) => this.key(e));
+    await this.load();
+  }
+  async onClose() { await this.flush(); }
+
+  // ---- data ----
+  get folder() { const f = this.projectPath && this.app.vault.getAbstractFileByPath(this.projectPath); return f && f.children ? f : null; }
+  async load() {
+    const fo = this.folder;
+    if (!fo) { this.data = null; this.error = ''; this.draw(); return; }
+    const r = await this.plugin.readTimeline(fo);
+    this.data = r.data; this.error = r.error; this.readOnly = r.readOnly;
+    this._text = r.data ? tlSerialize(r.data) : null;
+    // an event whose note is gone from its path (moved while Writer's Den was not watching) finds it again by its timeline-id
+    let fixed = false;
+    if (r.data && !r.error && !r.readOnly && r.data.events.some((e) => e.note)) {
+      const ids = this.plugin.tlNoteIds(this.projectPath);
+      for (const e of r.data.events) if (e.note && !this.app.vault.getAbstractFileByPath(e.note) && ids.has(e.id)) { e.note = ids.get(e.id); fixed = true; }
+    }
+    if (fixed) this.changed(); else this.draw();
+  }
+  // The file changed on disk: show it, unless that was our own write or we have unsaved edits.
+  async external() {
+    if (this._save != null || !this.folder) return;
+    const r = await this.plugin.readTimeline(this.folder);
+    if (this._save != null || (r.data ? tlSerialize(r.data) : null) === this._text) return;
+    this.data = r.data; this.error = r.error; this.readOnly = r.readOnly; this._text = r.data ? tlSerialize(r.data) : null;
+    this.draw();
+  }
+  changed() { this.draw(); window.clearTimeout(this._save); this._save = window.setTimeout(() => this.flush(), 300); }
+  async flush() {
+    if (this._save == null) return;
+    window.clearTimeout(this._save); this._save = null;
+    const fo = this.folder;
+    if (!fo || !this.data || this.error || this.readOnly) return;
+    this._text = tlSerialize(this.data);
+    await this.plugin.writeTimeline(fo, this.data);
+  }
+  results() { return tlResolveAll(this.data.events); }
+  evOf(id) { return this.data.events.find((e) => e.id === id) || null; }
+  rtl() { return tlIsRtl([this.projectPath || ''].concat(this.data.events.map((e) => e.title))); }
+
+  // ---- drawing ----
+  seg(parent, opts, cur, fn, label) {
+    const box = parent.createDiv({ cls: 'wr-tl-seg', attr: { role: 'group', 'aria-label': label || '' } });
+    for (const [k, l] of opts) { const b = box.createEl('button', { text: l, attr: { 'aria-pressed': String(cur === k) } }); b.disabled = this.readOnly; b.addEventListener('click', () => { if (cur !== k) fn(k); }); }
+    return box;
+  }
+  draw() {
+    const c = this.contentEl, p = this.plugin, old = c.querySelector('.wr-tl-scroll'), sl = old ? old.scrollLeft : 0;
+    c.empty();
+    if (!this.projectPath || !this.folder) { c.createDiv({ cls: 'wr-hm-empty', text: 'Open the timeline from a project (Writing Projects, then a project, then Timeline).' }); return; }
+    const top = c.createDiv({ cls: 'wr-hm-top' });
+    const back = top.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': 'Back to the project' } });
+    setIcon(back.createSpan({ cls: 'wr-hm-btn-icon' }), 'chevron-left'); back.createSpan({ text: p.backLabel(this.projectPath) });
+    back.addEventListener('click', () => p.goProject(p.leafOf(c), this.projectPath));
+    const h = top.createEl('h2'); const hl = h.createSpan({ cls: 'wr-hm-crumb is-link', text: this.projectPath.split('/').pop() + ' / ' }); hl.addEventListener('click', () => p.goProject(p.leafOf(c), this.projectPath)); h.createSpan({ text: 'Timeline' });
+    if (this.error || !this.data) {
+      const m = c.createDiv({ cls: 'wr-tl-problem' });
+      m.createEl('h3', { text: 'The timeline file can’t be used' });
+      m.createDiv({ text: '_timeline.json in this project is ' + (this.error || 'missing') + '. Writer’s Den will not change it. Fix or remove the file, then reopen the timeline.' });
+      return;
+    }
+    const d = this.data, all = this.results(), vw = d.view;
+    if (this.sel && !this.evOf(this.sel)) this.sel = null;
+    const hasCal = tlHasFullDates(all.placed), fullN = all.placed.filter((x) => x.r.prec === 'day').length;
+    const tab = TL_TABS.some((t) => t[0] === vw.tab) && (vw.tab !== 'cal' || hasCal) ? vw.tab : 'main';   // Calendar is hidden, not greyed, with no full date
+    const cal = tab === 'cal' ? this.calState(all) : null;
+    const tabs = c.createDiv({ cls: 'wr-tl-tabs', attr: { role: 'tablist', 'aria-label': 'Timeline views' } });
+    for (const [k, l] of TL_TABS.filter((t) => t[0] !== 'cal' || hasCal)) {
+      const b = tabs.createEl('button', { cls: 'wr-tl-tab', text: l, attr: { role: 'tab', 'aria-selected': String(tab === k) } });
+      b.addEventListener('click', () => { if (tab === k) return; vw.tab = k; this.ensurePicks(); this._reveal = true; this.changed(); });
+    }
+    const bar = c.createDiv({ cls: 'wr-tl-bar' });
+    const add = bar.createEl('button', { cls: 'mod-cta', text: '+ Add event' }); add.disabled = this.readOnly; add.addEventListener('click', () => this.addEvent());
+    const setView = (k, v) => { vw[k] = v; this._reveal = true; this.changed(); };
+    const resSeg = () => this.seg(bar, TL_RES.map((r) => [r, r[0].toUpperCase() + r.slice(1)]), vw.res, (v) => setView('res', v), 'Scale');
+    const toggle = (key, id) => { vw[key] = vw[key].includes(id) ? vw[key].filter((x) => x !== id) : vw[key].concat(id); this.changed(); };
+    const chosenArcs = d.arcs.filter((a) => vw.arcs.includes(a.id));
+    if (tab === 'main') {
+      this.seg(bar, [['h', 'Horizontal'], ['v', 'Vertical']], vw.orient, (v) => setView('orient', v), 'Layout');
+      if (vw.orient !== 'v') resSeg();
+    } else if (tab === 'chars') {
+      this.picks(bar, 'Tracks', d.characters, vw.chars, 'char', (id) => toggle('chars', id));
+      resSeg();
+    } else if (tab === 'cal') {
+      const go = (k) => { this.calKey = k; this.draw(); };
+      const prev = bar.createEl('button', { cls: 'wr-tl-pick', text: '‹', attr: { 'aria-label': 'Previous month with events' } }); prev.disabled = cal.prev == null; prev.addEventListener('click', () => go(cal.prev));
+      bar.createSpan({ cls: 'wr-tl-caltitle', text: cal.m ? cal.m.title : '' });
+      const next = bar.createEl('button', { cls: 'wr-tl-pick', text: '›', attr: { 'aria-label': 'Next month with events' } }); next.disabled = cal.next == null; next.addEventListener('click', () => go(cal.next));
+    } else {
+      this.picks(bar, 'Arcs', d.arcs, vw.arcs, 'arc', (id) => toggle('arcs', id));
+      if (chosenArcs.length === 1) this.seg(bar, [['even', 'Even beats'], ['scale', 'To scale']], vw.arcSpacing, (v) => setView('arcSpacing', v), 'Beat spacing');
+    }
+    const selEv = this.sel && this.evOf(this.sel);
+    const note = bar.createSpan({ cls: 'wr-hm-sub wr-tl-note' });
+    const windowed = (tab === 'main' && vw.orient !== 'v' || tab === 'chars') && (vw.res === 'weeks' || vw.res === 'days');
+    if (this.readOnly) note.setText('Made by a newer Writer’s Den: read only.');
+    else if (tab === 'cal') note.setText('Shown because ' + fullN + (fullN === 1 ? ' event has' : ' events have') + ' a full date.');
+    else if (windowed) note.setText((vw.res === 'weeks' ? '12 weeks' : '24 days') + ' either side of ' + (selEv ? '“' + selEv.title + '”' : 'the first event') + '.');
+    else note.setText(all.placed.length + (all.placed.length === 1 ? ' event' : ' events') + (all.unplaced.length ? ', ' + all.unplaced.length + ' not placed' : ''));
+    const body = c.createDiv({ cls: 'wr-tl-body' }), main = body.createDiv({ cls: 'wr-tl-main' }), side = body.createDiv({ cls: 'wr-tl-side' });
+    if (all.unplaced.length) {
+      const tray = main.createDiv({ cls: 'wr-tl-tray' });
+      tray.createDiv({ cls: 'wr-tl-tray-h', text: 'Not placed (' + all.unplaced.length + ')' });
+      for (const u of all.unplaced) {
+        const b = tray.createEl('button', { cls: 'wr-tl-tray-row' + (u.ev.id === this.sel ? ' is-sel' : '') });
+        b.createSpan({ cls: 'wr-tl-tray-t', text: u.ev.title }).setAttribute('dir', 'auto'); b.createSpan({ cls: 'wr-hm-sub', text: u.reason });
+        b.addEventListener('click', () => this.select(u.ev.id));
+      }
+    }
+    if (!d.events.length) {
+      const box = main.createDiv({ cls: 'wr-tl-empty' });
+      box.createEl('h3', { text: 'Your story in time' });
+      box.createDiv({ cls: 'wr-hm-sub', text: 'Add events with a year, a month, a full date, or “8 months after the robbery”. You only need to be as exact as you know.' });
+      const b = box.createEl('button', { cls: 'mod-cta', text: '+ Add the first event' }); b.disabled = this.readOnly; b.addEventListener('click', () => this.addEvent());
+    } else if (tab === 'chars') this.drawChars(main, all, sl);
+    else if (tab === 'arcs') this.drawArcs(main, all, sl);
+    else if (tab === 'cal') this.drawCal(main, cal);
+    else if (vw.orient === 'v') this.drawV(main, all);
+    else this.drawH(main, all, sl);
+    this.drawDetails(side, all);
+    this.drawColors(side);
+    this.drawRelations(side, all);
+    if (this._focus) {
+      const t = this._focus; this._focus = null;
+      const el = c.querySelector(t === 'title' ? '.wr-tl-title' : '.wr-tl-card.is-sel, .wr-tl-vcard.is-sel, .wr-tl-pill.is-sel, .wr-tl-beat.is-sel, .wr-tl-calev.is-sel');
+      if (el) { el.focus({ preventScroll: true }); if (t === 'title') el.select(); }
+    }
+  }
+  // Gives an element the event's story color (--tl-c); with no color the theme accent shows through.
+  // Gives an element a story color (--tl-c); the stylesheet shows it darker on a light theme so it stays visible.
+  paint(el, color) { if (color) el.style.setProperty('--tl-c', color); }
+  tint(el, ev) { const col = tlEventColor(this.data, ev); if (col) el.style.setProperty('--tl-c', col); }
+  cardInner(b, ev, r, line, noBadge) {
+    this.tint(b, ev);
+    const t = b.createSpan({ cls: 'wr-tl-card-t' });
+    t.createSpan({ cls: 'wr-tl-sw' }); t.createSpan({ cls: 'wr-tl-card-name', text: ev.title }).setAttribute('dir', 'auto');
+    const dots = tlEventDots(this.data, ev);
+    if (dots.length) { const st = t.createSpan({ cls: 'wr-tl-dots wr-tl-dotstack' }); for (const x of dots) { const dt = st.createSpan({ cls: 'wr-tl-dot', attr: { title: x.name } }); this.paint(dt, x.color); } }
+    const m = b.createSpan({ cls: 'wr-tl-card-m' });
+    if (!noBadge) m.createSpan({ cls: 'wr-tl-badge', text: TL_BADGE[ev.date && ev.date.type] || '' });
+    if (line) m.createSpan({ cls: 'wr-tl-card-d', text: line });
+  }
+  relLine(ev, r) { return ev.date && ev.date.type === 'rel' ? '↳ ' + Math.abs(ev.date.n) + ' ' + ev.date.unit + (ev.date.n < 0 ? ' before ' : ' after ') + this.evTitle(ev.date.anchor) : tlFormat(r); }
+  evTitle(id) { const e = this.evOf(id); return e ? e.title : id; }
+  hook(b, ev) {
+    b.dataset.id = ev.id;
+    b.setAttribute('title', ev.title || '');   // the full title on hover, since a long one is cut short on the card
+    b.addEventListener('click', () => this.select(ev.id));
+    b.addEventListener('dblclick', () => this.openEvent(ev));
+  }
+  drawH(main, all, sl) {
+    const d = this.data, res = d.view.res, rtl = this.rtl();
+    const sel = this.sel ? all.placed.find((x) => x.ev.id === this.sel) : null, selEv = sel ? sel.ev : null;
+    const anchor = selEv && selEv.date && selEv.date.type === 'rel' ? selEv.date.anchor : null;
+    const sc = tlScale(res, all.placed, sel ? sel.r : null), ticks = tlTicks(sc, res, this.plugin.settings.timelineWeekStart === 0 ? 0 : 1);
+    const mx = (x, w) => (rtl ? sc.W - x - (w || 0) : x);
+    const items = all.placed.filter((x) => x.r.e > sc.s && x.r.s < sc.e).map((x) => {
+      const pt = x.r.prec === 'day', x0 = tlClamp(sc.x(x.r.s), 0, sc.W), x1 = tlClamp(sc.x(x.r.e), 0, sc.W), px = pt ? tlClamp(Math.round((x0 + x1) / 2), 0, sc.W) : x0;
+      return { x: x, pt, px, x0, x1, left: tlClamp(px - 8, 0, Math.max(0, sc.W - TL_CARD_W)) };
+    }).sort((a, b) => a.left - b.left);
+    const lanes = tlPack(items, TL_CARD_W, 10), H = TL_TOP + lanes * TL_LANE + 6;
+    const wrap = main.createDiv({ cls: 'wr-tl-scroll', attr: { dir: 'ltr' } });
+    const plane = wrap.createDiv({ cls: 'wr-tl-plane' }); plane.style.width = sc.W + 'px'; plane.style.height = H + 'px';
+    for (const k of ticks) {
+      const lab = plane.createDiv({ cls: 'wr-tl-tick' + (k.major ? ' is-major' : ''), text: k.label }); lab.style.left = mx(k.left) + 'px';
+      const ln = plane.createDiv({ cls: 'wr-tl-grid' + (k.major ? ' is-major' : '') }); ln.style.left = mx(k.left) + 'px';
+    }
+    plane.createDiv({ cls: 'wr-tl-axis' });
+    for (const it of items) {
+      const top = TL_TOP + it.lane * TL_LANE;
+      const st = plane.createDiv({ cls: 'wr-tl-stem' }); st.style.left = mx(it.px) + 'px'; st.style.height = (top - 51) + 'px';
+      const mk = plane.createDiv({ cls: 'wr-tl-mk ' + (it.pt ? 'is-point' : 'is-span') }); this.tint(mk, it.x.ev);
+      const w = it.pt ? 12 : Math.max(10, it.x1 - it.x0);
+      mk.style.left = mx(it.pt ? it.px - 6 : it.x0, w) + 'px'; mk.style.width = w + 'px';
+    }
+    let selBtn = null;
+    for (const it of items) {
+      const ev = it.x.ev, on = ev.id === this.sel;
+      const b = plane.createEl('button', { cls: 'wr-tl-card' + (on ? ' is-sel' : '') + (ev.id === anchor ? ' is-anchor' : ''), attr: { 'aria-pressed': String(on), 'aria-label': ev.title + ', ' + tlFormat(it.x.r), title: it.x.r.how } });
+      b.style.left = mx(it.left, TL_CARD_W) + 'px'; b.style.top = (TL_TOP + it.lane * TL_LANE) + 'px';
+      this.cardInner(b, ev, it.x.r, this.relLine(ev, it.x.r)); this.hook(b, ev);
+      if (on) selBtn = b;
+    }
+    if (!items.length) wrap.createDiv({ cls: 'wr-tl-none', text: 'No events in this stretch of time. Pick another event, or a wider scale.' });
+    const lg = main.createDiv({ cls: 'wr-tl-legend' });
+    lg.createSpan({ text: '● Full date: a point' }); lg.createSpan({ text: '▭ Year or month only: a span, drawn dashed' }); lg.createSpan({ text: '↳ Relative: placed from its anchor, which gets a dashed outline' });
+    window.requestAnimationFrame(() => {
+      if (this._reveal || res === 'weeks' || res === 'days') { this._reveal = false; if (selBtn) selBtn.scrollIntoView({ inline: 'center', block: 'nearest' }); else wrap.scrollLeft = rtl ? wrap.scrollWidth : 0; }
+      else wrap.scrollLeft = sl || (rtl ? wrap.scrollWidth : 0);
+    });
+  }
+  // What to show on a tab that has nothing picked yet.
+  ensurePicks() {
+    const d = this.data, vw = d.view;
+    vw.chars = vw.chars.filter((id) => d.characters.some((c) => c.id === id));
+    vw.arcs = vw.arcs.filter((id) => d.arcs.some((a) => a.id === id));
+    if (vw.tab === 'chars' && !vw.chars.length) vw.chars = tlDefaultTracks(d, 3);
+    if (vw.tab === 'arcs' && !vw.arcs.length) { const a = tlDefaultArc(d); vw.arcs = a ? [a] : []; }
+  }
+  // A row of toggle chips: which characters or arcs to show.
+  picks(bar, label, list, chosen, kind, toggle) {
+    const box = bar.createDiv({ cls: 'wr-tl-picks' });
+    box.createSpan({ cls: 'wr-hm-sub', text: label });
+    for (const x of list) {
+      const on = chosen.includes(x.id), b = box.createEl('button', { cls: 'wr-tl-pick', attr: { 'aria-pressed': String(on) } });
+      const sw = b.createSpan({ cls: 'wr-tl-pick-sw' + (kind === 'char' ? ' is-dot' : '') }); this.paint(sw, tlColorOf(this.data, kind, x.id));
+      b.createSpan({ text: x.name || x.id }).setAttribute('dir', 'auto');
+      b.addEventListener('click', () => toggle(x.id));
+    }
+    if (!list.length) box.createSpan({ cls: 'wr-hm-sub', text: kind === 'char' ? 'No characters yet.' : 'No arcs yet.' });
+  }
+  hint(main, text) { main.createDiv({ cls: 'wr-tl-hint', text }); }
+  weekStart() { return this.plugin.settings.timelineWeekStart === 0 ? 0 : 1; }
+  // Characters: one track each, all on one time scale. The selected event is joined across the tracks by a dashed line.
+  drawChars(main, all, sl) {
+    const d = this.data, vw = d.view, res = vw.res;
+    const chosen = d.characters.filter((c) => vw.chars.includes(c.id));
+    if (!d.characters.length) { this.hint(main, 'No characters yet. Add some to an event (Characters, in the panel on the right) and they will appear here.'); return; }
+    if (!chosen.length) { this.hint(main, 'Pick one or more characters above to see their tracks.'); return; }
+    const sel = this.sel ? all.placed.find((x) => x.ev.id === this.sel) : null;
+    const sc = tlScale(res, all.placed, sel ? sel.r : null);
+    const rows = chosen.map((c) => ({ id: c.id, name: c.name || c.id, color: tlColorOf(d, 'char', c.id), items: all.placed.filter((x) => x.ev.characters.includes(c.id) && x.r.e > sc.s && x.r.s < sc.e).map((x) => ({ ev: x.ev, r: x.r })) }));
+    this.drawTracks(main, sc, res, rows, { pw: 140, ph: 26, step: 32, minH: 48, pad: 14, off: 10, join: 'selected' }, sl);
+    main.createDiv({ cls: 'wr-hm-sub', text: 'Every track shares one time scale. Pick an event to see the dashed line join the characters who were there.' });
+  }
+  // Tracks on one scale: one row per character or arc, an event as a pill in each row it belongs to.
+  // rows: [{ id, name, sub, color, items: [{ ev, r, n }] }]. o.join: 'selected' joins the selected event across rows, 'shared' every event that sits in several.
+  drawTracks(main, sc, tickRes, rows, o, sl) {
+    const rtl = this.rtl(), mx = (x, w) => (rtl ? sc.W - x - (w || 0) : x), HEAD = 52;
+    const box = main.createDiv({ cls: 'wr-tl-tracks' });
+    const labels = box.createDiv({ cls: 'wr-tl-tlabels' }); labels.createDiv({ cls: 'wr-tl-thead' });
+    const wrap = box.createDiv({ cls: 'wr-tl-scroll wr-tl-tscroll', attr: { dir: 'ltr' } });
+    const plane = wrap.createDiv({ cls: 'wr-tl-plane' });
+    let top = HEAD; const pills = [];
+    for (const row of rows) {
+      const its = row.items.map((it) => { const px = tlTrackX(it.r, sc); return { it, px, left: tlClamp(px - o.off, 0, Math.max(0, sc.W - o.pw)), row }; }).sort((a, b) => a.left - b.left);
+      const lanes = tlPack(its, o.pw, 8);
+      row.top = top; row.h = Math.max(o.minH, o.pad + lanes * o.step); row.px = its.map((a) => a.px);
+      for (const a of its) { a.top = top + 10 + a.lane * o.step; pills.push(a); }
+      top += row.h;
+    }
+    const H = top + 14; plane.style.width = sc.W + 'px'; plane.style.height = H + 'px';
+    for (const k of tlTicks(sc, tickRes, this.weekStart())) {
+      const lab = plane.createDiv({ cls: 'wr-tl-tick' + (k.major ? ' is-major' : ''), text: k.label }); lab.style.left = mx(k.left) + 'px';
+      const ln = plane.createDiv({ cls: 'wr-tl-grid wr-tl-tgrid' + (k.major ? ' is-major' : '') }); ln.style.left = mx(k.left) + 'px'; ln.style.height = (k.major ? top - 30 : 8) + 'px';
+    }
+    for (const row of rows) {
+      const sep = plane.createDiv({ cls: 'wr-tl-rowline' }); sep.style.top = row.top + 'px';
+      if (o.rowLine && row.px.length) { const lo = Math.min(...row.px), hi = Math.max(...row.px), w = Math.max(3, hi - lo), ln = plane.createDiv({ cls: 'wr-tl-trackline' }); ln.style.left = mx(lo, w) + 'px'; ln.style.width = w + 'px'; ln.style.top = (row.top + 25) + 'px'; this.paint(ln, row.color); }
+    }
+    // dashed lines joining the same event in several rows
+    const byEv = new Map();
+    for (const a of pills) { if (!byEv.has(a.it.ev.id)) byEv.set(a.it.ev.id, []); byEv.get(a.it.ev.id).push(a); }
+    for (const [id, list] of byEv) {
+      if (list.length < 2 || (o.join === 'selected' && id !== this.sel)) continue;
+      list.sort((a, b) => a.top - b.top);
+      const cx = list[0].left + (o.numbered ? 13 : 10), ln = plane.createDiv({ cls: 'wr-tl-join' + (id === this.sel ? ' is-sel' : '') });
+      ln.style.left = mx(cx) + 'px'; ln.style.top = (list[0].top + o.ph / 2) + 'px'; ln.style.height = (list[list.length - 1].top - list[0].top) + 'px';
+    }
+    let selBtn = null;
+    for (const a of pills) {
+      const ev = a.it.ev, on = ev.id === this.sel;
+      const b = plane.createEl('button', { cls: 'wr-tl-pill' + (on ? ' is-sel' : ''), attr: { 'aria-pressed': String(on), 'aria-label': ev.title + ', ' + a.row.name + ', ' + tlFormat(a.it.r), title: ev.title + ' · ' + tlFormat(a.it.r) } });
+      b.style.left = mx(a.left, o.pw) + 'px'; b.style.top = a.top + 'px'; b.style.width = o.pw + 'px'; b.style.height = o.ph + 'px';
+      if (o.numbered) { const n = b.createSpan({ cls: 'wr-tl-pill-n', text: String(a.it.n) }); this.paint(n, a.row.color); }
+      else { const sw = b.createSpan({ cls: 'wr-tl-pill-sw' + (a.it.r.prec === 'day' ? ' is-pt' : '') }); this.paint(sw, a.row.color); }
+      b.createSpan({ cls: 'wr-tl-pill-t', text: ev.title }).setAttribute('dir', 'auto');
+      this.hook(b, ev);
+      if (on && !selBtn) selBtn = b;
+    }
+    for (const row of rows) {
+      const c = labels.createDiv({ cls: 'wr-tl-tlabel' }); c.style.height = row.h + 'px';
+      const t = c.createDiv({ cls: 'wr-tl-tlabel-t' }); const sw = t.createSpan({ cls: 'wr-tl-pick-sw' + (o.numbered ? '' : ' is-dot') }); this.paint(sw, row.color); t.createSpan({ text: row.name }).setAttribute('dir', 'auto');
+      if (row.sub) c.createDiv({ cls: 'wr-hm-sub', text: row.sub });
+    }
+    window.requestAnimationFrame(() => {
+      if (this._reveal || tickRes === 'weeks' || tickRes === 'days') { this._reveal = false; if (selBtn) selBtn.scrollIntoView({ inline: 'center', block: 'nearest' }); else wrap.scrollLeft = rtl ? wrap.scrollWidth : 0; }
+      else wrap.scrollLeft = sl || (rtl ? wrap.scrollWidth : 0);
+    });
+  }
+  drawArcs(main, all, sl) {
+    const d = this.data, vw = d.view, chosen = d.arcs.filter((a) => vw.arcs.includes(a.id));
+    if (!d.arcs.length) { this.hint(main, 'No arcs yet. Add one to an event (Arcs, in the panel on the right) and it will appear here.'); return; }
+    if (!chosen.length) { this.hint(main, 'Pick an arc above to see its beats, or several to compare them.'); return; }
+    if (chosen.length === 1) { this.drawArcOne(main, all, sl, chosen[0]); return; }
+    // several arcs: one track each on a shared axis fitted to them, shared events joined by dashed lines
+    const lists = chosen.map((a) => ({ a, beats: tlArcBeats(d, a.id, all.placed) }));
+    const every = [...new Map(lists.flatMap((l) => l.beats).map((x) => [x.ev.id, x])).values()];
+    if (!every.length) { this.hint(main, 'None of these arcs has a placed event yet.'); return; }
+    const sc = tlSpanFit(every.map((x) => x.r));
+    const rows = lists.map((l) => ({ id: l.a.id, name: l.a.name || l.a.id, color: tlColorOf(d, 'arc', l.a.id), sub: l.beats.length + (l.beats.length === 1 ? ' beat' : ' beats'), items: l.beats.map((x, i) => ({ ev: x.ev, r: x.r, n: i + 1 })) }));
+    this.drawTracks(main, sc, tlTickMode(sc.days), rows, { pw: 156, ph: 28, step: 34, minH: 58, pad: 18, off: 12, join: 'shared', numbered: true, rowLine: true }, sl);
+    const shared = every.filter((x) => lists.filter((l) => l.beats.some((b) => b.ev.id === x.ev.id)).length > 1);
+    const beat = (l, id) => l.beats.findIndex((b) => b.ev.id === id) + 1;
+    main.createDiv({ cls: 'wr-hm-sub wr-tl-meet', text: shared.length
+      ? 'Where they meet: ' + shared.map((x) => x.ev.title + ' (' + lists.filter((l) => beat(l, x.ev.id)).map((l) => (l.a.name || l.a.id) + ' beat ' + beat(l, x.ev.id)).join(', ') + ')').join('; ') + '. Dashed lines join shared events.'
+      : 'These arcs share no events. The line in each track shows how far it runs, so you can see how they overlap in time.' });
+  }
+  // One arc: its events as numbered beats along an axis, with the beat list below (drag a beat to change the order).
+  drawArcOne(main, all, sl, arc) {
+    const d = this.data, vw = d.view, rtl = this.rtl(), color = tlColorOf(d, 'arc', arc.id);
+    const beats = tlArcBeats(d, arc.id, all.placed);
+    if (!beats.length) { this.hint(main, '“' + (arc.name || arc.id) + '” has no placed events yet. Add it to an event under Arcs in the panel on the right.'); return; }
+    const fit = tlArcFit(beats.map((b) => b.r), vw.arcSpacing), W = fit.W, mx = (x, w) => (rtl ? W - x - (w || 0) : x);
+    const items = beats.map((b, i) => ({ b, i, x: fit.xs[i], left: tlClamp(fit.xs[i] - 20, 0, Math.max(0, W - 172)) }));
+    const lanes = tlPack(items.slice().sort((a, b) => a.left - b.left), 172, 10), H = 104 + lanes * 72 + 14;
+    const wrap = main.createDiv({ cls: 'wr-tl-scroll', attr: { dir: 'ltr' } }), plane = wrap.createDiv({ cls: 'wr-tl-plane' });
+    plane.style.width = W + 'px'; plane.style.height = H + 'px';
+    if (fit.sc) for (const k of tlTicks(fit.sc, tlTickMode(fit.sc.days), this.weekStart())) {
+      const lab = plane.createDiv({ cls: 'wr-tl-tick' + (k.major ? ' is-major' : ''), text: k.label }); lab.style.left = mx(k.left) + 'px';
+      const ln = plane.createDiv({ cls: 'wr-tl-grid wr-tl-tgrid' + (k.major ? ' is-major' : '') }); ln.style.left = mx(k.left) + 'px'; ln.style.height = (k.major ? H - 30 : 8) + 'px';
+    }
+    const xs = items.map((it) => it.x), lo = Math.min(...xs), hi = Math.max(...xs);
+    const line = plane.createDiv({ cls: 'wr-tl-arcline' }); line.style.left = mx(lo, hi - lo) + 'px'; line.style.width = Math.max(3, hi - lo) + 'px'; this.paint(line, color);
+    for (let i = 1; i < items.length; i++) {   // how long between neighbouring beats, where there is room to say it
+      const a = items[i - 1], b = items[i];
+      if (Math.abs(b.x - a.x) < 64) continue;
+      const days = Math.abs(Math.round((b.b.r.s - a.b.r.s) / TL_DAY)), g = plane.createDiv({ cls: 'wr-tl-arcgap', text: tlHuman(days, a.b.r.prec !== 'day' || b.b.r.prec !== 'day') + (b.b.r.s >= a.b.r.s ? ' later' : ' earlier') });
+      g.style.left = mx((a.x + b.x) / 2) + 'px';
+    }
+    let selBtn = null;
+    for (const it of items) {
+      const ev = it.b.ev, on = ev.id === this.sel, cT = 104 + it.lane * 72;
+      const st = plane.createDiv({ cls: 'wr-tl-stem wr-tl-beatstem' }); st.style.left = mx(it.x) + 'px'; st.style.height = (cT - 84) + 'px';
+      const n = plane.createDiv({ cls: 'wr-tl-beatn', text: String(it.i + 1) }); n.style.left = mx(it.x - 12, 25) + 'px'; this.paint(n, color);
+      const b = plane.createEl('button', { cls: 'wr-tl-card wr-tl-beat' + (on ? ' is-sel' : ''), attr: { 'aria-pressed': String(on), 'aria-label': 'Beat ' + (it.i + 1) + ', ' + ev.title + ', ' + tlFormat(it.b.r), title: it.b.r.how } });
+      b.style.left = mx(it.left, 172) + 'px'; b.style.top = cT + 'px';
+      this.cardInner(b, ev, it.b.r, tlFormat(it.b.r)); this.hook(b, ev);
+      if (on) selBtn = b;
+    }
+    window.requestAnimationFrame(() => {
+      if (this._reveal) { this._reveal = false; if (selBtn) selBtn.scrollIntoView({ inline: 'center', block: 'nearest' }); else wrap.scrollLeft = rtl ? wrap.scrollWidth : 0; }
+      else wrap.scrollLeft = sl || (rtl ? wrap.scrollWidth : 0);
+    });
+    // the beat list: the same beats in order, and the place to change that order
+    const head = main.createDiv({ cls: 'wr-tl-beats-h' });
+    head.createSpan({ cls: 'wr-hm-sub', text: (arc.name || arc.id) + ': ' + beats.length + (beats.length === 1 ? ' beat' : ' beats') + (this.readOnly ? '' : '. Drag to change the order.') });
+    if ((arc.order || []).length) { const r = head.createEl('button', { cls: 'wr-hm-btn', text: 'Back to time order' }); r.disabled = this.readOnly; r.addEventListener('click', () => { arc.order = []; this.changed(); }); }
+    const ol = main.createEl('ol', { cls: 'wr-tl-beats' });
+    let drag = null;
+    beats.forEach((bt, i) => {
+      const ev = bt.ev, on = ev.id === this.sel, li = ol.createEl('li'), b = li.createEl('button', { cls: 'wr-tl-vcard wr-tl-beatrow' + (on ? ' is-sel' : ''), attr: { 'aria-pressed': String(on), draggable: String(!this.readOnly) } });
+      const n = b.createSpan({ cls: 'wr-tl-beatn is-small', text: String(i + 1) }); this.paint(n, color);
+      b.createSpan({ cls: 'wr-tl-beatrow-t', text: ev.title }).setAttribute('dir', 'auto');
+      const dots = b.createSpan({ cls: 'wr-tl-dots' });
+      for (const id of ev.characters) { const c = d.characters.find((x) => x.id === id); const dot = dots.createSpan({ cls: 'wr-tl-dot', attr: { title: c ? c.name : id } }); this.paint(dot, tlColorOf(d, 'char', id)); }
+      b.createSpan({ cls: 'wr-hm-sub', text: tlFormat(bt.r) });
+      this.hook(b, ev);
+      if (this.readOnly) return;
+      b.addEventListener('dragstart', (e) => { drag = i; e.dataTransfer.setData('text/plain', ev.id); });
+      b.addEventListener('dragend', () => { drag = null; ol.querySelectorAll('.is-drop').forEach((x) => x.removeClass('is-drop')); });
+      li.addEventListener('dragover', (e) => { if (drag != null) { e.preventDefault(); li.addClass('is-drop'); } });
+      li.addEventListener('dragleave', () => li.removeClass('is-drop'));
+      li.addEventListener('drop', (e) => {
+        e.preventDefault();
+        if (drag == null || drag === i) return;
+        const ids = beats.map((x) => x.ev.id), [m] = ids.splice(drag, 1); ids.splice(i, 0, m);
+        arc.order = ids; drag = null; this.changed();
+      });
+    });
+  }
+  drawV(main, all) {
+    const list = main.createDiv({ cls: 'wr-tl-vlist' });
+    let prev = null;
+    for (const x of all.placed) {
+      const ev = x.ev, on = ev.id === this.sel;
+      if (prev) {
+        const days = Math.round((x.r.s - prev.r.s) / TL_DAY), gh = tlGapHeight(days);
+        if (gh) { const g = list.createDiv({ cls: 'wr-tl-vrow is-gap' }); g.style.height = gh + 'px'; g.createDiv(); g.createDiv({ cls: 'wr-tl-vline' }).createDiv(); g.createDiv({ cls: 'wr-tl-gap-l', text: tlHuman(days, true) + ' later' }); }
+      }
+      const row = list.createDiv({ cls: 'wr-tl-vrow' });
+      const when = row.createDiv({ cls: 'wr-tl-vwhen' }); when.createSpan({ text: tlFormat(x.r) }); when.createSpan({ cls: 'wr-tl-badge', text: TL_BADGE[ev.date && ev.date.type] || '' });
+      this.tint(row.createDiv({ cls: 'wr-tl-vline' }).createDiv({ cls: 'wr-tl-mk ' + (x.r.prec === 'day' ? 'is-point' : 'is-span') }), x.ev);
+      const b = row.createEl('button', { cls: 'wr-tl-vcard' + (on ? ' is-sel' : ''), attr: { 'aria-pressed': String(on), 'aria-label': ev.title + ', ' + tlFormat(x.r) } });
+      this.cardInner(b, ev, x.r, ev.date && ev.date.type === 'rel' ? this.relLine(ev, x.r) + ' · lands on ' + tlFormat(x.r) : ev.summary.slice(0, 90), true);   // the date column already says how exact it is
+      this.hook(b, ev);
+      prev = x;
+    }
+  }
+  // Which month the Calendar shows, and the months either side that have events.
+  calState(all) {
+    const keys = tlCalKeys(all.placed), sel = this.sel ? all.placed.find((x) => x.ev.id === this.sel) : null;
+    let k = this.calKey;
+    if (k == null) k = sel && (sel.r.prec === 'day' || sel.r.prec === 'month') ? tlMonthKey(sel.r.s) : keys.length ? keys[0] : null;
+    if (k == null) return { keys, k, m: null, prev: null, next: null, placed: all.placed };
+    return { keys, k, m: tlCalMonth(all.placed, k, this.weekStart()), prev: keys.filter((x) => x < k).pop() ?? null, next: keys.find((x) => x > k) ?? null, placed: all.placed };
+  }
+  // The Calendar: a month grid with the full-date events on their day, the month-only ones in a strip above, year-only ones named below.
+  drawCal(main, cal) {
+    const m = cal.m;
+    if (!m) { this.hint(main, 'No event has a day or a month yet.'); return; }
+    const box = main.createDiv({ cls: 'wr-tl-cal' });
+    const chip = (parent, ev) => {
+      const on = ev.id === this.sel, b = parent.createEl('button', { cls: 'wr-tl-calev' + (on ? ' is-sel' : ''), attr: { 'aria-pressed': String(on), 'aria-label': ev.title } });
+      this.tint(b, ev); b.createSpan({ cls: 'wr-tl-sw' }); b.createSpan({ cls: 'wr-tl-calev-t', text: ev.title }).setAttribute('dir', 'auto');
+      this.hook(b, ev);
+    };
+    if (m.monthOnly.length) {
+      const strip = box.createDiv({ cls: 'wr-tl-calstrip' }); strip.createSpan({ cls: 'wr-hm-sub', text: 'This month, no exact day:' });
+      for (const x of m.monthOnly) chip(strip, x.ev);
+    }
+    const grid = box.createDiv({ cls: 'wr-tl-calgrid', attr: { role: 'grid', 'aria-label': m.title } });
+    for (const l of m.dows) grid.createDiv({ cls: 'wr-tl-caldow', text: l });
+    for (const cell of m.cells) {
+      const c = grid.createDiv({ cls: 'wr-tl-calcell' + (cell && cell.items.some((x) => x.ev.id === this.sel) ? ' is-sel' : '') + (cell ? '' : ' is-out') });
+      if (!cell) continue;
+      c.createSpan({ cls: 'wr-tl-calnum', text: String(cell.day) });
+      for (const x of cell.items) chip(c, x.ev);
+    }
+    // Footer: events known only to the year can't sit on a month grid, so they are listed here, a row per year.
+    const yo = this.results().placed.filter((x) => x.r.prec === 'year'), foot = box.createDiv({ cls: 'wr-tl-calfoot' });
+    foot.createDiv({ cls: 'wr-hm-sub', text: yo.length ? 'Only the year is known:' : 'No event is dated by year only.' });
+    const years = [...new Set(yo.map((x) => new Date(x.r.s).getUTCFullYear()))].sort((a, b) => (a === m.year ? -1 : b === m.year ? 1 : a - b));
+    for (const y of years) { const row = foot.createDiv({ cls: 'wr-tl-calstrip' }); row.createSpan({ cls: 'wr-tl-calyear', text: String(y) }); for (const x of yo.filter((q) => new Date(q.r.s).getUTCFullYear() === y)) chip(row, x.ev); }
+    box.createDiv({ cls: 'wr-hm-sub', text: 'The arrows jump between months that have events.' });
+  }
+  // Relationships: the characters in a fixed circle, the phase in force at one event drawn between them, a slider to step through the story.
+  drawRelations(side, all) {
+    const d = this.data, vw = d.view, ro = this.readOnly, order = all.placed.map((x) => x.ev.id), sec = side.createDiv({ cls: 'wr-tl-rel' });
+    sec.createDiv({ cls: 'wr-tl-lbl', text: 'Relationships' });
+    if (d.characters.length < 2) { sec.createDiv({ cls: 'wr-hm-sub', text: 'Add two or more characters to events to see how they stand with each other.' }); return; }
+    if (!order.length) { sec.createDiv({ cls: 'wr-hm-sub', text: 'Place an event first: relationships change at events.' }); return; }
+    const selIdx = this.sel ? order.indexOf(this.sel) : -1;
+    let asOf = this.asOfId != null && this.asOfSel === this.sel ? order.indexOf(this.asOfId) : -1;   // follows the selected event until the slider is moved
+    if (asOf < 0) asOf = selIdx >= 0 ? selIdx : order.length - 1;
+    this.relPick = (this.relPick || []).filter((id) => d.characters.some((c) => c.id === id));
+    const gbox = sec.createDiv({ cls: 'wr-tl-gbox' }), info = sec.createDiv({ cls: 'wr-tl-ginfo' });
+    const lab = sec.createEl('label', { cls: 'wr-hm-sub', attr: { for: 'wd-tl-asof' } });
+    const slider = sec.createEl('input', { cls: 'wr-tl-asof', attr: { id: 'wd-tl-asof', type: 'range', min: '0', max: String(order.length - 1), step: '1', 'aria-label': 'Step through the story' } });
+    slider.value = String(asOf);
+    const note = sec.createDiv({ cls: 'wr-hm-sub wr-tl-gnote' }), form = sec.createDiv({ cls: 'wr-tl-gform' });
+    const SVGNS = 'http://www.w3.org/2000/svg', mk = (parent, tag, attrs) => { const e = sec.ownerDocument.createElementNS(SVGNS, tag); for (const k of Object.keys(attrs || {})) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+    const nm = (id) => { const c = d.characters.find((x) => x.id === id); return c && c.name ? c.name : id; };
+    const pos = tlCirclePos(d.characters.length, 280, 236, 46);
+    const draw = () => {
+      gbox.empty(); form.empty();
+      const ev = this.evOf(order[asOf]), edges = tlRelEdges(d, order, asOf), changes = tlRelChanges(d, edges);
+      const seen = new Set(); for (let i = 0; i <= asOf; i++) { const e = this.evOf(order[i]); if (e) for (const c of e.characters) seen.add(c); }
+      for (const e of edges) { seen.add(e.a); seen.add(e.b); }
+      const svg = mk(gbox, 'svg', { viewBox: '0 0 280 236', width: '100%', role: 'img', 'aria-label': 'Relationship graph as of ' + (ev ? ev.title : 'the chosen event') });
+      const at = (id) => pos[d.characters.findIndex((c) => c.id === id)];
+      for (const e of edges) { const P = at(e.a), Q = at(e.b); mk(svg, 'line', { class: 'wr-tl-edge' + (e.dashed ? ' is-dashed' : '') + (e.changed ? ' is-changed' : ''), x1: P.x, y1: P.y, x2: Q.x, y2: Q.y }); }
+      for (const e of edges) { const P = at(e.a), Q = at(e.b), t = mk(svg, 'text', { class: 'wr-tl-edgel' + (e.changed ? ' is-changed' : ''), x: Math.round((P.x + Q.x) / 2), y: Math.round((P.y + Q.y) / 2) + 4, 'text-anchor': 'middle' }); t.textContent = e.label; }
+      d.characters.forEach((c, i) => {
+        const big = vw.chars.includes(c.id), picked = this.relPick.includes(c.id);
+        const g = mk(svg, 'g', { class: 'wr-tl-node' + (picked ? ' is-pick' : '') + (seen.has(c.id) ? '' : ' is-dim'), tabindex: '0', role: 'button', 'aria-pressed': String(picked), 'aria-label': (c.name || c.id) + (ro ? '' : ', click two characters to add a relationship phase') });
+        mk(g, 'circle', { class: 'wr-tl-nodering', cx: pos[i].x, cy: pos[i].y, r: (big ? 17 : 13) + 3 });
+        const dot = mk(g, 'circle', { class: 'wr-tl-nodedot', cx: pos[i].x, cy: pos[i].y, r: big ? 14 : 10 }); this.paint(dot, tlColorOf(d, 'char', c.id));
+        const t = mk(g, 'text', { class: 'wr-tl-nodel', x: pos[i].x, y: pos[i].y < 118 - 4 ? pos[i].y - (big ? 14 : 10) - 8 : pos[i].y + (big ? 14 : 10) + 14, 'text-anchor': 'middle' }); t.textContent = String(c.name || c.id).slice(0, 14);   // names sit outside the circle, so lines never run through them
+        const pick = () => { if (ro) return; this.relPick = picked ? this.relPick.filter((x) => x !== c.id) : this.relPick.length >= 2 ? [c.id] : this.relPick.concat(c.id); draw(); };
+        g.addEventListener('click', pick);
+        g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); pick(); } });
+      });
+      lab.empty(); lab.appendText('As of '); lab.createEl('strong', { text: ev ? ev.title : '' }); lab.appendText(' · ' + (all.placed[asOf] ? tlFormat(all.placed[asOf].r) : ''));
+      info.setText(changes.length ? 'Changes here: ' + changes.join('; ') + '.' : 'Drag the slider through the story. Lines change at the event where a relationship starts or turns.');
+      note.setText(ro ? '' : this.relPick.length === 1 ? 'Now click a second character to give them a relationship.' : this.relPick.length === 0 ? 'Click two characters to start a relationship phase at this event.' : '');
+      if (this.relPick.length === 2) this.relForm(form, this.relPick[0], this.relPick[1], order[asOf], edges, nm, () => { this.asOfId = order[asOf]; this.asOfSel = this.sel; this.relPick = []; this.changed(); }, () => { this.relPick = []; draw(); });
+    };
+    slider.addEventListener('input', () => { asOf = Number(slider.value); this.asOfId = order[asOf]; this.asOfSel = this.sel; draw(); });
+    draw();
+  }
+  // The small form under the graph: the kind of relationship the two characters have from this event on.
+  relForm(form, a, b, evId, edges, nm, done, cancel) {
+    const cur = edges.find((e) => (e.a === a && e.b === b) || (e.a === b && e.b === a)), here = cur && cur.from === evId ? cur : null, ev = this.evOf(evId);
+    form.createDiv({ cls: 'wr-tl-gform-h', text: nm(a) + ' and ' + nm(b) });
+    form.createDiv({ cls: 'wr-hm-sub', text: cur ? 'Now: ' + cur.label + (here ? ' (starts at this event)' : '') : 'No relationship yet.' });
+    const row = form.createDiv({ cls: 'wr-tl-gform-row' });
+    const sel = row.createEl('select', { cls: 'dropdown', attr: { 'aria-label': 'Kind of relationship' } });
+    for (const k of TL_KINDS) sel.createEl('option', { value: k, text: k });
+    sel.value = cur ? cur.kind : 'friend';
+    const lab = row.createEl('input', { cls: 'wr-tl-gform-lab', attr: { type: 'text', placeholder: 'Label (optional)', 'aria-label': 'Label', dir: 'auto' } }); lab.value = here ? (here.label === here.kind ? '' : here.label) : '';
+    const btns = form.createDiv({ cls: 'wr-tl-gform-row' });
+    const go = btns.createEl('button', { cls: 'mod-cta', text: (here ? 'Change the phase at “' : 'Start the phase at “') + (ev ? ev.title : '') + '”' });
+    go.addEventListener('click', () => { tlAddPhase(this.data, a, b, evId, sel.value, lab.value.trim()); done(); });
+    const no = btns.createEl('button', { text: 'Cancel' }); no.addEventListener('click', cancel);
+  }
+  // Color coding: what events are colored by, and a row per item to change its color from the ten-color palette.
+  drawColors(side) {
+    const d = this.data, ro = this.readOnly, by = d.colors.colorBy, sec = side.createDiv({ cls: 'wr-tl-colors' });
+    sec.createDiv({ cls: 'wr-tl-lbl', text: 'Color coding' });
+    this.seg(sec, [['theme', 'Theme'], ['char', 'Character'], ['arc', 'Arc'], ['location', 'Location'], ['own', 'Own']], by, (v) => { d.colors.colorBy = v; this.colorEdit = null; this.changed(); }, 'Color events by');
+    sec.createDiv({ cls: 'wr-hm-sub', text: { theme: 'Every event uses the theme accent.', char: 'Events take their first character’s color. Click a name to change it.', arc: 'Events take their first arc’s color. Arcs keep these colors in every view.', location: 'Events take their location’s color. Click a location to change it.', own: 'You choose each event’s color yourself, one event at a time, instead of taking it from a character, arc or location. Click an event, then click its row below.' }[by] });
+    const ev = this.sel && this.evOf(this.sel);
+    const rows = by === 'char' ? d.characters.map((x) => ({ key: 'char:' + x.id, name: x.name || x.id, color: tlColorOf(d, 'char', x.id) }))
+      : by === 'arc' ? d.arcs.map((x) => ({ key: 'arc:' + x.id, name: x.name || x.id, color: tlColorOf(d, 'arc', x.id) }))
+      : by === 'location' ? d.locations.map((x) => ({ key: 'location:' + x.id, name: x.name || x.id, color: tlColorOf(d, 'location', x.id) }))
+      : by === 'own' && ev ? [{ key: 'event:' + ev.id, name: ev.title, color: tlHex(d.colors.items['event:' + ev.id]), own: true }] : [];
+    for (const r of rows) {
+      const open = this.colorEdit === r.key, row = sec.createEl('button', { cls: 'wr-tl-crow' + (open ? ' is-open' : ''), attr: { 'aria-expanded': String(open) } });
+      row.disabled = ro; const sw = row.createSpan({ cls: 'wr-tl-pick-sw' + (by === 'char' ? ' is-dot' : '') }); if (r.color) this.paint(sw, r.color); else sw.addClass('is-theme');
+      row.createSpan({ cls: 'wr-tl-crow-t', text: r.name }).setAttribute('dir', 'auto');
+      row.addEventListener('click', () => { this.colorEdit = open ? null : r.key; this.draw(); });
+      if (!open) continue;
+      const pal = sec.createDiv({ cls: 'wr-tl-pal', attr: { role: 'group', 'aria-label': 'Colors for ' + r.name } });
+      const put = (name, hex) => {
+        const b = pal.createEl('button', { cls: 'wr-tl-palsw' + (hex === r.color || (!hex && !r.color) ? ' is-on' : ''), attr: { 'aria-label': name, title: name, 'aria-pressed': String(hex === r.color || (!hex && !r.color)) } });
+        if (hex) this.paint(b, hex); else b.addClass('is-theme');
+        b.addEventListener('click', () => { if (hex) d.colors.items[r.key] = hex; else delete d.colors.items[r.key]; this.changed(); });
+      };
+      if (r.own) put('Theme accent', null);
+      for (const [n, h] of TL_PALETTE) put(n, h);
+    }
+    if (by === 'own' && !ev) sec.createDiv({ cls: 'wr-hm-sub', text: 'Pick an event to give it its own color.' });
+  }
+  drawDetails(side, all) {
+    const d = this.data, ro = this.readOnly, ev = this.sel && this.evOf(this.sel);
+    side.createDiv({ cls: 'wr-tl-lbl', text: 'Event' });
+    if (!ev) { side.createDiv({ cls: 'wr-hm-sub', text: d.events.length ? 'Pick an event to edit it. The arrow keys move between events in time order.' : 'Add an event to begin.' }); return; }
+    const title = side.createEl('input', { cls: 'wr-tl-title', attr: { type: 'text', 'aria-label': 'Event title', dir: 'auto' } });
+    title.value = ev.title; title.disabled = ro;
+    title.addEventListener('change', () => { ev.title = title.value.trim() || 'Untitled event'; this.changed(); this.syncNoteName(ev); });
+    const sum = side.createEl('textarea', { cls: 'wr-tl-sum', attr: { rows: '3', placeholder: 'Summary', 'aria-label': 'Summary', dir: 'auto' } });
+    sum.value = ev.summary; sum.disabled = ro;
+    sum.addEventListener('change', () => { ev.summary = sum.value; this.changed(); });
+    // when
+    const px = all.placed.find((x) => x.ev.id === ev.id), un = all.unplaced.find((x) => x.ev.id === ev.id), others = d.events.filter((e) => e.id !== ev.id);
+    side.createDiv({ cls: 'wr-tl-fl', text: 'When' });
+    const date = ev.date || { type: 'year', y: new Date().getUTCFullYear() };
+    this.seg(side, TL_TYPES, date.type, (t) => { ev.date = tlConvertDate(ev.date, px ? px.r : null, t, others.map((e) => e.id)); this.changed(); }, 'Date type');
+    const row = side.createDiv({ cls: 'wr-tl-fields' }), warn = side.createDiv({ cls: 'wr-tl-warn', attr: { role: 'status' } });
+    const cur = Object.assign({}, date);
+    const apply = () => { const bad = tlDateProblem(cur); if (bad) { warn.setText('Not saved: ' + bad + '.'); return; } ev.date = Object.assign({}, cur); this.changed(); };
+    const num = (label, val, w, fn) => { const l = row.createEl('label', { cls: 'wr-tl-f' }); l.createSpan({ text: label }); const i = l.createEl('input', { attr: { type: 'number' } }); i.value = val; i.style.width = w; i.disabled = ro; i.addEventListener('change', () => { fn(i.value === '' ? NaN : Number(i.value)); apply(); }); };
+    const pick = (label, opts, val, fn, w) => { const l = row.createEl('label', { cls: 'wr-tl-f' }); l.createSpan({ text: label }); const s = l.createEl('select'); if (w) s.style.maxWidth = w; for (const [k, t] of opts) { const o = s.createEl('option', { text: t, value: String(k) }); if (String(k) === String(val)) o.selected = true; } s.disabled = ro; s.addEventListener('change', () => { fn(s.value); apply(); }); };
+    const MON = TL_MONTHS.map((m, i) => [i + 1, m]);
+    if (cur.type === 'year') num('Year', cur.y, '86px', (v) => { cur.y = v; });
+    else if (cur.type === 'month') { pick('Month', MON, cur.m, (v) => { cur.m = Number(v); }); num('Year', cur.y, '86px', (v) => { cur.y = v; }); }
+    else if (cur.type === 'day') { num('Day', cur.d, '60px', (v) => { cur.d = v; }); pick('Month', MON, cur.m, (v) => { cur.m = Number(v); }); num('Year', cur.y, '86px', (v) => { cur.y = v; }); }
+    else {
+      num('Amount', Math.abs(cur.n), '64px', (v) => { cur.n = (cur.n < 0 ? -1 : 1) * v; });
+      pick('Unit', TL_UNITS.map((u) => [u, u]), cur.unit, (v) => { cur.unit = v; });
+      pick('', [['after', 'after'], ['before', 'before']], cur.n < 0 ? 'before' : 'after', (v) => { cur.n = (v === 'before' ? -1 : 1) * Math.abs(cur.n); });
+      const opts = [['', '(choose an event)']].concat(others.map((e) => [e.id, e.title]));
+      if (cur.anchor && !others.some((e) => e.id === cur.anchor)) opts.push([cur.anchor, cur.anchor + ' (missing)']);
+      pick('Event', opts, cur.anchor, (v) => { cur.anchor = v; }, '170px');
+    }
+    side.createDiv({ cls: 'wr-tl-placed', text: px ? 'Placed: ' + px.r.how : 'Not placed: ' + (un ? un.reason : 'no date') + '.' });
+    // who, where, which arcs
+    const nameOf = (list, id) => { const x = list.find((y) => y.id === id); return x && x.name ? x.name : id; };
+    this.chips(side, 'Characters', ev.characters.map((id) => ({ name: nameOf(d.characters, id), drop: () => { ev.characters = ev.characters.filter((x) => x !== id); this.changed(); } })), (e) => this.pickEntity(e, ev, 'characters'));
+    this.chips(side, 'Location', ev.location ? [{ name: nameOf(d.locations, ev.location), drop: () => { ev.location = null; this.changed(); } }] : [], (e) => this.pickEntity(e, ev, 'locations'));
+    this.chips(side, 'Arcs', ev.arcs.map((id) => ({ name: nameOf(d.arcs, id), drop: () => { ev.arcs = ev.arcs.filter((x) => x !== id); this.changed(); } })), (e) => this.pickArc(e, ev));
+    this.chips(side, 'Chapter', ev.chapter ? [{ name: (tlBase(ev.chapter) || ev.chapter) + (this.app.vault.getAbstractFileByPath(ev.chapter) ? '' : ' (missing)'), drop: () => { ev.chapter = null; this.changed(); } }] : [], (e) => this.pickChapter(e, ev));
+    const phs = tlPhasesAt(d, ev.id);
+    if (phs.length) {
+      side.createDiv({ cls: 'wr-tl-fl', text: 'Relationships starting here' });
+      for (const { rel, phase } of phs) {
+        const row = side.createDiv({ cls: 'wr-tl-phrow' }), who = (id) => nameOf(d.characters, id);
+        row.createSpan({ cls: 'wr-tl-phwho', text: who(rel.a) + ' – ' + who(rel.b) }).setAttribute('dir', 'auto');
+        const k = row.createEl('select', { cls: 'dropdown', attr: { 'aria-label': 'Kind for ' + who(rel.a) + ' and ' + who(rel.b) } }); k.disabled = ro;
+        for (const x of TL_KINDS) k.createEl('option', { value: x, text: x });
+        k.value = phase.kind;
+        const l = row.createEl('input', { cls: 'wr-tl-phlab', attr: { type: 'text', placeholder: 'Label', 'aria-label': 'Label', dir: 'auto' } }); l.value = phase.label; l.disabled = ro;
+        k.addEventListener('change', () => { phase.kind = k.value; this.changed(); });
+        l.addEventListener('change', () => { phase.label = l.value.trim(); this.changed(); });
+        const x = row.createEl('button', { text: '×', attr: { 'aria-label': 'Remove this phase' } }); x.disabled = ro; x.addEventListener('click', () => { tlRemovePhase(d, rel.a, rel.b, ev.id); this.changed(); });
+      }
+    }
+    const nf = ev.note && this.app.vault.getAbstractFileByPath(ev.note), has = nf instanceof TFile;
+    side.createDiv({ cls: 'wr-tl-fl', text: 'Wiki note' });
+    const nrow = side.createDiv({ cls: 'wr-tl-chips' });
+    if (has) {
+      const ob = nrow.createEl('button', { cls: 'wr-hm-btn', text: 'Open note' }); ob.addEventListener('click', () => this.plugin.openWikiNote(nf));
+      nrow.createSpan({ cls: 'wr-hm-sub', text: nf.basename }).setAttribute('dir', 'auto');
+    } else {
+      const mb = nrow.createEl('button', { cls: 'wr-hm-btn', text: 'Make wiki note' }); mb.disabled = ro; mb.addEventListener('click', () => this.makeNote(ev));
+      if (ev.note) nrow.createSpan({ cls: 'wr-hm-sub', text: 'The old note is missing.' });
+    }
+    const del = side.createEl('button', { cls: 'mod-warning wr-tl-del', text: 'Delete event' }); del.disabled = ro; del.addEventListener('click', () => this.deleteEvent(ev.id));
+  }
+  chips(side, label, items, onAdd) {
+    side.createDiv({ cls: 'wr-tl-fl', text: label });
+    const box = side.createDiv({ cls: 'wr-tl-chips' });
+    for (const it of items) {
+      const ch = box.createSpan({ cls: 'wr-tl-chip' }); ch.createSpan({ text: it.name }).setAttribute('dir', 'auto');
+      const x = ch.createEl('button', { text: '×', attr: { 'aria-label': 'Remove ' + it.name } }); x.disabled = this.readOnly; x.addEventListener('click', it.drop);
+    }
+    const add = box.createEl('button', { cls: 'wr-tl-chip is-add', text: '+ Add', attr: { 'aria-label': 'Add to ' + label.toLowerCase() } }); add.disabled = this.readOnly; add.addEventListener('click', onAdd);
+  }
+  // Characters and locations: the project's wiki entries of that category, plus what the timeline already knows.
+  // kind is the timeline's list ('characters' or 'locations'); the wiki category is the same word in the singular.
+  pickEntity(e, ev, kind) {
+    const one = kind === 'characters' ? 'character' : 'location';
+    const d = this.data, list = d[kind], m = new Menu(), wiki = this.plugin.tlWikiEntries(this.projectPath, one);
+    const key = (n) => String(n || '').trim().toLowerCase(), known = new Set(list.map((x) => x.note).filter(Boolean));
+    const chosen = kind === 'characters' ? new Set(ev.characters) : new Set([ev.location]);
+    const use = (id) => { if (kind === 'characters') { if (!ev.characters.includes(id)) ev.characters.push(id); } else ev.location = id; this.changed(); };
+    // someone the timeline already has, with no note yet, whose name matches a wiki entry: that entry is their note
+    const noteFor = (x) => (x.note ? null : wiki.find((w) => key(w.name) === key(x.name) && !known.has(w.path)));
+    for (const x of list) if (!chosen.has(x.id)) m.addItem((i) => i.setTitle(x.name || x.id).onClick(() => { const w = noteFor(x); if (w) x.note = w.path; use(x.id); }));
+    const names = new Set(list.map((x) => key(x.name)));
+    for (const w of wiki) {
+      if (known.has(w.path) || names.has(key(w.name))) continue;
+      m.addItem((i) => i.setTitle(w.name).setIcon('users').onClick(() => { const id = tlSlug(w.name, list.map((x) => x.id)); list.push({ id, name: w.name, note: w.path }); use(id); }));
+    }
+    m.addSeparator();
+    m.addItem((i) => i.setTitle('New ' + one + '…').setIcon('plus').onClick(() => new NameModal(this.app, 'New ' + one, '', async (v) => {
+      const f = await this.plugin.createWikiNote(this.projectPath, { cat: one, name: tlNoteName(v) });   // a wiki note in the right category, as the Wiki's own add button makes
+      const id = tlSlug(v, list.map((x) => x.id)); list.push({ id, name: v, note: f ? f.path : null }); use(id);
+    }).open()));
+    m.showAtMouseEvent(e);
+  }
+  pickArc(e, ev) {
+    const d = this.data, m = new Menu();
+    for (const a of d.arcs) if (!ev.arcs.includes(a.id)) m.addItem((i) => i.setTitle(a.name || a.id).onClick(() => { ev.arcs.push(a.id); this.changed(); }));
+    m.addSeparator();
+    m.addItem((i) => i.setTitle('New arc…').setIcon('plus').onClick(() => new NameModal(this.app, 'New arc', '', (v) => { const id = tlSlug(v, d.arcs.map((x) => x.id)); d.arcs.push({ id, name: v, order: [], description: '' }); ev.arcs.push(id); this.changed(); }).open()));
+    m.showAtMouseEvent(e);
+  }
+
+  // ---- actions ----
+  select(id) { this.sel = id; this.calKey = null; this.relPick = []; this._focus = 'card'; this.draw(); }   // the redraw gives the keyboard back to the chosen card, so the arrow keys move between events
+  openEvent(ev) { const f = (ev.note || ev.chapter) && this.app.vault.getAbstractFileByPath(ev.note || ev.chapter); if (f instanceof TFile) this.app.workspace.getLeaf('tab').openFile(f); }
+  addEvent() {
+    if (!this.data || this.error || this.readOnly) return;
+    const px = this.sel ? this.results().placed.find((x) => x.ev.id === this.sel) : null;
+    const ev = tlAddEvent(this.data, { title: 'New event', date: tlDefaultDate(px ? px.r : null) });
+    this.sel = ev.id; this._reveal = true; this._focus = 'title'; this.changed();
+  }
+  deleteEvent(id) {
+    const ev = this.evOf(id), f = ev && ev.note && this.app.vault.getAbstractFileByPath(ev.note);
+    if (f instanceof TFile) { new TlDeleteModal(this.app, ev.title, f.basename, (c) => this.doDelete(id, c === 'both')).open(); return; }
+    this.doDelete(id, false);
+  }
+  async doDelete(id, withNote) {
+    const ev = this.evOf(id), order = this.results().placed.map((x) => x.ev.id), i = order.indexOf(id);
+    const nf = ev && ev.note && this.app.vault.getAbstractFileByPath(ev.note), had = nf instanceof TFile;
+    const rec = tlDeleteEvent(this.data, id);
+    if (!rec) return;
+    this.sel = order[i + 1] && order[i + 1] !== id ? order[i + 1] : order[i - 1] || null; this.changed();
+    // the note: trashed with the event, or kept and let go of (its timeline-id would point at nothing)
+    if (had && withNote) { ev.note = null; await this.app.fileManager.trashFile(nf); }
+    else if (had) await this.app.fileManager.processFrontMatter(nf, (fm) => { delete fm['timeline-id']; });
+    const frag = activeDocument.createDocumentFragment(), box = frag.createDiv({ cls: 'wr-rp-notice' });
+    box.createDiv({ text: 'Deleted “' + ev.title + '”.' + (had ? (withNote ? ' Its note went to the trash.' : ' Its note was kept.') : '') + (rec.dependents ? ' ' + rec.dependents + (rec.dependents === 1 ? ' event was' : ' events were') + ' set relative to it and now ' + (rec.dependents === 1 ? 'is' : 'are') + ' not placed.' : '') });
+    let note = null;
+    box.createEl('button', { text: 'Undo' }).addEventListener('click', async (e) => {
+      e.stopPropagation(); if (note) note.hide();
+      if (!tlRestoreEvent(this.data, rec)) return;
+      if (had && !withNote) await this.app.fileManager.processFrontMatter(nf, (fm) => { fm['timeline-id'] = id; });
+      this.sel = id; this.changed();
+    });
+    note = new Notice(frag, 15000);
+  }
+  // Makes the event's wiki note: prose only, the date and the rest stay in the timeline.
+  async makeNote(ev) {
+    if (this.readOnly) return;
+    const f = await this.plugin.createWikiNote(this.projectPath, { cat: 'event', name: tlNoteName(ev.title), desc: ev.summary || '', fm: ['timeline-id: ' + wkYamlValue(ev.id)], body: '## Notes\n' });
+    if (!f) return;
+    ev.note = f.path; this.changed();
+    await this.plugin.openWikiNote(f);
+  }
+  // The title changed: the note takes the new name, unless another note has it.
+  async syncNoteName(ev) {
+    const f = ev.note && this.app.vault.getAbstractFileByPath(ev.note);
+    if (!(f instanceof TFile)) return;
+    const name = tlNoteName(ev.title);
+    if (name === f.basename) return;
+    const to = (f.parent && f.parent.path !== '/' ? f.parent.path + '/' : '') + name + '.md';
+    if (this.app.vault.getAbstractFileByPath(to)) { new Notice('A note called “' + name + '” already exists, so this event’s note keeps the name “' + f.basename + '”.'); return; }
+    await this.app.fileManager.renameFile(f, to);
+    ev.note = to;
+  }
+  pickChapter(e, ev) {
+    const m = new Menu(), list = this.plugin.projectChapters(this.projectPath);
+    for (const f of list) if (f.path !== ev.chapter) m.addItem((i) => i.setTitle(f.basename).onClick(() => { ev.chapter = f.path; this.changed(); }));
+    if (!list.length) m.addItem((i) => i.setTitle('No chapters in this project yet').setDisabled(true));
+    m.showAtMouseEvent(e);
+  }
+  // From the command "add event at cursor": a new event linked to this chapter (or the one that already is).
+  addEventForChapter(chapterPath, title) {
+    if (!this.data || this.error || this.readOnly) { new Notice('The timeline can’t be edited right now.'); return; }
+    const have = this.data.events.find((x) => x.chapter === chapterPath);
+    if (have) { this.sel = have.id; this._reveal = true; this.draw(); new Notice('This chapter is already linked to “' + have.title + '”.'); return; }
+    const ev = tlAddEvent(this.data, { title: title || 'New event', date: tlDefaultDate(null) });
+    ev.chapter = chapterPath;
+    this.sel = ev.id; this._reveal = true; this._focus = 'title'; this.changed();
+  }
+  key(e) {
+    const t = e.target, tag = t && t.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !this.data || this.error) return;
+    if (e.key === 'Escape') { if (this.sel) { this.sel = null; this.draw(); } return; }
+    const card = t && t.classList && ['wr-tl-card', 'wr-tl-vcard', 'wr-tl-pill', 'wr-tl-beat', 'wr-tl-calev'].some((k) => t.classList.contains(k));
+    if (e.key === 'Enter' && card && this.sel) { const i = this.contentEl.querySelector('.wr-tl-title'); if (i) { e.preventDefault(); i.focus(); i.select(); } return; }
+    if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+    const order = this.results().placed.map((x) => x.ev.id);
+    if (!order.length) return;
+    let dir = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+    if ((this.data.view.tab !== 'main' || this.data.view.orient !== 'v') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && this.rtl()) dir = -dir;   // later is to the left in Hebrew
+    const i = order.indexOf(this.sel);
+    e.preventDefault();
+    this.sel = order[i < 0 ? (dir > 0 ? 0 : order.length - 1) : tlClamp(i + dir, 0, order.length - 1)];
+    this.calKey = null; this._reveal = true; this._focus = 'card'; this.draw();
+  }
+}
+
 module.exports = class WritersDen extends Plugin {
   async onload() {
     // A document with "PDF" on it, for PDF files on the Shelf (Obsidian's icon set has none).
@@ -6229,7 +7657,7 @@ module.exports = class WritersDen extends Plugin {
     this.hemingway = false;
     this.pinnedLeaf = null;
     this.pinnedSet = new Set();
-    this.parts = new WeakMap();        // leaf -> { top, bottom, ro }
+    this.parts = new Map();           // leaf -> { top, bottom, ro }
     this._raf = null;
     this._sidebarsWereOpen = null;
 
@@ -6302,7 +7730,7 @@ module.exports = class WritersDen extends Plugin {
     this.applyDenTheme();
     this.registerEvent(this.app.workspace.on('css-change', () => this.scheduleRefresh()));
     // Switching between reading and editing changes the text column, so re-measure the band, glow and grips.
-    this.registerEvent(this.app.workspace.on('layout-change', () => this.parts.forEach((_, lf) => this.measure(lf))));
+    this.registerEvent(this.app.workspace.on('layout-change', () => { for (const lf of [...this.parts.keys()]) { if (lf.view && lf.view.contentEl && lf.view.contentEl.isConnected) this.measure(lf); else this.parts.delete(lf); } }));   // a Map, so closed tabs can be forgotten
     this.statusEl = this.addStatusBarItem();
     this.statusEl.addClass('wr-status');
     this.updateStatus();
@@ -6353,6 +7781,11 @@ module.exports = class WritersDen extends Plugin {
     // Notepad
     this.lastMdLeaf = null;
     this.app.workspace.onLayoutReady(() => this.migrateRenames());
+    this.tlLinks = new Map();
+    this.registerEvent(this.app.vault.on('rename', (f, oldPath) => this.tlOnRename(f, oldPath)));
+    this.registerEvent(this.app.vault.on('delete', (f) => this.tlOnDelete(f)));
+    this.registerEvent(this.app.vault.on('rename', (f, oldPath) => this.wikiOnRename(f, oldPath)));
+    this.app.workspace.onLayoutReady(() => this.tlScanLinks().catch((e) => console.error('Writer’s Den timeline links', e)));
     this.registerEvent(this.app.vault.on('rename', (f, oldPath) => this.rpOnRename(f, oldPath)));
     this.registerEvent(this.app.vault.on('rename', (f, oldPath) => { if (f instanceof TFile && f.extension !== 'md' && !f.name.startsWith('_')) this.followDescFile(oldPath, f).catch((e) => console.error('Writer\u2019s Den description move', e)); }));
     this.registerView(NP_VIEW, (leaf) => new NotepadView(leaf, this));
@@ -6368,12 +7801,23 @@ module.exports = class WritersDen extends Plugin {
     this.registerView(SH_VIEW, (leaf) => new ShelfView(leaf, this));
     this.registerView(HM_VIEW, (leaf) => new HomeView(leaf, this));
     this.registerView(WK_VIEW, (leaf) => new WikiView(leaf, this));
+    this.registerView(TL_VIEW, (leaf) => new TimelineView(leaf, this));
     // Writer’s Den ribbon group: Home, then the Den switch, under a separator (styles.css).
     this.homeRibbonEl = this.addRibbonIcon('home', 'Writing Projects', () => this.openHome(null));
     this.homeRibbonEl.addClass('wr-ribbon-start');
     this.ribbonEl = this.addRibbonIcon('wd-quill', 'Writer’s Den: on/off', () => this.toggleRoom());
     this.addCommand({ id: 'project-home', name: 'Project Home', callback: () => this.openHome() });
     this.addCommand({ id: 'wiki-open', name: 'Wiki', callback: () => this.openWiki() });
+    this.addCommand({ id: 'wiki-name-aliases', name: 'Wiki: add first and last names of characters as aliases', callback: () => { const pf = this.projectFolder(this.contextFile()), path = pf ? pf.path : (this.allProjects()[0] || {}).path || null; if (path) this.wikiAddNameAliasesAll(path); else new Notice('Open a note inside a project first.'); } });
+    this.addCommand({ id: 'wiki-categories-from-folders', name: 'Wiki: set categories from folders (for wikis made with category folders)', callback: () => this.wikiCategoriesFromFolders() });
+    this.addCommand({ id: 'timeline-add-event-at-cursor', name: 'Timeline: add event at cursor (links the current chapter)', callback: () => this.tlAddAtCursor() });
+    this.addCommand({ id: 'timeline-show-note', name: 'Timeline: show selected event’s note', callback: () => {
+      const v = this.app.workspace.getLeavesOfType(TL_VIEW).map((l) => l.view).find((x) => x instanceof TimelineView && x.data);
+      const ev = v && v.sel && v.evOf(v.sel), f = ev && ev.note && this.app.vault.getAbstractFileByPath(ev.note);
+      if (f instanceof TFile) this.openWikiNote(f); else new Notice(ev ? '“' + ev.title + '” has no wiki note yet. Use Make wiki note in the timeline.' : 'Open the timeline and pick an event first.');
+    } });
+    this.addCommand({ id: 'timeline-open', name: 'Timeline: open', callback: () => this.openTimeline() });
+    this.addCommand({ id: 'timeline-add-event', name: 'Timeline: add event', callback: async () => { const v = await this.openTimeline(); if (v) v.addEvent(); } });
     this.addCommand({ id: 'projects-list', name: 'Writing Projects', callback: () => this.openHome(null) });
     this.initSessions();
     this.initOutline();
@@ -6838,6 +8282,114 @@ module.exports = class WritersDen extends Plugin {
     const ex = this.app.vault.getAbstractFileByPath(p);
     if (ex instanceof TFile) await this.app.vault.process(ex, () => out); else await this.app.vault.create(p, out);
   }
+  // The project's _timeline.json: { data, error, readOnly, exists }. A file that cannot be read or comes from a newer version is never overwritten.
+  timelinePath(folder) { return normalizePath((folder.path && folder.path !== '/' ? folder.path + '/' : '') + TL_FILE); }
+  // The project (folder with a _timeline.json) that holds this path, or null.
+  tlProjectOf(path) {
+    let p = String(path);
+    for (;;) {
+      if (this.app.vault.getAbstractFileByPath(normalizePath(p + '/' + TL_FILE))) return p;
+      const i = p.lastIndexOf('/');
+      if (i <= 0) return null;
+      p = p.slice(0, i);
+    }
+  }
+  // Runs an edit (fn returns true when it changed something) on a project's timeline wherever it lives: in an open
+  // Timeline tab, so its unsaved edits are not lost, or else in the file.
+  async tlEdit(projectPath, fn) {
+    for (const leaf of this.app.workspace.getLeavesOfType(TL_VIEW)) {
+      const v = leaf.view;
+      if (v instanceof TimelineView && v.projectPath === projectPath && v.data && !v.error && !v.readOnly) { if (fn(v.data)) v.changed(); return true; }
+    }
+    const fo = this.app.vault.getAbstractFileByPath(projectPath);
+    if (!fo || !fo.children) return false;
+    const r = await this.readTimeline(fo);
+    if (!r.exists || !r.data || r.error || r.readOnly) return false;
+    if (fn(r.data)) await this.writeTimeline(fo, r.data);
+    return true;
+  }
+  tlOnRename(f, oldPath) {
+    const proj = this.tlProjectOf(f.path);
+    if (proj) this.tlEdit(proj, (d) => tlRemapPath(d, oldPath, f.path, f instanceof TFile)).catch((e) => console.error('Writer’s Den timeline rename', e));
+  }
+  tlOnDelete(f) {
+    const proj = this.tlProjectOf(f.path);
+    if (proj) this.tlEdit(proj, (d) => tlForgetPath(d, f.path)).catch((e) => console.error('Writer’s Den timeline delete', e));
+  }
+  // Chapters that events are linked to, for the Shelf's clock mark: Map of project to (Map of chapter path to event id).
+  tlSetLinks(projectPath, data) {
+    // the timeline's colors, for underlines that follow them
+    if (!this._tlData) { this._tlData = new Map(); this._tlSig = new Map(); }
+    if (data) {
+      const sig = JSON.stringify([data.colors, data.characters.map((c) => [c.id, c.name, c.note]), data.locations.map((c) => [c.id, c.name, c.note]), data.arcs.length]);
+      this._tlData.set(projectPath, data);
+      if (this._tlSig.get(projectPath) !== sig) { this._tlSig.set(projectPath, sig); if (this.settings.wiki.underline === 'timeline') { this._wk = null; this.refreshWiki(); } }
+    }
+    if (!this.tlLinks) this.tlLinks = new Map();
+    const key = (m) => JSON.stringify([...(m || [])]), next = data ? tlChapterLinks(data) : new Map();
+    if (key(this.tlLinks.get(projectPath)) === key(next)) return false;
+    this.tlLinks.set(projectPath, next);
+    return true;
+  }
+  tlLinkOf(path) { if (this.tlLinks) for (const [project, m] of this.tlLinks) if (m.has(path)) return { project, id: m.get(path) }; return null; }
+  tlRedrawShelves() { for (const l of this.app.workspace.getLeavesOfType(SH_VIEW)) if (l.view && l.view.ui && l.view.ui.render) l.view.ui.render(); }
+  async tlScanLinks() {
+    let any = false;
+    for (const pr of this.allProjects()) {
+      const fo = this.app.vault.getAbstractFileByPath(pr.path);
+      if (!fo || !fo.children || !fo.children.some((c) => c.name === TL_FILE)) continue;
+      const r = await this.readTimeline(fo);
+      if (this.tlSetLinks(pr.path, r.data)) any = true;
+    }
+    if (any) this.tlRedrawShelves();
+  }
+  // Event notes by the timeline-id in their properties: Map of event id to note path.
+  tlNoteIds(projectPath) {
+    const out = new Map(), p = projectPath + '/';
+    for (const f of this.app.vault.getMarkdownFiles()) {
+      if (!f.path.startsWith(p)) continue;
+      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
+      if (fm && fm.type === 'wiki' && fm['timeline-id'] != null && !out.has(String(fm['timeline-id']))) out.set(String(fm['timeline-id']), f.path);
+    }
+    return out;
+  }
+  // The notes of a project that count as chapters, in name order: [TFile].
+  projectChapters(projectPath) {
+    const p = projectPath + '/';
+    return this.app.vault.getMarkdownFiles().filter((f) => {
+      if (!f.path.startsWith(p) || f.path.slice(p.length).split('/').some((x) => x.startsWith('_') || x.startsWith('.'))) return false;
+      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
+      return ['', 'chapter', 'scene'].includes(fm && fm.type ? String(fm.type) : '');
+    }).sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: 'base' }));
+  }
+  // Timeline: add event at cursor. The new event links the chapter you are in; selected text becomes its title.
+  async tlAddAtCursor() {
+    const f = this.contextFile(), ed = this.app.workspace.activeEditor && this.app.workspace.activeEditor.editor;
+    const pf = f && this.projectFolder(f);
+    if (!f || !pf) { new Notice('Open a chapter of a project first.'); return; }
+    const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter, ty = fm && fm.type ? String(fm.type) : '';
+    if (f.extension !== 'md' || !['', 'chapter', 'scene'].includes(ty)) { new Notice('This note is not a chapter, so there is nothing to link.'); return; }
+    const sel = ed && ed.getSelection ? ed.getSelection().replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+    const view = await this.openTimeline(pf.path);
+    if (view) view.addEventForChapter(f.path, sel);
+  }
+  async readTimeline(folder) {
+    const f = this.app.vault.getAbstractFileByPath(this.timelinePath(folder));
+    if (!(f instanceof TFile)) { const r = tlParse(''), st = this.settings; Object.assign(r.data.view, { orient: st.timelineOrient === 'v' ? 'v' : 'h', res: TL_RES.includes(st.timelineRes) ? st.timelineRes : 'years', arcSpacing: st.timelineArcSpacing === 'scale' ? 'scale' : 'even' }); return Object.assign(r, { exists: false }); }   // a new timeline starts the way the settings say
+    let text = '';
+    try { text = await this.app.vault.read(f); } catch (e) { return { data: null, error: 'could not be read (' + (e && e.message ? e.message : e) + ')', readOnly: false, exists: true }; }
+    return Object.assign(tlParse(text), { exists: true });
+  }
+  // Saves the data read by readTimeline. Returns false (and says why) when the file must be left alone.
+  async writeTimeline(folder, data) {
+    const cur = await this.readTimeline(folder);
+    if (cur.error) { new Notice('Timeline not saved: _timeline.json is ' + cur.error + '. Fix or remove the file first.'); return false; }
+    if (cur.readOnly) { new Notice('Timeline not saved: _timeline.json was made by a newer Writer’s Den. Update the plugin.'); return false; }
+    const path = this.timelinePath(folder), out = tlSerialize(data), ex = this.app.vault.getAbstractFileByPath(path);
+    if (ex instanceof TFile) await this.app.vault.process(ex, () => out); else await this.app.vault.create(path, out);
+    if (this.tlSetLinks(folder.path, data)) this.tlRedrawShelves();
+    return true;
+  }
   async writeDescFile(f, text) {
     const folder = f.parent || this.app.vault.getRoot();
     const map = await this.readDescs(folder);
@@ -6929,7 +8481,7 @@ module.exports = class WritersDen extends Plugin {
     const first = o.chapter1 ? await v.create(folder + '/' + chap(1) + '.md', '---\n' + cfm.join('\n') + '\n---\n') : null;
     const order = ['Outline.md'].concat(first ? [chap(1) + '.md'] : []);
     const ex = o.extras || {};
-    if (ex.wiki) { await v.createFolder(folder + '/Wiki'); await v.create(folder + '/Wiki/Main character.md', '---\ntype: wiki\n---\n\n## Role\n\n## Notes\n'); }
+    if (ex.wiki) { await v.createFolder(folder + '/Wiki'); await v.create(folder + '/Wiki/Main character.md', '---\ntype: wiki\nwiki-category: character\n---\n\n## Role\n\n## Notes\n'); }
     await v.create(folder + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + order.map((x) => '- ' + x).join('\n') + '\n');
     if (first) { const fl = this.app.workspace.getLeaf(false); await fl.openFile(first); if (o.den !== false) this.addToDen(fl); } else { await this.openHome(folder); }
     this.checkNotepadContext();
@@ -7179,9 +8731,11 @@ module.exports = class WritersDen extends Plugin {
       const kind = KINDS.find((x) => x[0] === o.kind);
       const fm = [];
       if (o.kind !== 'text') fm.push('type: ' + o.kind);
+      if (o.kind === 'wiki' && o.cat) fm.push(WK_CAT_PROP + ': ' + wkYamlValue(o.cat));
+      if (o.fm) fm.push(...o.fm);
       if (o.desc) fm.push('description: "' + o.desc.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '\\n') + '"');
       if (o.tags.length) fm.push('tags:\n' + o.tags.map((t) => '  - ' + t).join('\n'));
-      const text = (fm.length ? '---\n' + fm.join('\n') + '\n---\n\n' : '') + (kind ? kind[3] : '');
+      const text = (fm.length ? '---\n' + fm.join('\n') + '\n---\n\n' : '') + (o.body != null ? o.body : kind ? kind[3] : '');
       f = await v.create(path, text);
     }
     return f;
@@ -7220,6 +8774,179 @@ module.exports = class WritersDen extends Plugin {
     if (!leaf) leaf = ws.getLeaf('tab');
     await leaf.setViewState({ type: WK_VIEW, active: true, state: { project: projectPath, sel: sel || null } });
     ws.revealLeaf(leaf);
+  }
+  // The timeline tab of a project (the current one if none is given). Returns its view.
+  async openTimeline(projectPath, sel) {
+    const ws = this.app.workspace;
+    if (!projectPath) { const pf = this.projectFolder(this.contextFile()); projectPath = pf ? pf.path : (this.allProjects()[0] || {}).path || null; }
+    if (!projectPath) { new Notice('Create a project first (Writing Projects, then +).'); return null; }
+    let leaf = ws.getLeavesOfType(TL_VIEW)[0];
+    if (!leaf) leaf = ws.getLeaf('tab');
+    await leaf.setViewState({ type: TL_VIEW, active: true, state: { project: projectPath, sel: sel || null } });
+    ws.revealLeaf(leaf);
+    return leaf.view instanceof TimelineView ? leaf.view : null;
+  }
+  // Redraw the open Timeline tabs (after a setting changed).
+  refreshTimelines() { for (const leaf of this.app.workspace.getLeavesOfType(TL_VIEW)) if (leaf.view instanceof TimelineView && leaf.view.data) leaf.view.draw(); }
+  // The project's wiki entries (notes with type: wiki) with their category: [{ file, key, source }].
+  wikiEntryList(projectPath) {
+    const p = projectPath + '/', out = [];
+    for (const f of this.app.vault.getMarkdownFiles()) {
+      if (!f.path.startsWith(p) || f.name.startsWith('_')) continue;
+      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
+      if (!fm || fm.type !== 'wiki') continue;
+      out.push(Object.assign({ file: f }, wkCategoryOf(fm, projectPath, f.path)));
+    }
+    return out;
+  }
+  // Wiki entries of one category (character, location, ...): [{ name, path }].
+  tlWikiEntries(projectPath, cat) {
+    return this.wikiEntryList(projectPath).filter((x) => x.key === cat).map((x) => ({ name: x.file.basename, path: x.file.path })).sort((a, b) => a.name.localeCompare(b.name));
+  }
+  wikiExtraCats(projectPath) { return ((this.settings.wiki.cats || {})[projectPath] || []).slice(); }   // categories the writer made that no entry uses yet
+  async wikiAddCat(projectPath, key) { const w = this.settings.wiki; w.cats = w.cats || {}; const l = w.cats[projectPath] = w.cats[projectPath] || []; if (!l.includes(key)) l.push(key); await this.saveSettings(); }
+  async wikiDropCat(projectPath, key) { const w = this.settings.wiki; if (w.cats && w.cats[projectPath]) { w.cats[projectPath] = w.cats[projectPath].filter((k) => k !== key); await this.saveSettings(); } }
+  wikiCatOptions(projectPath) { return wkOptions(this.wikiEntryList(projectPath).map((x) => x.key).concat(this.wikiExtraCats(projectPath))); }
+  wikiMigrationPlan(projectPath) { return wkPlan(this.wikiEntryList(projectPath)); }
+  // Writes the category of each planned entry into its properties (never over one that has it). Returns what undo needs.
+  async wikiApplyPlan(plan) {
+    const done = [];
+    for (const { file, key } of plan) {
+      let wrote = false;
+      await this.app.fileManager.processFrontMatter(file, (fm) => { if (!Object.prototype.hasOwnProperty.call(fm, WK_CAT_PROP)) { fm[WK_CAT_PROP] = key; wrote = true; } });
+      if (wrote) done.push({ path: file.path, key });
+    }
+    return done;
+  }
+  async wikiUndoPlan(done) {
+    let n = 0;
+    for (const { path, key } of done) {
+      const f = this.app.vault.getAbstractFileByPath(path);
+      if (!(f instanceof TFile)) continue;
+      await this.app.fileManager.processFrontMatter(f, (fm) => { if (fm[WK_CAT_PROP] === key) { delete fm[WK_CAT_PROP]; n++; } });
+    }
+    return n;
+  }
+  // A new wiki entry: asks for its name and category, then makes the note in the project's Wiki folder (or the folder an older wiki kept that category in).
+  newWikiEntry(projectPath, cat, done) {
+    const v = this.app.vault, root = projectPath + '/Wiki';
+    const place = (key) => this.wikiFolderFor(projectPath, key);
+    new NewFileModal(this.app, { path: root }, async (o) => {
+      if (!v.getAbstractFileByPath(root)) await v.createFolder(root);
+      const f = await this.createKindFile(v.getAbstractFileByPath(place(o.cat)), o);
+      if (f && o.kind === 'wiki' && o.cat === 'character') await this.wikiAddNameAliases(f, 'character');
+      if (done) await done(f);
+    }, 'wiki', true, { cats: this.wikiCatOptions(projectPath), cat: cat || '', where: place }).open();
+  }
+  // Names and aliases (lower case) of the project's wiki entries other than this one.
+  wikiTakenNames(projectPath, exceptPath) {
+    const out = new Set();
+    for (const x of this.wikiEntryList(projectPath)) if (x.file.path !== exceptPath) for (const n of this.wikiNamesOf(x.file)) out.add(n.toLowerCase());
+    return out;
+  }
+  // A character's first and last names go into its aliases (kept apart from other entries' names). cat: the category when the
+  // note was only just made and the cache has not caught up. Returns the aliases added.
+  async wikiAddNameAliases(f, cat) {
+    if (this.settings.wiki.nameAliases === false || !(f instanceof TFile) || f.extension !== 'md') return [];
+    const pf = this.projectFolder(f);
+    if (!pf) return [];
+    const fm0 = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
+    if (!cat && (!fm0 || fm0.type !== 'wiki')) return [];
+    const taken = this.wikiTakenNames(pf.path, f.path), added = [];
+    await this.app.fileManager.processFrontMatter(f, (fm) => {
+      if (cat ? false : fm.type !== 'wiki') return;
+      if ((cat || wkCategoryOf(fm, pf.path, f.path).key) !== 'character') return;
+      let have = fm.aliases || fm.alias || [];
+      if (typeof have === 'string') have = have.split(',');
+      have = have.map((x) => String(x).trim()).filter(Boolean);
+      const add = wkAliasesToAdd(f.basename, have, taken);
+      if (!add.length) return;
+      fm.aliases = have.concat(add); delete fm.alias; added.push(...add);
+    });
+    return added;
+  }
+  // A wiki note renamed anywhere (the Wiki tab, the file explorer): a character's new name gives new aliases.
+  wikiOnRename(f, oldPath) {
+    if (!(f instanceof TFile) || f.extension !== 'md' || this.settings.wiki.nameAliases === false || f.basename === oldPath.split('/').pop().replace(/\.md$/, '')) return;
+    const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
+    if (fm && fm.type === 'wiki') this.wikiAddNameAliases(f).catch((e) => console.error('Writer’s Den name aliases', e));
+  }
+  // The command and the Wiki tab's menu: every character of the project gets its name parts as aliases.
+  async wikiAddNameAliasesAll(projectPath) {
+    let notes = 0, aliases = 0;
+    for (const x of this.wikiEntryList(projectPath)) {
+      if (x.key !== 'character') continue;
+      const added = await this.wikiAddNameAliases(x.file, 'character');
+      if (added.length) { notes++; aliases += added.length; }
+    }
+    new Notice(aliases ? 'Added ' + aliases + (aliases === 1 ? ' alias' : ' aliases') + ' to ' + notes + (notes === 1 ? ' character.' : ' characters.') : 'Every character already has its name parts as aliases (or they would clash with another entry).');
+    return aliases;
+  }
+  // The folder a new entry of this category goes in: a folder an older wiki kept that category in, else the project's Wiki folder.
+  wikiFolderFor(projectPath, key) {
+    const root = projectPath + '/Wiki', rf = this.app.vault.getAbstractFileByPath(root);
+    if (key && rf && rf.children) for (const ch of rf.children) if (ch.children && !ch.name.startsWith('_') && !ch.name.startsWith('.') && wkKey(ch.name) === key) return ch.path;
+    return root;
+  }
+  // Makes a wiki note: o = { cat, name, desc, fm: [extra property lines], body }. Returns the file.
+  // What the Wiki tab suggests: names the chapters use that have no entry, and the timeline's characters and locations with none.
+  // { text: [{ name, count }], timeline: { character: [{ id, name }], location: [{ id, name }] } }; the hidden ones are left out.
+  async wikiHints(projectPath) {
+    const none = { text: [], timeline: { character: [], location: [] } };
+    if (this.settings.wiki.hints === false) return none;
+    const entries = this.wikiEntryList(projectPath), names = new Set();
+    for (const x of entries) for (const n of this.wikiNamesOf(x.file)) names.add(n.toLowerCase());
+    const hidden = new Set(((this.settings.wiki.ignored || {})[projectPath] || []).map((x) => String(x).toLowerCase()));
+    const chapters = this.projectChapters(projectPath).filter((f) => f.stat && f.stat.size < 3e6);
+    const sig = chapters.map((f) => f.path + ':' + f.stat.mtime + ':' + f.stat.size).join('|') + '#' + [...names].sort().join(',') + '#' + [...hidden].sort().join(',');
+    this._hints = this._hints || new Map();
+    let hit = this._hints.get(projectPath);
+    if (!hit || hit.sig !== sig) {
+      const texts = [];
+      for (const f of chapters) { try { texts.push((await this.app.vault.cachedRead(f)).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '')); } catch { /* skip */ } }
+      hit = { sig, text: wkFindNames(texts, names).filter((x) => !hidden.has(x.name.toLowerCase())) };
+      this._hints.set(projectPath, hit);
+    }
+    const res = { text: hit.text.slice(), timeline: { character: [], location: [] } };
+    const fo = this.app.vault.getAbstractFileByPath(projectPath);
+    if (fo && fo.children && fo.children.some((c) => c.name === TL_FILE)) {
+      const r = await this.readTimeline(fo);
+      if (r.data && !r.error) {
+        const open = (x) => x.name && !names.has(String(x.name).toLowerCase()) && !hidden.has(String(x.name).toLowerCase()) && !(x.note && this.app.vault.getAbstractFileByPath(x.note));
+        res.timeline.character = r.data.characters.filter(open).map((x) => ({ id: x.id, name: x.name }));
+        res.timeline.location = r.data.locations.filter(open).map((x) => ({ id: x.id, name: x.name }));
+        const tl = new Set([...res.timeline.character, ...res.timeline.location].map((x) => x.name.toLowerCase()));
+        res.text = res.text.filter((x) => !tl.has(x.name.toLowerCase()));
+      }
+    }
+    return res;
+  }
+  async wikiHideHint(projectPath, name) {
+    const w = this.settings.wiki; w.ignored = w.ignored || {};
+    const list = w.ignored[projectPath] = w.ignored[projectPath] || [];
+    if (!list.some((x) => x.toLowerCase() === name.toLowerCase())) list.push(name);
+    await this.saveSettings();
+  }
+  // Links a timeline character or location to the wiki note just made for it.
+  async tlAttachNote(projectPath, kind, id, path) {
+    return this.tlEdit(projectPath, (d) => { const x = (kind === 'location' ? d.locations : d.characters).find((y) => y.id === id); if (!x || x.note === path) return false; x.note = path; return true; });
+  }
+  async createWikiNote(projectPath, o) {
+    const v = this.app.vault, root = projectPath + '/Wiki';
+    if (!v.getAbstractFileByPath(root)) await v.createFolder(root);
+    const f = await this.createKindFile(v.getAbstractFileByPath(this.wikiFolderFor(projectPath, o.cat)), Object.assign({ kind: 'wiki', desc: '', tags: [] }, o));
+    if (f && o.cat === 'character') await this.wikiAddNameAliases(f, 'character');
+    return f;
+  }
+  async openWikiNote(f) {
+    const leaf = this.app.workspace.getLeaf('tab');
+    await leaf.openFile(f);
+    if (leaf.view instanceof MarkdownView) this.addToDen(leaf);
+  }
+  async wikiCategoriesFromFolders() {
+    const pf = this.projectFolder(this.contextFile()), path = pf ? pf.path : (this.allProjects()[0] || {}).path || null;
+    if (!path) { new Notice('Open a note inside a project first.'); return; }
+    new WikiCategoryModal(this, path, () => { for (const l of this.app.workspace.getLeavesOfType(WK_VIEW)) if (l.view instanceof WikiView) l.view.draw(); }).open();
   }
   async openHome(projectPath) {
     const ws = this.app.workspace;
@@ -7351,9 +9078,21 @@ module.exports = class WritersDen extends Plugin {
       if (!fm || fm.type !== 'wiki' || fm.detect === false) continue;
       for (const n of this.wikiNamesOf(f)) { if (!byName.has(n.toLowerCase())) { byName.set(n.toLowerCase(), f); names.push(n); } }
     }
-    const val = { ver: this.wikiVer, byName, regs: names.length ? wikiRegexes(names) : [] };
+    const memo = new Map(), val = { ver: this.wikiVer, byName, regs: names.length ? wikiRegexes(names) : [], colorOf: (f) => { if (!memo.has(f.path)) memo.set(f.path, this.wikiColorOf(f, proj ? proj.path : '')); return memo.get(f.path); } };
     this._wk.set(key, val);
     return val;
+  }
+  // The color a wiki name is underlined in, or null for the usual accent. Setting "Underline color": one / category / timeline.
+  wikiColorOf(f, projectPath) {
+    const mode = this.settings.wiki.underline;
+    if (mode !== 'category' && mode !== 'timeline') return null;
+    const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {}, cat = wkCategoryOf(fm, projectPath, f.path).key;
+    if (mode === 'category') return wkCatColor(cat);
+    const data = this._tlData && this._tlData.get(projectPath), kind = cat === 'character' ? 'char' : cat === 'location' ? 'location' : null;
+    if (!data || !kind) return null;
+    const list = kind === 'char' ? data.characters : data.locations, names = new Set(this.wikiNamesOf(f).map((n) => n.toLowerCase()));
+    const hit = list.find((x) => x.note === f.path) || list.find((x) => x.name && names.has(String(x.name).toLowerCase()));
+    return hit ? tlColorOf(data, kind, hit.id) : null;
   }
   // ---- hover preview: rest the mouse on an underlined wiki name to see its entry in a small card ----
   initWikiHover() {
@@ -7451,7 +9190,8 @@ module.exports = class WritersDen extends Plugin {
               for (const [a, b, txt] of wikiMatches(line.text, w.regs)) {
                 const target = w.byName.get(txt.toLowerCase());
                 if (!target || target === file) continue;
-                out.push(Decoration.mark({ class: 'wr-wiki', attributes: { 'data-wiki': target.path } }).range(line.from + a, line.from + b));
+                const col = w.colorOf(target);
+                out.push(Decoration.mark(col ? { class: 'wr-wiki is-colored', attributes: { 'data-wiki': target.path, style: '--wr-wiki-c: ' + col } } : { class: 'wr-wiki', attributes: { 'data-wiki': target.path } }).range(line.from + a, line.from + b));
               }
             }
             pos = line.to + 1;
@@ -9592,6 +11332,20 @@ class WritersDenSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Wiki').setHeading();
     new Setting(containerEl).setName('Underline wiki names in chapters').setDesc('Notes with type: wiki (name and aliases) get a soft underline wherever they appear in a project. Cmd/Ctrl+click opens the page. Hebrew prefixes are handled. Run "Wiki: where does this page appear?" on a wiki page to list the chapters that mention it.')
       .addToggle((t) => t.setValue(s.wiki.on).onChange(async (v) => { s.wiki.on = v; await p.saveSettings(); p.refreshWiki(); }));
+    new Setting(containerEl).setName('Names of characters become aliases').setDesc('When a character is made or renamed, each word of its name (“Momo Kiki” gives Momo and Kiki) is added to its aliases, so it is underlined on its own. A name that another entry already uses is left out. Turn off to manage aliases by hand.')
+      .addToggle((t) => t.setValue(s.wiki.nameAliases !== false).onChange(async (v) => { s.wiki.nameAliases = v; await p.saveSettings(); }));
+    new Setting(containerEl).setName('Suggest missing wiki entries').setDesc('In the Wiki tab, names that your chapters use again and again but that have no entry are listed, greyed out, under Characters. The timeline’s own characters and locations with no entry are listed too. Click one to make its note.')
+      .addToggle((t) => t.setValue(s.wiki.hints !== false).onChange(async (v) => { s.wiki.hints = v; await p.saveSettings(); for (const l of p.app.workspace.getLeavesOfType(WK_VIEW)) if (l.view instanceof WikiView) l.view.draw(); }));
+    new Setting(containerEl).setName('Underline color').setDesc('One color: every wiki name gets the accent underline. By category: characters, locations, events and the rest each get their own color. Like the timeline: a character or location takes the color it has in the Timeline.')
+      .addDropdown((dd) => dd.addOption('one', 'One color').addOption('category', 'By category').addOption('timeline', 'Like the timeline').setValue(['category', 'timeline'].includes(s.wiki.underline) ? s.wiki.underline : 'one').onChange(async (v) => { s.wiki.underline = v; await p.saveSettings(); p._wk = null; p.refreshWiki(); }));
+    new Setting(containerEl).setName('Timeline').setHeading();
+    new Setting(containerEl).setName('New timelines open as').setDesc('How a project’s timeline looks the first time it is opened. After that it reopens the way you left it.')
+      .addDropdown((dd) => dd.addOption('h', 'Horizontal').addOption('v', 'Vertical').setValue(s.timelineOrient === 'v' ? 'v' : 'h').onChange(async (v) => { s.timelineOrient = v; await p.saveSettings(); }))
+      .addDropdown((dd) => dd.addOption('years', 'Years').addOption('months', 'Months').addOption('weeks', 'Weeks').addOption('days', 'Days').setValue(TL_RES.includes(s.timelineRes) ? s.timelineRes : 'years').onChange(async (v) => { s.timelineRes = v; await p.saveSettings(); }));
+    new Setting(containerEl).setName('Arc beats are spaced').setDesc('For a single arc: evenly, or in proportion to the time between events. Applies to new timelines.')
+      .addDropdown((dd) => dd.addOption('even', 'Evenly').addOption('scale', 'To scale').setValue(s.timelineArcSpacing === 'scale' ? 'scale' : 'even').onChange(async (v) => { s.timelineArcSpacing = v; await p.saveSettings(); }));
+    new Setting(containerEl).setName('Weeks start on Monday').setDesc('On: weeks begin on Monday. Off: they begin on Sunday. This sets where the week marks fall in the Timeline’s Weeks scale.')
+      .addToggle((t) => t.setValue(s.timelineWeekStart !== 0).onChange(async (v) => { s.timelineWeekStart = v ? 1 : 0; await p.saveSettings(); p.refreshTimelines(); }));
     new Setting(containerEl).setName('Citations').setHeading();
     const src = p.citeSrc();
     const counts = () => [p.citeUsesZotero() ? 'Zotero: ' + p.zot.items.length : '', p.citeUsesFile() ? 'reference file: ' + p.zot.file.length : ''].filter(Boolean).join(', ');
