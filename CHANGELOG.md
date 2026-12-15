@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.0
+
+A Timeline for your story, and wiki categories that are a property instead of folders.
+
+- **Timeline.** A new tab (Project Home, then Timeline, or the command *Timeline: open*) that places every event in story time. Dates can be a day, a month, a year, or relative (“8 months after the robbery”); events that cannot be placed wait in an Unplaced tray. Views: Main (horizontal or vertical, at Years, Months, Weeks or Days), Characters (a track per character), Arcs (one arc as numbered beats you can reorder by dragging, or several arcs side by side with the events they share), and a Calendar that appears once an event has a full date. A details panel edits the selected event, with Undo for deletes. Everything is saved in `_timeline.json` in the project folder.
+- **Color coding.** Color events by theme, character, arc, location or one by one, from a 10-color palette. Colors are shifted to stay readable in both light and dark themes.
+- **Relationships.** A small graph shows how characters stand with each other at any event (friends, enemies, family and so on); a slider steps through the story, and a phase can be started from the graph or the event's details.
+- **Events and the wiki.** *Make wiki note* turns an event into a wiki note (and keeps the two in step when either is renamed or deleted). *Timeline: add event at cursor* links the chapter you are in; linked chapters show a small clock in the Shelf. Characters and locations come from your wiki, and new ones made in the timeline create wiki notes.
+- **Wiki categories are a property.** A wiki note's category is now its `wiki-category` property (character, location, event, object, group, term, or your own). Folders still work for older wikis, and *Set categories from folders* writes the property for them (with Undo). “Place” is now “Location”. The Shelf's New file window has a category choice, the entry's Category dropdown changes it, and a new category appears at once as an empty group.
+- **Names become aliases.** A character called “Momo Kiki” also gets the aliases Momo and Kiki, so each is underlined on its own (setting: *Names of characters become aliases*).
+- **Missing wiki entries are suggested.** In the Wiki tab, greyed-out names under Characters and Locations: timeline characters and locations with no note, and names your chapters use again and again with no note (English-style capitals only). Click one to make its note, right-click to choose another category or hide it. Setting: *Suggest missing wiki entries*.
+- **Underline color.** New setting: wiki underlines in one color, by category, or like the timeline.
+- **Settings.** New timelines open as Horizontal or Vertical at a chosen scale, single-arc beats spaced evenly or to scale, and weeks start on Monday (or Sunday).
+- **Fixed:** an error on reloading Obsidian (“this.parts.forEach is not a function”) from the focus band.
+
 ## 0.5.0
 
 Find and replace across a project, and wiki entries that keep the book in step when they are renamed.
