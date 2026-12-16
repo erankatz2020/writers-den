@@ -244,6 +244,27 @@ class CommentModal extends Modal {
   onClose() { this.contentEl.empty(); }
 }
 
+// Asks for a new kind of relationship: its name, and whether it is drawn as a broken line.
+class KindModal extends Modal {
+  constructor(app, onSubmit) { super(app); this.onSubmit = onSubmit; }
+  onOpen() {
+    const c = this.contentEl;
+    c.createEl('h3', { text: 'New kind of relationship' });
+    this.inp = c.createEl('input', { cls: 'wr-sh-name', attr: { type: 'text', placeholder: 'For example mentor, neighbour, ex', maxlength: '40', dir: 'auto', 'aria-label': 'Name of the new kind' } });
+    const dl = c.createEl('label', { cls: 'wr-kind-dashed' });
+    this.dash = dl.createEl('input', { attr: { type: 'checkbox' } });
+    dl.createSpan({ text: ' Draw it as a dashed line, like rival and enemy (for ties with tension)' });
+    c.createDiv({ cls: 'wr-hm-sub', text: 'It is kept with this project and shows in every list of kinds, here and on the Timeline.' });
+    const row = c.createDiv({ cls: 'wr-np-modal-row' });
+    row.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
+    row.createEl('button', { text: 'Add', cls: 'mod-cta' }).addEventListener('click', () => this.submit());
+    this.inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.submit(); } });
+    window.setTimeout(() => this.inp.focus(), 0);
+  }
+  submit() { const n = this.inp.value.trim(); if (!n) { this.inp.focus(); return; } this.close(); this.onSubmit(n, this.dash.checked); }
+  onClose() { this.contentEl.empty(); }
+}
+
 // The notepad's screen. It draws into any element, so the sidebar view and the Zen slide-in panel share it.
 class NotePicker extends FuzzySuggestModal {
   constructor(app, onChoose, onDone) { super(app); this.onChoose = onChoose; this.onDone = onDone; this.setPlaceholder('Choose the research note'); }
@@ -3084,7 +3105,7 @@ class WikiView extends ItemView {
       const g = mk(svg, 'g', { class: 'wr-tl-node wr-wk-rel-node' + (nf ? '' : ' is-still') }), r0 = big ? 15 : 11;
       const ring = mk(g, 'circle', { class: 'wr-tl-nodering', r: r0 + 3 });
       const dot = mk(g, 'circle', { class: 'wr-tl-nodedot', r: r0 }); if (color) dot.style.setProperty('--tl-c', color);
-      const bg = mk(g, 'rect', { class: 'wr-tl-nodebg', rx: 4 }), text = mk(g, 'text', { class: 'wr-tl-nodel', 'text-anchor': 'middle' }); text.textContent = String(name).slice(0, 16);
+      const bg = mk(g, 'rect', { class: 'wr-tl-nodebg', rx: 4 }), text = mk(g, 'text', { class: 'wr-tl-nodel', 'text-anchor': 'middle' }); text.textContent = tlShortName(name);
       if (nf) {
         Object.entries({ tabindex: '0', role: 'link', 'aria-label': 'Open ' + name + '’s page' }).forEach(([k, v]) => g.setAttribute(k, v));
         g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(nf); } });
@@ -3107,20 +3128,37 @@ class WikiView extends ItemView {
       const row = box.createDiv({ cls: 'wr-wk-rel-row' }), nf = noteOf(x.other);
       const who = row.createSpan({ cls: 'wr-wk-rel-who' + (nf ? ' is-link' : ''), text: nameOf(x.other) }); who.setAttribute('dir', 'auto');
       if (nf) who.addEventListener('click', () => go(nf));
-      const byHand = x.start && x.steps.length === 1;
-      if (byHand && !ro) {   // set here, never changed at an event: edit it in place
-        const k = row.createEl('select', { cls: 'dropdown', attr: { 'aria-label': 'Kind of relationship with ' + nameOf(x.other) } });
-        for (const kk of TL_KINDS) k.createEl('option', { value: kk, text: kk });
-        k.value = x.start.kind;
-        const l = row.createEl('input', { cls: 'wr-wk-rel-lab', attr: { type: 'text', placeholder: 'Label (optional)', 'aria-label': 'Label', dir: 'auto' } }); l.value = x.start.label;
-        const save = () => edit((dd) => tlAddPhase(dd, me, x.other, TL_START, k.value, l.value.trim()));
-        k.addEventListener('change', save); l.addEventListener('change', save);
-        const del = row.createEl('button', { cls: 'wr-wk-rel-x', text: '×', attr: { 'aria-label': 'Remove this relationship' } });
-        del.addEventListener('click', () => edit((dd) => tlRemovePhase(dd, me, x.other, TL_START)));
-      } else {
-        const steps = x.steps.map((s, i) => s.label + (s.from === TL_START ? (i ? '' : ' from the start') : (i ? ' at “' + evTitle(s.from) + '”' : ' from “' + evTitle(s.from) + '”')));
-        row.createSpan({ cls: 'wr-hm-sub', text: steps.join(' → ') }).setAttribute('dir', 'auto');
+      // every phase of the tie can be changed here, the same as on the Timeline: one line per phase, in story order
+      // (most ties have just one). A phase that starts at an event stays at that event; only its kind and label change.
+      const many = x.steps.length > 1;
+      if (ro) {
+        row.createSpan({ cls: 'wr-hm-sub', text: x.steps.map((s, i) => s.label + ' ' + tlStepWhen(s.from, i, evTitle)).join(' → ') }).setAttribute('dir', 'auto');
+        continue;
       }
+      x.steps.forEach((s, i) => {
+        const line = many ? box.createDiv({ cls: 'wr-wk-rel-row wr-wk-rel-phase' }) : row;
+        const when = tlStepWhen(s.from, i, evTitle);
+        if (many) line.createSpan({ cls: 'wr-hm-sub wr-wk-rel-when', text: when }).setAttribute('dir', 'auto');
+        else if (s.from !== TL_START) box.createDiv({ cls: 'wr-hm-sub wr-wk-rel-note', text: 'Starts at “' + evTitle(s.from) + '” on the Timeline' }).setAttribute('dir', 'auto');
+        const k = tlKindSelect(this.app, line, d, s.kind, { 'aria-label': 'Kind of relationship with ' + nameOf(x.other) + ' ' + when });
+        const l = line.createEl('input', { cls: 'wr-wk-rel-lab', attr: { type: 'text', placeholder: 'Label (optional)', 'aria-label': 'Label', dir: 'auto' } }); l.value = s.own;
+        const save = () => edit((dd) => tlAddPhase(dd, me, x.other, s.from, tlKindOfSelect(dd, k), l.value.trim()));
+        k.addEventListener('change', save); l.addEventListener('change', save);
+        const atEvent = s.from !== TL_START;
+        const tip = atEvent ? 'Remove this change at “' + evTitle(s.from) + '” (it goes from the Timeline too)' : many ? 'Remove how they start out' : 'Remove this relationship';
+        const del = line.createEl('button', { cls: 'wr-wk-rel-x', text: '×', attr: { 'aria-label': tip } });
+        let armed = 0;
+        del.addEventListener('click', () => {
+          // a change set at an event takes a second click, since it also comes off the Timeline
+          if (atEvent && !armed) {
+            del.setText('Remove?'); del.addClass('mod-warning');
+            armed = window.setTimeout(() => { armed = 0; del.setText('×'); del.removeClass('mod-warning'); }, 4000);
+            return;
+          }
+          window.clearTimeout(armed);
+          edit((dd) => tlRemovePhase(dd, me, x.other, s.from));
+        });
+      });
     }
     if (ro) return;
     // add one: anyone on the timeline or in the wiki's characters, not yet tied to this character
@@ -3134,18 +3172,16 @@ class WikiView extends ItemView {
     const who = add.createEl('select', { cls: 'dropdown', attr: { 'aria-label': 'Character' } });
     who.createEl('option', { value: '', text: 'Add a relationship with…' });
     for (const o of opts) who.createEl('option', { value: o.v, text: o.name });
-    const k = add.createEl('select', { cls: 'dropdown', attr: { 'aria-label': 'Kind of relationship' } });
-    for (const kk of TL_KINDS) k.createEl('option', { value: kk, text: kk });
-    k.value = 'friend';
+    const k = tlKindSelect(this.app, add, d, 'friend', { 'aria-label': 'Kind of relationship' });
     const l = add.createEl('input', { cls: 'wr-wk-rel-lab', attr: { type: 'text', placeholder: 'Label (optional)', 'aria-label': 'Label', dir: 'auto' } });
     const btn = add.createEl('button', { cls: 'mod-cta', text: 'Add' });
     btn.addEventListener('click', () => {
       if (!who.value) { who.focus(); return; }
-      const pick = who.value, kind = k.value, label = l.value.trim();
+      const pick = who.value, label = l.value.trim();
       edit((dd) => {
         const a = tlEnsureChar(dd, f.basename, f.path);
         const b = pick.startsWith('c:') ? pick.slice(2) : tlEnsureChar(dd, tlBase(pick.slice(2)), pick.slice(2));
-        tlAddPhase(dd, a, b, TL_START, kind, label);
+        tlAddPhase(dd, a, b, TL_START, tlKindOfSelect(dd, k), label);
       });
     });
   }
@@ -6711,7 +6747,7 @@ const TL_FILE = '_timeline.json';
 const TL_VERSION = 1;
 const TL_DAY = 864e5;
 const TL_UNITS = ['days', 'weeks', 'months', 'years'];
-const TL_KINDS = ['friend', 'family', 'romance', 'rival', 'enemy', 'ally', 'other'];
+const TL_KINDS = ['friend', 'family', 'romance', 'colleague', 'rival', 'enemy', 'ally', 'other'];
 const TL_COLOR_BY = ['theme', 'char', 'arc', 'location', 'own'];
 const TL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const TL_RANK = { day: 0, month: 1, year: 2 };   // sorting: day before month before year
@@ -6861,6 +6897,7 @@ function tlParse(text) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { data: null, error: 'not a JSON object', readOnly: false };
   const base = tlEmpty(), data = Object.assign({}, raw);
   data.version = tlIsInt(raw.version) ? raw.version : TL_VERSION;
+  if (raw.kinds !== undefined) data.kinds = tlCleanKinds(raw.kinds);
   const ids = new Set();
   data.events = (Array.isArray(raw.events) ? raw.events : []).filter((e) => e && typeof e === 'object' && typeof e.id === 'string' && e.id && !ids.has(e.id) && ids.add(e.id)).map((e) => Object.assign({}, e, {
     id: e.id, title: tlStr(e.title), date: e.date && typeof e.date === 'object' ? e.date : null, characters: tlIds(e.characters), location: tlStrOrNull(e.location), arcs: tlIds(e.arcs),
@@ -6869,13 +6906,71 @@ function tlParse(text) {
   data.arcs = (Array.isArray(raw.arcs) ? raw.arcs : []).filter((a) => a && typeof a.id === 'string' && a.id).map((a) => Object.assign({}, a, { name: tlStr(a.name), order: tlIds(a.order), description: tlStr(a.description) }));
   for (const k of ['characters', 'locations']) data[k] = (Array.isArray(raw[k]) ? raw[k] : []).filter((c) => c && typeof c.id === 'string' && c.id).map((c) => Object.assign({}, c, { name: tlStr(c.name), note: tlStrOrNull(c.note) }));
   data.relationships = (Array.isArray(raw.relationships) ? raw.relationships : []).filter((r) => r && typeof r.a === 'string' && typeof r.b === 'string').map((r) => Object.assign({}, r, {
-    phases: (Array.isArray(r.phases) ? r.phases : []).filter((p) => p && typeof p.from === 'string').map((p) => Object.assign({}, p, { kind: TL_KINDS.includes(p.kind) ? p.kind : 'other', label: tlStr(p.label) })),
+    phases: (Array.isArray(r.phases) ? r.phases : []).filter((p) => p && typeof p.from === 'string').map((p) => Object.assign({}, p, { kind: tlKindsOf(data).includes(p.kind) ? p.kind : 'other', label: tlStr(p.label) })),
   }));
   const col = raw.colors && typeof raw.colors === 'object' ? raw.colors : {};
   data.colors = Object.assign({}, col, { colorBy: TL_COLOR_BY.includes(col.colorBy) ? col.colorBy : base.colors.colorBy, items: col.items && typeof col.items === 'object' && !Array.isArray(col.items) ? col.items : {} });
   const vw = raw.view && typeof raw.view === 'object' ? raw.view : {};
   data.view = Object.assign({}, base.view, vw, { chars: tlIds(vw.chars), arcs: tlIds(vw.arcs) });
   return { data, error: '', readOnly: data.version > TL_VERSION };
+}
+
+// The writer's own kinds of relationship, kept in _timeline.json as kinds: [{ name, dashed }] (dashed: drawn as a broken
+// line, like rival and enemy). They come after the built-in kinds in every list.
+function tlCleanKinds(v) {
+  const out = [], seen = new Set(TL_KINDS);
+  for (const k of Array.isArray(v) ? v : []) {
+    const name = k && typeof k.name === 'string' ? k.name.trim().slice(0, 40) : '';
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase()); out.push(Object.assign({}, k, { name, dashed: !!k.dashed }));
+  }
+  return out;
+}
+// Every kind a relationship in this project can be: the built-in ones, then the writer's own.
+function tlKindsOf(data) { return TL_KINDS.concat(((data && data.kinds) || []).map((k) => k.name)); }
+// Whether a kind is drawn as a broken line.
+function tlIsDashed(data, kind) {
+  if (TL_DASHED_KINDS.has(kind)) return true;
+  const own = ((data && data.kinds) || []).find((k) => k.name === kind);
+  return !!(own && own.dashed);
+}
+// Adds a kind of the writer's own; one already there (in any letter case) is used instead. Gives the kind's name, or '' if blank.
+function tlAddKind(data, name, dashed) {
+  const n = String(name || '').trim().slice(0, 40);
+  if (!n) return '';
+  const have = tlKindsOf(data).find((k) => k.toLowerCase() === n.toLowerCase());
+  if (have) return have;
+  data.kinds = (data.kinds || []).concat({ name: n, dashed: !!dashed });
+  return n;
+}
+// A dropdown of the kinds of relationship, ending with "Add new…", which asks for a name and keeps the new kind on the
+// dropdown until it is saved: callers read the choice with tlKindOfSelect(data, select), which also saves a new kind.
+const TL_NEW_KIND = '\u0000new';
+function tlKindSelect(app, parent, data, value, attrs) {
+  const sel = parent.createEl('select', { cls: 'dropdown', attr: attrs || {} });
+  const fill = () => {
+    sel.empty();
+    const kinds = tlKindsOf(data); if (sel.wrNew && !kinds.includes(sel.wrNew.name)) kinds.push(sel.wrNew.name);
+    for (const k of kinds) sel.createEl('option', { value: k, text: k });
+    sel.createEl('option', { value: TL_NEW_KIND, text: 'Add new…' });
+  };
+  fill(); sel.value = tlKindsOf(data).includes(value) ? value : 'other';
+  let last = sel.value;
+  sel.addEventListener('change', (e) => {
+    if (sel.value !== TL_NEW_KIND) { last = sel.value; return; }
+    e.stopImmediatePropagation(); sel.value = last;
+    new KindModal(app, (name, dashed) => {
+      const have = tlKindsOf(data).find((k) => k.toLowerCase() === name.toLowerCase());
+      if (!have) { sel.wrNew = { name, dashed }; fill(); }
+      sel.value = last = have || name;
+      sel.dispatchEvent(new Event('change'));
+    }).open();
+  });
+  return sel;
+}
+function tlKindOfSelect(data, sel) {
+  if (sel.wrNew && sel.value === sel.wrNew.name) return tlAddKind(data, sel.wrNew.name, sel.wrNew.dashed);
+  return sel.value;
 }
 
 // The text to write for a timeline: two-space JSON and a final newline, so a diff shows only what changed.
@@ -7197,7 +7292,7 @@ function tlRelEdges(data, order, asOf) {
     const act = r.phases.map((p) => ({ p, i: tlPhaseAt(p, idx) })).filter((x) => x.i != null && x.i <= asOf).sort((x, y) => x.i - y.i);
     if (!act.length) continue;
     const cur = act[act.length - 1];
-    out.push({ a: r.a, b: r.b, kind: cur.p.kind, label: cur.p.label || cur.p.kind, dashed: TL_DASHED_KINDS.has(cur.p.kind), changed: cur.i === asOf, prev: act.length > 1 ? act[act.length - 2].p : null, from: cur.p.from });
+    out.push({ a: r.a, b: r.b, kind: cur.p.kind, label: cur.p.label || cur.p.kind, dashed: tlIsDashed(data, cur.p.kind), changed: cur.i === asOf, prev: act.length > 1 ? act[act.length - 2].p : null, from: cur.p.from });
   }
   return out;
 }
@@ -7215,7 +7310,7 @@ function tlCirclePos(n, w, h, margin) {
 function tlAddPhase(data, a, b, from, kind, label) {
   let r = data.relationships.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
   if (!r) { r = { a, b, phases: [] }; data.relationships.push(r); }
-  const k = TL_KINDS.includes(kind) ? kind : 'other', cur = r.phases.find((p) => p.from === from);
+  const k = tlKindsOf(data).includes(kind) ? kind : 'other', cur = r.phases.find((p) => p.from === from);
   if (cur) { cur.kind = k; cur.label = String(label || ''); } else r.phases.push({ from, kind: k, label: String(label || '') });
   return r;
 }
@@ -7264,10 +7359,15 @@ function tlCharRels(data, id, order) {
     const steps = r.phases.map((p) => ({ p, i: tlPhaseAt(p, idx) })).filter((x) => x.i != null).sort((x, y) => x.i - y.i).map((x) => x.p);
     if (!steps.length) continue;
     const cur = steps[steps.length - 1];
-    out.push({ other, kind: cur.kind, label: cur.label || cur.kind, dashed: TL_DASHED_KINDS.has(cur.kind), start: r.phases.find((p) => p.from === TL_START) || null, steps: steps.map((p) => ({ from: p.from, kind: p.kind, label: p.label || p.kind })) });
+    out.push({ other, kind: cur.kind, label: cur.label || cur.kind, dashed: tlIsDashed(data, cur.kind), start: r.phases.find((p) => p.from === TL_START) || null, steps: steps.map((p) => ({ from: p.from, kind: p.kind, label: p.label || p.kind, own: p.label || '' })) });
   }
   const nm = (x) => String((byId.get(x.other) || {}).name || x.other);
   return out.sort((x, y) => nm(x).localeCompare(nm(y)));
+}
+// When a phase starts, in words, for the list on a character page: i is its place among the tie's phases.
+function tlStepWhen(from, i, evTitle) {
+  if (from === TL_START) return 'from the start';
+  return (i ? 'at “' : 'from “') + evTitle(from) + '”';
 }
 // ---- Relationship graphs you can play with ----
 // One step of a small force layout, like Obsidian's graph: linked nodes pull towards a set distance, all nodes push each
@@ -7301,6 +7401,16 @@ function tlForceStep(nodes, links, o) {
 // Makes a drawn relationship graph playable: drag a circle and the others follow and settle, as in Obsidian's graph.
 // A press that doesn't move is a click (onTap). nodes: [{ x, y, r, g, ring, dot, text }] with g the circle's <g>;
 // edges: [{ a, b, line, text, t }] with a and b node indexes and t where along the line its label sits (default the middle). o: { w, h, margin, len, anchor, auto (settle at once), onTap(i), onMove() after each step }.
+// A character's name under a circle in a graph: whole unless very long, then cut with an ellipsis.
+function tlShortName(name, max) {
+  const s = String(name).trim(), n = max || 24;
+  return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
+}
+// Where to centre a name of width tw under a circle at x, so the whole name stays inside a graph w wide.
+function tlLabelX(x, tw, w) {
+  const half = (tw || 0) / 2 + 4;
+  return half * 2 >= w ? w / 2 : tlClamp(x, half, w - half);
+}
 function tlPlayGraph(svg, nodes, edges, o) {
   const links = edges.map((e) => [e.a, e.b]), win = svg.ownerDocument.defaultView;
   const place = () => {
@@ -7309,10 +7419,11 @@ function tlPlayGraph(svg, nodes, edges, o) {
       // the name goes above a circle in the top half and below one in the bottom half, away from the lines to the middle
       if (nd.up == null || (nd.up && nd.y > o.h / 2 + 8) || (!nd.up && nd.y < o.h / 2 - 8)) nd.up = i !== o.anchor && nd.y < o.h / 2;
       const ty = nd.up ? nd.y - nd.r - 8 : nd.y + nd.r + 15;
-      nd.text.setAttribute('x', String(Math.round(nd.x))); nd.text.setAttribute('y', String(Math.round(ty)));
+      if (!nd.tw) { try { nd.tw = nd.text.getBBox().width; } catch { nd.tw = 0; } }
+      const tx = tlLabelX(nd.x, nd.tw, o.w);   // a long name near the edge slides inwards rather than running off the graph
+      nd.text.setAttribute('x', String(Math.round(tx))); nd.text.setAttribute('y', String(Math.round(ty)));
       if (nd.bg) {   // a backing behind the name, so a line passing under it doesn't show between the words
-        if (!nd.tw) { try { nd.tw = nd.text.getBBox().width; } catch { nd.tw = 0; } }
-        nd.bg.setAttribute('x', String(Math.round(nd.x - nd.tw / 2 - 3))); nd.bg.setAttribute('y', String(Math.round(ty - 11))); nd.bg.setAttribute('width', String(Math.round(nd.tw + 6))); nd.bg.setAttribute('height', '15');
+        nd.bg.setAttribute('x', String(Math.round(tx - nd.tw / 2 - 3))); nd.bg.setAttribute('y', String(Math.round(ty - 11))); nd.bg.setAttribute('width', String(Math.round(nd.tw + 6))); nd.bg.setAttribute('height', '15');
       }
     }
     for (const e of edges) {
@@ -7852,7 +7963,7 @@ class TimelineView extends ItemView {
         const g = mk(svg, 'g', { class: 'wr-tl-node' + (picked ? ' is-pick' : '') + (seen.has(c.id) ? '' : ' is-dim'), tabindex: '0', role: 'button', 'aria-pressed': String(picked), 'aria-label': (c.name || c.id) + (ro ? '' : ', click two characters to add a relationship phase') });
         const ring = mk(g, 'circle', { class: 'wr-tl-nodering', r: r0 + 3 });
         const dot = mk(g, 'circle', { class: 'wr-tl-nodedot', r: r0 }); this.paint(dot, tlColorOf(d, 'char', c.id));
-        const bg = mk(g, 'rect', { class: 'wr-tl-nodebg', rx: 4 }), text = mk(g, 'text', { class: 'wr-tl-nodel', 'text-anchor': 'middle' }); text.textContent = String(c.name || c.id).slice(0, 14);
+        const bg = mk(g, 'rect', { class: 'wr-tl-nodebg', rx: 4 }), text = mk(g, 'text', { class: 'wr-tl-nodel', 'text-anchor': 'middle' }); text.textContent = tlShortName(c.name || c.id);
         const pick = () => { if (ro) return; this.relPick = picked ? this.relPick.filter((x) => x !== c.id) : this.relPick.length >= 2 ? [c.id] : this.relPick.concat(c.id); draw(); };
         g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); pick(); } });
         return { x: at.x, y: at.y, r: r0, g, ring, dot, text, bg, pick };
@@ -7873,13 +7984,11 @@ class TimelineView extends ItemView {
     form.createDiv({ cls: 'wr-tl-gform-h', text: nm(a) + ' and ' + nm(b) });
     form.createDiv({ cls: 'wr-hm-sub', text: cur ? 'Now: ' + cur.label + (here ? ' (starts at this event)' : '') : 'No relationship yet.' });
     const row = form.createDiv({ cls: 'wr-tl-gform-row' });
-    const sel = row.createEl('select', { cls: 'dropdown', attr: { 'aria-label': 'Kind of relationship' } });
-    for (const k of TL_KINDS) sel.createEl('option', { value: k, text: k });
-    sel.value = cur ? cur.kind : 'friend';
+    const sel = tlKindSelect(this.app, row, this.data, cur ? cur.kind : 'friend', { 'aria-label': 'Kind of relationship' });
     const lab = row.createEl('input', { cls: 'wr-tl-gform-lab', attr: { type: 'text', placeholder: 'Label (optional)', 'aria-label': 'Label', dir: 'auto' } }); lab.value = here ? (here.label === here.kind ? '' : here.label) : '';
     const btns = form.createDiv({ cls: 'wr-tl-gform-row' });
     const go = btns.createEl('button', { cls: 'mod-cta', text: (here ? 'Change the phase at “' : 'Start the phase at “') + (ev ? ev.title : '') + '”' });
-    go.addEventListener('click', () => { tlAddPhase(this.data, a, b, evId, sel.value, lab.value.trim()); done(); });
+    go.addEventListener('click', () => { tlAddPhase(this.data, a, b, evId, tlKindOfSelect(this.data, sel), lab.value.trim()); done(); });
     const no = btns.createEl('button', { text: 'Cancel' }); no.addEventListener('click', cancel);
   }
   // Color coding: what events are colored by, and a row per item to change its color from the ten-color palette.
@@ -7955,11 +8064,9 @@ class TimelineView extends ItemView {
       for (const { rel, phase } of phs) {
         const row = side.createDiv({ cls: 'wr-tl-phrow' }), who = (id) => nameOf(d.characters, id);
         row.createSpan({ cls: 'wr-tl-phwho', text: who(rel.a) + ' – ' + who(rel.b) }).setAttribute('dir', 'auto');
-        const k = row.createEl('select', { cls: 'dropdown', attr: { 'aria-label': 'Kind for ' + who(rel.a) + ' and ' + who(rel.b) } }); k.disabled = ro;
-        for (const x of TL_KINDS) k.createEl('option', { value: x, text: x });
-        k.value = phase.kind;
+        const k = tlKindSelect(this.app, row, d, phase.kind, { 'aria-label': 'Kind for ' + who(rel.a) + ' and ' + who(rel.b) }); k.disabled = ro;
         const l = row.createEl('input', { cls: 'wr-tl-phlab', attr: { type: 'text', placeholder: 'Label', 'aria-label': 'Label', dir: 'auto' } }); l.value = phase.label; l.disabled = ro;
-        k.addEventListener('change', () => { phase.kind = k.value; this.changed(); });
+        k.addEventListener('change', () => { phase.kind = tlKindOfSelect(d, k); this.changed(); });
         l.addEventListener('change', () => { phase.label = l.value.trim(); this.changed(); });
         const x = row.createEl('button', { text: '×', attr: { 'aria-label': 'Remove this phase' } }); x.disabled = ro; x.addEventListener('click', () => { tlRemovePhase(d, rel.a, rel.b, ev.id); this.changed(); });
       }
