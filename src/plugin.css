@@ -735,6 +735,18 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-wk-fact { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
 .wr-wk-fact-k { width: 38%; font-weight: 600; }
 .wr-wk-fact-v { flex: 1; }
+/* a character's relationships: the graph uses the timeline's node and line styles */
+.wr-wk-rel { margin: 14px 0; padding: 12px 14px; border-radius: 8px; background: var(--background-secondary); max-width: 520px; display: flex; flex-direction: column; gap: 8px; }
+.wr-wk-rel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wr-wk-rel-graph svg { display: block; max-height: 260px; margin: 0 auto; }
+.wr-wk-rel-node.is-still { cursor: grab; }
+.wr-wk-rel-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wr-wk-rel-who { font-weight: 600; min-width: 90px; }
+.wr-wk-rel-who.is-link { cursor: pointer; }
+.wr-wk-rel-who.is-link:hover { color: var(--interactive-accent); }
+.wr-wk-rel-lab { flex: 1; min-width: 110px; }
+.wr-wk-rel-x { padding: 2px 8px; }
+.wr-wk-rel-add { padding-top: 8px; border-top: 1px solid var(--background-modifier-border); }
 .wr-wk-text { width: 100%; min-height: 320px; resize: vertical; font-family: var(--font-text); font-size: var(--font-text-size); line-height: 1.6; padding: 12px 14px; margin: 8px 0 16px; }
 .wr-wk-refs { margin: 8px 0; }
 .wr-wk-refs summary { cursor: pointer; font-size: var(--font-ui-smaller); letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
@@ -1242,7 +1254,11 @@ body.theme-light .wr-wiki.is-colored { text-decoration-color: color-mix(in oklab
 .wr-tl-edge.is-changed { stroke: var(--interactive-accent); stroke-width: 2.5px; }
 .wr-tl-edgel { font-size: 10.5px; font-weight: 500; fill: var(--text-normal); paint-order: stroke; stroke: var(--background-secondary); stroke-width: 4px; }
 .wr-tl-edgel.is-changed { fill: var(--interactive-accent); font-weight: 700; }
-.wr-tl-node { cursor: pointer; outline: none; }
+.wr-tl-node { cursor: pointer; outline: none; touch-action: none; }
+.wr-tl-node.is-drag { cursor: grabbing; }
+.wr-tl-nodebg { fill: var(--background-secondary); }
+
+.wr-tl-gbox svg, .wr-wk-rel-graph svg { user-select: none; }
 .wr-tl-nodedot { fill: var(--tl-v, var(--interactive-accent)); stroke: var(--background-secondary); stroke-width: 2px; }
 .wr-tl-nodering { fill: none; stroke: transparent; stroke-width: 2px; }
 .wr-tl-node:focus-visible .wr-tl-nodering, .wr-tl-node.is-pick .wr-tl-nodering { stroke: var(--interactive-accent); }
