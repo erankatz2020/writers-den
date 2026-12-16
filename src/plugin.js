@@ -651,6 +651,17 @@ class CanvasChaptersModal extends Modal {
   onClose() { this.contentEl.empty(); }
 }
 
+// The project page's left rail, top to bottom, in the order a book is made: plan, organise, build the world, write it out.
+// The New button always comes after these. [key, icon, label, tooltip]
+const DESK_RAIL = [
+  ['outline', 'list-tree', 'Outline', 'Open the outline'],
+  ['organizer', 'table', 'Organizer', 'Open the organizer'],
+  ['wiki', 'users', 'Wiki', 'Open the wiki'],
+  ['timeline', 'clock', 'Timeline', 'Open the timeline'],
+  ['corkboard', 'layout-grid', 'Corkboard', 'Open the corkboard'],
+  ['manuscript', 'book-open', 'Manuscript', 'Open the manuscript'],
+];
+
 // New file: choose a kind, name it, add a description and tags. Kinds other than "Text" get a frontmatter type.
 const KINDS = [
   ['text', 'Text', 'file-text', ''],
@@ -2434,12 +2445,15 @@ class HomeView extends ItemView {
       b.addEventListener('click', fn);
       return b;
     };
-    rbtn('book-open', 'Manuscript', 'Open the manuscript', () => { const ms = p.findManuscripts(folder); if (ms.length) p.openManuscript(ms[0]); else this.createKind('manuscript', folder, path); });
-    rbtn('list-tree', 'Outline', 'Open the outline', () => p.openOutline());
-    rbtn('layout-grid', 'Corkboard', 'Open the corkboard', () => p.openCorkboard());
-    rbtn('table', 'Organizer', 'Open the organizer', () => p.openOrganizer());
-    rbtn('users', 'Wiki', 'Open the wiki', () => p.openWiki(path));
-    rbtn('clock', 'Timeline', 'Open the timeline', () => p.openTimeline(path));
+    const open = {
+      outline: () => p.openOutline(),
+      organizer: () => p.openOrganizer(),
+      wiki: () => p.openWiki(path),
+      timeline: () => p.openTimeline(path),
+      corkboard: () => p.openCorkboard(),
+      manuscript: () => { const ms = p.findManuscripts(folder); if (ms.length) p.openManuscript(ms[0]); else this.createKind('manuscript', folder, path); },
+    };
+    for (const [key, icon, label, tip] of DESK_RAIL) rbtn(icon, label, tip, open[key]);
     rbtn('plus', 'New', 'Create something new', (ev) => {
       const m = new Menu();
       m.addItem((i) => i.setTitle('Chapter').setIcon('file-text').onClick(() => this.createKind('text', folder, path)));
