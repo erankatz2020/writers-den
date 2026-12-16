@@ -22,7 +22,7 @@ const NAMES = [
   'citeMatches', 'citeShort', 'citeLocator', 'citeText', 'citeParse', 'citeRebuild', 'citeCluster', 'citeMakeKey',
   'citeJoin', 'citeNotePage', 'citeScan', 'citeReplaceText', 'citeLocParts', 'citeIsNoteStyle', 'citeRefTitle', 'citeFallbackBib', 'citeBibMd',
   'refTex', 'refBibName', 'refParseBib', 'refParseCsl', 'refParseRis', 'refParse', 'refFamily', 'refFormat', 'refPlain',
-  'exFootnotes', 'FN_RE', 'chDirName', 'chMovePlan', 'chDefaultName', 'CH_DIR_PROP',
+  'exFootnotes', 'FN_RE', 'chNumber', 'chSortByNumber', 'chDirName', 'chMovePlan', 'chDefaultName', 'CH_DIR_PROP',
   'rpRegex', 'rpFind', 'rpSnippet', 'rpApply', 'rpRestore', 'rpWikiHits', 'rpWikiNameProblem', 'rpWikiTarget',
   'rpRenamed', 'rpCaseMatters', 'rpDist', 'rpNear', 'rpNearList', 'rpNearOk',
   'TlResolver', 'tlResolveAll', 'tlDateProblem', 'tlFormat', 'tlSlug', 'tlParse', 'tlEmpty', 'tlSerialize', 'tlUTC', 'TL_FILE',

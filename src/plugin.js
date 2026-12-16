@@ -103,6 +103,25 @@ function chMovePlan(files, useLinks) {
   return cand.map((f) => ({ name: f.name, tick: anyLinked ? !!f.linked : true }));
 }
 
+// A chapter's number from its `chapter` property (frontmatter), or null when it has none.
+function chNumber(fm) {
+  const v = fm ? fm.chapter : null;
+  if (v == null || typeof v === 'boolean') return null;
+  const t = String(v).trim();
+  if (!/^-?\d+(\.\d+)?$/.test(t)) return null;
+  return Number(t);
+}
+// Put chapters in reading order. items: [{ num }] already in the Shelf's order (_order.md, then names).
+// Chapters with a number come first, by number; ties and unnumbered ones keep the order they came in.
+function chSortByNumber(items) {
+  return items.map((x, i) => ({ x, i })).sort((a, b) => {
+    const na = a.x.num, nb = b.x.num;
+    if (na != null && nb != null && na !== nb) return na - nb;
+    if ((na == null) !== (nb == null)) return na == null ? 1 : -1;
+    return a.i - b.i;
+  }).map((e) => e.x);
+}
+
 const NP_VIEW = 'writing-den-notepad';
 const PIN = '\u{1F4CC} ';
 const CMT = '\u{1F4AC} ';
@@ -2335,7 +2354,7 @@ class HomeView extends ItemView {
       cell.setAttribute('aria-label', dmy + (e && (e.added > 0 || e.mins > 0) ? ': ' + e.added.toLocaleString() + ' words, ' + this.mins(e.mins) + ' · ' + e.projects.sort((a, b) => b.added - a.added).map((q) => q.name + ' (' + q.added.toLocaleString() + ')').join(', ') : ''));
     }
   }
-  // Chapters of a project in the Shelf's order: _order.md first, then folders before files, then names (numeric).
+  // Chapters of a project in reading order: by their `chapter` property, then the Shelf's order (_order.md, folders first, names).
   async orderedChapters(folder) {
     const v = this.app.vault, out = [];
     const walk = async (fo) => {
@@ -2349,7 +2368,14 @@ class HomeView extends ItemView {
       for (const k of kids) { if (k.children) await walk(k); else if (k instanceof TFile && k.extension === 'md' && this.isChapter(k)) out.push(k); }
     };
     await walk(this.plugin.chapterHome(folder));
-    return out;
+    // the `chapter` property wins: Burn Notice with chapter: 16 is chapter 16, wherever its file sits
+    const mc = this.app.metadataCache;
+    return chSortByNumber(out.map((f) => ({ f, num: chNumber((mc.getFileCache(f) || {}).frontmatter) }))).map((e) => e.f);
+  }
+  // The number shown for a chapter: its `chapter` property, else its place in the list.
+  chapterLabel(f, chapters) {
+    const n = chNumber((this.app.metadataCache.getFileCache(f) || {}).frontmatter);
+    return n != null ? n : chapters.indexOf(f) + 1;
   }
   // Create something in the project through the usual dialog, then open it. A chapter goes in the chapters folder.
   async createKind(k, folder, path) {
@@ -2422,9 +2448,9 @@ class HomeView extends ItemView {
     lp.createDiv({ cls: 'wr-np-eyebrow', text: 'CONTENTS' });
     lp.createEl('h1', { cls: 'wr-np-title', text: name }).setAttribute('dir', 'auto');
     if (!chapters.length) lp.createDiv({ cls: 'wr-hm-sub', text: 'No chapters yet.' });
-    chapters.forEach((f, i) => {
+    chapters.forEach((f) => {
       const r = lp.createDiv({ cls: 'wr-np-ch' + (f === sel ? ' is-sel' : ''), attr: { role: 'button', tabindex: '0' } });
-      r.createSpan({ cls: 'wr-np-num', text: String(i + 1).padStart(2, '0') });
+      r.createSpan({ cls: 'wr-np-num', text: String(this.chapterLabel(f, chapters)).padStart(2, '0') });
       r.createSpan({ cls: 'wr-np-chname', text: f.basename }).setAttribute('dir', 'auto');
       if (f === latest) setIcon(r.createSpan({ cls: 'wr-np-here', attr: { 'aria-label': 'Last edited' } }), 'bookmark');
       r.createSpan({ cls: 'wr-np-dots' });
@@ -2441,7 +2467,7 @@ class HomeView extends ItemView {
       rp.createEl('button', { cls: 'mod-cta', text: 'Start the first chapter' }).addEventListener('click', () => this.createKind('text', folder, path));
     } else {
       rp.createDiv({ cls: 'wr-np-ribbon' });
-      rp.createDiv({ cls: 'wr-np-eyebrow', text: 'CHAPTER ' + (chapters.indexOf(sel) + 1) });
+      rp.createDiv({ cls: 'wr-np-eyebrow', text: 'CHAPTER ' + this.chapterLabel(sel, chapters) });
       rp.createEl('h2', { cls: 'wr-np-ctitle', text: sel.basename }).setAttribute('dir', 'auto');
       let raw = '';
       try { raw = await v.cachedRead(sel); } catch { /* unreadable */ }
