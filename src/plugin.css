@@ -1296,3 +1296,10 @@ button.wr-tl-palsw.is-theme { background: var(--interactive-accent) !important; 
 .wr-tl-card-m { justify-content: flex-start; }
 .wr-tl-calev { justify-content: flex-start; }
 .wr-kind-dashed { display: block; margin: 10px 0 6px; }
+/* ---- Timeline: events with an end date ---- */
+/* on the axis a solid, lightly filled bar from start to end (kept under the other marks), and a bar under the card in its lane */
+.wr-tl-mk.is-range { z-index: 0; background: color-mix(in srgb, var(--tl-v, var(--interactive-accent)) 40%, transparent); border-style: solid; }
+.wr-tl-mk.is-point { z-index: 1; }
+.wr-tl-vline .wr-tl-mk.is-range { height: 40px; }
+.wr-tl-rangebar { position: absolute; height: 6px; border-radius: 3px; background: var(--tl-v, var(--interactive-accent)); opacity: .8; }
+.wr-tl-pillbar { position: absolute; height: 3px; border-radius: 2px; background: var(--tl-v, var(--interactive-accent)); opacity: .7; }
