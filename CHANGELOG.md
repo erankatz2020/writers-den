@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Events can last a while.
+
+- **Optional end date for events.** An event such as "David works in Singapore, March 2022 to June 2022" can now have an end as well as a start. Like the start, the end's day, month and year are all optional (a year is enough). Set it in the New wiki window when the category is Event, on the event's wiki page (the new Ends row under Date), or in the Timeline's event panel (Ends).
+- **Drawn as a bar.** On the Timeline, an event with an end shows a solid bar from its start to its end, both on the time line and under its card, and its card reads "March 2022 – June 2022" with a Period badge. The Characters and Arcs tracks show a thin bar under the event too.
+- **Still going.** In the relationship graph, the line under the graph names the events that are still under way at the point you are looking at, with when they end.
+- **Checked as you type.** An end before the start is refused with a message, and an end needs a year. If the start is changed later so the end comes first, the Timeline keeps the event and leaves the end off, and says so. An event with only an end date is shown at its end.
+- Events without an end date work exactly as before, and older timeline files need no change.
+
 ## 0.8.1
 
 Relationships can be edited from either side.

@@ -693,17 +693,19 @@ const KINDS = [
   ['grid', 'Blank canvas', 'layout-dashboard', ''],
 ];
 // Day, Month and Year boxes for an event's date, all optional. parts: { d, m, y } to start with. onChange(date, problem)
-// runs after each edit with the date (tlDateFromParts) and what is wrong with it ('' when nothing). Returns { date(), problem() }.
-function tlDateBoxes(parent, parts, onChange, disabled) {
-  const row = parent.createDiv({ cls: 'wr-date-boxes' }), p = parts || {};
+// runs after each edit with the date (tlDateFromParts) and what is wrong with it ('' when nothing). Returns { date(), problem(), recheck() }.
+// o.end: these are the boxes for an end date; o.check(date) then names anything else wrong with it (such as being before the start).
+function tlDateBoxes(parent, parts, onChange, disabled, o) {
+  const row = parent.createDiv({ cls: 'wr-date-boxes' }), p = parts || {}, end = !!(o && o.end), what = end ? 'the end date' : 'the date';
+  const aria = (label) => (end ? 'End ' + label.toLowerCase() : label) + ' (optional)';
   const box = (label) => { const l = row.createEl('label', { cls: 'wr-date-box' }); l.createSpan({ cls: 'wr-np-hint', text: label }); return l; };
   const num = (label, val, min, max, ph) => {
-    const i = box(label).createEl('input', { attr: { type: 'number', min: String(min), max: String(max), placeholder: ph, 'aria-label': label + ' (optional)' } });
+    const i = box(label).createEl('input', { attr: { type: 'number', min: String(min), max: String(max), placeholder: ph, 'aria-label': aria(label) } });
     if (val != null) i.value = String(val);
     i.disabled = !!disabled; return i;
   };
   const day = num('Day', p.d, 1, 31, 'DD');
-  const mon = box('Month').createEl('select', { cls: 'dropdown', attr: { 'aria-label': 'Month (optional)' } });
+  const mon = box('Month').createEl('select', { cls: 'dropdown', attr: { 'aria-label': aria('Month') } });
   mon.createEl('option', { text: '—', value: '' });
   TL_MONTHS.forEach((n, i) => { const o = mon.createEl('option', { text: n, value: String(i + 1) }); if (p.m === i + 1) o.selected = true; });
   mon.disabled = !!disabled;
@@ -713,12 +715,13 @@ function tlDateBoxes(parent, parts, onChange, disabled) {
   const date = () => tlDateFromParts({ d: val(day), m: val(mon), y: val(year) });
   const problem = () => {
     const bad = [day, mon, year].some((el) => el.value.trim() !== '' && !Number.isInteger(Number(el.value)));
-    return bad ? 'use whole numbers' : tlPartsProblem(date());
+    return bad ? 'use whole numbers' : tlPartsProblem(date()) || (end && date() && date().y == null ? 'the end needs a year' : '') || (o && o.check ? o.check(date()) : '');
   };
-  const changed = () => { const pr = problem(), d = date(); warn.setText(pr ? 'Check the date: ' + pr + '.' : d && d.y == null ? 'No year yet, so the timeline lists it under Not placed.' : ''); if (onChange) onChange(d, pr); };
+  const show = () => { const pr = problem(), d = date(); warn.setText(pr ? 'Check ' + what + ': ' + pr + '.' : !end && d && d.y == null ? 'No year yet, so the timeline lists it under Not placed.' : ''); return pr; };
+  const changed = () => { const pr = show(); if (onChange) onChange(date(), pr); };
   for (const el of [day, mon, year]) el.addEventListener('change', changed);
   for (const el of [day, year]) el.addEventListener('input', () => warn.setText(''));
-  return { date, problem, els: [day, mon, year] };
+  return { date, problem, recheck: show, els: [day, mon, year] };
 }
 
 class NewFileModal extends Modal {
@@ -742,7 +745,7 @@ class NewFileModal extends Modal {
     draw();
     const where = c.createDiv({ cls: 'wr-np-hint', text: 'Creating in: ' + (this.folder.path === '/' ? 'Main' : this.folder.path) });
     const o = this.opts;
-    let catSel = null, catNew = null, dateBoxes = null, dateWrap = null;
+    let catSel = null, catNew = null, dateBoxes = null, endBoxes = null, dateWrap = null;
     const chosen = () => (catSel ? (catSel.value === '__new__' ? wkKey(catNew.value) : catSel.value) : '');
     if (o && o.cats) {
       const catWrap = c.createDiv();
@@ -754,7 +757,10 @@ class NewFileModal extends Modal {
       // an event has a date (all of it optional); it goes to the project's timeline, which the note is linked to
       dateWrap = catWrap.createDiv({ cls: 'wr-date-wrap' });
       dateWrap.createDiv({ cls: 'wr-np-hint', text: 'Date (optional)' });
-      dateBoxes = tlDateBoxes(dateWrap, null);
+      dateBoxes = tlDateBoxes(dateWrap, null, () => { if (endBoxes) endBoxes.recheck(); });
+      // an event that lasts a while ("works in Singapore, March 2022 to June 2022") also has an end; the timeline draws it as a bar
+      dateWrap.createDiv({ cls: 'wr-np-hint', text: 'Ends (optional, for an event that lasts a while)' });
+      endBoxes = tlDateBoxes(dateWrap, null, null, false, { end: true, check: (end) => tlEndProblem(dateBoxes.date(), end) });
       const sync = () => { catNew.toggleClass('wr-hidden', catSel.value !== '__new__'); dateWrap.toggleClass('wr-hidden', chosen() !== 'event'); if (o.where) where.setText('Creating in: ' + o.where(chosen())); };
       catSel.addEventListener('change', sync); catNew.addEventListener('input', sync); sync(); showCat();
     }
@@ -771,11 +777,12 @@ class NewFileModal extends Modal {
       if (!n) { this.name.focus(); return; }
       const cat = this.kind === 'wiki' ? chosen() : '', isEvent = cat === 'event' && dateBoxes;
       if (isEvent && dateBoxes.problem()) { new Notice('Check the date: ' + dateBoxes.problem() + '.'); dateBoxes.els[0].focus(); return; }
+      if (isEvent && endBoxes.problem()) { new Notice('Check the end date: ' + endBoxes.problem() + '.'); endBoxes.els[0].focus(); return; }
       this.close();
-      this.onCreate({ kind: this.kind, cat, date: isEvent ? dateBoxes.date() : undefined, name: n, desc: this.desc.value.trim(), tags: this.tags.value.split(/[,\s]+/).map((x) => x.replace(/^#/, '').trim()).filter(Boolean) });
+      this.onCreate({ kind: this.kind, cat, date: isEvent ? dateBoxes.date() : undefined, end: isEvent ? endBoxes.date() || undefined : undefined, name: n, desc: this.desc.value.trim(), tags: this.tags.value.split(/[,\s]+/).map((x) => x.replace(/^#/, '').trim()).filter(Boolean) });
     };
     b.addEventListener('click', go);
-    for (const i of [this.name, this.desc, this.tags].concat(dateBoxes ? [dateBoxes.els[0], dateBoxes.els[2]] : [])) i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (i !== this.desc || e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } });
+    for (const i of [this.name, this.desc, this.tags].concat(dateBoxes ? [dateBoxes.els[0], dateBoxes.els[2], endBoxes.els[0], endBoxes.els[2]] : [])) i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (i !== this.desc || e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } });
     window.setTimeout(() => this.name.focus(), 0);
   }
   onClose() { this.contentEl.empty(); }
@@ -2987,15 +2994,21 @@ class WikiView extends ItemView {
   async drawEventDate(m, f) {
     const row = m.createDiv({ cls: 'wr-wk-catrow wr-wk-daterow' });
     row.createSpan({ cls: 'wr-wk-lab', text: 'Date' });
+    const erow = m.createDiv({ cls: 'wr-wk-catrow wr-wk-daterow' });   // the optional end, placed now so it sits right under the date
     const ev = await this.plugin.wikiEventOf(f), parts = tlPartsOfDate(ev ? ev.date : null);
     const tl = () => this.plugin.openTimeline(this.projectPath, ev ? ev.id : undefined);
     if (!parts) {   // relative to another event: only the timeline can edit that
       row.createSpan({ cls: 'wr-hm-sub', text: ev.date.n + ' ' + ev.date.unit + ' from another event. ' });
       const b = row.createEl('button', { cls: 'wr-hm-btn', text: 'Edit in the timeline' }); b.addEventListener('click', tl);
+      erow.remove();
       return;
     }
     const boxes = row.createDiv({ cls: 'wr-wk-datebox' });
-    tlDateBoxes(boxes, parts, async (date, problem) => { if (!problem) await this.plugin.wikiLinkEvent(f, { date }); });
+    let start = ev ? ev.date : null, endB = null;
+    tlDateBoxes(boxes, parts, async (date, problem) => { if (problem) return; start = date; if (endB) endB.recheck(); await this.plugin.wikiLinkEvent(f, { date }); });
+    // the optional end, for an event that lasts a while; the timeline draws it as a bar from start to end
+    erow.createSpan({ cls: 'wr-wk-lab', text: 'Ends' });
+    endB = tlDateBoxes(erow.createDiv({ cls: 'wr-wk-datebox' }), tlPartsOfDate(ev && ev.end ? ev.end : null) || {}, async (end, problem) => { if (!problem) await this.plugin.wikiLinkEvent(f, { end: end || null }); }, false, { end: true, check: (end) => tlEndProblem(start, end) });
     if (ev) { const b = row.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': 'Show this event on the timeline' } }); setIcon(b.createSpan({ cls: 'wr-hm-btn-icon' }), 'clock'); b.createSpan({ text: 'Timeline' }); b.addEventListener('click', tl); }
   }
   async drawEntry(m, f) {
@@ -6786,7 +6799,9 @@ function tlSpanAt(t, prec) {
 }
 
 // How a date is written for people: "14 Jul 2017" for a day, "March 2018" for a month, "2016" for a year.
+// An event with an end date reads "March 2022 – June 2022".
 function tlFormat(r) {
+  if (r.until != null && r.endS != null) return tlFormat({ s: r.s, prec: r.prec }) + ' – ' + tlFormat({ s: r.endS, prec: r.endPrec });
   const x = new Date(r.s), y = x.getUTCFullYear();
   if (r.prec === 'year') return String(y);
   if (r.prec === 'month') return TL_MONTHS[x.getUTCMonth()] + ' ' + y;
@@ -6829,7 +6844,26 @@ class TlResolver {
     this.cache.set(id, out);
     return out;
   }
+  // An event's place, then its end date if it has one: { until, endS, endPrec } (until: where the end's own span
+  // ends) widen it into a stretch of time. An end that is broken or before the start is left off and named in endIssue.
+  // With no start date at all, an event with an end is placed at its end (onlyEnd).
   compute(id) {
+    const ev = this.by.get(id);
+    if (ev && !ev.date && ev.end) {
+      const e = tlEndSpan(ev.end);
+      if (!e.problem) return Object.assign(e.r, { onlyEnd: true, how: 'ends ' + tlFormat(e.r) + ' (no start date yet, so it is shown at its end)' });
+    }
+    const r = this.computeStart(id);
+    if (!r.placed || !ev.end) return r;
+    const e = tlEndSpan(ev.end);
+    if (e.problem) { r.endIssue = 'the end date is left off: ' + e.problem; return r; }
+    if (e.r.s < r.s) { r.endIssue = 'the end (' + tlFormat(e.r) + ') is before the start, so it is left off'; return r; }
+    if (e.r.e <= r.e) return r;   // ends within the day, month or year it starts: nothing to stretch
+    Object.assign(r, { until: Math.max(r.e, e.r.e), endS: e.r.s, endPrec: e.r.prec });
+    r.how += ', until ' + tlFormat(e.r);
+    return r;
+  }
+  computeStart(id) {
     const ev = this.by.get(id), no = (reason) => ({ placed: false, reason });
     if (!ev) return no('no such event');
     const d = ev.date, bad = tlDateProblem(d);
@@ -6859,6 +6893,30 @@ class TlResolver {
     return r;
   }
 }
+
+// The span of an end date (a year, a month or a day; never relative): { r } or { problem }.
+function tlEndSpan(end) {
+  const bad = !end || typeof end !== 'object' ? 'no date' : end.type === 'rel' ? 'an end date cannot be relative' : tlDateProblem(end);
+  if (bad) return { problem: bad };
+  const prec = end.type, s = prec === 'year' ? tlUTC(end.y, 0, 1) : prec === 'month' ? tlUTC(end.y, end.m - 1, 1) : tlUTC(end.y, end.m - 1, end.d);
+  return { r: Object.assign({ placed: true, prec }, tlSpanAt(s, prec)) };
+}
+// Where an event's time ends: the end of its end date when it has one, else of its own span.
+const tlUntil = (r) => (r.until != null ? r.until : r.e);
+// Whether an end date can go with a start date, both as written in the boxes or saved. Gives '' or the problem.
+// A relative start (whose place depends on other events) is checked by the timeline when it is drawn instead.
+function tlEndProblem(start, end) {
+  if (!end) return '';
+  if (end.type === 'rel') return 'an end date cannot be relative';
+  if (end.y == null) return 'the end needs a year';
+  const bad = tlDateProblem(end);
+  if (bad) return bad;
+  if (!start || start.type === 'rel' || start.y == null || tlDateProblem(start)) return '';
+  const a = new TlResolver([{ id: 's', date: start }]).resolve('s'), b = tlEndSpan(end).r;
+  return b.s < a.s ? 'the end is before the start' : '';
+}
+// Events still going at an instant t: started before it and end after it (only events with an end date).
+function tlOngoing(placed, t) { return placed.filter((x) => x.r.until != null && x.r.s < t && t < x.r.until); }
 
 // Every event resolved and ordered: { placed: [{ ev, r }] by start, then precision, then title; unplaced: [{ ev, reason }] }.
 function tlResolveAll(events) {
@@ -6900,7 +6958,7 @@ function tlParse(text) {
   if (raw.kinds !== undefined) data.kinds = tlCleanKinds(raw.kinds);
   const ids = new Set();
   data.events = (Array.isArray(raw.events) ? raw.events : []).filter((e) => e && typeof e === 'object' && typeof e.id === 'string' && e.id && !ids.has(e.id) && ids.add(e.id)).map((e) => Object.assign({}, e, {
-    id: e.id, title: tlStr(e.title), date: e.date && typeof e.date === 'object' ? e.date : null, characters: tlIds(e.characters), location: tlStrOrNull(e.location), arcs: tlIds(e.arcs),
+    id: e.id, title: tlStr(e.title), date: e.date && typeof e.date === 'object' ? e.date : null, end: e.end && typeof e.end === 'object' && !Array.isArray(e.end) ? e.end : undefined, characters: tlIds(e.characters), location: tlStrOrNull(e.location), arcs: tlIds(e.arcs),
     summary: tlStr(e.summary), note: tlStrOrNull(e.note), chapter: tlStrOrNull(e.chapter),
   }));
   data.arcs = (Array.isArray(raw.arcs) ? raw.arcs : []).filter((a) => a && typeof a.id === 'string' && a.id).map((a) => Object.assign({}, a, { name: tlStr(a.name), order: tlIds(a.order), description: tlStr(a.description) }));
@@ -7000,7 +7058,7 @@ function tlScale(res, placed, sel, now) {
     s = Math.floor(c / TL_DAY - half) * TL_DAY; e = s + half * 2 * TL_DAY; ppd = res === 'weeks' ? 8 : 30;
   } else {
     const t = now == null ? Date.now() : now;
-    const lo = placed.length ? Math.min(...placed.map((p) => p.r.s)) : t, hi = placed.length ? Math.max(...placed.map((p) => p.r.e)) : t;
+    const lo = placed.length ? Math.min(...placed.map((p) => p.r.s)) : t, hi = placed.length ? Math.max(...placed.map((p) => tlUntil(p.r))) : t;
     s = tlUTC(new Date(lo).getUTCFullYear(), 0, 1); e = tlUTC(new Date(hi - 1).getUTCFullYear() + 1, 0, 1);
     ppd = res === 'months' ? 2.7 : 1;
   }
@@ -7027,9 +7085,10 @@ function tlTicks(sc, res, weekStart) {
 }
 
 // Packs cards into lanes so none overlap: items sorted by left get .lane; returns the number of lanes.
+// An item may carry its own width (a.w), as an event with an end date does for its bar.
 function tlPack(items, w, gap) {
   const lanes = [];
-  for (const a of items) { let i = 0; while (lanes[i] != null && lanes[i] > a.left - gap) i++; lanes[i] = a.left + w; a.lane = i; }
+  for (const a of items) { let i = 0; while (lanes[i] != null && lanes[i] > a.left - gap) i++; lanes[i] = a.left + Math.max(w, a.w || 0); a.lane = i; }
   return Math.max(1, lanes.length);
 }
 
@@ -7185,7 +7244,7 @@ function tlTrackX(r, sc) {
 const tlTickMode = (days) => (days > 700 ? 'years' : days > 80 ? 'months' : 'weeks');
 // A scale fitted to some spans, with a little room either side: several arcs on one axis.
 function tlSpanFit(rs) {
-  let s = Math.min(...rs.map((r) => r.s)), e = Math.max(...rs.map((r) => r.e));
+  let s = Math.min(...rs.map((r) => r.s)), e = Math.max(...rs.map((r) => tlUntil(r)));
   const span = e - s; s -= span * 0.06 + 20 * TL_DAY; e += span * 0.06 + 20 * TL_DAY;
   const days = (e - s) / TL_DAY, W = Math.max(960, Math.round(days * 1.6)), ppd = W / days;
   return { s, e, ppd, W, days, x: (t) => Math.round((t - s) / TL_DAY * ppd) };
@@ -7204,7 +7263,7 @@ function tlArcFit(rs, spacing) {
     const W = Math.max(720, n * 200), pad = 100, step = (W - 2 * pad) / Math.max(1, n - 1);
     return { W, xs: rs.map((_, i) => (n === 1 ? Math.round(W / 2) : Math.round(pad + i * step))), sc: null };
   }
-  let s = Math.min(...rs.map((r) => r.s)), e = Math.max(...rs.map((r) => r.e));
+  let s = Math.min(...rs.map((r) => r.s)), e = Math.max(...rs.map((r) => tlUntil(r)));
   const span = e - s; s -= span * 0.08 + 20 * TL_DAY; e += span * 0.08 + 20 * TL_DAY;
   const days = (e - s) / TL_DAY, W = 960, ppd = W / days, sc = { s, e, ppd, W, days, x: (t) => Math.round((t - s) / TL_DAY * ppd) };
   return { W, xs: rs.map((r) => tlTrackX(r, sc)), sc };
@@ -7651,7 +7710,7 @@ class TimelineView extends ItemView {
     const dots = tlEventDots(this.data, ev);
     if (dots.length) { const st = t.createSpan({ cls: 'wr-tl-dots wr-tl-dotstack' }); for (const x of dots) { const dt = st.createSpan({ cls: 'wr-tl-dot', attr: { title: x.name } }); this.paint(dt, x.color); } }
     const m = b.createSpan({ cls: 'wr-tl-card-m' });
-    if (!noBadge) m.createSpan({ cls: 'wr-tl-badge', text: TL_BADGE[ev.date && ev.date.type] || '' });
+    if (!noBadge) m.createSpan({ cls: 'wr-tl-badge', text: r && r.until != null ? 'Period' : TL_BADGE[ev.date && ev.date.type] || '' });   // an event with an end date
     if (line) m.createSpan({ cls: 'wr-tl-card-d', text: line });
   }
   relLine(ev, r) { return ev.date && ev.date.type === 'rel' ? '↳ ' + Math.abs(ev.date.n) + ' ' + ev.date.unit + (ev.date.n < 0 ? ' before ' : ' after ') + this.evTitle(ev.date.anchor) : tlFormat(r); }
@@ -7668,9 +7727,10 @@ class TimelineView extends ItemView {
     const anchor = selEv && selEv.date && selEv.date.type === 'rel' ? selEv.date.anchor : null;
     const sc = tlScale(res, all.placed, sel ? sel.r : null), ticks = tlTicks(sc, res, this.plugin.settings.timelineWeekStart === 0 ? 0 : 1);
     const mx = (x, w) => (rtl ? sc.W - x - (w || 0) : x);
-    const items = all.placed.filter((x) => x.r.e > sc.s && x.r.s < sc.e).map((x) => {
-      const pt = x.r.prec === 'day', x0 = tlClamp(sc.x(x.r.s), 0, sc.W), x1 = tlClamp(sc.x(x.r.e), 0, sc.W), px = pt ? tlClamp(Math.round((x0 + x1) / 2), 0, sc.W) : x0;
-      return { x: x, pt, px, x0, x1, left: tlClamp(px - 8, 0, Math.max(0, sc.W - TL_CARD_W)) };
+    const items = all.placed.filter((x) => tlUntil(x.r) > sc.s && x.r.s < sc.e).map((x) => {
+      const range = x.r.until != null, pt = x.r.prec === 'day' && !range, x0 = tlClamp(sc.x(x.r.s), 0, sc.W), x1 = tlClamp(sc.x(tlUntil(x.r)), 0, sc.W), px = pt ? tlClamp(Math.round((x0 + x1) / 2), 0, sc.W) : x0;
+      const left = tlClamp(px - 8, 0, Math.max(0, sc.W - TL_CARD_W));
+      return { x: x, pt, range, px, x0, x1, left, w: range ? x1 - left : 0 };   // a bar keeps its lane to itself out to its end
     }).sort((a, b) => a.left - b.left);
     const lanes = tlPack(items, TL_CARD_W, 10), H = TL_TOP + lanes * TL_LANE + 6;
     const wrap = main.createDiv({ cls: 'wr-tl-scroll', attr: { dir: 'ltr' } });
@@ -7683,9 +7743,10 @@ class TimelineView extends ItemView {
     for (const it of items) {
       const top = TL_TOP + it.lane * TL_LANE;
       const st = plane.createDiv({ cls: 'wr-tl-stem' }); st.style.left = mx(it.px) + 'px'; st.style.height = (top - 51) + 'px';
-      const mk = plane.createDiv({ cls: 'wr-tl-mk ' + (it.pt ? 'is-point' : 'is-span') }); this.tint(mk, it.x.ev);
+      const mk = plane.createDiv({ cls: 'wr-tl-mk ' + (it.pt ? 'is-point' : it.range ? 'is-range' : 'is-span') }); this.tint(mk, it.x.ev);   // an event with an end date: a solid bar from start to end
       const w = it.pt ? 12 : Math.max(10, it.x1 - it.x0);
       mk.style.left = mx(it.pt ? it.px - 6 : it.x0, w) + 'px'; mk.style.width = w + 'px';
+      if (it.range) { const bar = plane.createDiv({ cls: 'wr-tl-rangebar' }); this.tint(bar, it.x.ev); bar.style.left = mx(it.x0, w) + 'px'; bar.style.width = w + 'px'; bar.style.top = (top + 67) + 'px'; }
     }
     let selBtn = null;
     for (const it of items) {
@@ -7697,7 +7758,7 @@ class TimelineView extends ItemView {
     }
     if (!items.length) wrap.createDiv({ cls: 'wr-tl-none', text: 'No events in this stretch of time. Pick another event, or a wider scale.' });
     const lg = main.createDiv({ cls: 'wr-tl-legend' });
-    lg.createSpan({ text: '● Full date: a point' }); lg.createSpan({ text: '▭ Year or month only: a span, drawn dashed' }); lg.createSpan({ text: '↳ Relative: placed from its anchor, which gets a dashed outline' });
+    lg.createSpan({ text: '● Full date: a point' }); lg.createSpan({ text: '▭ Year or month only: a span, drawn dashed' }); if (items.some((it) => it.range)) lg.createSpan({ text: '▬ With an end date: a solid bar from start to end' }); lg.createSpan({ text: '↳ Relative: placed from its anchor, which gets a dashed outline' });
     window.requestAnimationFrame(() => {
       if (this._reveal || res === 'weeks' || res === 'days') { this._reveal = false; if (selBtn) selBtn.scrollIntoView({ inline: 'center', block: 'nearest' }); else wrap.scrollLeft = rtl ? wrap.scrollWidth : 0; }
       else wrap.scrollLeft = sl || (rtl ? wrap.scrollWidth : 0);
@@ -7733,7 +7794,7 @@ class TimelineView extends ItemView {
     if (!chosen.length) { this.hint(main, 'Pick one or more characters above to see their tracks.'); return; }
     const sel = this.sel ? all.placed.find((x) => x.ev.id === this.sel) : null;
     const sc = tlScale(res, all.placed, sel ? sel.r : null);
-    const rows = chosen.map((c) => ({ id: c.id, name: c.name || c.id, color: tlColorOf(d, 'char', c.id), items: all.placed.filter((x) => x.ev.characters.includes(c.id) && x.r.e > sc.s && x.r.s < sc.e).map((x) => ({ ev: x.ev, r: x.r })) }));
+    const rows = chosen.map((c) => ({ id: c.id, name: c.name || c.id, color: tlColorOf(d, 'char', c.id), items: all.placed.filter((x) => x.ev.characters.includes(c.id) && tlUntil(x.r) > sc.s && x.r.s < sc.e).map((x) => ({ ev: x.ev, r: x.r })) }));
     this.drawTracks(main, sc, res, rows, { pw: 140, ph: 26, step: 32, minH: 48, pad: 14, off: 10, join: 'selected' }, sl);
     main.createDiv({ cls: 'wr-hm-sub', text: 'Every track shares one time scale. Pick an event to see the dashed line join the characters who were there.' });
   }
@@ -7747,7 +7808,10 @@ class TimelineView extends ItemView {
     const plane = wrap.createDiv({ cls: 'wr-tl-plane' });
     let top = HEAD; const pills = [];
     for (const row of rows) {
-      const its = row.items.map((it) => { const px = tlTrackX(it.r, sc); return { it, px, left: tlClamp(px - o.off, 0, Math.max(0, sc.W - o.pw)), row }; }).sort((a, b) => a.left - b.left);
+      const its = row.items.map((it) => {
+        const px = it.r.until != null ? tlClamp(sc.x(it.r.s), 0, sc.W) : tlTrackX(it.r, sc), left = tlClamp(px - o.off, 0, Math.max(0, sc.W - o.pw));
+        return { it, px, left, row, w: it.r.until != null ? tlClamp(sc.x(it.r.until), 0, sc.W) - left : 0 };
+      }).sort((a, b) => a.left - b.left);
       const lanes = tlPack(its, o.pw, 8);
       row.top = top; row.h = Math.max(o.minH, o.pad + lanes * o.step); row.px = its.map((a) => a.px);
       for (const a of its) { a.top = top + 10 + a.lane * o.step; pills.push(a); }
@@ -7780,6 +7844,10 @@ class TimelineView extends ItemView {
       else { const sw = b.createSpan({ cls: 'wr-tl-pill-sw' + (a.it.r.prec === 'day' ? ' is-pt' : '') }); this.paint(sw, a.row.color); }
       b.createSpan({ cls: 'wr-tl-pill-t', text: ev.title }).setAttribute('dir', 'auto');
       this.hook(b, ev);
+      if (a.it.r.until != null) {   // an event with an end date: a bar under its pill out to the end
+        const x1 = tlClamp(sc.x(a.it.r.until), 0, sc.W), w = Math.max(4, x1 - a.px), bar = plane.createDiv({ cls: 'wr-tl-pillbar' });
+        bar.style.left = mx(a.px, w) + 'px'; bar.style.width = w + 'px'; bar.style.top = (a.top + o.ph + 2) + 'px'; this.paint(bar, a.row.color);
+      }
       if (on && !selBtn) selBtn = b;
     }
     for (const row of rows) {
@@ -7884,7 +7952,7 @@ class TimelineView extends ItemView {
       }
       const row = list.createDiv({ cls: 'wr-tl-vrow' });
       const when = row.createDiv({ cls: 'wr-tl-vwhen' }); when.createSpan({ text: tlFormat(x.r) }); when.createSpan({ cls: 'wr-tl-badge', text: TL_BADGE[ev.date && ev.date.type] || '' });
-      this.tint(row.createDiv({ cls: 'wr-tl-vline' }).createDiv({ cls: 'wr-tl-mk ' + (x.r.prec === 'day' ? 'is-point' : 'is-span') }), x.ev);
+      this.tint(row.createDiv({ cls: 'wr-tl-vline' }).createDiv({ cls: 'wr-tl-mk ' + (x.r.until != null ? 'is-range' : x.r.prec === 'day' ? 'is-point' : 'is-span') }), x.ev);
       const b = row.createEl('button', { cls: 'wr-tl-vcard' + (on ? ' is-sel' : ''), attr: { 'aria-pressed': String(on), 'aria-label': ev.title + ', ' + tlFormat(x.r) } });
       this.cardInner(b, ev, x.r, ev.date && ev.date.type === 'rel' ? this.relLine(ev, x.r) + ' · lands on ' + tlFormat(x.r) : ev.summary.slice(0, 90), true);   // the date column already says how exact it is
       this.hook(b, ev);
@@ -7971,7 +8039,9 @@ class TimelineView extends ItemView {
       // the circles stay where they are as the slider moves; dragging one lets the others follow and settle
       tlPlayGraph(svg, nodes, edgeEls, { w: 280, h: 236, margin: 24, len: 90, auto: false, onTap: (i) => nodes[i].pick(), onMove: () => d.characters.forEach((c, i) => this.relPos.set(c.id, { x: nodes[i].x, y: nodes[i].y })) });
       lab.empty(); lab.appendText('As of '); lab.createEl('strong', { text: ev ? ev.title : '' }); lab.appendText(' · ' + (all.placed[asOf] ? tlFormat(all.placed[asOf].r) : ''));
-      info.setText(changes.length ? 'Changes here: ' + changes.join('; ') + '.' : 'Drag the slider through the story. Lines change at the event where a relationship starts or turns.');
+      const here = all.placed[asOf], going = here ? tlOngoing(all.placed, here.r.s).filter((x) => x.ev.id !== here.ev.id) : [];   // events with an end date that are still under way here
+      info.setText((changes.length ? 'Changes here: ' + changes.join('; ') + '.' : 'Drag the slider through the story. Lines change at the event where a relationship starts or turns.')
+        + (going.length ? ' Still going: ' + going.map((x) => x.ev.title + ' (until ' + tlFormat({ s: x.r.endS, prec: x.r.endPrec }) + ')').join('; ') + '.' : ''));
       note.setText(ro ? '' : this.relPick.length === 1 ? 'Now click a second character to give them a relationship.' : this.relPick.length === 0 ? 'Click two characters to start a relationship phase at this event.' : '');
       if (this.relPick.length === 2) this.relForm(form, this.relPick[0], this.relPick[1], order[asOf], edges, nm, () => { this.asOfId = order[asOf]; this.asOfSel = this.sel; this.relPick = []; this.changed(); }, () => { this.relPick = []; draw(); });
     };
@@ -8051,7 +8121,16 @@ class TimelineView extends ItemView {
       if (cur.anchor && !others.some((e) => e.id === cur.anchor)) opts.push([cur.anchor, cur.anchor + ' (missing)']);
       pick('Event', opts, cur.anchor, (v) => { cur.anchor = v; }, '170px');
     }
-    side.createDiv({ cls: 'wr-tl-placed', text: px ? 'Placed: ' + px.r.how : 'Not placed: ' + (un ? un.reason : 'no date') + '.' });
+    // the optional end, for an event that lasts a while: drawn as a bar from its start to its end
+    side.createDiv({ cls: 'wr-tl-fl', text: 'Ends (optional)' });
+    const endCheck = (end) => {
+      const p = tlEndProblem(ev.date, end);
+      if (p || !end || !px || !ev.date || ev.date.type !== 'rel') return p;
+      const e = tlEndSpan(end); return e.r && e.r.s < px.r.s ? 'the end is before the start (' + tlFormat({ s: px.r.s, prec: px.r.prec }) + ')' : '';
+    };
+    const endB = tlDateBoxes(side, tlPartsOfDate(ev.end || null) || {}, (end, problem) => { if (problem) return; if (end) ev.end = end; else delete ev.end; this.changed(); }, ro, { end: true, check: endCheck });
+    if (ev.end) endB.recheck();
+    side.createDiv({ cls: 'wr-tl-placed', text: px ? 'Placed: ' + px.r.how + (px.r.endIssue ? '. Note: ' + px.r.endIssue + '.' : '') : 'Not placed: ' + (un ? un.reason : 'no date') + '.' });
     // who, where, which arcs
     const nameOf = (list, id) => { const x = list.find((y) => y.id === id); return x && x.name ? x.name : id; };
     this.chips(side, 'Characters', ev.characters.map((id) => ({ name: nameOf(d.characters, id), drop: () => { ev.characters = ev.characters.filter((x) => x !== id); this.changed(); } })), (e) => this.pickEntity(e, ev, 'characters'));
@@ -8986,7 +9065,7 @@ module.exports = class WritersDen extends Plugin {
     return r.data ? r.data.events.find((e) => e.id === id) || null : null;
   }
   // Links a wiki event note to the project's timeline: sets the date of its event, or (no event yet) adds one named
-  // after the note and writes its timeline-id into the note. o: { date (undefined leaves it), summary, id (the
+  // after the note and writes its timeline-id into the note. o: { date (undefined leaves it), end (the same; null removes it), summary, id (the
   // timeline-id when the cache may not have it yet) }. Returns the event id, or '' when the timeline can't be changed.
   async wikiLinkEvent(f, o) {
     const pf = this.projectFolder(f);
@@ -8995,8 +9074,14 @@ module.exports = class WritersDen extends Plugin {
     let id = o.id || (fm && fm['timeline-id'] != null ? String(fm['timeline-id']) : ''), made = false;
     const ok = await this.tlEdit(pf.path, (d) => {
       const ev = id && d.events.find((e) => e.id === id);
-      if (ev) { if (o.date === undefined || JSON.stringify(ev.date) === JSON.stringify(o.date)) return false; ev.date = o.date; return true; }
+      if (ev) {
+        let ch = false;
+        if (o.date !== undefined && JSON.stringify(ev.date) !== JSON.stringify(o.date)) { ev.date = o.date; ch = true; }
+        if (o.end !== undefined && JSON.stringify(ev.end || null) !== JSON.stringify(o.end)) { if (o.end) ev.end = o.end; else delete ev.end; ch = true; }
+        return ch;
+      }
       const nev = tlAddEvent(d, { title: f.basename, date: o.date === undefined ? null : o.date });
+      if (o.end) nev.end = o.end;
       nev.summary = o.summary || ''; nev.note = f.path; id = nev.id; made = true;
       return true;
     }, true);
@@ -9455,7 +9540,7 @@ module.exports = class WritersDen extends Plugin {
       f = await v.create(path, text);
       // a new event entry goes on the project's timeline at once, with its date, and the note gets its timeline-id
       const linked = (o.fm || []).some((l) => /^timeline-id:/.test(l));
-      if (f && o.kind === 'wiki' && o.cat === 'event' && !linked) await this.wikiLinkEvent(f, { date: o.date || null, summary: o.desc || '' });
+      if (f && o.kind === 'wiki' && o.cat === 'event' && !linked) await this.wikiLinkEvent(f, { date: o.date || null, end: o.end || undefined, summary: o.desc || '' });
     }
     return f;
   }
