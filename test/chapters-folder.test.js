@@ -180,3 +180,19 @@ test('a new chapter goes in the chapters folder, made again if it was removed', 
   const old = await oldProject(p);
   assert.equal(await p.newChapterFolder(old), old);
 });
+
+test('chapter numbers: the Shelf and Organizer order follows them, and a drag gives new numbers', async () => {
+  const p = fakePlugin(), v = p.app.vault;
+  await v.createFolder('Book'); await v.createFolder('Book/Chapters');
+  await v.create('Book/Chapters/Burn Notice.md', '---\nchapter: 16\n---\nText');
+  await v.create('Book/Chapters/He Took the Cat.md', '---\nchapter: 5\n---\nText');
+  await v.create('Book/Chapters/World.md', '---\nchapter: 1\n---\nText');
+  await v.create('Book/Chapters/Loose notes.md', 'No number');
+  const folder = v.getAbstractFileByPath('Book/Chapters');
+  const byName = folder.children.slice().sort((a, b) => a.name.localeCompare(b.name));
+  assert.deepEqual(p.byChapterNumber(byName).map((f) => f.basename), ['World', 'He Took the Cat', 'Loose notes', 'Burn Notice']);
+  // Burn Notice dragged up to second place
+  await p.renumberFromOrder(folder, ['World.md', 'Burn Notice.md', 'He Took the Cat.md', 'Loose notes.md']);
+  const num = (n) => p.chapterNum(v.getAbstractFileByPath('Book/Chapters/' + n));
+  assert.deepEqual([num('World.md'), num('Burn Notice.md'), num('He Took the Cat.md'), num('Loose notes.md')], [1, 2, 3, null]);
+});

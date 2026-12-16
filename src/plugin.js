@@ -103,6 +103,37 @@ function chMovePlan(files, useLinks) {
   return cand.map((f) => ({ name: f.name, tick: anyLinked ? !!f.linked : true }));
 }
 
+// A chapter's number from its `chapter` property (frontmatter), or null when it has none.
+function chNumber(fm) {
+  const v = fm ? fm.chapter : null;
+  if (v == null || typeof v === 'boolean') return null;
+  const t = String(v).trim();
+  if (!/^-?\d+(\.\d+)?$/.test(t)) return null;
+  return Number(t);
+}
+// Put chapters in reading order. items: [{ num }] already in the Shelf's order (_order.md, then names).
+// The numbered ones are put in number order, in the places numbered ones already hold, so anything
+// without a number (a folder, a canvas, a working note) stays where it was. Ties keep the order they had.
+function chSortByNumber(items) {
+  const slots = [], numbered = [];
+  items.forEach((x, i) => { if (x.num != null) { slots.push(i); numbered.push({ x, i }); } });
+  numbered.sort((a, b) => a.x.num - b.x.num || a.i - b.i);
+  const out = items.slice();
+  slots.forEach((at, k) => { out[at] = numbered[k].x; });
+  return out;
+}
+// After a chapter is dragged to a new place: number the numbered ones again in their new order, counting up
+// by one from the smallest number they had (so a book that starts at 0, or a folder that starts at 12, keeps that).
+// items: [{ name, num }] in the new order. Returns only the ones whose number changes: [{ name, from, to }].
+// Nothing changes unless a numbered chapter is out of number order, so moving a working note or making a copy
+// renumbers nothing, and a folder you never drag in keeps its numbers as they are.
+function chRenumber(items) {
+  const numbered = items.filter((x) => x.num != null);
+  if (numbered.every((x, k) => k === 0 || numbered[k - 1].num <= x.num)) return [];   // still in number order: leave them be
+  const start = Math.floor(Math.min(...numbered.map((x) => x.num)));
+  return numbered.map((x, k) => ({ name: x.name, from: x.num, to: start + k })).filter((c) => c.from !== c.to);
+}
+
 const NP_VIEW = 'writing-den-notepad';
 const PIN = '\u{1F4CC} ';
 const CMT = '\u{1F4AC} ';
@@ -2335,7 +2366,7 @@ class HomeView extends ItemView {
       cell.setAttribute('aria-label', dmy + (e && (e.added > 0 || e.mins > 0) ? ': ' + e.added.toLocaleString() + ' words, ' + this.mins(e.mins) + ' · ' + e.projects.sort((a, b) => b.added - a.added).map((q) => q.name + ' (' + q.added.toLocaleString() + ')').join(', ') : ''));
     }
   }
-  // Chapters of a project in the Shelf's order: _order.md first, then folders before files, then names (numeric).
+  // Chapters of a project in reading order: by their `chapter` property, then the Shelf's order (_order.md, folders first, names).
   async orderedChapters(folder) {
     const v = this.app.vault, out = [];
     const walk = async (fo) => {
@@ -2349,7 +2380,13 @@ class HomeView extends ItemView {
       for (const k of kids) { if (k.children) await walk(k); else if (k instanceof TFile && k.extension === 'md' && this.isChapter(k)) out.push(k); }
     };
     await walk(this.plugin.chapterHome(folder));
-    return out;
+    // the `chapter` property wins: Burn Notice with chapter: 16 is chapter 16, wherever its file sits
+    return this.plugin.byChapterNumber(out);
+  }
+  // The number shown for a chapter: its `chapter` property, else its place in the list.
+  chapterLabel(f, chapters) {
+    const n = chNumber((this.app.metadataCache.getFileCache(f) || {}).frontmatter);
+    return n != null ? n : chapters.indexOf(f) + 1;
   }
   // Create something in the project through the usual dialog, then open it. A chapter goes in the chapters folder.
   async createKind(k, folder, path) {
@@ -2422,9 +2459,9 @@ class HomeView extends ItemView {
     lp.createDiv({ cls: 'wr-np-eyebrow', text: 'CONTENTS' });
     lp.createEl('h1', { cls: 'wr-np-title', text: name }).setAttribute('dir', 'auto');
     if (!chapters.length) lp.createDiv({ cls: 'wr-hm-sub', text: 'No chapters yet.' });
-    chapters.forEach((f, i) => {
+    chapters.forEach((f) => {
       const r = lp.createDiv({ cls: 'wr-np-ch' + (f === sel ? ' is-sel' : ''), attr: { role: 'button', tabindex: '0' } });
-      r.createSpan({ cls: 'wr-np-num', text: String(i + 1).padStart(2, '0') });
+      r.createSpan({ cls: 'wr-np-num', text: String(this.chapterLabel(f, chapters)).padStart(2, '0') });
       r.createSpan({ cls: 'wr-np-chname', text: f.basename }).setAttribute('dir', 'auto');
       if (f === latest) setIcon(r.createSpan({ cls: 'wr-np-here', attr: { 'aria-label': 'Last edited' } }), 'bookmark');
       r.createSpan({ cls: 'wr-np-dots' });
@@ -2441,7 +2478,7 @@ class HomeView extends ItemView {
       rp.createEl('button', { cls: 'mod-cta', text: 'Start the first chapter' }).addEventListener('click', () => this.createKind('text', folder, path));
     } else {
       rp.createDiv({ cls: 'wr-np-ribbon' });
-      rp.createDiv({ cls: 'wr-np-eyebrow', text: 'CHAPTER ' + (chapters.indexOf(sel) + 1) });
+      rp.createDiv({ cls: 'wr-np-eyebrow', text: 'CHAPTER ' + this.chapterLabel(sel, chapters) });
       rp.createEl('h2', { cls: 'wr-np-ctitle', text: sel.basename }).setAttribute('dir', 'auto');
       let raw = '';
       try { raw = await v.cachedRead(sel); } catch { /* unreadable */ }
@@ -3211,6 +3248,7 @@ class ShelfUI {
     const text = '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + entries.map((e) => '- ' + e.name).join('\n') + '\n';
     const f = this.app.vault.getAbstractFileByPath(path);
     if (f instanceof TFile) await this.app.vault.process(f, () => text); else await this.app.vault.create(path, text);
+    await this.plugin.renumberFromOrder(folder, entries.map((e) => e.name));
   }
   async sorted(folder, items) {
     const s = this.plugin.settings;
@@ -3221,7 +3259,7 @@ class ShelfUI {
     const order = await this.readOrder(folder);
     const idx = new Map(order.map((e, i) => [e.name, i]));
     const pos = (f) => (idx.has(f.name) ? idx.get(f.name) : 1e9);
-    return items.sort((a, b) => pos(a) - pos(b) || folderFirst(a, b) || byName(a, b));
+    return this.plugin.byChapterNumber(items.sort((a, b) => pos(a) - pos(b) || folderFirst(a, b) || byName(a, b)));
   }
   async entriesOf(folder) {
     const cur = await this.sorted(folder, folder.children.filter((c) => this.visible(c)));
@@ -4301,14 +4339,14 @@ class OrganizerUI {
     cache.set(f.path, o);
     return o;
   }
-  // Nodes follow _order.md (manual order, one line per file).
+  // Nodes follow _order.md (manual order, one line per file); numbered chapters follow their `chapter` number.
   async build(folder) {
     const kids = folder.children.filter((c) => this.visible(c));
     const order = await this.readOrder(folder);
     const dmap = await this.plugin.readDescs(folder);
     const idx = new Map(order.map((e, i) => [e.name, i]));
     const pos = (f) => (idx.has(f.name) ? idx.get(f.name) : 1e9);
-    const items = kids.sort((a, b) => pos(a) - pos(b) || (a.children ? 0 : 1) - (b.children ? 0 : 1) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+    const items = this.plugin.byChapterNumber(kids.sort((a, b) => pos(a) - pos(b) || (a.children ? 0 : 1) - (b.children ? 0 : 1) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })));
     const top = [];
     for (const c of items) {
       const node = { f: c, isFolder: !!c.children, children: [], desc: c.children || c.extension === 'md' ? '' : String(dmap[c.name] || '') };
@@ -4840,6 +4878,8 @@ class CorkboardUI extends OrganizerUI {
     const text = '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + rest.map((e) => '- ' + e.name).join('\n') + '\n';
     const file = this.app.vault.getAbstractFileByPath(dir + '_order.md');
     if (file instanceof TFile) await this.app.vault.process(file, () => text); else await this.app.vault.create(dir + '_order.md', text);
+    const fo = here && here !== '/' ? this.app.vault.getAbstractFileByPath(here) : this.app.vault.getRoot();
+    if (fo && fo.children) await this.plugin.renumberFromOrder(fo, rest.map((e) => e.name));
     this.msg = 'Moved ' + moving.length + (moving.length === 1 ? ' card' : ' cards');
     this.draw();
   }
@@ -8490,6 +8530,19 @@ module.exports = class WritersDen extends Plugin {
     const marker = v.getAbstractFileByPath(normalizePath(base + '_project.md'));
     if (marker instanceof TFile) await this.app.fileManager.processFrontMatter(marker, (fm) => { fm[CH_DIR_PROP] = dirName; });
     return { moved: moved.length, skipped };
+  }
+  // A note's `chapter` number (null for folders, other files and notes without one).
+  chapterNum(f) { return f && !f.children && f.extension === 'md' ? chNumber((this.app.metadataCache.getFileCache(f) || {}).frontmatter) : null; }
+  // Vault items already in the Shelf's order, with numbered chapters put in number order (see chSortByNumber).
+  byChapterNumber(items) { return chSortByNumber(items.map((f) => ({ f, num: this.chapterNum(f) }))).map((e) => e.f); }
+  // After a drag in a folder: the dragged chapters take the numbers of the places they moved to.
+  async renumberFromOrder(folder, names) {
+    const dir = folder.path && folder.path !== '/' ? folder.path + '/' : '';
+    const files = names.map((n) => this.app.vault.getAbstractFileByPath(dir + n)).filter((f) => f instanceof TFile);
+    const byName = new Map(files.map((f) => [f.name, f]));
+    for (const c of chRenumber(files.map((f) => ({ name: f.name, num: this.chapterNum(f) })))) {
+      await this.app.fileManager.processFrontMatter(byName.get(c.name), (fm) => { fm.chapter = c.to; });
+    }
   }
   async writeOrderFile(folderPath, names) {
     const dir = folderPath && folderPath !== '/' ? folderPath + '/' : '';
