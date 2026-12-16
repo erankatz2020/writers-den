@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1
+
+Wiki events have a date.
+
+- **Event date.** When a new wiki entry's category is Event, the New wiki window shows Day, Month and Year boxes, all optional. The event goes on the project's timeline at once (a `_timeline.json` is made if the project has none), and the note gets a `timeline-id` property that links the two. With no year, the event waits under Not placed until it has one.
+- **Date on the entry.** A wiki event entry shows the same boxes under its Category, and changing them changes the date on the timeline. A date set relative to another event is shown with a button that opens the timeline. Changing an entry's category to Event links it to the timeline too.
+- New event notes start with only a *Notes* heading (no *Role*).
+
 ## 0.6.0
 
 A Timeline for your story, and wiki categories that are a property instead of folders.
