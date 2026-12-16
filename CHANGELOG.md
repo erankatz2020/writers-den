@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1
 
 Wiki events have a date, and wiki notes start from your own templates.
 
