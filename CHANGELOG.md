@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.6.2
+
+Cleaner wiki name suggestions.
 
 - **Suggested wiki entries.** A name with *'s* (Gloria's) now counts as the name itself (Gloria), so it is no longer suggested twice. Contractions such as *I'd*, *I've*, *I'll*, *I'm* and *Don't* are no longer suggested as names.
 
