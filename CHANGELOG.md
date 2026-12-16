@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1
+
+Chapters follow their chapter number.
+
+- **Chapter order.** The contents page of a project, the Shelf (manual sort), the Organizer and the Corkboard now put chapters in the order of their `chapter` property, whatever their file names. The number shown on the contents page is that property. Folders, canvases and notes without a number stay where they were.
+- **Dragging a chapter** in the Shelf or Corkboard gives the chapters new numbers in their new order, counting up from the smallest. Nothing is renumbered while the chapters are already in number order.
+
 ## 0.7.0
 
 Chapters get a folder of their own.
