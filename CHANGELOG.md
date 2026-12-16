@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+Chapters get a folder of their own.
+
+- **Chapters folder.** A new project keeps its chapters in a *Chapters* folder (*פרקים* in Hebrew projects, *Sections* for academic ones). The top of the project holds the outline, the manuscript, the wiki and your working notes, so the Shelf is easier to browse and a working note no longer shows up as a chapter on the project home. The folder's name is kept in `_project.md` as `chapters-folder`.
+- **Everything follows the folder.** New chapters (project home, outline, manuscript) are made in it; the outline orders the chapters inside it; *Chapter files not in the outline* and export look there.
+- **Older projects.** Projects made before this keep working as they are. Their project home shows *Move the chapters into a Chapters folder…* (also the command *Move this project’s chapters into a Chapters folder*): it lists the notes at the top of the project and ticks the ones the outline or a manuscript links to, so working notes stay put unless you tick them. Files are moved with Obsidian's own rename, so links keep working, and nothing is deleted.
+
 ## 0.6.2
 
 Cleaner wiki name suggestions.

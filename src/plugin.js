@@ -79,6 +79,30 @@ const DEFAULTS = {
 // a comment on a note is indented lines starting with a speech-balloon emoji. Anything else in the file is kept.
 // A project is a folder that contains a file called _project.md; its notepad is _notepad.md in that folder.
 // ---------------------------------------------------------------------------------------------
+// Chapters folder: a new project keeps its chapters in a folder of their own (named in _project.md as chapters-folder),
+// so the top of the project holds only the outline, the manuscript, the wiki and working notes. A project without one
+// (made before 0.7.0) keeps its chapters at the top of the project folder; its home offers to move them.
+const CH_DIR_PROP = 'chapters-folder';
+const CH_DIR_DEFAULTS = ['Chapters', 'פרקים', 'Sections', 'חלקים'];
+function chDefaultName(kind, lang) { return kind === 'academic' ? (lang === 'he' ? 'חלקים' : 'Sections') : (lang === 'he' ? 'פרקים' : 'Chapters'); }
+// The chapters folder's name: the project's chapters-folder property, else a subfolder with one of the default names
+// (has(name) says whether the project has that subfolder). null: the chapters sit at the top of the project.
+function chDirName(fm, has) {
+  const v = fm ? fm[CH_DIR_PROP] : null;
+  if (v != null && String(v).trim()) return String(v).trim().replace(/^\/+|\/+$/g, '');
+  for (const n of CH_DIR_DEFAULTS) if (has(n)) return n;
+  return null;
+}
+// Which top-level notes of an older project to move into the chapters folder, ticked or not. files: [{ name, type, linked }]
+// where linked = the outline or a manuscript links to it, or it has a chapter number. When the outline and manuscripts link
+// nothing at all (useLinks false), every chapter-like note is ticked; otherwise only the linked ones, so working notes stay.
+function chMovePlan(files, useLinks) {
+  const ok = new Set(['', 'chapter', 'scene']);
+  const cand = files.filter((f) => /\.md$/i.test(f.name) && !f.name.startsWith('_') && ok.has(String(f.type || '').toLowerCase()));
+  const anyLinked = useLinks != null ? !!useLinks : cand.some((f) => f.linked);
+  return cand.map((f) => ({ name: f.name, tick: anyLinked ? !!f.linked : true }));
+}
+
 const NP_VIEW = 'writing-den-notepad';
 const PIN = '\u{1F4CC} ';
 const CMT = '\u{1F4AC} ';
@@ -2103,7 +2127,7 @@ class NewProjectModal extends Modal {
     const ch1Label = ch1.parentElement.querySelector('span');
     academicFields();
     const den = chk('Turn the Den on in the first chapter', true);
-    c.createDiv({ cls: 'wr-ex-status', text: 'The project is a new folder inside the location. Start typing to pick an existing folder, or enter a new path (it will be created). Planned chapters appear in the Outline. Chapter files that are not in the outline are listed there, with a button to add them.' });
+    c.createDiv({ cls: 'wr-ex-status', text: 'The project is a new folder inside the location. Start typing to pick an existing folder, or enter a new path (it will be created). Chapters go in a Chapters folder inside it, so working notes at the top never mix with them. Planned chapters appear in the Outline. Chapter files that are not in the outline are listed there, with a button to add them.' });
     const foot = c.createDiv({ cls: 'wr-ex-foot' });
     const status = foot.createSpan({ cls: 'wr-ex-status' });
     const cancel = foot.createEl('button', { text: 'Cancel' }), go = foot.createEl('button', { text: 'Create', cls: 'mod-cta' });
@@ -2159,6 +2183,11 @@ class HomeView extends ItemView {
   }
   fmType(f) { const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter; return fm && fm.type ? String(fm.type) : ''; }
   isChapter(f) { return f.extension === 'md' && ['', 'chapter', 'scene'].includes(this.fmType(f)); }
+  // A project's chapters: the notes in its chapters folder, or (older projects) every chapter-like note in it.
+  chapterFiles(path) {
+    const cf = this.plugin.chaptersFolder(this.app.vault.getAbstractFileByPath(path));
+    return this.files(cf ? cf.path : path).filter((f) => this.isChapter(f));
+  }
   iconOf(f) { return f.extension === 'canvas' ? 'layout-dashboard' : (TYPE_ICONS[this.fmType(f)] || 'file-text'); }
   newest(list) { return list.slice().sort((a, b) => b.stat.mtime - a.stat.mtime); }
   when(ms) { return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
@@ -2204,7 +2233,7 @@ class HomeView extends ItemView {
     top.createEl('h2', { text: 'Writing Projects' });
     top.createDiv({ cls: 'wr-bs-spacer' });
     const projects = p.allProjects().map((pr) => {
-      const fs = this.files(pr.path), chs = fs.filter((f) => this.isChapter(f));
+      const fs = this.files(pr.path), chs = this.chapterFiles(pr.path);
       return Object.assign({ fs, chs, latest: this.newest(chs)[0] || null }, pr, { last: fs.length ? Math.max(...fs.map((f) => f.stat.mtime)) : 0 });
     }).sort((x, y) => y.last - x.last);
     if (!projects.length) {
@@ -2319,13 +2348,14 @@ class HomeView extends ItemView {
       kids.sort((a, b) => pos(a) - pos(b) || (a.children ? 0 : 1) - (b.children ? 0 : 1) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
       for (const k of kids) { if (k.children) await walk(k); else if (k instanceof TFile && k.extension === 'md' && this.isChapter(k)) out.push(k); }
     };
-    await walk(folder);
+    await walk(this.plugin.chapterHome(folder));
     return out;
   }
-  // Create something in the project through the usual dialog, then open it.
-  createKind(k, folder, path) {
+  // Create something in the project through the usual dialog, then open it. A chapter goes in the chapters folder.
+  async createKind(k, folder, path) {
     const p = this.plugin;
     if (k === 'wiki') { p.newWikiEntry(path, '', (f) => f && p.openWiki(path, f.path)); return; }
+    if (k === 'text') folder = await p.newChapterFolder(folder);
     new NewFileModal(this.app, folder, async (o) => {
       const f = await p.createKindFile(folder, o);
       if (!f) return;
@@ -2441,7 +2471,8 @@ class HomeView extends ItemView {
     foot.createSpan({ text: words.toLocaleString() + ' words so far' });
     if (days) { foot.createSpan({ text: days + (days === 1 ? ' day' : ' days') + ' written' }); foot.createSpan({ text: this.mins(mins) + ' at the desk' }); }
     foot.createEl('button', { cls: 'wr-dk-link', text: 'Writing log ›' }).addEventListener('click', () => p.openHistory());
-    const others = this.newest(this.files(path).filter((f) => !this.isChapter(f))).slice(0, 4);
+    const chSet = new Set(chapters.map((f) => f.path));
+    const others = this.newest(this.files(path).filter((f) => !chSet.has(f.path))).slice(0, 4);
     if (others.length) {
       const al = mid.createDiv({ cls: 'wr-np-foot wr-np-also' });
             for (const f of others) {
@@ -2451,7 +2482,57 @@ class HomeView extends ItemView {
         b.addEventListener('click', () => this.openFile(f));
       }
     }
+    // An older project with its chapters loose at the top: offer to move them into a Chapters folder.
+    if (!p.chaptersFolder(folder) && p.chapterMoveCandidates(folder).length) {
+      const mv = mid.createDiv({ cls: 'wr-np-foot wr-np-move' });
+      mv.createSpan({ text: 'Chapters and working notes share the project folder.' });
+      mv.createEl('button', { cls: 'wr-dk-link', text: 'Move the chapters into a Chapters folder…' }).addEventListener('click', () => new ChapterMoveModal(p, folder, () => this.draw()).open());
+    }
   }
+}
+// Move an older project's chapters into a Chapters folder. Lists the notes at the top of the project, with the ones the
+// outline or a manuscript links to ticked. Files are moved with Obsidian's own rename, so links to them keep working;
+// nothing is deleted, and moving them back by hand is all it takes to undo.
+class ChapterMoveModal extends Modal {
+  constructor(plugin, folder, done) { super(plugin.app); this.plugin = plugin; this.folder = folder; this.done = done; }
+  onOpen() {
+    const c = this.contentEl, p = this.plugin;
+    this.titleEl.setText('Move chapters into a folder');
+    c.addClass('wr-ex');
+    const plan = p.chapterMoveCandidates(this.folder);
+    c.createEl('p', { text: 'Ticked notes move into the folder below. Links to them keep working, and nothing is deleted. Notes you leave unticked stay where they are, as working notes.' });
+    const r = c.createDiv({ cls: 'wr-ex-row' });
+    r.createSpan({ cls: 'wr-ex-lab', text: 'Folder' });
+    const name = r.createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto' } });
+    name.value = 'Chapters';
+    const list = c.createDiv({ cls: 'wr-cc-list' });
+    const boxes = [];
+    for (const it of plan) {
+      const row = list.createEl('label', { cls: 'wr-cc-row' });
+      const box = row.createEl('input', { attr: { type: 'checkbox' } });
+      box.checked = it.tick;
+      row.createSpan({ text: ' ' + it.name.replace(/\.md$/i, '') + (it.tick ? '' : '  (not in the outline or manuscript)') }).setAttribute('dir', 'auto');
+      boxes.push({ it, box });
+    }
+    const foot = c.createDiv({ cls: 'wr-cc-foot' });
+    const status = foot.createSpan({ cls: 'wr-ex-status' });
+    foot.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
+    const go = foot.createEl('button', { text: 'Move', cls: 'mod-cta' });
+    go.addEventListener('click', async () => {
+      const dir = name.value.trim();
+      if (!dir || /[\\/:*?"<>|]/.test(dir) || dir.startsWith('_') || dir.startsWith('.')) { status.setText('Pick a plain folder name, for example Chapters.'); return; }
+      const names = boxes.filter((b) => b.box.checked).map((b) => b.it.name);
+      if (!names.length) { status.setText('Tick at least one chapter.'); return; }
+      go.disabled = true;
+      try {
+        const res = await p.moveChaptersToFolder(this.folder, dir, names);
+        new Notice('Moved ' + res.moved + (res.moved === 1 ? ' chapter' : ' chapters') + ' into ' + dir + '.' + (res.skipped.length ? ' Left in place (a file with that name is already in ' + dir + '): ' + res.skipped.join(', ') + '.' : ''));
+        this.close();
+        if (this.done) this.done();
+      } catch (e) { console.error(e); status.setText('Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
+    });
+  }
+  onClose() { this.contentEl.empty(); }
 }
 // "Set wiki categories from folders": writes wiki-category into the entries of an older wiki whose only category is the folder they sit in.
 class WikiCategoryModal extends Modal {
@@ -4966,7 +5047,7 @@ class OutlineUI {
     const linked = new Set();
     for (const a of acts) for (const ch of a.chapters) if (ch.link) linked.add(ch.link.target.split('/').pop().replace(/\.md$/, ''));
     const skipT = ['wiki', 'outline', 'cards', 'manuscript', 'order', 'project'];
-    const unlisted = (this.folder.children || []).filter((f) => f.extension === 'md' && !f.name.startsWith('_') && !f.name.startsWith('.') && !linked.has(f.basename) && !skipT.includes(this.fmOf(f).type));
+    const unlisted = (p.chapterHome(this.folder).children || []).filter((f) => f.extension === 'md' && !f.name.startsWith('_') && !f.name.startsWith('.') && !linked.has(f.basename) && !skipT.includes(this.fmOf(f).type));
     if (unlisted.length) {
       const box = wrap.createDiv({ cls: 'wr-ol-unlisted' });
       const bh = box.createDiv({ cls: 'wr-ol-unhead' });
@@ -5171,7 +5252,7 @@ class OutlineUI {
   linkFile(ai, ci) {
     const taken = new Set();
     for (const a of this.model.acts) for (const c of a.chapters) if (c.link) taken.add(c.link.target.split('/').pop());
-    new ChapterFilePicker(this.app, this.file.parent, taken, (f) => this.mutate((m) => {
+    new ChapterFilePicker(this.app, (this.folder && this.plugin.chaptersFolder(this.folder)) || this.file.parent, taken, (f) => this.mutate((m) => {
       const c = m.acts[ai].chapters[ci]; c.raw = '## [[' + f.basename + ']]'; c.text = '[[' + f.basename + ']]'; c.link = { target: f.basename, alias: '' };
     })).open();
   }
@@ -5191,7 +5272,9 @@ class OutlineUI {
   async createFile(ai, ci) {
     const ch = this.model.acts[ai].chapters[ci];
     const base = safeName(ch.link ? ch.link.target.split('/').pop() : ch.text) || 'Chapter';
-    const dir = this.file.parent.path && this.file.parent.path !== '/' ? this.file.parent.path + '/' : '';
+    const cf = this.folder ? await this.plugin.newChapterFolder(this.folder) : null;
+    const home = cf && cf !== this.folder ? cf : this.file.parent;
+    const dir = home.path && home.path !== '/' ? home.path + '/' : '';
     let path = dir + base + '.md', k = 1;
     while (this.app.vault.getAbstractFileByPath(path)) path = dir + base + ' ' + (++k) + '.md';
     const f = await this.app.vault.create(path, '');
@@ -5678,8 +5761,8 @@ class ManuscriptView extends ItemView {
     walk(folder); return out;
   }
   addExisting() { new MsAddModal(this.app, this.candidates(), async (fs) => { for (const f of fs) this.model.items.push(this.linkFor(f)); await this.commit(true); }).open(); }
-  addNew() {
-    const folder = this.plugin.projectFolder(this.file) || this.file.parent;
+  async addNew() {
+    const proj = this.plugin.projectFolder(this.file), folder = proj ? await this.plugin.newChapterFolder(proj) : this.file.parent;
     new NewFileModal(this.app, folder, async (o) => { const f = await this.plugin.createKindFile(folder, o); if (f) { this.model.items.push(this.linkFor(f)); await this.commit(true); } }, 'text', true).open();
   }
   btn(parent, icon, text, title, cb) {
@@ -8341,6 +8424,79 @@ module.exports = class WritersDen extends Plugin {
     }
     return null;
   }
+  // A project's chapters folder (see CH_DIR_PROP), or null when its chapters sit at the top of the project folder.
+  chaptersFolder(proj) {
+    if (!proj || !proj.children) return null;
+    const v = this.app.vault, base = proj.path && proj.path !== '/' ? proj.path + '/' : '';
+    const marker = v.getAbstractFileByPath(normalizePath(base + '_project.md'));
+    const fm = marker ? ((this.app.metadataCache.getFileCache(marker) || {}).frontmatter || null) : null;
+    const isDir = (n) => { const f = v.getAbstractFileByPath(normalizePath(base + n)); return !!(f && f.children); };
+    const name = chDirName(fm, isDir);
+    return name && isDir(name) ? v.getAbstractFileByPath(normalizePath(base + name)) : null;
+  }
+  // Where a project's chapters are: its chapters folder, else the project folder itself.
+  chapterHome(proj) { return this.chaptersFolder(proj) || proj; }
+  // Where a new chapter goes. Makes the chapters folder again if the project names one that is missing.
+  async newChapterFolder(proj) {
+    const cf = this.chaptersFolder(proj);
+    if (cf || !proj || !proj.children) return cf || proj;
+    const marker = this.app.vault.getAbstractFileByPath(normalizePath(proj.path + '/_project.md'));
+    const fm = marker ? ((this.app.metadataCache.getFileCache(marker) || {}).frontmatter || null) : null;
+    const name = chDirName(fm, () => false);
+    if (!name) return proj;
+    const path = normalizePath(proj.path + '/' + name);
+    try { await this.app.vault.createFolder(path); } catch { /* made meanwhile */ }
+    const f = this.app.vault.getAbstractFileByPath(path);
+    return f && f.children ? f : proj;
+  }
+  // Notes at the top of an older project that look like chapters, in the Shelf's order, each ticked or not (see chMovePlan).
+  chapterMoveCandidates(proj) {
+    if (!proj || !proj.children) return [];
+    const mc = this.app.metadataCache, linked = new Set();
+    const note = (link, from) => { const d = mc.getFirstLinkpathDest(link, from); if (d) linked.add(d.path); };
+    for (const ol of this.findOutlines(proj)) { const c = mc.getFileCache(ol); for (const l of (c && c.links) || []) note(l.link, ol.path); }
+    for (const ms of this.findManuscripts(proj)) { const c = mc.getFileCache(ms); for (const l of (c && c.links) || []) note(l.link, ms.path); }
+    const files = proj.children.filter((f) => !f.children && f.extension === 'md').map((f) => {
+      const fm = (mc.getFileCache(f) || {}).frontmatter || {};
+      return { name: f.name, type: fm.type ? String(fm.type) : '', linked: linked.has(f.path) || fm.chapter != null };
+    });
+    files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+    return chMovePlan(files, linked.size > 0 || files.some((f) => f.linked));
+  }
+  // Move the named notes from the top of the project into its chapters folder (made if needed), keep their order,
+  // and note the folder in _project.md. Obsidian's rename updates every link. Returns { moved, skipped }.
+  async moveChaptersToFolder(proj, dirName, names) {
+    const v = this.app.vault, base = proj.path && proj.path !== '/' ? proj.path + '/' : '';
+    const target = normalizePath(base + dirName);
+    if (!v.getAbstractFileByPath(target)) await v.createFolder(target);
+    const order = (await this.folderOrder(proj)).map((e) => e.name).filter((n) => names.includes(n));
+    for (const n of names) if (!order.includes(n)) order.push(n);
+    const moved = [], skipped = [];
+    for (const n of order) {
+      const f = v.getAbstractFileByPath(normalizePath(base + n));
+      if (!(f instanceof TFile)) continue;
+      const to = normalizePath(target + '/' + n);
+      if (v.getAbstractFileByPath(to)) { skipped.push(f.basename); continue; }
+      await this.app.fileManager.renameFile(f, to);
+      moved.push(n);
+    }
+    // the chapters folder keeps their order, and takes their first place in the project's own order
+    const cur = (await this.folderOrder(v.getAbstractFileByPath(target))).map((e) => e.name);
+    const inside = moved.concat(cur.filter((n) => !moved.includes(n)));
+    await this.writeOrderFile(target, inside);
+    const top = (await this.folderOrder(proj)).map((e) => e.name).filter((n) => n !== dirName);
+    top.unshift(dirName);
+    await this.writeOrderFile(proj.path, top);
+    const marker = v.getAbstractFileByPath(normalizePath(base + '_project.md'));
+    if (marker instanceof TFile) await this.app.fileManager.processFrontMatter(marker, (fm) => { fm[CH_DIR_PROP] = dirName; });
+    return { moved: moved.length, skipped };
+  }
+  async writeOrderFile(folderPath, names) {
+    const dir = folderPath && folderPath !== '/' ? folderPath + '/' : '';
+    const text = '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + names.map((n) => '- ' + n).join('\n') + '\n';
+    const of = this.app.vault.getAbstractFileByPath(dir + '_order.md');
+    if (of instanceof TFile) await this.app.vault.process(of, () => text); else await this.app.vault.create(dir + '_order.md', text);
+  }
   // Which note or project the Shelf, Notepad and project views follow. A Corkboard or Organizer tab counts if it was the last thing you switched to.
   contextFile() {
     const pl = this.projectLeaf;
@@ -8590,13 +8746,17 @@ module.exports = class WritersDen extends Plugin {
     const pfm = ['type: project', 'title: "' + o.name.replace(/"/g, '\\"') + '"', 'language: ' + (o.lang === 'auto' ? 'auto' : o.lang), 'direction: ' + (he ? 'rtl' : o.lang === 'auto' ? 'auto' : 'ltr')];
     if (o.target) pfm.push('target: ' + o.target);
     pfm.push('created: ' + today);
-    await v.create(folder + '/_project.md', '---\n' + pfm.join('\n') + '\n---\n\nThis file marks the folder as a project. Its notepad is _notepad.md.\n');
+    const chDir = chDefaultName('book', o.lang);
+    pfm.push(CH_DIR_PROP + ': ' + wkYamlValue(chDir));
+    await v.create(folder + '/_project.md', '---\n' + pfm.join('\n') + '\n---\n\nThis file marks the folder as a project. Its notepad is _notepad.md. The chapters are in the ' + chDir + ' folder.\n');
+    await v.createFolder(folder + '/' + chDir);
     await v.create(folder + '/Outline.md', '---\ntype: outline\n---\n\n' + body + '\n');
     const cfm = ['flag: draft'];
     if (o.target) cfm.push('target: ' + Math.max(100, Math.round(o.target / Math.max(1, n) / 100) * 100));
     if (he) cfm.push('cssclasses:\n  - wr-rtl');
-    const first = o.chapter1 ? await v.create(folder + '/' + chap(1) + '.md', '---\n' + cfm.join('\n') + '\n---\n') : null;
-    const order = ['Outline.md'].concat(first ? [chap(1) + '.md'] : []);
+    const first = o.chapter1 ? await v.create(folder + '/' + chDir + '/' + chap(1) + '.md', '---\n' + cfm.join('\n') + '\n---\n') : null;
+    if (first) await v.create(folder + '/' + chDir + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n- ' + chap(1) + '.md\n');
+    const order = [chDir, 'Outline.md'];
     const ex = o.extras || {};
     if (ex.wiki) { await v.createFolder(folder + '/Wiki'); await v.create(folder + '/Wiki/Main character.md', '---\ntype: wiki\nwiki-category: character\n---\n\n' + this.wikiTemplate('character')); }
     await v.create(folder + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + order.map((x) => '- ' + x).join('\n') + '\n');
@@ -8614,7 +8774,10 @@ module.exports = class WritersDen extends Plugin {
     const pfm = ['type: project', 'kind: academic', 'title: "' + o.name.replace(/"/g, '\\"') + '"', 'language: ' + (o.lang === 'auto' ? 'auto' : o.lang), 'direction: ' + (he ? 'rtl' : o.lang === 'auto' ? 'auto' : 'ltr'), 'citation-style: ' + o.style];
     if (o.target) pfm.push('target: ' + o.target);
     pfm.push('created: ' + today);
-    await v.create(folder + '/_project.md', '---\n' + pfm.join('\n') + '\n---\n\nThis file marks the folder as a project. Its notepad is _notepad.md. The reference list is made from your citations when you export.\n');
+    const chDir = chDefaultName('academic', o.lang);
+    pfm.push(CH_DIR_PROP + ': ' + wkYamlValue(chDir));
+    await v.createFolder(folder + '/' + chDir);
+    await v.create(folder + '/_project.md', '---\n' + pfm.join('\n') + '\n---\n\nThis file marks the folder as a project. Its notepad is _notepad.md. The sections are in the ' + chDir + ' folder. The reference list is made from your citations when you export.\n');
     const hints = he ? t.heHints : t.enHints;
     await v.create(folder + '/Outline.md', '---\ntype: outline\n---\n\n' + names.map((n) => '## [[' + n + ']]').join('\n\n') + '\n');
     for (const [i, n] of names.entries()) {
@@ -8622,11 +8785,12 @@ module.exports = class WritersDen extends Plugin {
       if (hints[i]) fm.push('description: "' + hints[i].replace(/"/g, '\\"') + '"');
       if (o.target && t.share && t.share[i]) fm.push('target: ' + Math.max(100, Math.round(o.target * t.share[i] / 10000) * 100));
       if (he) fm.push('cssclasses:\n  - wr-rtl');
-      await v.create(folder + '/' + n + '.md', '---\n' + fm.join('\n') + '\n---\n');
+      await v.create(folder + '/' + chDir + '/' + n + '.md', '---\n' + fm.join('\n') + '\n---\n');
     }
     const msName = he ? 'כתב היד' : 'Manuscript';
     const ms = await v.create(folder + '/' + msName + '.md', '---\ntype: manuscript\n---\n\n' + names.map((n) => '- [[' + n + ']]').join('\n') + '\n');
-    const order = ['Outline.md', msName + '.md'].concat(names.map((n) => n + '.md'));
+    await v.create(folder + '/' + chDir + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + names.map((n) => '- ' + n + '.md').join('\n') + '\n');
+    const order = [chDir, 'Outline.md', msName + '.md'];
     await v.create(folder + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + order.map((x) => '- ' + x).join('\n') + '\n');
     if (o.chapter1) await this.openManuscript(ms); else await this.openHome(folder);
     this.checkNotepadContext();
@@ -8782,30 +8946,33 @@ module.exports = class WritersDen extends Plugin {
   async syncOutlineOrder(file, force) {
     if (!file || !file.parent || (!force && !this.settings.outlineOwnsOrder)) return false;
     const model = parseOutline(await this.app.vault.read(file));
+    const home = this.chaptersFolder(this.projectFolder(file)) || file.parent;
     const names = [];
     for (const a of model.acts) for (const ch of a.chapters) {
       if (!ch.link) continue;
       const d = this.app.metadataCache.getFirstLinkpathDest(ch.link.target, file.path);
-      if (d && d !== file && d.parent === file.parent && d.extension === 'md' && !names.includes(d.name)) names.push(d.name);
+      if (d && d !== file && d.parent === home && d.extension === 'md' && !names.includes(d.name)) names.push(d.name);
     }
     if (names.length < 2) return false;
-    const cur = await this.folderOrder(file.parent);
+    const cur = await this.folderOrder(home);
     const have = new Set(cur.map((e) => e.name));
     const fill = names.filter((n) => have.has(n)), set = new Set(fill);
     const next = cur.map((e) => ({ name: e.name }));
     let k = 0;
     next.forEach((e, i) => { if (set.has(e.name)) next[i] = { name: fill[k++] }; });
     if (JSON.stringify(next) === JSON.stringify(cur)) return false;
-    const dir = file.parent.path && file.parent.path !== '/' ? file.parent.path + '/' : '';
+    const dir = home.path && home.path !== '/' ? home.path + '/' : '';
     const text = '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + next.map((e) => '- ' + e.name).join('\n') + '\n';
     const of = this.app.vault.getAbstractFileByPath(dir + '_order.md');
     if (of instanceof TFile) await this.app.vault.process(of, () => text); else await this.app.vault.create(dir + '_order.md', text);
     return true;
   }
   async createOutline(folder) {
-    const order = await this.folderOrder(folder);
+    const home = this.chapterHome(folder);
+    const order = await this.folderOrder(home);
     const dir = folder.path && folder.path !== '/' ? folder.path + '/' : '';
-    const names = order.map((e) => this.app.vault.getAbstractFileByPath(dir + e.name)).filter((f) => {
+    const hdir = home.path && home.path !== '/' ? home.path + '/' : '';
+    const names = order.map((e) => this.app.vault.getAbstractFileByPath(hdir + e.name)).filter((f) => {
       if (!(f instanceof TFile) || f.extension !== 'md') return false;
       const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
       return !(fm && ['outline', 'wiki', 'cards'].includes(fm.type));
@@ -8827,6 +8994,14 @@ module.exports = class WritersDen extends Plugin {
       }, 1200));
     }));
     this.addCommand({ id: 'outline-open', name: 'Outline: open in a tab', callback: () => this.openOutline() });
+    this.addCommand({ id: 'chapters-into-folder', name: 'Move this project’s chapters into a Chapters folder', callback: () => {
+      const pf = this.projectFolder(this.contextFile());
+      if (!pf) { new Notice('Open a note inside a project first.'); return; }
+      const cf = this.chaptersFolder(pf);
+      if (cf) { new Notice('This project already keeps its chapters in ' + cf.name + '.'); return; }
+      if (!this.chapterMoveCandidates(pf).length) { new Notice('No chapters at the top of this project to move.'); return; }
+      new ChapterMoveModal(this, pf, null).open();
+    } });
     this.addCommand({ id: 'outline-apply-order', name: 'Outline: apply its order to the chapters now', callback: async () => {
       const pf = this.projectFolder(this.contextFile());
       const o = pf ? this.findOutlines(pf)[0] : null;
@@ -10387,6 +10562,7 @@ module.exports = class WritersDen extends Plugin {
     return out;
   }
   async exCollect(folder) {
+    folder = this.chapterHome(folder);
     const order = await this.folderOrder(folder), out = [], okType = new Set(['', 'chapter', 'scene']);
     for (const e of order) {
       const f = folder.children.find((x) => x.name === e.name);
@@ -10610,7 +10786,7 @@ module.exports = class WritersDen extends Plugin {
     }
     if (!folder) { new Notice('Open a note inside a project first.'); return; }
     const chapters = only || await this.exCollect(folder);
-    if (!chapters.length) { new Notice(only ? 'This manuscript has no chapters yet.' : 'No chapters found in ' + folder.name + '. Chapters are the notes directly in the project folder (not outlines, wiki notes or files starting with _).'); return; }
+    if (!chapters.length) { new Notice(only ? 'This manuscript has no chapters yet.' : 'No chapters found in ' + folder.name + '. Chapters are the notes in the project’s chapters folder, or directly in the project folder in older projects (not outlines, wiki notes or files starting with _).'); return; }
     new CompileModal(this, folder, chapters).open();
   }
   // PDF: print the page with Obsidian's own Chromium. If that is not available, the HTML file is kept so it can be printed to PDF by hand.
