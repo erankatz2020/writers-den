@@ -2991,6 +2991,7 @@ class WikiView extends ItemView {
       new NameModal(this.app, 'New category', '', (v) => { const key = wkKey(v); if (key) this.setCategory(f, key); }).open();
     });
     if (cur === 'event') this.drawEventDate(m, f).catch((e) => console.error('Writer’s Den event date', e));   // the row is placed at once; its boxes fill in when the timeline is read
+    const relBox = cur === 'character' ? m.createDiv({ cls: 'wr-wk-rel' }) : null;   // filled in below the quick facts once the timeline is read
     const desc = m.createEl('input', { cls: 'wr-wk-desc', attr: { type: 'text', dir: 'auto', placeholder: 'Description (optional)', maxlength: '200' } });
     desc.value = fm.description ? String(fm.description) : '';
     desc.addEventListener('change', () => this.setFm(f, (x) => { const v = desc.value.trim(); if (v) x.description = v; else delete x.description; }));
@@ -3016,6 +3017,7 @@ class WikiView extends ItemView {
     for (const k of facts) this.factRow(qf, f, k, String(fm[k]));
     const addf = qf.createEl('button', { cls: 'wr-hm-btn', text: '+ Add a fact' });
     addf.addEventListener('click', () => { addf.remove(); this.factRow(qf, f, '', '', true); });
+    if (relBox) { qf.after(relBox); this.drawRelations(relBox, f).catch((e) => console.error('Writer’s Den character relationships', e)); }
     // body
     const raw = await this.app.vault.read(f);
     const mm = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/.exec(raw);
@@ -3037,6 +3039,96 @@ class WikiView extends ItemView {
     const cb = dt.createEl('input', { attr: { type: 'checkbox' } }); cb.checked = fm.detect !== false;
     dt.createSpan({ text: ' Underline this name in chapters' });
     cb.addEventListener('change', () => this.setFm(f, (y) => { if (cb.checked) delete y.detect; else y.detect = false; }));
+  }
+  // A character's relationships: a small graph with this character in the middle and the people they are tied to
+  // around them, as things stand at the end of the story. It reads and writes the same relationships as the Timeline,
+  // so a tie made here shows there too (in force from the start), and one that changes at an event shows here.
+  async drawRelations(box, f) {
+    const p = this.plugin, r = await p.tlDataFor(this.projectPath);
+    box.empty();
+    const head = box.createDiv({ cls: 'wr-wk-rel-head' });
+    head.createDiv({ cls: 'wr-hm-eyebrow', text: 'Relationships' });
+    const d = r.data || tlEmpty(), ro = !!(r.error || r.readOnly);
+    const order = tlResolveAll(d.events).placed.map((x) => x.ev.id), evTitle = (id) => { const e = d.events.find((x) => x.id === id); return e ? e.title : id; };
+    const me = tlCharOfNote(d, f.path, p.wikiNamesOf(f)), rels = me ? tlCharRels(d, me, order) : [];
+    const nameOf = (id) => { const c = d.characters.find((x) => x.id === id); return c && c.name ? c.name : id; };
+    const noteOf = (id) => { const c = d.characters.find((x) => x.id === id), nf = c && c.note && this.app.vault.getAbstractFileByPath(c.note); return nf instanceof TFile && this.fmOf(nf).type === 'wiki' ? nf : null; };
+    const go = async (nf) => { await this.flushBody(); this.sel = nf.path; this.curCat = this.catOf(nf); this.draw(); };
+    if (r.exists && d.events.length) {
+      const b = head.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': 'Open the timeline, where relationships can change at events' } });
+      setIcon(b.createSpan({ cls: 'wr-hm-btn-icon' }), 'clock'); b.createSpan({ text: 'Timeline' });
+      b.addEventListener('click', () => p.openTimeline(this.projectPath));
+    }
+    // the graph
+    const W = 300, H = 230, SVGNS = 'http://www.w3.org/2000/svg';
+    const mk = (parent, tag, attrs) => { const e = box.ownerDocument.createElementNS(SVGNS, tag); for (const k of Object.keys(attrs || {})) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+    const gbox = box.createDiv({ cls: 'wr-wk-rel-graph' }); if (!rels.length) gbox.hide();
+    const svg = mk(gbox, 'svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'How ' + f.basename + ' is related to other characters' });
+    const C = { x: W / 2, y: H / 2 }, pos = tlStarPos(rels.length, W, H, 34);
+    rels.forEach((x, i) => mk(svg, 'line', { class: 'wr-tl-edge' + (x.dashed ? ' is-dashed' : ''), x1: C.x, y1: C.y, x2: pos[i].x, y2: pos[i].y }));
+    rels.forEach((x, i) => { const t = mk(svg, 'text', { class: 'wr-tl-edgel', x: Math.round(C.x + (pos[i].x - C.x) * 0.6), y: Math.round(C.y + (pos[i].y - C.y) * 0.6) + 4, 'text-anchor': 'middle' }); t.textContent = x.label; });   // a little past the middle, clear of the name under the centre
+    const node = (x, y, big, name, color, nf) => {
+      const g = mk(svg, 'g', { class: 'wr-tl-node wr-wk-rel-node' + (nf ? '' : ' is-still') });
+      mk(g, 'circle', { class: 'wr-tl-nodering', cx: x, cy: y, r: (big ? 15 : 11) + 3 });
+      const dot = mk(g, 'circle', { class: 'wr-tl-nodedot', cx: x, cy: y, r: big ? 15 : 11 }); if (color) dot.style.setProperty('--tl-c', color);
+      const t = mk(g, 'text', { class: 'wr-tl-nodel', x, y: big ? y + 15 + 15 : y < H / 2 ? y - 11 - 7 : y + 11 + 15, 'text-anchor': 'middle' }); t.textContent = String(name).slice(0, 16);
+      if (!nf) return;
+      Object.entries({ tabindex: '0', role: 'link', 'aria-label': 'Open ' + name + '’s page' }).forEach(([k, v]) => g.setAttribute(k, v));
+      g.addEventListener('click', () => go(nf));
+      g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(nf); } });
+    };
+    rels.forEach((x, i) => node(pos[i].x, pos[i].y, false, nameOf(x.other), tlColorOf(d, 'char', x.other), noteOf(x.other)));
+    node(C.x, C.y, true, f.basename, me ? tlColorOf(d, 'char', me) : null, null);
+    if (r.error) { box.createDiv({ cls: 'wr-hm-sub', text: 'This project’s _timeline.json is ' + r.error + ', so relationships can’t be changed here.' }); return; }
+    if (r.readOnly && r.exists) box.createDiv({ cls: 'wr-hm-sub', text: 'The timeline was made by a newer Writer’s Den, so relationships can’t be changed here.' });
+    if (!rels.length) box.createDiv({ cls: 'wr-hm-sub', text: 'No relationships yet. Add one below, or in the Timeline where they can change at events.' });
+    // the list: one row per relationship, with how it changed through the story
+    const edit = async (fn) => { const ok = await p.tlEdit(this.projectPath, (dd) => { fn(dd); return true; }, true); if (ok) { await this.flushBody(); this.draw(); } };
+    for (const x of rels) {
+      const row = box.createDiv({ cls: 'wr-wk-rel-row' }), nf = noteOf(x.other);
+      const who = row.createSpan({ cls: 'wr-wk-rel-who' + (nf ? ' is-link' : ''), text: nameOf(x.other) }); who.setAttribute('dir', 'auto');
+      if (nf) who.addEventListener('click', () => go(nf));
+      const byHand = x.start && x.steps.length === 1;
+      if (byHand && !ro) {   // set here, never changed at an event: edit it in place
+        const k = row.createEl('select', { cls: 'dropdown', attr: { 'aria-label': 'Kind of relationship with ' + nameOf(x.other) } });
+        for (const kk of TL_KINDS) k.createEl('option', { value: kk, text: kk });
+        k.value = x.start.kind;
+        const l = row.createEl('input', { cls: 'wr-wk-rel-lab', attr: { type: 'text', placeholder: 'Label (optional)', 'aria-label': 'Label', dir: 'auto' } }); l.value = x.start.label;
+        const save = () => edit((dd) => tlAddPhase(dd, me, x.other, TL_START, k.value, l.value.trim()));
+        k.addEventListener('change', save); l.addEventListener('change', save);
+        const del = row.createEl('button', { cls: 'wr-wk-rel-x', text: '×', attr: { 'aria-label': 'Remove this relationship' } });
+        del.addEventListener('click', () => edit((dd) => tlRemovePhase(dd, me, x.other, TL_START)));
+      } else {
+        const steps = x.steps.map((s, i) => s.label + (s.from === TL_START ? (i ? '' : ' from the start') : (i ? ' at “' + evTitle(s.from) + '”' : ' from “' + evTitle(s.from) + '”')));
+        row.createSpan({ cls: 'wr-hm-sub', text: steps.join(' → ') }).setAttribute('dir', 'auto');
+      }
+    }
+    if (ro) return;
+    // add one: anyone on the timeline or in the wiki's characters, not yet tied to this character
+    const taken = new Set(rels.map((x) => x.other)); if (me) taken.add(me);
+    const opts = d.characters.filter((c) => !taken.has(c.id) && c.note !== f.path).map((c) => ({ v: 'c:' + c.id, name: c.name || c.id }));
+    const onTl = new Set(d.characters.map((c) => c.note).filter(Boolean)), tlNames = new Set(d.characters.map((c) => String(c.name || '').toLowerCase()));
+    for (const w of p.tlWikiEntries(this.projectPath, 'character')) if (w.path !== f.path && !onTl.has(w.path) && !tlNames.has(w.name.toLowerCase())) opts.push({ v: 'w:' + w.path, name: w.name });
+    opts.sort((a, b) => a.name.localeCompare(b.name));
+    if (!opts.length) { if (!rels.length) box.createDiv({ cls: 'wr-hm-sub', text: 'Add another character to the wiki to tie them together.' }); return; }
+    const add = box.createDiv({ cls: 'wr-wk-rel-row wr-wk-rel-add' });
+    const who = add.createEl('select', { cls: 'dropdown', attr: { 'aria-label': 'Character' } });
+    who.createEl('option', { value: '', text: 'Add a relationship with…' });
+    for (const o of opts) who.createEl('option', { value: o.v, text: o.name });
+    const k = add.createEl('select', { cls: 'dropdown', attr: { 'aria-label': 'Kind of relationship' } });
+    for (const kk of TL_KINDS) k.createEl('option', { value: kk, text: kk });
+    k.value = 'friend';
+    const l = add.createEl('input', { cls: 'wr-wk-rel-lab', attr: { type: 'text', placeholder: 'Label (optional)', 'aria-label': 'Label', dir: 'auto' } });
+    const btn = add.createEl('button', { cls: 'mod-cta', text: 'Add' });
+    btn.addEventListener('click', () => {
+      if (!who.value) { who.focus(); return; }
+      const pick = who.value, kind = k.value, label = l.value.trim();
+      edit((dd) => {
+        const a = tlEnsureChar(dd, f.basename, f.path);
+        const b = pick.startsWith('c:') ? pick.slice(2) : tlEnsureChar(dd, tlBase(pick.slice(2)), pick.slice(2));
+        tlAddPhase(dd, a, b, TL_START, kind, label);
+      });
+    });
   }
   factRow(parent, f, key, val, focus) {
     const row = parent.createDiv({ cls: 'wr-wk-fact' });
@@ -7076,11 +7168,14 @@ function wkCatColor(key) {
 const TL_DASHED_KINDS = new Set(['rival', 'enemy']);
 // The edges to draw as of event number asOf in time order (order: event ids in time order): [{ a, b, kind, label, dashed, changed, prev, from }].
 // changed: this phase starts at that very event. prev: the phase it replaced, if any.
+// A phase whose from is '' was set by hand on a character's wiki page: it holds from the start of the story, before any event.
+const TL_START = '';
+const tlPhaseAt = (p, idx) => (p.from === TL_START ? -1 : idx.get(p.from));
 function tlRelEdges(data, order, asOf) {
   const idx = new Map(order.map((id, i) => [id, i])), known = new Set(data.characters.map((c) => c.id)), out = [];
   for (const r of data.relationships) {
     if (!known.has(r.a) || !known.has(r.b) || r.a === r.b) continue;
-    const act = r.phases.map((p) => ({ p, i: idx.get(p.from) })).filter((x) => x.i != null && x.i <= asOf).sort((x, y) => x.i - y.i);
+    const act = r.phases.map((p) => ({ p, i: tlPhaseAt(p, idx) })).filter((x) => x.i != null && x.i <= asOf).sort((x, y) => x.i - y.i);
     if (!act.length) continue;
     const cur = act[act.length - 1];
     out.push({ a: r.a, b: r.b, kind: cur.p.kind, label: cur.p.label || cur.p.kind, dashed: TL_DASHED_KINDS.has(cur.p.kind), changed: cur.i === asOf, prev: act.length > 1 ? act[act.length - 2].p : null, from: cur.p.from });
@@ -7118,6 +7213,47 @@ function tlPhasesAt(data, evId) {
   const out = [];
   for (const rel of data.relationships) for (const phase of rel.phases) if (phase.from === evId) out.push({ rel, phase });
   return out;
+}
+
+// ---- Relationships on a character's wiki page ----
+// The timeline character a wiki note stands for: the one linked to the note, else one with no note yet named like it
+// (names: the note's name and aliases). Gives the id, or null.
+function tlCharOfNote(data, path, names) {
+  const byNote = data.characters.find((c) => c.note === path);
+  if (byNote) return byNote.id;
+  const keys = new Set((names || []).map((n) => String(n).trim().toLowerCase()).filter(Boolean));
+  const byName = data.characters.find((c) => !c.note && c.name && keys.has(String(c.name).trim().toLowerCase()));
+  return byName ? byName.id : null;
+}
+// Makes sure a wiki character is on the timeline's list of characters (linking a same-named one that has no note yet). Gives the id.
+function tlEnsureChar(data, name, path) {
+  const id = tlCharOfNote(data, path, [name]);
+  if (id) { const c = data.characters.find((x) => x.id === id); if (!c.note && path) c.note = path; return id; }
+  const nid = tlSlug(name, data.characters.map((c) => c.id));
+  data.characters.push({ id: nid, name: String(name || nid), note: path || null });
+  return nid;
+}
+// One character's relationships as they stand at the end of the story, by the other character's name:
+// [{ other, kind, label, dashed, start, steps: [{ from, kind, label }] }]. order: event ids in time order.
+// start: the phase set by hand that holds from the start, or null. steps: every phase in story order.
+function tlCharRels(data, id, order) {
+  const idx = new Map(order.map((x, i) => [x, i])), byId = new Map(data.characters.map((c) => [c.id, c])), out = [];
+  for (const r of data.relationships) {
+    if (r.a === r.b || (r.a !== id && r.b !== id)) continue;
+    const other = r.a === id ? r.b : r.a;
+    if (!byId.has(other)) continue;
+    const steps = r.phases.map((p) => ({ p, i: tlPhaseAt(p, idx) })).filter((x) => x.i != null).sort((x, y) => x.i - y.i).map((x) => x.p);
+    if (!steps.length) continue;
+    const cur = steps[steps.length - 1];
+    out.push({ other, kind: cur.kind, label: cur.label || cur.kind, dashed: TL_DASHED_KINDS.has(cur.kind), start: r.phases.find((p) => p.from === TL_START) || null, steps: steps.map((p) => ({ from: p.from, kind: p.kind, label: p.label || p.kind })) });
+  }
+  const nm = (x) => String((byId.get(x.other) || {}).name || x.other);
+  return out.sort((x, y) => nm(x).localeCompare(nm(y)));
+}
+// Where the other characters sit around the one in the middle: n points on a circle, starting at the top, going clockwise.
+function tlStarPos(n, w, h, margin) {
+  if (n === 1) return [{ x: Math.round(w / 2), y: margin }];
+  return tlCirclePos(n, w, h, margin);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -8605,6 +8741,13 @@ module.exports = class WritersDen extends Plugin {
     if ((!r.exists && !create) || !r.data || r.error || r.readOnly) return false;
     if (fn(r.data)) return this.writeTimeline(fo, r.data);
     return true;
+  }
+  // A project's timeline as it is now: an open Timeline tab's data (with its unsaved edits) or the file. Same shape as readTimeline.
+  async tlDataFor(projectPath) {
+    for (const leaf of this.app.workspace.getLeavesOfType(TL_VIEW)) { const v = leaf.view; if (v instanceof TimelineView && v.projectPath === projectPath && v.data) return { data: v.data, error: v.error || '', readOnly: !!v.readOnly, exists: true }; }
+    const fo = this.app.vault.getAbstractFileByPath(projectPath);
+    if (!fo || !fo.children) return { data: null, error: 'missing', readOnly: true, exists: false };
+    return this.readTimeline(fo);
   }
   // The timeline event a wiki note is linked to by its timeline-id, or null. Reads an open Timeline tab first, so unsaved edits count.
   async wikiEventOf(f) {
