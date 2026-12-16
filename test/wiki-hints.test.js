@@ -64,3 +64,15 @@ test('writing with no capitals gives nothing, and the code does not choke on it'
 test('accented and hyphenated names', () => {
   assert.deepEqual(names(['Then Émile came. Émile sat. Émile left. Then Mary-Jane came. Mary-Jane sat. Mary-Jane left.']).sort(), ['Mary-Jane', 'Émile']);
 });
+
+test("a possessive counts as the name itself: Gloria's is Gloria", () => {
+  const r = L.wkFindNames(["we saw Gloria's car. then Gloria left. Gloria’s dog barked. later Gloria came."], []);
+  assert.deepEqual(r, [{ name: 'Gloria', count: 4 }]);
+  assert.deepEqual(names(["at Rodney's house. at Rodney's shop. by Rodney's door."]), ['Rodney']);
+});
+
+test("contractions like I'd, I've, I'll and Don't are not names", () => {
+  const text = "so I'd go. then I've said it. and I'll go. then I'm here. we Don't. so I'd. so I've. so I'll. so I'm. Don't. Don't.";
+  assert.deepEqual(names([text]), []);
+  assert.deepEqual(names(["then I'd see Mira. so I've met Mira. and I'd ask Mira."]), ['Mira']);
+});

@@ -2585,10 +2585,12 @@ function wkFindNames(texts, knownNames, opts) {
   for (const text of texts) {
     const t = String(text), words = [];
     for (const m of t.matchAll(WORD)) {
-      const w = m[0].replace(/['’-]+$/, ''), pre = t.slice(0, m.index).replace(/[ \t\u00a0*_#>]+$/, '');
+      // "Gloria's" counts as Gloria; a contraction ("I'd", "I've", "Don't") is never a name
+      const raw = m[0].replace(/['’-]+$/, ''), w = raw.replace(/['’]s$/i, ''), pre = t.slice(0, m.index).replace(/[ \t\u00a0*_#>]+$/, '');
+      const contraction = /['’](d|ve|ll|re|m|t)$/i.test(raw);
       const start = pre === '' || /\n$/.test(pre) || SENT.test(pre[pre.length - 1]);
       if (/^\p{Ll}/u.test(w)) lower.add(w.toLowerCase()); else if (/^\p{Lu}/u.test(w) && !start) midCap.add(w.toLowerCase());
-      words.push({ w, a: m.index, b: m.index + w.length, start });
+      words.push({ w, a: m.index, b: m.index + w.length, start, contraction });
     }
     docs.push({ t, words });
   }
@@ -2602,7 +2604,7 @@ function wkFindNames(texts, knownNames, opts) {
       if (!/^\p{Lu}/u.test(words[i].w)) { i++; continue; }
       let j = i;
       while (j + 1 < words.length && /^\p{Lu}/u.test(words[j + 1].w) && /^[ \u00a0]$/.test(t.slice(words[j].b, words[j + 1].a))) j++;
-      const bad = (k) => { const l = words[k].w.toLowerCase(); return lower.has(l) || WK_NOT_NAMES.has(l) || words[k].w.length < 2 || (words[k].start && !midCap.has(l)); };
+      const bad = (k) => { const l = words[k].w.toLowerCase(); return words[k].contraction || lower.has(l) || WK_NOT_NAMES.has(l) || words[k].w.length < 2 || (words[k].start && !midCap.has(l)); };
       let from = i, to = j;
       while (from <= to && bad(from)) from++;
       while (to >= from && bad(to)) to--;
