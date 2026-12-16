@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.1
+## Unreleased
 
 Wiki events have a date.
 
