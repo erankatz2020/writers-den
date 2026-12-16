@@ -28,9 +28,9 @@ test('numbered chapters come in number order, whatever their file names', () => 
     'Last Bite, for the Record', 'A Lie with a Nicer Haircut', 'Spin Cycle', 'Burn Notice']);
 });
 
-test('chapters with no number come after the numbered ones, in the order they had', () => {
-  const items = [{ name: 'Draft idea', num: null }, { name: 'Two', num: 2 }, { name: 'Loose scene', num: null }, { name: 'One', num: 1 }];
-  assert.deepEqual(L.chSortByNumber(items).map((x) => x.name), ['One', 'Two', 'Draft idea', 'Loose scene']);
+test('a note with no number keeps its place; the numbered ones fill the other places in number order', () => {
+  const items = [{ name: 'Draft idea', num: null }, { name: 'Two', num: 2 }, { name: 'Wiki', num: null }, { name: 'One', num: 1 }];
+  assert.deepEqual(L.chSortByNumber(items).map((x) => x.name), ['Draft idea', 'One', 'Wiki', 'Two']);
 });
 
 test('two chapters with the same number keep the order they had', () => {
@@ -41,4 +41,30 @@ test('two chapters with the same number keep the order they had', () => {
 test('a project with no chapter numbers keeps its Shelf order', () => {
   const items = ['C', 'A', 'B'].map((name) => ({ name, num: null }));
   assert.deepEqual(L.chSortByNumber(items).map((x) => x.name), ['C', 'A', 'B']);
+});
+
+test('after a drag, the moved chapter takes the number of its new place and the rest count on', () => {
+  // Three (3) dragged to between chapters 1 and 2
+  const items = [{ name: 'One', num: 1 }, { name: 'Three', num: 3 }, { name: 'Wiki', num: null }, { name: 'Two', num: 2 }, { name: 'Four', num: 4 }];
+  assert.deepEqual(L.chRenumber(items), [{ name: 'Three', from: 3, to: 2 }, { name: 'Two', from: 2, to: 3 }]);
+});
+
+test('renumbering counts from the smallest number, and tidies gaps and repeats', () => {
+  const items = [{ name: 'A', num: 12 }, { name: 'D', num: 20 }, { name: 'B', num: 13 }, { name: 'C', num: 13 }];
+  assert.deepEqual(L.chRenumber(items), [{ name: 'D', from: 20, to: 13 }, { name: 'B', from: 13, to: 14 }, { name: 'C', from: 13, to: 15 }]);
+});
+
+test('repeated or skipped numbers are left alone while the chapters are still in number order', () => {
+  assert.deepEqual(L.chRenumber([{ name: 'A', num: 5 }, { name: 'B', num: 6 }, { name: 'C', num: 6 }, { name: 'Notes', num: null }, { name: 'D', num: 9 }]), []);
+});
+
+test('a drag that keeps the numbered chapters in order changes no numbers', () => {
+  const items = [{ name: 'Notes', num: null }, { name: 'One', num: 1 }, { name: 'Two', num: 2 }, { name: 'Three', num: 3 }];
+  assert.deepEqual(L.chRenumber(items), []);
+  assert.deepEqual(L.chRenumber([{ name: 'A', num: null }, { name: 'B', num: null }]), []);
+});
+
+test('sorting by number and renumbering agree: what the Shelf shows needs no renumbering', () => {
+  const shelf = [{ name: 'Three', num: 3 }, { name: 'Notes', num: null }, { name: 'One', num: 1 }, { name: 'Two', num: 2 }];
+  assert.deepEqual(L.chRenumber(L.chSortByNumber(shelf)), []);
 });
