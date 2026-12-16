@@ -746,6 +746,9 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-wk-rel-who.is-link:hover { color: var(--interactive-accent); }
 .wr-wk-rel-lab { flex: 1; min-width: 110px; }
 .wr-wk-rel-x { padding: 2px 8px; }
+.wr-wk-rel-phase { padding-inline-start: 18px; }
+.wr-wk-rel-when { flex: 0 1 150px; }
+.wr-wk-rel-note { margin-top: -4px; }
 .wr-wk-rel-add { padding-top: 8px; border-top: 1px solid var(--background-modifier-border); }
 .wr-wk-text { width: 100%; min-height: 320px; resize: vertical; font-family: var(--font-text); font-size: var(--font-text-size); line-height: 1.6; padding: 12px 14px; margin: 8px 0 16px; }
 .wr-wk-refs { margin: 8px 0; }
@@ -1292,3 +1295,4 @@ button.wr-tl-palsw.is-theme { background: var(--interactive-accent) !important; 
 .wr-tl-card-t { justify-content: flex-start; }
 .wr-tl-card-m { justify-content: flex-start; }
 .wr-tl-calev { justify-content: flex-start; }
+.wr-kind-dashed { display: block; margin: 10px 0 6px; }

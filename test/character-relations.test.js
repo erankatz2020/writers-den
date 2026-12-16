@@ -99,3 +99,80 @@ test('a circle being dragged does not move by itself', () => {
   assert.deepEqual([nodes[0].x, nodes[0].y], [100, 100]);
   assert.notEqual(nodes[1].x, 110);
 });
+
+test('each phase of a tie can be edited from the character page, and the Timeline sees the same change', () => {
+  const d = data(), o = order(d);
+  const r = L.tlCharRels(d, 'mira', o)[0];
+  assert.deepEqual(r.steps.map((s) => s.own), ['friends', 'enemies'], 'the label as written, for the label box');
+  // change the kind and label of the phase that starts at an event, as the page does
+  L.tlAddPhase(d, 'mira', 'avi', r.steps[0].from, 'rival', 'wary');
+  const back = L.tlCharRels(d, 'avi', o)[0];
+  assert.deepEqual(back.steps.map((s) => [s.from, s.kind, s.label]), [['meet1', 'rival', 'wary'], ['betray', 'enemy', 'enemies']], 'still at the same event');
+  assert.equal(L.tlRelEdges(d, o, o.indexOf('meet1'))[0].label, 'wary', 'the Timeline graph shows the edit');
+  assert.equal(L.tlPhasesAt(d, 'meet1')[0].phase.kind, 'rival');
+});
+
+test('removing one event phase keeps the rest of the tie; removing the last removes the tie', () => {
+  const d = data(), o = order(d);
+  assert.ok(L.tlRemovePhase(d, 'mira', 'avi', 'betray'));
+  const r = L.tlCharRels(d, 'mira', o)[0];
+  assert.deepEqual(r.steps.map((s) => s.from), ['meet1']);
+  assert.equal(L.tlPhasesAt(d, 'betray').length, 0, 'gone from the event on the Timeline too');
+  assert.ok(L.tlRemovePhase(d, 'avi', 'mira', 'meet1'));
+  assert.deepEqual(L.tlCharRels(d, 'mira', o), []);
+});
+
+test('the page says when each phase starts', () => {
+  const t = (id) => ({ meet1: 'They meet', betray: 'The betrayal' })[id];
+  assert.equal(L.tlStepWhen(L.TL_START, 0, t), 'from the start');
+  assert.equal(L.tlStepWhen('meet1', 0, t), 'from “They meet”');
+  assert.equal(L.tlStepWhen('betray', 1, t), 'at “The betrayal”');
+});
+
+test('long names in the graph are kept whole and slide in from the edge', () => {
+  assert.equal(L.tlShortName('Douglas R. Ashford'), 'Douglas R. Ashford');
+  assert.equal(L.tlShortName('Bartholomew Fitzwilliam-Montgomery III').length, 24);
+  assert.ok(L.tlShortName('Bartholomew Fitzwilliam-Montgomery III').endsWith('…'));
+  assert.equal(L.tlLabelX(280, 100, 300), 246, 'a name near the right edge moves left to fit');
+  assert.equal(L.tlLabelX(10, 60, 300), 34);
+  assert.equal(L.tlLabelX(150, 60, 300), 150, 'one in the middle stays put');
+});
+
+test('colleague is a built-in kind', () => {
+  assert.ok(L.TL_KINDS.includes('colleague'));
+  const d = data();
+  L.tlAddPhase(d, 'dana', 'yossi', L.TL_START, 'colleague', '');
+  assert.equal(L.tlCharRels(d, 'dana', order(d))[0].kind, 'colleague');
+});
+
+test('a kind of the writer’s own is kept with the project and drawn in both graphs', () => {
+  const d = data();
+  assert.equal(L.tlAddKind(d, '  Mentor ', false), 'Mentor');
+  assert.equal(L.tlAddKind(d, 'mentor', true), 'Mentor', 'the same name in other letters is the same kind');
+  assert.equal(L.tlAddKind(d, 'Friend'), 'friend', 'a built-in kind is not added twice');
+  assert.equal(L.tlAddKind(d, 'ex', true), 'ex');
+  assert.equal(L.tlAddKind(d, '   '), '');
+  assert.deepEqual(L.tlKindsOf(d).slice(-2), ['Mentor', 'ex']);
+  L.tlAddPhase(d, 'dana', 'yossi', L.TL_START, 'Mentor', '');
+  L.tlAddPhase(d, 'mira', 'avi', 'meet1', 'ex', '');
+  const o = order(d);
+  const page = L.tlCharRels(d, 'dana', o)[0];
+  assert.deepEqual([page.kind, page.label, page.dashed], ['Mentor', 'Mentor', false]);
+  const tl = L.tlRelEdges(d, o, o.indexOf('meet1')).find((e) => e.a === 'mira');
+  assert.deepEqual([tl.kind, tl.dashed], ['ex', true], 'a dashed kind of their own is drawn dashed');
+  assert.ok(L.tlIsDashed(d, 'enemy'));
+  // saved and read back, the kinds and the ties that use them survive
+  const back = L.tlParse(L.tlSerialize(d)).data;
+  assert.deepEqual(back.kinds.map((k) => [k.name, k.dashed]), [['Mentor', false], ['ex', true]]);
+  assert.equal(L.tlCharRels(back, 'dana', order(back))[0].kind, 'Mentor');
+});
+
+test('an unknown kind still reads as other, and bad kinds entries are dropped', () => {
+  const raw = JSON.parse(fixture('timeline-sample.json'));
+  raw.kinds = [{ name: 'mentor' }, { name: '' }, 'junk', { name: 'enemy' }, { name: 'Mentor' }];
+  raw.relationships[0].phases[0].kind = 'stranger';
+  const d = L.tlParse(JSON.stringify(raw)).data;
+  assert.deepEqual(d.kinds.map((k) => k.name), ['mentor']);
+  assert.equal(d.relationships[0].phases[0].kind, 'other');
+  assert.equal(L.tlParse(fixture('timeline-sample.json')).data.kinds, undefined, 'a file without kinds of its own gets none written');
+});
