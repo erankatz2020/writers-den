@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+Wiki events have a date, and wiki notes start from your own templates.
+
+- **Event date.** When a new wiki entry's category is Event, the New wiki window shows Day, Month and Year boxes, all optional. The event goes on the project's timeline at once (a `_timeline.json` is made if the project has none), and the note gets a `timeline-id` property that links the two. With no year, the event waits under Not placed until it has one.
+- **Date on the entry.** A wiki event entry shows the same boxes under its Category, and changing them changes the date on the timeline. A date set relative to another event is shown with a button that opens the timeline. Changing an entry's category to Event links it to the timeline too.
+- **Templates for wiki notes, per category.** The built-in starting text (*Role* and *Notes*) is gone: a new wiki note starts empty unless you set a template for its category in Settings, Wiki, *Templates for new wiki notes*. There is a box for each built-in category, each of your own, and No category, and *Template for another category* adds one. Every way of making a wiki note uses it (the Wiki tab, the Shelf's New file, the timeline, suggested entries, the new-project example).
+
 ## 0.6.0
 
 A Timeline for your story, and wiki categories that are a property instead of folders.

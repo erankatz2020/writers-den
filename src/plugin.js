@@ -601,10 +601,39 @@ const KINDS = [
   ['text', 'Text', 'file-text', ''],
   ['manuscript', 'Manuscript', 'book-open', ''],
   ['outline', 'Outline', 'list-tree', '# Act One\n\n## Chapter one\n'],
-  ['wiki', 'Wiki', 'users', '## Role\n\n## Notes\n'],
+  ['wiki', 'Wiki', 'users', ''],   // a wiki note starts with its category's template from the settings (empty if none)
   ['cards', 'Cards', 'layout-grid', '## Section 1\n'],
   ['grid', 'Blank canvas', 'layout-dashboard', ''],
 ];
+// Day, Month and Year boxes for an event's date, all optional. parts: { d, m, y } to start with. onChange(date, problem)
+// runs after each edit with the date (tlDateFromParts) and what is wrong with it ('' when nothing). Returns { date(), problem() }.
+function tlDateBoxes(parent, parts, onChange, disabled) {
+  const row = parent.createDiv({ cls: 'wr-date-boxes' }), p = parts || {};
+  const box = (label) => { const l = row.createEl('label', { cls: 'wr-date-box' }); l.createSpan({ cls: 'wr-np-hint', text: label }); return l; };
+  const num = (label, val, min, max, ph) => {
+    const i = box(label).createEl('input', { attr: { type: 'number', min: String(min), max: String(max), placeholder: ph, 'aria-label': label + ' (optional)' } });
+    if (val != null) i.value = String(val);
+    i.disabled = !!disabled; return i;
+  };
+  const day = num('Day', p.d, 1, 31, 'DD');
+  const mon = box('Month').createEl('select', { cls: 'dropdown', attr: { 'aria-label': 'Month (optional)' } });
+  mon.createEl('option', { text: '—', value: '' });
+  TL_MONTHS.forEach((n, i) => { const o = mon.createEl('option', { text: n, value: String(i + 1) }); if (p.m === i + 1) o.selected = true; });
+  mon.disabled = !!disabled;
+  const year = num('Year', p.y, -9999, 9999, 'YYYY');
+  const warn = parent.createDiv({ cls: 'wr-date-warn', attr: { role: 'status' } });
+  const val = (el) => (el.value.trim() === '' ? null : Number(el.value));
+  const date = () => tlDateFromParts({ d: val(day), m: val(mon), y: val(year) });
+  const problem = () => {
+    const bad = [day, mon, year].some((el) => el.value.trim() !== '' && !Number.isInteger(Number(el.value)));
+    return bad ? 'use whole numbers' : tlPartsProblem(date());
+  };
+  const changed = () => { const pr = problem(), d = date(); warn.setText(pr ? 'Check the date: ' + pr + '.' : d && d.y == null ? 'No year yet, so the timeline lists it under Not placed.' : ''); if (onChange) onChange(d, pr); };
+  for (const el of [day, mon, year]) el.addEventListener('change', changed);
+  for (const el of [day, year]) el.addEventListener('input', () => warn.setText(''));
+  return { date, problem, els: [day, mon, year] };
+}
+
 class NewFileModal extends Modal {
   // opts (for wiki entries): { cats: [[key, label]], cat: the one chosen to start with, where(key): the folder path an entry of that category goes in }
   constructor(app, folder, onCreate, kind, locked, opts) { super(app); this.folder = folder; this.onCreate = onCreate; this.kind = kind || 'text'; this.locked = !!locked; this.opts = opts || null; }
@@ -626,7 +655,7 @@ class NewFileModal extends Modal {
     draw();
     const where = c.createDiv({ cls: 'wr-np-hint', text: 'Creating in: ' + (this.folder.path === '/' ? 'Main' : this.folder.path) });
     const o = this.opts;
-    let catSel = null, catNew = null;
+    let catSel = null, catNew = null, dateBoxes = null, dateWrap = null;
     const chosen = () => (catSel ? (catSel.value === '__new__' ? wkKey(catNew.value) : catSel.value) : '');
     if (o && o.cats) {
       const catWrap = c.createDiv();
@@ -635,7 +664,11 @@ class NewFileModal extends Modal {
       catSel = catWrap.createEl('select', { cls: 'wr-sh-name', attr: { 'aria-label': 'Category' } });
       for (const [k, l] of [['', 'None']].concat(o.cats, [['__new__', 'New category…']])) { const op = catSel.createEl('option', { text: l, value: k }); if (k === (o.cat || '')) op.selected = true; }
       catNew = catWrap.createEl('input', { cls: 'wr-sh-name', attr: { type: 'text', placeholder: 'Name of the new category', dir: 'auto' } });
-      const sync = () => { catNew.toggleClass('wr-hidden', catSel.value !== '__new__'); if (o.where) where.setText('Creating in: ' + o.where(chosen())); };
+      // an event has a date (all of it optional); it goes to the project's timeline, which the note is linked to
+      dateWrap = catWrap.createDiv({ cls: 'wr-date-wrap' });
+      dateWrap.createDiv({ cls: 'wr-np-hint', text: 'Date (optional)' });
+      dateBoxes = tlDateBoxes(dateWrap, null);
+      const sync = () => { catNew.toggleClass('wr-hidden', catSel.value !== '__new__'); dateWrap.toggleClass('wr-hidden', chosen() !== 'event'); if (o.where) where.setText('Creating in: ' + o.where(chosen())); };
       catSel.addEventListener('change', sync); catNew.addEventListener('input', sync); sync(); showCat();
     }
     this.name = c.createEl('input', { cls: 'wr-sh-name', attr: { type: 'text', placeholder: 'Name', dir: 'auto' } });
@@ -649,11 +682,13 @@ class NewFileModal extends Modal {
     const go = () => {
       const n = this.name.value.trim();
       if (!n) { this.name.focus(); return; }
+      const cat = this.kind === 'wiki' ? chosen() : '', isEvent = cat === 'event' && dateBoxes;
+      if (isEvent && dateBoxes.problem()) { new Notice('Check the date: ' + dateBoxes.problem() + '.'); dateBoxes.els[0].focus(); return; }
       this.close();
-      this.onCreate({ kind: this.kind, cat: this.kind === 'wiki' ? chosen() : '', name: n, desc: this.desc.value.trim(), tags: this.tags.value.split(/[,\s]+/).map((x) => x.replace(/^#/, '').trim()).filter(Boolean) });
+      this.onCreate({ kind: this.kind, cat, date: isEvent ? dateBoxes.date() : undefined, name: n, desc: this.desc.value.trim(), tags: this.tags.value.split(/[,\s]+/).map((x) => x.replace(/^#/, '').trim()).filter(Boolean) });
     };
     b.addEventListener('click', go);
-    for (const i of [this.name, this.desc, this.tags]) i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (i !== this.desc || e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } });
+    for (const i of [this.name, this.desc, this.tags].concat(dateBoxes ? [dateBoxes.els[0], dateBoxes.els[2]] : [])) i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (i !== this.desc || e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } });
     window.setTimeout(() => this.name.focus(), 0);
   }
   onClose() { this.contentEl.empty(); }
@@ -2507,6 +2542,12 @@ function wkOptions(usedKeys) {
   const custom = [...new Set(usedKeys || [])].filter((k) => k && !wkIsBuiltin(k)).sort((a, b) => a.localeCompare(b));
   return WK_CATS.map((c) => [c[0], c[1]]).concat(custom.map((k) => [k, wkLabel(k)]));
 }
+// A template from the settings as a note's body: '' when there is none, otherwise ending in a newline.
+function wkTemplateText(t) { return typeof t === 'string' && t.trim() ? t.replace(/\r\n?/g, '\n').replace(/\n*$/, '\n') : ''; }
+// The categories the settings offer a template box for: the built-in ones, then every other one the writer made or gave a template, then No category.
+function wkTemplateCats(extra) {
+  return wkOptions(extra).concat([['', 'No category']]);
+}
 // What "Set wiki categories from folders" would do: the entries with a folder category and no property. list: [{ key, source, ... }].
 function wkPlan(list) { return list.filter((x) => x.source === 'folder' && x.key); }
 // A category as YAML: plain when that is safe, quoted otherwise.
@@ -2751,7 +2792,11 @@ class WikiView extends ItemView {
     new NameModal(this.app, 'New category', '', async (v) => { const key = wkKey(v); if (!key) return; await this.plugin.wikiAddCat(this.projectPath, key); this.curCat = key; this.collapsed.delete(key); this.draw(); }).open();   // the category appears as an empty group; drag entries in, or use + New entry
   }
   // Sets an entry's category. An empty one is kept as an explicit "no category", so a folder does not bring one back.
-  async setCategory(f, key) { await this.setFm(f, (y) => { y[WK_CAT_PROP] = key; }); if (key === 'character') await this.plugin.wikiAddNameAliases(f, 'character'); }
+  async setCategory(f, key) {
+    await this.setFm(f, (y) => { y[WK_CAT_PROP] = key; });
+    if (key === 'character') await this.plugin.wikiAddNameAliases(f, 'character');
+    if (key === 'event') await this.plugin.wikiLinkEvent(f, {});   // an entry that becomes an event goes on the timeline (its date is set below the category)
+  }
   async dropOn(key) {
     const src = this.drag; this.drag = null;
     const f = src && this.app.vault.getAbstractFileByPath(src);
@@ -2783,6 +2828,21 @@ class WikiView extends ItemView {
   }
   async setFm(f, fn) { await this.flushBody(); await this.app.fileManager.processFrontMatter(f, fn); }
   // ---- the entry ----
+  // An event entry's date: Day, Month and Year boxes that edit its event on the project's timeline (made on the first date).
+  async drawEventDate(m, f) {
+    const row = m.createDiv({ cls: 'wr-wk-catrow wr-wk-daterow' });
+    row.createSpan({ cls: 'wr-wk-lab', text: 'Date' });
+    const ev = await this.plugin.wikiEventOf(f), parts = tlPartsOfDate(ev ? ev.date : null);
+    const tl = () => this.plugin.openTimeline(this.projectPath, ev ? ev.id : undefined);
+    if (!parts) {   // relative to another event: only the timeline can edit that
+      row.createSpan({ cls: 'wr-hm-sub', text: ev.date.n + ' ' + ev.date.unit + ' from another event. ' });
+      const b = row.createEl('button', { cls: 'wr-hm-btn', text: 'Edit in the timeline' }); b.addEventListener('click', tl);
+      return;
+    }
+    const boxes = row.createDiv({ cls: 'wr-wk-datebox' });
+    tlDateBoxes(boxes, parts, async (date, problem) => { if (!problem) await this.plugin.wikiLinkEvent(f, { date }); });
+    if (ev) { const b = row.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': 'Show this event on the timeline' } }); setIcon(b.createSpan({ cls: 'wr-hm-btn-icon' }), 'clock'); b.createSpan({ text: 'Timeline' }); b.addEventListener('click', tl); }
+  }
   async drawEntry(m, f) {
     const fm = this.fmOf(f);
     const head = m.createDiv({ cls: 'wr-wk-head' });
@@ -2810,6 +2870,7 @@ class WikiView extends ItemView {
       cs.value = cur;
       new NameModal(this.app, 'New category', '', (v) => { const key = wkKey(v); if (key) this.setCategory(f, key); }).open();
     });
+    if (cur === 'event') this.drawEventDate(m, f).catch((e) => console.error('Writer’s Den event date', e));   // the row is placed at once; its boxes fill in when the timeline is read
     const desc = m.createEl('input', { cls: 'wr-wk-desc', attr: { type: 'text', dir: 'auto', placeholder: 'Description (optional)', maxlength: '200' } });
     desc.value = fm.description ? String(fm.description) : '';
     desc.addEventListener('change', () => this.setFm(f, (x) => { const v = desc.value.trim(); if (v) x.description = v; else delete x.description; }));
@@ -6427,6 +6488,7 @@ function tlDaysIn(y, m1) { return Math.round((tlUTC(y, m1, 1) - tlUTC(y, m1 - 1,
 // Is this a well-formed date object? Returns '' or the problem.
 function tlDateProblem(d) {
   if (!d || typeof d !== 'object') return 'no date';
+  if ((d.type === 'year' || d.type === 'month' || d.type === 'day') && d.y == null) return 'it has no year yet';
   if (d.type === 'year') return tlIsInt(d.y) ? '' : 'the year is not a number';
   if (d.type === 'month') return !tlIsInt(d.y) ? 'the year is not a number' : !tlIsInt(d.m) || d.m < 1 || d.m > 12 ? 'the month must be 1 to 12' : '';
   if (d.type === 'day') {
@@ -6665,6 +6727,31 @@ function tlConvertDate(cur, r, type, others, now) {
 function tlDefaultDate(r, now) {
   const t = new Date(r ? r.s : now == null ? Date.now() : now), y = t.getUTCFullYear(), m = t.getUTCMonth() + 1, d = t.getUTCDate();
   return r && r.prec === 'year' ? { type: 'year', y } : r && r.prec === 'month' ? { type: 'month', y, m } : { type: 'day', y, m, d };
+}
+
+// A date from the optional Day, Month and Year boxes of a wiki event ({ d, m, y }: whole numbers, or anything else for an
+// empty box). All empty gives null (no date yet). Whatever is filled in is kept, so a date without a year is saved too;
+// the timeline places it once it has a year.
+function tlDateFromParts(p) {
+  const v = (x) => (tlIsInt(x) ? x : null), d = v(p && p.d), m = v(p && p.m), y = v(p && p.y);
+  if (d == null && m == null && y == null) return null;
+  const type = d != null ? 'day' : m != null ? 'month' : 'year', out = { type };
+  if (y != null) out.y = y;
+  if (m != null && type !== 'year') out.m = m;
+  if (d != null) out.d = d;
+  return out;
+}
+// What is wrong with a date from the boxes, or ''. Without a year, the day only has to fit the month in some year (29 February is fine).
+function tlPartsProblem(date) {
+  if (!date) return '';
+  return tlDateProblem(date.y == null ? Object.assign({}, date, { y: 2000 }) : date);
+}
+// The other way: the boxes for a date ({ d, m, y }, null for empty), or null for a relative date (the boxes cannot show it).
+function tlPartsOfDate(date) {
+  if (!date || typeof date !== 'object') return { d: null, m: null, y: null };
+  if (date.type === 'rel') return null;
+  const v = (x) => (tlIsInt(x) ? x : null);
+  return { d: date.type === 'day' ? v(date.d) : null, m: date.type === 'day' || date.type === 'month' ? v(date.m) : null, y: v(date.y) };
 }
 
 function tlAddEvent(data, o) {
@@ -7585,7 +7672,7 @@ class TimelineView extends ItemView {
   // Makes the event's wiki note: prose only, the date and the rest stay in the timeline.
   async makeNote(ev) {
     if (this.readOnly) return;
-    const f = await this.plugin.createWikiNote(this.projectPath, { cat: 'event', name: tlNoteName(ev.title), desc: ev.summary || '', fm: ['timeline-id: ' + wkYamlValue(ev.id)], body: '## Notes\n' });
+    const f = await this.plugin.createWikiNote(this.projectPath, { cat: 'event', name: tlNoteName(ev.title), desc: ev.summary || '', fm: ['timeline-id: ' + wkYamlValue(ev.id)] });
     if (!f) return;
     ev.note = f.path; this.changed();
     await this.plugin.openWikiNote(f);
@@ -8296,7 +8383,7 @@ module.exports = class WritersDen extends Plugin {
   }
   // Runs an edit (fn returns true when it changed something) on a project's timeline wherever it lives: in an open
   // Timeline tab, so its unsaved edits are not lost, or else in the file.
-  async tlEdit(projectPath, fn) {
+  async tlEdit(projectPath, fn, create) {   // create: make _timeline.json if the project has none yet
     for (const leaf of this.app.workspace.getLeavesOfType(TL_VIEW)) {
       const v = leaf.view;
       if (v instanceof TimelineView && v.projectPath === projectPath && v.data && !v.error && !v.readOnly) { if (fn(v.data)) v.changed(); return true; }
@@ -8304,9 +8391,37 @@ module.exports = class WritersDen extends Plugin {
     const fo = this.app.vault.getAbstractFileByPath(projectPath);
     if (!fo || !fo.children) return false;
     const r = await this.readTimeline(fo);
-    if (!r.exists || !r.data || r.error || r.readOnly) return false;
-    if (fn(r.data)) await this.writeTimeline(fo, r.data);
+    if ((!r.exists && !create) || !r.data || r.error || r.readOnly) return false;
+    if (fn(r.data)) return this.writeTimeline(fo, r.data);
     return true;
+  }
+  // The timeline event a wiki note is linked to by its timeline-id, or null. Reads an open Timeline tab first, so unsaved edits count.
+  async wikiEventOf(f) {
+    const pf = this.projectFolder(f), fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
+    const id = fm && fm['timeline-id'] != null ? String(fm['timeline-id']) : '';
+    if (!pf || !id) return null;
+    for (const leaf of this.app.workspace.getLeavesOfType(TL_VIEW)) { const v = leaf.view; if (v instanceof TimelineView && v.projectPath === pf.path && v.data) return v.data.events.find((e) => e.id === id) || null; }
+    const r = await this.readTimeline(pf);
+    return r.data ? r.data.events.find((e) => e.id === id) || null : null;
+  }
+  // Links a wiki event note to the project's timeline: sets the date of its event, or (no event yet) adds one named
+  // after the note and writes its timeline-id into the note. o: { date (undefined leaves it), summary, id (the
+  // timeline-id when the cache may not have it yet) }. Returns the event id, or '' when the timeline can't be changed.
+  async wikiLinkEvent(f, o) {
+    const pf = this.projectFolder(f);
+    if (!pf) return '';
+    const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
+    let id = o.id || (fm && fm['timeline-id'] != null ? String(fm['timeline-id']) : ''), made = false;
+    const ok = await this.tlEdit(pf.path, (d) => {
+      const ev = id && d.events.find((e) => e.id === id);
+      if (ev) { if (o.date === undefined || JSON.stringify(ev.date) === JSON.stringify(o.date)) return false; ev.date = o.date; return true; }
+      const nev = tlAddEvent(d, { title: f.basename, date: o.date === undefined ? null : o.date });
+      nev.summary = o.summary || ''; nev.note = f.path; id = nev.id; made = true;
+      return true;
+    }, true);
+    if (!ok) { new Notice('“' + f.basename + '” could not be added to the timeline: its _timeline.json can’t be changed right now.'); return ''; }
+    if (made) await this.app.fileManager.processFrontMatter(f, (x) => { x['timeline-id'] = id; });
+    return id;
   }
   tlOnRename(f, oldPath) {
     const proj = this.tlProjectOf(f.path);
@@ -8481,7 +8596,7 @@ module.exports = class WritersDen extends Plugin {
     const first = o.chapter1 ? await v.create(folder + '/' + chap(1) + '.md', '---\n' + cfm.join('\n') + '\n---\n') : null;
     const order = ['Outline.md'].concat(first ? [chap(1) + '.md'] : []);
     const ex = o.extras || {};
-    if (ex.wiki) { await v.createFolder(folder + '/Wiki'); await v.create(folder + '/Wiki/Main character.md', '---\ntype: wiki\nwiki-category: character\n---\n\n## Role\n\n## Notes\n'); }
+    if (ex.wiki) { await v.createFolder(folder + '/Wiki'); await v.create(folder + '/Wiki/Main character.md', '---\ntype: wiki\nwiki-category: character\n---\n\n' + this.wikiTemplate('character')); }
     await v.create(folder + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + order.map((x) => '- ' + x).join('\n') + '\n');
     if (first) { const fl = this.app.workspace.getLeaf(false); await fl.openFile(first); if (o.den !== false) this.addToDen(fl); } else { await this.openHome(folder); }
     this.checkNotepadContext();
@@ -8735,8 +8850,12 @@ module.exports = class WritersDen extends Plugin {
       if (o.fm) fm.push(...o.fm);
       if (o.desc) fm.push('description: "' + o.desc.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '\\n') + '"');
       if (o.tags.length) fm.push('tags:\n' + o.tags.map((t) => '  - ' + t).join('\n'));
-      const text = (fm.length ? '---\n' + fm.join('\n') + '\n---\n\n' : '') + (o.body != null ? o.body : kind ? kind[3] : '');
+      const body = o.body != null ? o.body : o.kind === 'wiki' ? this.wikiTemplate(o.cat) : kind ? kind[3] : '';
+      const text = (fm.length ? '---\n' + fm.join('\n') + '\n---\n\n' : '') + body;
       f = await v.create(path, text);
+      // a new event entry goes on the project's timeline at once, with its date, and the note gets its timeline-id
+      const linked = (o.fm || []).some((l) => /^timeline-id:/.test(l));
+      if (f && o.kind === 'wiki' && o.cat === 'event' && !linked) await this.wikiLinkEvent(f, { date: o.date || null, summary: o.desc || '' });
     }
     return f;
   }
@@ -8803,6 +8922,8 @@ module.exports = class WritersDen extends Plugin {
   tlWikiEntries(projectPath, cat) {
     return this.wikiEntryList(projectPath).filter((x) => x.key === cat).map((x) => ({ name: x.file.basename, path: x.file.path })).sort((a, b) => a.name.localeCompare(b.name));
   }
+  // The text a new wiki note of this category starts with: the template set in the settings for it, or nothing.
+  wikiTemplate(cat) { return wkTemplateText((this.settings.wiki.templates || {})[wkKey(cat || '')]); }
   wikiExtraCats(projectPath) { return ((this.settings.wiki.cats || {})[projectPath] || []).slice(); }   // categories the writer made that no entry uses yet
   async wikiAddCat(projectPath, key) { const w = this.settings.wiki; w.cats = w.cats || {}; const l = w.cats[projectPath] = w.cats[projectPath] || []; if (!l.includes(key)) l.push(key); await this.saveSettings(); }
   async wikiDropCat(projectPath, key) { const w = this.settings.wiki; if (w.cats && w.cats[projectPath]) { w.cats[projectPath] = w.cats[projectPath].filter((k) => k !== key); await this.saveSettings(); } }
@@ -11338,6 +11459,16 @@ class WritersDenSettings extends PluginSettingTab {
       .addToggle((t) => t.setValue(s.wiki.hints !== false).onChange(async (v) => { s.wiki.hints = v; await p.saveSettings(); for (const l of p.app.workspace.getLeavesOfType(WK_VIEW)) if (l.view instanceof WikiView) l.view.draw(); }));
     new Setting(containerEl).setName('Underline color').setDesc('One color: every wiki name gets the accent underline. By category: characters, locations, events and the rest each get their own color. Like the timeline: a character or location takes the color it has in the Timeline.')
       .addDropdown((dd) => dd.addOption('one', 'One color').addOption('category', 'By category').addOption('timeline', 'Like the timeline').setValue(['category', 'timeline'].includes(s.wiki.underline) ? s.wiki.underline : 'one').onChange(async (v) => { s.wiki.underline = v; await p.saveSettings(); p._wk = null; p.refreshWiki(); }));
+    new Setting(containerEl).setName('Templates for new wiki notes').setDesc('What a new wiki note starts with, by category: headings, a checklist, anything. It goes below the note’s properties. Leave a box empty for an empty note.').setHeading();
+    s.wiki.templates = s.wiki.templates && typeof s.wiki.templates === 'object' ? s.wiki.templates : {};
+    const extra = Object.values(s.wiki.cats || {}).flat().concat(Object.keys(s.wiki.templates), p.allProjects().flatMap((pr) => p.wikiEntryList(pr.path).map((x) => x.key)));   // every category in use, in any project
+    for (const [k, label] of wkTemplateCats(extra)) {
+      new Setting(containerEl).setName(label).setClass('wr-set-template')
+        .addTextArea((ta) => { ta.setPlaceholder('(empty)').setValue(s.wiki.templates[k] || '').onChange(async (v) => { if (v.trim()) s.wiki.templates[k] = v; else delete s.wiki.templates[k]; await p.saveSettings(); }); ta.inputEl.rows = 4; ta.inputEl.setAttribute('dir', 'auto'); });
+    }
+    { let name = ''; new Setting(containerEl).setName('Template for another category').setDesc('A category of your own that is not listed above.')
+      .addText((t) => t.setPlaceholder('Category name').onChange((v) => { name = v; }))
+      .addButton((b) => b.setButtonText('Add').onClick(async () => { const k = wkKey(name); if (!k) return; if (!(k in s.wiki.templates)) s.wiki.templates[k] = ''; await p.saveSettings(); this.display(); })); }
     new Setting(containerEl).setName('Timeline').setHeading();
     new Setting(containerEl).setName('New timelines open as').setDesc('How a project’s timeline looks the first time it is opened. After that it reopens the way you left it.')
       .addDropdown((dd) => dd.addOption('h', 'Horizontal').addOption('v', 'Vertical').setValue(s.timelineOrient === 'v' ? 'v' : 'h').onChange(async (v) => { s.timelineOrient = v; await p.saveSettings(); }))

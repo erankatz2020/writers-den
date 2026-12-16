@@ -1131,6 +1131,18 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-hidden { display: none !important; }
 .wr-wk-catrow { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
 .wr-wk-catsel { min-width: 140px; }
+/* an event's optional Day, Month and Year boxes: in the New wiki dialog and on a wiki event entry */
+.wr-date-wrap { margin-top: 8px; }
+.wr-date-boxes { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.wr-date-box { display: flex; flex-direction: column; gap: 2px; }
+.wr-date-box input[type=number] { width: 78px; }
+.wr-date-box:last-child input[type=number] { width: 92px; }
+.wr-date-warn { font-size: var(--font-ui-smaller); color: var(--text-muted); margin-top: 4px; }
+.wr-date-warn:empty { display: none; }
+.wr-wk-daterow { align-items: flex-end; flex-wrap: wrap; }
+.wr-wk-datebox { display: flex; flex-direction: column; }
+/* Settings: a template box per wiki category */
+.wr-set-template textarea { width: 100%; min-width: 280px; font-family: var(--font-monospace); font-size: var(--font-ui-small); }
 .wr-wk-plan { max-height: 260px; overflow: auto; margin: 10px 0; display: flex; flex-direction: column; gap: 4px; }
 .wr-wk-plan-h { font-weight: 600; margin-top: 6px; }
 .wr-wk-row { padding-inline-start: 8px; }
