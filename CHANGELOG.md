@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.1
+
+Relationships can be edited from either side.
+
+- **Edit any relationship on a character page.** Ties that start at a Timeline event can now be changed on the character's wiki page too: kind, label, or remove. A tie that changes during the story shows one line per change, in story order. Removing a change made at an event asks for a second click, since it also leaves the Timeline.
+- **New kinds of relationship.** "colleague" is in the list, and every kind list (character page and Timeline) ends with "Add new…" to make your own, drawn solid or dashed. Your kinds are kept with the project.
+- **Full names in the graphs.** Names are no longer cut short in the relationship graphs, and a long name near the edge moves inwards to fit.
+
 ## 0.8.0
 
 Characters show who they're tied to.
