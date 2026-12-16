@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0
+
+Characters show who they're tied to.
+
+- **Relationship graph on character pages.** In the Wiki tab, each character entry has a Relationships box with a small graph: the character in the middle, the people they're tied to around them, each line labelled. A list below shows how each tie changed through the story. Add a relationship by hand (a character, a kind, an optional label). It counts from the start of the story and shows on the Timeline graph too, because both use the same relationships.
+- **Graphs you can play with.** Drag a circle in the character graph or the Timeline's relationship graph, and the others follow and settle, as in Obsidian's graph. A click without dragging still opens the page (or picks the character on the Timeline).
+- **Side menu order.** The project page's side menu now follows the order a book is made: Outline, Organizer, Wiki, Timeline, Corkboard, Manuscript, then New.
+
 ## 0.7.1
 
 Chapters follow their chapter number.
