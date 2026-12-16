@@ -601,7 +601,7 @@ const KINDS = [
   ['text', 'Text', 'file-text', ''],
   ['manuscript', 'Manuscript', 'book-open', ''],
   ['outline', 'Outline', 'list-tree', '# Act One\n\n## Chapter one\n'],
-  ['wiki', 'Wiki', 'users', '## Role\n\n## Notes\n'],
+  ['wiki', 'Wiki', 'users', ''],   // a wiki note starts with its category's template from the settings (empty if none)
   ['cards', 'Cards', 'layout-grid', '## Section 1\n'],
   ['grid', 'Blank canvas', 'layout-dashboard', ''],
 ];
@@ -634,8 +634,6 @@ function tlDateBoxes(parent, parts, onChange, disabled) {
   return { date, problem, els: [day, mon, year] };
 }
 
-// What a new wiki note starts with: the Wiki kind's body in KINDS ('## Role' and '## Notes'), but an event has no role.
-const WK_EVENT_BODY = '## Notes\n';
 class NewFileModal extends Modal {
   // opts (for wiki entries): { cats: [[key, label]], cat: the one chosen to start with, where(key): the folder path an entry of that category goes in }
   constructor(app, folder, onCreate, kind, locked, opts) { super(app); this.folder = folder; this.onCreate = onCreate; this.kind = kind || 'text'; this.locked = !!locked; this.opts = opts || null; }
@@ -2543,6 +2541,12 @@ function wkGroups(items) {
 function wkOptions(usedKeys) {
   const custom = [...new Set(usedKeys || [])].filter((k) => k && !wkIsBuiltin(k)).sort((a, b) => a.localeCompare(b));
   return WK_CATS.map((c) => [c[0], c[1]]).concat(custom.map((k) => [k, wkLabel(k)]));
+}
+// A template from the settings as a note's body: '' when there is none, otherwise ending in a newline.
+function wkTemplateText(t) { return typeof t === 'string' && t.trim() ? t.replace(/\r\n?/g, '\n').replace(/\n*$/, '\n') : ''; }
+// The categories the settings offer a template box for: the built-in ones, then every other one the writer made or gave a template, then No category.
+function wkTemplateCats(extra) {
+  return wkOptions(extra).concat([['', 'No category']]);
 }
 // What "Set wiki categories from folders" would do: the entries with a folder category and no property. list: [{ key, source, ... }].
 function wkPlan(list) { return list.filter((x) => x.source === 'folder' && x.key); }
@@ -7668,7 +7672,7 @@ class TimelineView extends ItemView {
   // Makes the event's wiki note: prose only, the date and the rest stay in the timeline.
   async makeNote(ev) {
     if (this.readOnly) return;
-    const f = await this.plugin.createWikiNote(this.projectPath, { cat: 'event', name: tlNoteName(ev.title), desc: ev.summary || '', fm: ['timeline-id: ' + wkYamlValue(ev.id)], body: '## Notes\n' });
+    const f = await this.plugin.createWikiNote(this.projectPath, { cat: 'event', name: tlNoteName(ev.title), desc: ev.summary || '', fm: ['timeline-id: ' + wkYamlValue(ev.id)] });
     if (!f) return;
     ev.note = f.path; this.changed();
     await this.plugin.openWikiNote(f);
@@ -8592,7 +8596,7 @@ module.exports = class WritersDen extends Plugin {
     const first = o.chapter1 ? await v.create(folder + '/' + chap(1) + '.md', '---\n' + cfm.join('\n') + '\n---\n') : null;
     const order = ['Outline.md'].concat(first ? [chap(1) + '.md'] : []);
     const ex = o.extras || {};
-    if (ex.wiki) { await v.createFolder(folder + '/Wiki'); await v.create(folder + '/Wiki/Main character.md', '---\ntype: wiki\nwiki-category: character\n---\n\n## Role\n\n## Notes\n'); }
+    if (ex.wiki) { await v.createFolder(folder + '/Wiki'); await v.create(folder + '/Wiki/Main character.md', '---\ntype: wiki\nwiki-category: character\n---\n\n' + this.wikiTemplate('character')); }
     await v.create(folder + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + order.map((x) => '- ' + x).join('\n') + '\n');
     if (first) { const fl = this.app.workspace.getLeaf(false); await fl.openFile(first); if (o.den !== false) this.addToDen(fl); } else { await this.openHome(folder); }
     this.checkNotepadContext();
@@ -8846,7 +8850,7 @@ module.exports = class WritersDen extends Plugin {
       if (o.fm) fm.push(...o.fm);
       if (o.desc) fm.push('description: "' + o.desc.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '\\n') + '"');
       if (o.tags.length) fm.push('tags:\n' + o.tags.map((t) => '  - ' + t).join('\n'));
-      const body = o.body != null ? o.body : o.kind === 'wiki' && o.cat === 'event' ? WK_EVENT_BODY : kind ? kind[3] : '';
+      const body = o.body != null ? o.body : o.kind === 'wiki' ? this.wikiTemplate(o.cat) : kind ? kind[3] : '';
       const text = (fm.length ? '---\n' + fm.join('\n') + '\n---\n\n' : '') + body;
       f = await v.create(path, text);
       // a new event entry goes on the project's timeline at once, with its date, and the note gets its timeline-id
@@ -8918,6 +8922,8 @@ module.exports = class WritersDen extends Plugin {
   tlWikiEntries(projectPath, cat) {
     return this.wikiEntryList(projectPath).filter((x) => x.key === cat).map((x) => ({ name: x.file.basename, path: x.file.path })).sort((a, b) => a.name.localeCompare(b.name));
   }
+  // The text a new wiki note of this category starts with: the template set in the settings for it, or nothing.
+  wikiTemplate(cat) { return wkTemplateText((this.settings.wiki.templates || {})[wkKey(cat || '')]); }
   wikiExtraCats(projectPath) { return ((this.settings.wiki.cats || {})[projectPath] || []).slice(); }   // categories the writer made that no entry uses yet
   async wikiAddCat(projectPath, key) { const w = this.settings.wiki; w.cats = w.cats || {}; const l = w.cats[projectPath] = w.cats[projectPath] || []; if (!l.includes(key)) l.push(key); await this.saveSettings(); }
   async wikiDropCat(projectPath, key) { const w = this.settings.wiki; if (w.cats && w.cats[projectPath]) { w.cats[projectPath] = w.cats[projectPath].filter((k) => k !== key); await this.saveSettings(); } }
@@ -11453,6 +11459,16 @@ class WritersDenSettings extends PluginSettingTab {
       .addToggle((t) => t.setValue(s.wiki.hints !== false).onChange(async (v) => { s.wiki.hints = v; await p.saveSettings(); for (const l of p.app.workspace.getLeavesOfType(WK_VIEW)) if (l.view instanceof WikiView) l.view.draw(); }));
     new Setting(containerEl).setName('Underline color').setDesc('One color: every wiki name gets the accent underline. By category: characters, locations, events and the rest each get their own color. Like the timeline: a character or location takes the color it has in the Timeline.')
       .addDropdown((dd) => dd.addOption('one', 'One color').addOption('category', 'By category').addOption('timeline', 'Like the timeline').setValue(['category', 'timeline'].includes(s.wiki.underline) ? s.wiki.underline : 'one').onChange(async (v) => { s.wiki.underline = v; await p.saveSettings(); p._wk = null; p.refreshWiki(); }));
+    new Setting(containerEl).setName('Templates for new wiki notes').setDesc('What a new wiki note starts with, by category: headings, a checklist, anything. It goes below the note’s properties. Leave a box empty for an empty note.').setHeading();
+    s.wiki.templates = s.wiki.templates && typeof s.wiki.templates === 'object' ? s.wiki.templates : {};
+    const extra = Object.values(s.wiki.cats || {}).flat().concat(Object.keys(s.wiki.templates), p.allProjects().flatMap((pr) => p.wikiEntryList(pr.path).map((x) => x.key)));   // every category in use, in any project
+    for (const [k, label] of wkTemplateCats(extra)) {
+      new Setting(containerEl).setName(label).setClass('wr-set-template')
+        .addTextArea((ta) => { ta.setPlaceholder('(empty)').setValue(s.wiki.templates[k] || '').onChange(async (v) => { if (v.trim()) s.wiki.templates[k] = v; else delete s.wiki.templates[k]; await p.saveSettings(); }); ta.inputEl.rows = 4; ta.inputEl.setAttribute('dir', 'auto'); });
+    }
+    { let name = ''; new Setting(containerEl).setName('Template for another category').setDesc('A category of your own that is not listed above.')
+      .addText((t) => t.setPlaceholder('Category name').onChange((v) => { name = v; }))
+      .addButton((b) => b.setButtonText('Add').onClick(async () => { const k = wkKey(name); if (!k) return; if (!(k in s.wiki.templates)) s.wiki.templates[k] = ''; await p.saveSettings(); this.display(); })); }
     new Setting(containerEl).setName('Timeline').setHeading();
     new Setting(containerEl).setName('New timelines open as').setDesc('How a project’s timeline looks the first time it is opened. After that it reopens the way you left it.')
       .addDropdown((dd) => dd.addOption('h', 'Horizontal').addOption('v', 'Vertical').setValue(s.timelineOrient === 'v' ? 'v' : 'h').onChange(async (v) => { s.timelineOrient = v; await p.saveSettings(); }))

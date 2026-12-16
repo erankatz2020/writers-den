@@ -76,3 +76,31 @@ test('a linked note changes the date of its event and makes no second one', asyn
   assert.equal(data.events.length, 1);
   assert.deepEqual(data.events[0].date, { type: 'month', y: 1990, m: 6 });
 });
+
+// ---- templates for new wiki notes, per category (settings) ----
+test('no template in the code: a wiki note with no template set starts empty', () => {
+  const p = { settings: { wiki: {} } };
+  for (const c of ['character', 'event', 'location', '', 'spells']) assert.equal(L.WritersDen.prototype.wikiTemplate.call(p, c), '');
+});
+
+test('each category uses its own template from the settings', () => {
+  const p = { settings: { wiki: { templates: { character: '## Role\n\n## Notes', event: '## What happens\n\n\n', '': 'Loose note', spells: '## Cost' } } } };
+  const t = (c) => L.WritersDen.prototype.wikiTemplate.call(p, c);
+  assert.equal(t('character'), '## Role\n\n## Notes\n', 'ends in one newline');
+  assert.equal(t('Characters'), '## Role\n\n## Notes\n', 'another name of the same category');
+  assert.equal(t('event'), '## What happens\n');
+  assert.equal(t(''), 'Loose note\n');
+  assert.equal(t('Spells'), '## Cost\n');
+  assert.equal(t('location'), '');
+});
+
+test('blank templates count as none, and Windows line ends are fixed', () => {
+  assert.equal(L.wkTemplateText('   \n '), '');
+  assert.equal(L.wkTemplateText(undefined), '');
+  assert.equal(L.wkTemplateText('a\r\nb'), 'a\nb\n');
+});
+
+test('the settings list a box for every built-in category, each of your own, and no category', () => {
+  const keys = L.wkTemplateCats(['spells', 'event', '', 'spells']).map((x) => x[0]);
+  assert.deepEqual(keys, ['character', 'location', 'event', 'object', 'group', 'term', 'spells', '']);
+});

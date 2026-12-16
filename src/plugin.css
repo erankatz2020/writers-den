@@ -1141,6 +1141,8 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-date-warn:empty { display: none; }
 .wr-wk-daterow { align-items: flex-end; flex-wrap: wrap; }
 .wr-wk-datebox { display: flex; flex-direction: column; }
+/* Settings: a template box per wiki category */
+.wr-set-template textarea { width: 100%; min-width: 280px; font-family: var(--font-monospace); font-size: var(--font-ui-small); }
 .wr-wk-plan { max-height: 260px; overflow: auto; margin: 10px 0; display: flex; flex-direction: column; gap: 4px; }
 .wr-wk-plan-h { font-weight: 600; margin-top: 6px; }
 .wr-wk-row { padding-inline-start: 8px; }
