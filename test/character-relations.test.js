@@ -79,3 +79,23 @@ test('one neighbour sits above the middle; more go round a circle', () => {
   assert.equal(L.tlStarPos(5, 300, 230, 34).length, 5);
   assert.deepEqual(L.tlStarPos(0, 300, 230, 34), []);
 });
+
+test('the graph settles: linked circles end near the set distance, inside the box, apart from each other', () => {
+  const o = { w: 300, h: 260, margin: 34, len: 95, anchor: 0 };
+  const nodes = [{ x: 150, y: 130 }, { x: 150, y: 40 }, { x: 151, y: 41 }, { x: 260, y: 130 }];
+  const links = [[0, 1], [0, 2], [0, 3]];
+  let left = Infinity, n = 0;
+  while (left > 0.05 && n < 2000) { left = L.tlForceStep(nodes, links, o); n++; }
+  assert.ok(n < 2000, 'it comes to rest');
+  for (const nd of nodes) assert.ok(nd.x >= 34 && nd.x <= 266 && nd.y >= 34 && nd.y <= 226, 'inside the box');
+  assert.ok(Math.hypot(nodes[0].x - 150, nodes[0].y - 130) < 20, 'the anchor stays near the middle');
+  assert.ok(Math.hypot(nodes[1].x - nodes[2].x, nodes[1].y - nodes[2].y) > 40, 'two circles that started together move apart');
+  for (const [i, j] of links) { const d = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y); assert.ok(d > 60 && d < 160, 'link length ' + d); }
+});
+
+test('a circle being dragged does not move by itself', () => {
+  const nodes = [{ x: 100, y: 100, fixed: true }, { x: 110, y: 100 }];
+  L.tlForceStep(nodes, [[0, 1]], { w: 300, h: 260, margin: 30 });
+  assert.deepEqual([nodes[0].x, nodes[0].y], [100, 100]);
+  assert.notEqual(nodes[1].x, 110);
+});

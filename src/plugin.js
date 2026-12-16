@@ -3060,25 +3060,30 @@ class WikiView extends ItemView {
       b.addEventListener('click', () => p.openTimeline(this.projectPath));
     }
     // the graph
-    const W = 300, H = 230, SVGNS = 'http://www.w3.org/2000/svg';
+    const W = 300, H = 260, SVGNS = 'http://www.w3.org/2000/svg';
     const mk = (parent, tag, attrs) => { const e = box.ownerDocument.createElementNS(SVGNS, tag); for (const k of Object.keys(attrs || {})) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
     const gbox = box.createDiv({ cls: 'wr-wk-rel-graph' }); if (!rels.length) gbox.hide();
-    const svg = mk(gbox, 'svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'How ' + f.basename + ' is related to other characters' });
-    const C = { x: W / 2, y: H / 2 }, pos = tlStarPos(rels.length, W, H, 34);
-    rels.forEach((x, i) => mk(svg, 'line', { class: 'wr-tl-edge' + (x.dashed ? ' is-dashed' : ''), x1: C.x, y1: C.y, x2: pos[i].x, y2: pos[i].y }));
-    rels.forEach((x, i) => { const t = mk(svg, 'text', { class: 'wr-tl-edgel', x: Math.round(C.x + (pos[i].x - C.x) * 0.6), y: Math.round(C.y + (pos[i].y - C.y) * 0.6) + 4, 'text-anchor': 'middle' }); t.textContent = x.label; });   // a little past the middle, clear of the name under the centre
+    const svg = mk(gbox, 'svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'How ' + f.basename + ' is related to other characters. Drag the circles to move them.' });
+    const pos = tlStarPos(rels.length, W, H, 40), lineG = mk(svg, 'g', {}), labG = mk(svg, 'g', {});
+    const nodes = [], edges = [];
     const node = (x, y, big, name, color, nf) => {
-      const g = mk(svg, 'g', { class: 'wr-tl-node wr-wk-rel-node' + (nf ? '' : ' is-still') });
-      mk(g, 'circle', { class: 'wr-tl-nodering', cx: x, cy: y, r: (big ? 15 : 11) + 3 });
-      const dot = mk(g, 'circle', { class: 'wr-tl-nodedot', cx: x, cy: y, r: big ? 15 : 11 }); if (color) dot.style.setProperty('--tl-c', color);
-      const t = mk(g, 'text', { class: 'wr-tl-nodel', x, y: big ? y + 15 + 15 : y < H / 2 ? y - 11 - 7 : y + 11 + 15, 'text-anchor': 'middle' }); t.textContent = String(name).slice(0, 16);
-      if (!nf) return;
-      Object.entries({ tabindex: '0', role: 'link', 'aria-label': 'Open ' + name + '’s page' }).forEach(([k, v]) => g.setAttribute(k, v));
-      g.addEventListener('click', () => go(nf));
-      g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(nf); } });
+      const g = mk(svg, 'g', { class: 'wr-tl-node wr-wk-rel-node' + (nf ? '' : ' is-still') }), r0 = big ? 15 : 11;
+      const ring = mk(g, 'circle', { class: 'wr-tl-nodering', r: r0 + 3 });
+      const dot = mk(g, 'circle', { class: 'wr-tl-nodedot', r: r0 }); if (color) dot.style.setProperty('--tl-c', color);
+      const bg = mk(g, 'rect', { class: 'wr-tl-nodebg', rx: 4 }), text = mk(g, 'text', { class: 'wr-tl-nodel', 'text-anchor': 'middle' }); text.textContent = String(name).slice(0, 16);
+      if (nf) {
+        Object.entries({ tabindex: '0', role: 'link', 'aria-label': 'Open ' + name + '’s page' }).forEach(([k, v]) => g.setAttribute(k, v));
+        g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(nf); } });
+      }
+      nodes.push({ x, y, r: r0, g, ring, dot, text, bg, nf });
     };
-    rels.forEach((x, i) => node(pos[i].x, pos[i].y, false, nameOf(x.other), tlColorOf(d, 'char', x.other), noteOf(x.other)));
-    node(C.x, C.y, true, f.basename, me ? tlColorOf(d, 'char', me) : null, null);
+    node(W / 2, H / 2, true, f.basename, me ? tlColorOf(d, 'char', me) : null, null);   // node 0: this character, held in the middle
+    rels.forEach((x, i) => {
+      node(pos[i].x, pos[i].y, false, nameOf(x.other), tlColorOf(d, 'char', x.other), noteOf(x.other));
+      const t = mk(labG, 'text', { class: 'wr-tl-edgel', 'text-anchor': 'middle' }); t.textContent = x.label;
+      edges.push({ a: 0, b: i + 1, t: 0.6, line: mk(lineG, 'line', { class: 'wr-tl-edge' + (x.dashed ? ' is-dashed' : '') }), text: t });   // the label a little past the middle, clear of the name under the centre
+    });
+    if (rels.length) tlPlayGraph(svg, nodes, edges, { w: W, h: H, margin: 34, len: 120, anchor: 0, auto: true, onTap: (i) => { if (nodes[i].nf) go(nodes[i].nf); } });
     if (r.error) { box.createDiv({ cls: 'wr-hm-sub', text: 'This project’s _timeline.json is ' + r.error + ', so relationships can’t be changed here.' }); return; }
     if (r.readOnly && r.exists) box.createDiv({ cls: 'wr-hm-sub', text: 'The timeline was made by a newer Writer’s Den, so relationships can’t be changed here.' });
     if (!rels.length) box.createDiv({ cls: 'wr-hm-sub', text: 'No relationships yet. Add one below, or in the Timeline where they can change at events.' });
@@ -7250,10 +7255,106 @@ function tlCharRels(data, id, order) {
   const nm = (x) => String((byId.get(x.other) || {}).name || x.other);
   return out.sort((x, y) => nm(x).localeCompare(nm(y)));
 }
+// ---- Relationship graphs you can play with ----
+// One step of a small force layout, like Obsidian's graph: linked nodes pull towards a set distance, all nodes push each
+// other apart, and a light pull keeps them near the middle (the anchor, if any, firmly in it). Nodes with fixed set
+// (being dragged) stay put. Moves nodes inside the box and gives the motion left, to know when it has settled.
+// nodes: [{ x, y, vx, vy, fixed }]; links: [[i, j]]; o: { w, h, margin, len, anchor }.
+function tlForceStep(nodes, links, o) {
+  const n = nodes.length, fx = new Array(n).fill(0), fy = new Array(n).fill(0), len = o.len || 90, m = o.margin || 30;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    let dx = nodes[j].x - nodes[i].x, dy = nodes[j].y - nodes[i].y, d2 = dx * dx + dy * dy;
+    if (d2 < 0.01) { dx = (i % 2 ? 1 : -1) * 0.5; dy = 0.5; d2 = 0.5; }   // two nodes on the same spot: nudge them apart
+    const d = Math.sqrt(d2), f = 2200 / Math.max(d2, 100);
+    fx[i] -= (dx / d) * f; fy[i] -= (dy / d) * f; fx[j] += (dx / d) * f; fy[j] += (dy / d) * f;
+  }
+  for (const [i, j] of links) {
+    const dx = nodes[j].x - nodes[i].x, dy = nodes[j].y - nodes[i].y, d = Math.max(1, Math.hypot(dx, dy)), f = (d - len) * 0.03;
+    fx[i] += (dx / d) * f; fy[i] += (dy / d) * f; fx[j] -= (dx / d) * f; fy[j] -= (dy / d) * f;
+  }
+  let moving = 0;
+  nodes.forEach((nd, i) => {
+    if (nd.fixed) { nd.vx = 0; nd.vy = 0; return; }
+    const g = i === o.anchor ? 0.06 : 0.006;
+    fx[i] += (o.w / 2 - nd.x) * g; fy[i] += (o.h / 2 - nd.y) * g;
+    nd.vx = ((nd.vx || 0) + fx[i]) * 0.8; nd.vy = ((nd.vy || 0) + fy[i]) * 0.8;
+    const sp = Math.hypot(nd.vx, nd.vy); if (sp > 12) { nd.vx *= 12 / sp; nd.vy *= 12 / sp; }
+    nd.x = tlClamp(nd.x + nd.vx, m, o.w - m); nd.y = tlClamp(nd.y + nd.vy, m, o.h - m);
+    moving += Math.abs(nd.vx) + Math.abs(nd.vy);
+  });
+  return moving;
+}
+// Makes a drawn relationship graph playable: drag a circle and the others follow and settle, as in Obsidian's graph.
+// A press that doesn't move is a click (onTap). nodes: [{ x, y, r, g, ring, dot, text }] with g the circle's <g>;
+// edges: [{ a, b, line, text, t }] with a and b node indexes and t where along the line its label sits (default the middle). o: { w, h, margin, len, anchor, auto (settle at once), onTap(i), onMove() after each step }.
+function tlPlayGraph(svg, nodes, edges, o) {
+  const links = edges.map((e) => [e.a, e.b]), win = svg.ownerDocument.defaultView;
+  const place = () => {
+    for (const [i, nd] of nodes.entries()) {
+      for (const c of [nd.ring, nd.dot]) { c.setAttribute('cx', String(Math.round(nd.x))); c.setAttribute('cy', String(Math.round(nd.y))); }
+      // the name goes above a circle in the top half and below one in the bottom half, away from the lines to the middle
+      if (nd.up == null || (nd.up && nd.y > o.h / 2 + 8) || (!nd.up && nd.y < o.h / 2 - 8)) nd.up = i !== o.anchor && nd.y < o.h / 2;
+      const ty = nd.up ? nd.y - nd.r - 8 : nd.y + nd.r + 15;
+      nd.text.setAttribute('x', String(Math.round(nd.x))); nd.text.setAttribute('y', String(Math.round(ty)));
+      if (nd.bg) {   // a backing behind the name, so a line passing under it doesn't show between the words
+        if (!nd.tw) { try { nd.tw = nd.text.getBBox().width; } catch { nd.tw = 0; } }
+        nd.bg.setAttribute('x', String(Math.round(nd.x - nd.tw / 2 - 3))); nd.bg.setAttribute('y', String(Math.round(ty - 11))); nd.bg.setAttribute('width', String(Math.round(nd.tw + 6))); nd.bg.setAttribute('height', '15');
+      }
+    }
+    for (const e of edges) {
+      const P = nodes[e.a], Q = nodes[e.b];
+      e.line.setAttribute('x1', String(Math.round(P.x))); e.line.setAttribute('y1', String(Math.round(P.y)));
+      e.line.setAttribute('x2', String(Math.round(Q.x))); e.line.setAttribute('y2', String(Math.round(Q.y)));
+      if (e.text) { const t = e.t || 0.5; e.text.setAttribute('x', String(Math.round(P.x + (Q.x - P.x) * t))); e.text.setAttribute('y', String(Math.round(P.y + (Q.y - P.y) * t) + 4)); }
+    }
+  };
+  const still = win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let raf = 0, frames = 0, drag = null;
+  const tick = () => {
+    raf = 0;
+    if (!svg.isConnected) return;
+    const left = tlForceStep(nodes, links, o); place(); frames++; if (o.onMove) o.onMove();
+    if (drag || (left > 0.05 * nodes.length && frames < 400)) raf = win.requestAnimationFrame(tick);
+  };
+  const run = () => {
+    frames = 0;
+    if (still && !drag) { for (let i = 0; i < 300; i++) if (tlForceStep(nodes, links, o) < 0.01) break; place(); if (o.onMove) o.onMove(); return; }
+    if (!raf) raf = win.requestAnimationFrame(tick);
+  };
+  const at = (e) => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const ctm = svg.getScreenCTM(); return ctm ? pt.matrixTransform(ctm.inverse()) : { x: 0, y: 0 }; };
+  nodes.forEach((nd, i) => {
+    nd.g.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault(); nd.g.setPointerCapture(e.pointerId);
+      const p = at(e); drag = { i, sx: p.x, sy: p.y, ox: nd.x, oy: nd.y, moved: false }; nd.fixed = true; nd.g.classList.add('is-drag');
+    });
+    nd.g.addEventListener('pointermove', (e) => {
+      if (!drag || drag.i !== i) return;
+      const p = at(e), dx = p.x - drag.sx, dy = p.y - drag.sy;
+      if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+      if (!drag.moved) { drag.moved = true; run(); }
+      nd.x = tlClamp(drag.ox + dx, o.margin || 30, o.w - (o.margin || 30)); nd.y = tlClamp(drag.oy + dy, o.margin || 30, o.h - (o.margin || 30));
+      if (still) { place(); if (o.onMove) o.onMove(); }
+    });
+    const up = (e, cancel) => {
+      if (!drag || drag.i !== i) return;
+      const moved = drag.moved; drag = null; nd.fixed = false; nd.g.classList.remove('is-drag');
+      if (nd.g.hasPointerCapture(e.pointerId)) nd.g.releasePointerCapture(e.pointerId);
+      if (moved) run(); else if (!cancel && o.onTap) o.onTap(i);
+    };
+    nd.g.addEventListener('pointerup', (e) => up(e, false));
+    nd.g.addEventListener('pointercancel', (e) => up(e, true));
+  });
+  place();
+  if (o.auto) run();
+  return { place, run };
+}
 // Where the other characters sit around the one in the middle: n points on a circle, starting at the top, going clockwise.
+// With an even number, the circle is turned half a step so that no one sits straight below the middle, over its name.
 function tlStarPos(n, w, h, margin) {
   if (n === 1) return [{ x: Math.round(w / 2), y: margin }];
-  return tlCirclePos(n, w, h, margin);
+  const cx = w / 2, cy = h / 2, rx = w / 2 - margin, ry = h / 2 - margin, turn = n % 2 ? 0 : Math.PI / n;
+  return Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + turn + (2 * Math.PI * i) / n; return { x: Math.round(cx + rx * Math.cos(a)), y: Math.round(cy + ry * Math.sin(a)) }; });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -7725,20 +7826,25 @@ class TimelineView extends ItemView {
       const ev = this.evOf(order[asOf]), edges = tlRelEdges(d, order, asOf), changes = tlRelChanges(d, edges);
       const seen = new Set(); for (let i = 0; i <= asOf; i++) { const e = this.evOf(order[i]); if (e) for (const c of e.characters) seen.add(c); }
       for (const e of edges) { seen.add(e.a); seen.add(e.b); }
-      const svg = mk(gbox, 'svg', { viewBox: '0 0 280 236', width: '100%', role: 'img', 'aria-label': 'Relationship graph as of ' + (ev ? ev.title : 'the chosen event') });
-      const at = (id) => pos[d.characters.findIndex((c) => c.id === id)];
-      for (const e of edges) { const P = at(e.a), Q = at(e.b); mk(svg, 'line', { class: 'wr-tl-edge' + (e.dashed ? ' is-dashed' : '') + (e.changed ? ' is-changed' : ''), x1: P.x, y1: P.y, x2: Q.x, y2: Q.y }); }
-      for (const e of edges) { const P = at(e.a), Q = at(e.b), t = mk(svg, 'text', { class: 'wr-tl-edgel' + (e.changed ? ' is-changed' : ''), x: Math.round((P.x + Q.x) / 2), y: Math.round((P.y + Q.y) / 2) + 4, 'text-anchor': 'middle' }); t.textContent = e.label; }
-      d.characters.forEach((c, i) => {
-        const big = vw.chars.includes(c.id), picked = this.relPick.includes(c.id);
-        const g = mk(svg, 'g', { class: 'wr-tl-node' + (picked ? ' is-pick' : '') + (seen.has(c.id) ? '' : ' is-dim'), tabindex: '0', role: 'button', 'aria-pressed': String(picked), 'aria-label': (c.name || c.id) + (ro ? '' : ', click two characters to add a relationship phase') });
-        mk(g, 'circle', { class: 'wr-tl-nodering', cx: pos[i].x, cy: pos[i].y, r: (big ? 17 : 13) + 3 });
-        const dot = mk(g, 'circle', { class: 'wr-tl-nodedot', cx: pos[i].x, cy: pos[i].y, r: big ? 14 : 10 }); this.paint(dot, tlColorOf(d, 'char', c.id));
-        const t = mk(g, 'text', { class: 'wr-tl-nodel', x: pos[i].x, y: pos[i].y < 118 - 4 ? pos[i].y - (big ? 14 : 10) - 8 : pos[i].y + (big ? 14 : 10) + 14, 'text-anchor': 'middle' }); t.textContent = String(c.name || c.id).slice(0, 14);   // names sit outside the circle, so lines never run through them
-        const pick = () => { if (ro) return; this.relPick = picked ? this.relPick.filter((x) => x !== c.id) : this.relPick.length >= 2 ? [c.id] : this.relPick.concat(c.id); draw(); };
-        g.addEventListener('click', pick);
-        g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); pick(); } });
+      const svg = mk(gbox, 'svg', { viewBox: '0 0 280 236', width: '100%', role: 'img', 'aria-label': 'Relationship graph as of ' + (ev ? ev.title : 'the chosen event') + '. Drag the circles to move them.' });
+      const lineG = mk(svg, 'g', {}), labG = mk(svg, 'g', {}), ix = new Map(d.characters.map((c, i) => [c.id, i]));
+      this.relPos = this.relPos || new Map();   // where the writer dragged the circles to; kept while the tab is open
+      const edgeEls = edges.map((e) => {
+        const t = mk(labG, 'text', { class: 'wr-tl-edgel' + (e.changed ? ' is-changed' : ''), 'text-anchor': 'middle' }); t.textContent = e.label;
+        return { a: ix.get(e.a), b: ix.get(e.b), line: mk(lineG, 'line', { class: 'wr-tl-edge' + (e.dashed ? ' is-dashed' : '') + (e.changed ? ' is-changed' : '') }), text: t };
       });
+      const nodes = d.characters.map((c, i) => {
+        const big = vw.chars.includes(c.id), picked = this.relPick.includes(c.id), r0 = big ? 14 : 10, at = this.relPos.get(c.id) || pos[i];
+        const g = mk(svg, 'g', { class: 'wr-tl-node' + (picked ? ' is-pick' : '') + (seen.has(c.id) ? '' : ' is-dim'), tabindex: '0', role: 'button', 'aria-pressed': String(picked), 'aria-label': (c.name || c.id) + (ro ? '' : ', click two characters to add a relationship phase') });
+        const ring = mk(g, 'circle', { class: 'wr-tl-nodering', r: r0 + 3 });
+        const dot = mk(g, 'circle', { class: 'wr-tl-nodedot', r: r0 }); this.paint(dot, tlColorOf(d, 'char', c.id));
+        const bg = mk(g, 'rect', { class: 'wr-tl-nodebg', rx: 4 }), text = mk(g, 'text', { class: 'wr-tl-nodel', 'text-anchor': 'middle' }); text.textContent = String(c.name || c.id).slice(0, 14);
+        const pick = () => { if (ro) return; this.relPick = picked ? this.relPick.filter((x) => x !== c.id) : this.relPick.length >= 2 ? [c.id] : this.relPick.concat(c.id); draw(); };
+        g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); pick(); } });
+        return { x: at.x, y: at.y, r: r0, g, ring, dot, text, bg, pick };
+      });
+      // the circles stay where they are as the slider moves; dragging one lets the others follow and settle
+      tlPlayGraph(svg, nodes, edgeEls, { w: 280, h: 236, margin: 24, len: 90, auto: false, onTap: (i) => nodes[i].pick(), onMove: () => d.characters.forEach((c, i) => this.relPos.set(c.id, { x: nodes[i].x, y: nodes[i].y })) });
       lab.empty(); lab.appendText('As of '); lab.createEl('strong', { text: ev ? ev.title : '' }); lab.appendText(' · ' + (all.placed[asOf] ? tlFormat(all.placed[asOf].r) : ''));
       info.setText(changes.length ? 'Changes here: ' + changes.join('; ') + '.' : 'Drag the slider through the story. Lines change at the event where a relationship starts or turns.');
       note.setText(ro ? '' : this.relPick.length === 1 ? 'Now click a second character to give them a relationship.' : this.relPick.length === 0 ? 'Click two characters to start a relationship phase at this event.' : '');
