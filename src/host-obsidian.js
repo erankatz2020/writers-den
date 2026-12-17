@@ -2,7 +2,8 @@
 // The Obsidian side of the Host contract (packages/core/src/host.js).
 // It wraps the plugin object, so the core screens never touch the plugin class or Obsidian directly.
 // Phase 3 of the shared core split: this grows one screen at a time.
-const { Component, MarkdownRenderer, MarkdownView, Menu, Notice, TFile, getAllTags, setIcon } = require('obsidian');
+const { pdfToMarkdown } = require('../packages/core/src/logic/import');
+const { Component, MarkdownRenderer, MarkdownView, Menu, Notice, TFile, getAllTags, loadPdfJs, setIcon } = require('obsidian');
 
 /** @param {any} plugin The Writer's Den plugin. @returns {import('../packages/core/src/host').Host} */
 function createHost(plugin) {
@@ -89,7 +90,7 @@ function createHost(plugin) {
         for (const ev of ['create', 'delete', 'rename']) plugin.registerEvent(app.vault.on(ev, fn));
         plugin.registerEvent(app.metadataCache.on('changed', fn));
       },
-      pdfToMarkdown: (buf) => plugin.pdfToMarkdown(buf),
+      pdfToMarkdown: (buf) => pdfToMarkdown(buf, loadPdfJs),
       // The notes that link to each note: { source path: { target path: count } }.
       resolvedLinks: () => app.metadataCache.resolvedLinks,
       // Move or rename a file or folder to a new path, keeping links to it up to date.

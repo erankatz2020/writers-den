@@ -1,7 +1,7 @@
 'use strict';
 // Import: Word (.docx) and RTF to markdown without any library, and the layout guess for text read from a PDF.
-// Plain functions with no host. Moved out of src/plugin.js unchanged (phase 2 of the shared core split). pdfToMarkdown stays
-// in plugin.js: it loads Obsidian's own pdf.js.
+// Plain functions with no host. Moved out of src/plugin.js unchanged (phase 2 of the shared core split). pdfToMarkdown takes the pdf.js
+// loader from its caller (the Host), so it needs nothing from Obsidian.
 
 // ---- import: Word (.docx) and RTF to markdown, without any library ----
 const ZIP_MAX = 64 * 1024 * 1024;   // refuse to unpack more than this from one zip entry
@@ -163,4 +163,16 @@ function pdfPagesToText(pages) {
   return joined.join('\n\n') + '\n';
 }
 
-module.exports = { ZIP_MAX, docxToMarkdown, docxXmlToMarkdown, pdfPagesToText, rtfToText, unzipEntry, xmlText };
+// loadPdfJs: a function that gives the pdf.js library (Obsidian's own, or the desktop app's).
+async function pdfToMarkdown(buf, loadPdfJs) {
+  const pdfjs = await loadPdfJs();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
+  const pages = [];
+  for (let n = 1; n <= doc.numPages; n++) { const page = await doc.getPage(n); const tc = await page.getTextContent(); pages.push(tc.items); }
+  try { doc.destroy(); } catch { /* ignore */ }
+  const text = pdfPagesToText(pages);
+  if (text.trim().length < 20) throw new Error('no text layer (a scanned PDF)');
+  return text;
+}
+
+module.exports = { pdfToMarkdown, ZIP_MAX, docxToMarkdown, docxXmlToMarkdown, pdfPagesToText, rtfToText, unzipEntry, xmlText };

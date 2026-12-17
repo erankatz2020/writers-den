@@ -1,7 +1,7 @@
 'use strict';
 // Export: turning the chapters into a Word, PDF-page, ePub-part, Markdown or plain-text book (blocks, inline runs, notes,
 // footnotes, the store-only zip, HTML). Plain functions with no host. Moved out of src/plugin.js unchanged (phase 2 of the
-// shared core split). exEpub stays in plugin.js for now: it makes the book's id with window.crypto.
+// shared core split). exEpub takes the book's id from its caller (a random uuid), so it needs nothing from the window.
 
 // ---------------------------------------------------------------------------------------------
 // Compile / export: chapters -> Word, PDF, ePub, Markdown, plain text. No libraries: a small zip writer,
@@ -346,4 +346,28 @@ function exBook(chapters, opt) {
   return { title: opt.title, author: opt.author, titlePage: opt.titlePage !== false, pageNumbers: opt.pageNumbers !== false, chapters: chs, rtl, lang: rtl ? 'he' : 'en' };
 }
 
-module.exports = { EX_CRC, EX_CSS, EX_FORMATS, EX_LAT_CH, EX_RTL_CH, FN_RE, exBlocks, exBlocksHtml, exBook, exChapter, exCrc, exDocx, exEsc, exFlatten, exFnCtx, exFnTake, exFootnotes, exHtmlDoc, exInline, exIsRtl, exMarkdown, exNoFn, exNotes, exNotesHtml, exPlain, exRunsHtml, exRunsText, exStrip, exZip };
+// ---- ePub 3 ----
+// uuid: a fresh random id for the book (the caller makes it; an empty one falls back to the time).
+function exEpub(book, uuid) {
+  const efc = exFnCtx(book);
+  const id = 'urn:uuid:' + (uuid || 'wd-' + Date.now());
+  const x = (title, inner, dir) => '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="' + book.lang + '" xml:lang="' + book.lang + '" dir="' + dir + '"><head><meta charset="utf-8"/><title>' + exEsc(title) + '</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body>' + inner + '</body></html>';
+  const files = [];
+  const chap = book.chapters.map((ch, i) => ({ href: 'ch' + String(i + 1).padStart(3, '0') + '.xhtml', id: 'ch' + (i + 1), title: ch.title, ch }));
+  if (book.titlePage) files.push({ name: 'OEBPS/title.xhtml', data: x(book.title, '<div class="titlepage"><h1 dir="' + (exIsRtl(book.title) ? 'rtl' : 'ltr') + '">' + exEsc(book.title) + '</h1>' + (book.author ? '<p class="author">' + exEsc(book.author) + '</p>' : '') + '</div>', book.rtl ? 'rtl' : 'ltr') });
+  for (const c of chap) files.push({ name: 'OEBPS/' + c.href, data: x(c.title, '<h1 dir="' + (exIsRtl(c.title) ? 'rtl' : 'ltr') + '">' + exEsc(c.title) + '</h1>' + exBlocksHtml(c.ch.blocks, efc) + exNotesHtml(efc), book.rtl ? 'rtl' : 'ltr') });
+  const nav = x('Contents', '<nav epub:type="toc" id="toc"><h1>' + (book.rtl ? 'תוכן עניינים' : 'Contents') + '</h1><ol>' + chap.map((c) => '<li><a href="' + c.href + '">' + exEsc(c.title) + '</a></li>').join('') + '</ol></nav>', book.rtl ? 'rtl' : 'ltr');
+  const ncx = '<?xml version="1.0" encoding="UTF-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="' + exEsc(id) + '"/></head><docTitle><text>' + exEsc(book.title) + '</text></docTitle><navMap>' + chap.map((c, i) => '<navPoint id="n' + (i + 1) + '" playOrder="' + (i + 1) + '"><navLabel><text>' + exEsc(c.title) + '</text></navLabel><content src="' + c.href + '"/></navPoint>').join('') + '</navMap></ncx>';
+  const manifest = (book.titlePage ? '<item id="title" href="title.xhtml" media-type="application/xhtml+xml"/>' : '') + '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="css" href="style.css" media-type="text/css"/>' + chap.map((c) => '<item id="' + c.id + '" href="' + c.href + '" media-type="application/xhtml+xml"/>').join('');
+  const spine = (book.titlePage ? '<itemref idref="title"/>' : '') + chap.map((c) => '<itemref idref="' + c.id + '"/>').join('');
+  const opf = '<?xml version="1.0" encoding="UTF-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">' + exEsc(id) + '</dc:identifier><dc:title>' + exEsc(book.title) + '</dc:title>' + (book.author ? '<dc:creator>' + exEsc(book.author) + '</dc:creator>' : '') + '<dc:language>' + book.lang + '</dc:language><meta property="dcterms:modified">' + new Date().toISOString().replace(/\.\d+Z$/, 'Z') + '</meta></metadata><manifest>' + manifest + '</manifest><spine toc="ncx"' + (book.rtl ? ' page-progression-direction="rtl"' : '') + '>' + spine + '</spine></package>';
+  const css = EX_CSS.replace(/@page[^\n]*\n/, '').replace(/body \{[^}]*\}\n/, 'body { font-family: serif; line-height: 1.5; }\n').replace('.titlepage { text-align: center; padding-top: 28%; }', '.titlepage { text-align: center; margin-top: 30%; }');
+  return exZip([
+    { name: 'mimetype', data: 'application/epub+zip' },
+    { name: 'META-INF/container.xml', data: '<?xml version="1.0" encoding="UTF-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>' },
+    { name: 'OEBPS/content.opf', data: opf }, { name: 'OEBPS/nav.xhtml', data: nav }, { name: 'OEBPS/toc.ncx', data: ncx }, { name: 'OEBPS/style.css', data: css },
+    ...files,
+  ]);
+}
+
+module.exports = { exEpub, EX_CRC, EX_CSS, EX_FORMATS, EX_LAT_CH, EX_RTL_CH, FN_RE, exBlocks, exBlocksHtml, exBook, exChapter, exCrc, exDocx, exEsc, exFlatten, exFnCtx, exFnTake, exFootnotes, exHtmlDoc, exInline, exIsRtl, exMarkdown, exNoFn, exNotes, exNotesHtml, exPlain, exRunsHtml, exRunsText, exStrip, exZip };

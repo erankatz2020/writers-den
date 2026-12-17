@@ -1,0 +1,39 @@
+'use strict';
+// exEpub and pdfToMarkdown need nothing from Obsidian or the window: the caller gives them a book id and a pdf.js loader.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { exBook, exEpub } = require('../src/logic/export');
+const { pdfToMarkdown } = require('../src/logic/import');
+
+const book = () => exBook([{ name: 'One', text: 'It was a dark night.' }, { name: 'Two', text: 'Morning came.' }], { title: 'My Book', author: 'Me' });
+const text = (u8) => Buffer.from(u8).toString('latin1');
+
+test('exEpub makes a zip that starts with the epub mimetype and carries the given id', () => {
+  const z = exEpub(book(), 'abc-123');
+  const s = text(z);
+  assert.equal(s.slice(0, 2), 'PK');
+  assert.ok(s.includes('mimetypeapplication/epub+zip'));
+  assert.ok(s.includes('urn:uuid:abc-123'));
+  assert.ok(s.includes('OEBPS/ch001.xhtml') && s.includes('OEBPS/ch002.xhtml'));
+  assert.ok(s.includes('It was a dark night.'));
+});
+
+test('exEpub falls back to a time-based id when no uuid is given', () => {
+  assert.match(text(exEpub(book(), '')), /urn:uuid:wd-\d+/);
+});
+
+test('pdfToMarkdown reads each page through the loader it is given', async () => {
+  const words = 'The quick brown fox jumps over the lazy dog again and again.'.split(' ');
+  const item = (str, x, y) => ({ str, transform: [1, 0, 0, 1, x, y], width: str.length * 5, height: 10, hasEOL: false });
+  const page = { getTextContent: async () => ({ items: words.map((w, i) => item(w + ' ', 10 + i * 40, 700)) }) };
+  let destroyed = false;
+  const loader = async () => ({ getDocument: () => ({ promise: Promise.resolve({ numPages: 1, getPage: async () => page, destroy() { destroyed = true; } }) }) });
+  const out = await pdfToMarkdown(new ArrayBuffer(8), loader);
+  assert.match(out, /quick brown fox/);
+  assert.ok(destroyed);
+});
+
+test('pdfToMarkdown says so when there is no text layer (a scanned PDF)', async () => {
+  const loader = async () => ({ getDocument: () => ({ promise: Promise.resolve({ numPages: 1, getPage: async () => ({ getTextContent: async () => ({ items: [] }) }), destroy() {} }) }) });
+  await assert.rejects(() => pdfToMarkdown(new ArrayBuffer(8), loader), /no text layer/);
+});
