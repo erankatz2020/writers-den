@@ -1,8 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPlugin } = require('./load-plugin');
-const W = loadPlugin();
+const { CORE: W } = require('./load-plugin');   // the core modules; no plugin needed
 
 const P = 'Novel';
 

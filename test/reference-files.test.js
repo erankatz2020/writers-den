@@ -2,8 +2,8 @@
 // Reading a reference file (.bib, .ris, .json) into sources.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPlugin, fixture } = require('./load-plugin');
-const { refParse, refTex, refBibName } = loadPlugin();
+const { CORE, fixture } = require('./load-plugin');
+const { refParse, refTex, refBibName } = CORE;
 
 test('reads the sample .bib file', () => {
   const items = refParse('library.bib', fixture('sample-library.bib'));

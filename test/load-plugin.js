@@ -19,7 +19,6 @@ const FAKE = { obsidian: stub, '@codemirror/view': stub, '@codemirror/state': st
 
 // The helpers the tests use. A name missing from main.js fails loudly here, not in a test.
 const NAMES = [
-  'DESK_RAIL', 'addFilesToFolder', 'SHELF_REF_EXT', 'SHELF_REF_ICONS', 'ShelfUI',
   'citeMatches', 'citeShort', 'citeLocator', 'citeText', 'citeParse', 'citeRebuild', 'citeCluster', 'citeMakeKey',
   'citeJoin', 'citeNotePage', 'citeScan', 'citeReplaceText', 'citeLocParts', 'citeIsNoteStyle', 'citeRefTitle', 'citeFallbackBib', 'citeBibMd',
   'refTex', 'refBibName', 'refParseBib', 'refParseCsl', 'refParseRis', 'refParse', 'refFamily', 'refFormat', 'refPlain',
@@ -39,6 +38,8 @@ const CORE = Object.assign({},
   require('../packages/core/src/logic/export'),
   require('../packages/core/src/logic/import'),
   require('../packages/core/src/logic/shelf'),
+  require('../packages/core/src/logic/desk'),
+  require('../packages/core/src/ui/add-files'),
   require('../packages/core/src/ui/shelf'));
 
 function loadPlugin() {

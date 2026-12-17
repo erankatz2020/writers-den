@@ -57,6 +57,7 @@ function fakeHost(over = {}) {
       resolvedLinks: () => state.resolvedLinks || {},
       trash: async (f) => { calls.push('trash:' + f.path); state.vault.remove(f); },
       move: (f, newPath) => { calls.push('move:' + f.path + ':' + newPath); return state.vault.move(f, newPath); },
+      createBinary: async (path, data) => { calls.push("createBinary:" + path); return state.vault.create(path, data); },
       addDropped: async (files, dest) => { calls.push('addDropped:' + files.map((x) => x.name).join(',') + ':' + dest); },
     },
     project: {
