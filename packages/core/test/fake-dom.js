@@ -22,7 +22,7 @@ class FakeEl {
   contains(e) { return e === this || this.all().includes(e); }
   replaceWith(n) { if (!this.parent) return; const i = this.parent.children.indexOf(this); if (i >= 0) this.parent.children[i] = n; n.parent = this.parent; }
   querySelector(sel) { const c = sel.replace(/^\./, ''); return this.all().find((e) => e.cls.split(/\s+/).includes(c)) || null; }
-  querySelectorAll() { return []; }
+  querySelectorAll(sel) { const c = sel.split(".").pop(); return this.all().filter((e) => e.cls.split(/\s+/).includes(c)); }
   focus() {}
   getBoundingClientRect() { return { left: 0, width: 0, top: 0, height: 0 }; }
   toggleClass(c, on) { if (on) this.addClass(c); else this.removeClass(c); }

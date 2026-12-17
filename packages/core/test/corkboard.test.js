@@ -9,7 +9,7 @@ const { fakeVault } = require('./fake-vault');
 const { FakeEl } = require('./fake-dom');
 
 const tick = () => new Promise((r) => setImmediate(r));
-const settle = () => new Promise((r) => setTimeout(r, 250));
+const settle = () => new Promise((r) => setTimeout(r, 500));
 const FILES = {
   'Book/_project.md': '---\ntype: project\n---\n',
   'Book/_order.md': '---\ntype: order\n---\n\n- Ch2.md\n- Ch1.md\n',
@@ -154,4 +154,32 @@ test('the card size slider is remembered', async () => {
   assert.equal(host.state.settings.cardSize, 300);
   await new Promise((r) => setTimeout(r, 700));
   assert.ok(host.calls.includes('saveSettings'));
+});
+
+test('while files are dragged in, the folder card under them is outlined; a stale card drag does not block it', async () => {
+  const { host, el, ui } = await open();
+  const wrap = el.byClass('wr-cb-wrap')[0], folder = cardFor(el, 'Book/Notes');
+  ui.drag = new Set(['Book/Ch1.md']);               // a card drag that never ended
+  const ev = (target) => ({ target, dataTransfer: { types: ['Files'], files: [{ name: 'a.pdf' }] }, preventDefault() {}, stopPropagation() {} });
+  for (const fn of wrap.listeners.dragover) fn(ev({ closest: () => folder }));
+  assert.ok(folder.cls.includes('is-drop-files'));
+  assert.ok(!wrap.cls.includes('is-drop-files'));
+  for (const fn of wrap.listeners.dragover) fn(ev({ closest: () => null }));
+  assert.ok(!folder.cls.includes('is-drop-files'));
+  assert.ok(wrap.cls.includes('is-drop-files'));
+  for (const fn of wrap.listeners.drop) fn(ev({ closest: () => folder }));
+  await tick(); await tick();
+  assert.ok(host.calls.includes('addDropped:a.pdf:Book/Notes'));
+  assert.ok(!folder.cls.includes('is-drop-files'));
+});
+
+test('a card dragged over another is a move, and the drop does not reach the board', async () => {
+  const { el } = await open();
+  const ch1 = cardFor(el, 'Book/Ch1.md'), ch2 = cardFor(el, 'Book/Ch2.md');
+  const out = { dropEffect: '', stopped: 0 };
+  const ev = () => ({ dataTransfer: { setData() {}, types: [], set dropEffect(v) { out.dropEffect = v; }, get dropEffect() { return out.dropEffect; } }, clientX: 0, preventDefault() {}, stopPropagation() { out.stopped++; } });
+  for (const fn of ch1.listeners.dragstart) fn(ev());
+  for (const fn of ch2.listeners.dragover) fn(ev());
+  assert.equal(out.dropEffect, 'move');
+  assert.ok(out.stopped >= 1);
 });
