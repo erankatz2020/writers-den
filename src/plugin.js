@@ -8,6 +8,7 @@ const { Prec } = require('@codemirror/state');
 // Plain logic that works without Obsidian lives in packages/core/src/logic/ (bundled into main.js by esbuild).
 const { CH_DIR_PROP, chDefaultName, chDirName, chMovePlan, chNumber, chSortByNumber, chRenumber } = require('../packages/core/src/logic/chapters');
 const { WIKI_PREFIX } = require('../packages/core/src/logic/hebrew');
+const { WK_CAT_PROP, WK_RESERVED, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkGroups, wkIsBuiltin, wkKey, wkLabel, wkOptions, wkPlan, wkTemplateCats, wkTemplateText, wkYamlValue } = require('../packages/core/src/logic/wiki');
 const { TL_DAY, TL_FILE, TL_MONTHS, TL_PALETTE, TL_RES, TL_START, TL_UNITS, tlAddEvent, tlAddPhase, tlArcBeats, tlArcFit, tlBase, tlCalKeys, tlCalMonth, tlChapterLinks, tlCharOfNote, tlCharRels, tlCirclePos, tlClamp, tlColorOf, tlConvertDate, tlDateFromParts, tlDateProblem, tlDefaultArc, tlDefaultDate, tlDefaultTracks, tlDeleteEvent, tlEmpty, tlEndProblem, tlEndSpan, tlEnsureChar, tlEventColor, tlEventDots, tlForgetPath, tlFormat, tlGapHeight, tlHasFullDates, tlHex, tlHuman, tlIsRtl, tlKindOfSelect, tlKindsOf, tlMonthKey, tlNoteName, tlOngoing, tlPack, tlParse, tlPartsOfDate, tlPartsProblem, tlPhasesAt, tlPlayGraph, tlRelChanges, tlRelEdges, tlRemapPath, tlRemovePhase, tlResolveAll, tlRestoreEvent, tlScale, tlSerialize, tlShortName, tlSlug, tlSpanFit, tlStarPos, tlStepWhen, tlTickMode, tlTicks, tlTrackX, tlUntil } = require('../packages/core/src/logic/timeline');
 const { rpApply, rpCaseMatters, rpFind, rpNear, rpNearList, rpNearOk, rpRegex, rpRenamed, rpRestore, rpSnippet, rpWikiHits, rpWikiNameProblem, rpWikiTarget } = require('../packages/core/src/logic/replace');
 
@@ -2595,148 +2596,9 @@ class WikiCategoryModal extends Modal {
   }
   onClose() { this.contentEl.empty(); }
 }
-// ---------------------------------------------------------------------------------------------
-// Wiki tab: the story bible of one project. An index on the left (entries = notes with
-// type: wiki, categories = subfolders of the project's Wiki folder, drag to move) and the
-// selected entry on the right. Everything lives in the notes: title = file name, aliases and
-// quick facts = frontmatter, body = plain markdown.
-// ---------------------------------------------------------------------------------------------
-// ---- Wiki categories ----
-// A wiki entry's category is the property wiki-category in its note (character, location, event, object, group, term,
-// or any name the writer makes up). Older wikis used folders: an entry with no wiki-category takes the category of the
-// folder it sits in (the first folder under the project's Wiki folder). A wiki-category that is present but empty
-// means "no category", even in a folder.
-const WK_CAT_PROP = 'wiki-category';
-const WK_CATS = [['character', 'Character', 'Characters'], ['location', 'Location', 'Locations'], ['event', 'Event', 'Events'], ['object', 'Object', 'Objects'], ['group', 'Group', 'Groups'], ['term', 'Term', 'Terms']];
-// Other names for the built-in categories, in a property or as a folder name (lower case).
-const WK_ALIASES = {
-  character: ['characters', 'person', 'people', 'דמות', 'דמויות'],
-  location: ['locations', 'place', 'places', 'מקום', 'מקומות'],
-  event: ['events', 'אירוע', 'אירועים'],
-  object: ['objects', 'item', 'items', 'חפץ', 'חפצים'],
-  group: ['groups', 'organization', 'organizations', 'faction', 'factions', 'קבוצה', 'קבוצות'],
-  term: ['terms', 'concept', 'concepts', 'מונח', 'מונחים'],
-};
-// A category name as a key: trimmed and lower case, with the other names of a built-in category turned into it.
-function wkKey(v) {
-  const k = String(v == null ? '' : v).trim().replace(/\s+/g, ' ').toLowerCase();
-  for (const [id] of WK_CATS) if (k === id || WK_ALIASES[id].includes(k)) return id;
-  return k;
-}
-const wkIsBuiltin = (key) => WK_CATS.some((c) => c[0] === key);
-function wkLabel(key, plural) {
-  const c = WK_CATS.find((x) => x[0] === key);
-  if (c) return plural ? c[2] : c[1];
-  return key ? key.charAt(0).toUpperCase() + key.slice(1) : 'Uncategorized';
-}
-// The category a note has: { key, source }. source is 'property', 'folder', or '' (none). fm: the note's properties.
-function wkCategoryOf(fm, projectPath, path) {
-  if (fm && Object.prototype.hasOwnProperty.call(fm, WK_CAT_PROP)) {
-    const v = fm[WK_CAT_PROP];
-    return { key: typeof v === 'string' || typeof v === 'number' ? wkKey(v) : '', source: 'property' };
-  }
-  const dirs = String(path).slice(String(projectPath).length + 1).split('/').slice(0, -1);
-  if (dirs[0] === 'Wiki') dirs.shift();
-  const key = dirs.length ? wkKey(dirs[0]) : '';
-  return { key, source: key ? 'folder' : '' };
-}
-// Entries ([{ key, ... }]) in groups: the built-in categories first (in their order), then the writer's own by name, then no category.
-function wkGroups(items) {
-  const by = new Map();
-  for (const it of items) { if (!by.has(it.key)) by.set(it.key, { key: it.key, label: wkLabel(it.key, true), items: [] }); by.get(it.key).items.push(it); }
-  const rank = (g) => (g.key === '' ? 2 : wkIsBuiltin(g.key) ? 0 : 1);
-  return [...by.values()].sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? WK_CATS.findIndex((c) => c[0] === a.key) - WK_CATS.findIndex((c) => c[0] === b.key) : a.label.localeCompare(b.label)));
-}
-// The categories to offer in a menu: every built-in one, then the writer's own that notes use: [[key, label]].
-function wkOptions(usedKeys) {
-  const custom = [...new Set(usedKeys || [])].filter((k) => k && !wkIsBuiltin(k)).sort((a, b) => a.localeCompare(b));
-  return WK_CATS.map((c) => [c[0], c[1]]).concat(custom.map((k) => [k, wkLabel(k)]));
-}
-// A template from the settings as a note's body: '' when there is none, otherwise ending in a newline.
-function wkTemplateText(t) { return typeof t === 'string' && t.trim() ? t.replace(/\r\n?/g, '\n').replace(/\n*$/, '\n') : ''; }
-// The categories the settings offer a template box for: the built-in ones, then every other one the writer made or gave a template, then No category.
-function wkTemplateCats(extra) {
-  return wkOptions(extra).concat([['', 'No category']]);
-}
-// What "Set wiki categories from folders" would do: the entries with a folder category and no property. list: [{ key, source, ... }].
-function wkPlan(list) { return list.filter((x) => x.source === 'folder' && x.key); }
-// A category as YAML: plain when that is safe, quoted otherwise.
-function wkYamlValue(v) { return /^[\p{L}][\p{L}\p{N} _-]*$/u.test(v) && !/^(true|false|null|yes|no|on|off|y|n)$/i.test(v) ? v : JSON.stringify(v); }
 
-// A character's name in parts: "Momo Kiki" gives Momo and Kiki, so each is underlined on its own. Left out: single words,
-// initials and titles ("J.", "Dr."), and particles ("van", "de", "בן") that would underline ordinary text.
-const WK_PARTICLES = new Set(['van', 'von', 'der', 'den', 'de', 'del', 'della', 'di', 'da', 'du', 'la', 'le', 'al', 'el', 'bin', 'ibn', 'abu', 'of', 'the', 'בן', 'בר', 'בת', 'אבו', 'אל', 'דה']);
-function wkNameParts(name) {
-  const words = String(name == null ? '' : name).trim().split(/\s+/).filter(Boolean), out = [];
-  if (words.length < 2) return out;
-  for (const w0 of words) {
-    const w = w0.replace(/^[("'“‘]+|[)"'”’,;:!?]+$/g, '');
-    if (w.length < 2 || w.endsWith('.') || WK_PARTICLES.has(w.toLowerCase())) continue;
-    if (w[0] === w[0].toLowerCase() && w[0] !== w[0].toUpperCase()) continue;   // a lower-case word in a Latin name is a particle
-    if (!out.some((x) => x.toLowerCase() === w.toLowerCase())) out.push(w);
-  }
-  return out;
-}
-// The parts to add as aliases: not already aliases of this entry, and not a name or alias of another entry (two Danas stay apart).
-function wkAliasesToAdd(name, have, taken) {
-  const h = new Set((have || []).map((x) => String(x).trim().toLowerCase())), t = taken || new Set();
-  return wkNameParts(name).filter((x) => !h.has(x.toLowerCase()) && !t.has(x.toLowerCase()));
-}
-
-// ---- Wiki hints: names that appear in the chapters but have no wiki entry ----
-// No AI: a name is a run of capitalised words (up to four) that the text never writes in lower case, seen often enough. A single
-// word also has to turn up somewhere other than the start of a sentence, where every word is capitalised. Writing without capitals
-// (Hebrew) gives nothing here; the timeline's own characters and locations cover that.
-const WK_NOT_NAMES = new Set(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december', 'mr', 'mrs', 'ms', 'dr', 'sir', 'madam', 'god', 'christmas', 'english', 'chapter']);
-function wkFindNames(texts, knownNames, opts) {
-  const o = opts || {}, minOne = o.minOne || 3, minMany = o.minMany || 2, limit = o.limit || 60;
-  const WORD = /\p{L}[\p{L}'’-]*/gu, SENT = /[.!?…:;"“”‘«»(—–-]/, lower = new Set(), midCap = new Set(), docs = [];
-  // pass 1: every word, whether it opens a sentence, the words the text writes in lower case, the capitalised words met mid-sentence
-  for (const text of texts) {
-    const t = String(text), words = [];
-    for (const m of t.matchAll(WORD)) {
-      // "Gloria's" counts as Gloria; a contraction ("I'd", "I've", "Don't") is never a name
-      const raw = m[0].replace(/['’-]+$/, ''), w = raw.replace(/['’]s$/i, ''), pre = t.slice(0, m.index).replace(/[ \t\u00a0*_#>]+$/, '');
-      const contraction = /['’](d|ve|ll|re|m|t)$/i.test(raw);
-      const start = pre === '' || /\n$/.test(pre) || SENT.test(pre[pre.length - 1]);
-      if (/^\p{Ll}/u.test(w)) lower.add(w.toLowerCase()); else if (/^\p{Lu}/u.test(w) && !start) midCap.add(w.toLowerCase());
-      words.push({ w, a: m.index, b: m.index + w.length, start, contraction });
-    }
-    docs.push({ t, words });
-  }
-  const known = new Set([...knownNames].map((n) => String(n).toLowerCase())), knownWords = new Set();
-  for (const n of known) for (const w of n.split(/\s+/)) knownWords.add(w);
-  const seen = new Map();
-  // pass 2: runs of capitalised words; a word that opens a sentence only counts as part of a name if it is a capitalised name elsewhere ("Then Avi" is Avi)
-  for (const { t, words } of docs) {
-    let i = 0;
-    while (i < words.length) {
-      if (!/^\p{Lu}/u.test(words[i].w)) { i++; continue; }
-      let j = i;
-      while (j + 1 < words.length && /^\p{Lu}/u.test(words[j + 1].w) && /^[ \u00a0]$/.test(t.slice(words[j].b, words[j + 1].a))) j++;
-      const bad = (k) => { const l = words[k].w.toLowerCase(); return words[k].contraction || lower.has(l) || WK_NOT_NAMES.has(l) || words[k].w.length < 2 || (words[k].start && !midCap.has(l)); };
-      let from = i, to = j;
-      while (from <= to && bad(from)) from++;
-      while (to >= from && bad(to)) to--;
-      if (from <= to && to - from < 4) {
-        const name = words.slice(from, to + 1).map((x) => x.w).join(' '), key = name.toLowerCase(), r = seen.get(key) || { name, count: 0, mid: 0, words: to - from + 1 };
-        r.count++; if (!words[from].start) r.mid++;
-        seen.set(key, r);
-      }
-      i = j + 1;
-    }
-  }
-  const out = [];
-  for (const [key, r] of seen) {
-    if (known.has(key) || key.split(' ').every((w) => knownWords.has(w))) continue;
-    if (r.words === 1 ? r.count < minOne || r.mid < 1 : r.count < minMany) continue;
-    out.push({ name: r.name, count: r.count });
-  }
-  return out.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, limit);
-}
 
 const WK_VIEW = 'writing-den-wiki';
-const WK_RESERVED = new Set(['type', 'aliases', 'alias', 'tags', 'description', 'cssclasses', 'detect', 'flag', 'target', 'favorite', 'created', WK_CAT_PROP, 'timeline-id']);
 class WikiView extends ItemView {
   constructor(leaf, plugin) {
     super(leaf); this.plugin = plugin; this.projectPath = null; this.sel = null; this.q = ''; this.collapsed = new Set(); this.curCat = ''; this.drag = null; this._t = null; this._save = null;
@@ -6605,17 +6467,6 @@ class TlDeleteModal extends Modal {
     row.createEl('button', { text: 'Delete event and note', cls: 'mod-warning' }).addEventListener('click', () => pick('both'));
   }
   onClose() { this.contentEl.empty(); }
-}
-
-
-// Underline colors for wiki names in the text: by category (the same six hues as the timeline palette), or by the timeline's colors.
-const WK_CAT_COLORS = { character: '#e0a04f', location: '#6aa6e8', event: '#b08ae0', object: '#5fbf7f', group: '#e07a78', term: '#4fc1c0' };
-function wkCatColor(key) {
-  if (!key) return null;
-  if (WK_CAT_COLORS[key]) return WK_CAT_COLORS[key];
-  const spare = ['#e58ac0', '#c2b84f', '#c9a27a', '#a3abb6'];
-  let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return spare[h % spare.length];
 }
 
 
