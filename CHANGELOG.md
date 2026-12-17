@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.4
+
+Dragging works in the Corkboard, and the Organizer gets keys and movable columns.
+
+- **Corkboard: drag to reorder.** Dragging a card now works, with a line showing where it will land. The order is kept after a reload and shows in the Shelf. Cards no longer jump when chapters in different folders share a name.
+- **Corkboard: drag a card onto a folder.** Drop a card on a folder card to move the file into that folder. A folder is also outlined while you drag files in from outside, so you can see where they will land.
+- **Organizer: arrow keys for folders.** Press Right to open a folder and Left to close it, as in the Mac Finder.
+- **Organizer: reorder columns.** Drag a column heading to move that column.
+
 ## 0.9.3
 
 Bringing files into the Shelf is clearer.
