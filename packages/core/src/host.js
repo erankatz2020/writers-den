@@ -70,6 +70,7 @@
  * @property {(file:FileRef, fn:(text:string)=>string) => Promise<any>} process   Change a file's text in place (fn gets the text, returns the new text).
  * @property {(path:string, text:string) => Promise<FileRef>} create   Make a new file.
  * @property {(path:string) => Promise<any>} createFolder   Make a new folder.
+ * @property {(file:FileRef, newPath:string) => Promise<any>} move   Move or rename a file or folder, keeping links to it up to date.
  * @property {(files:File[], destPath:string) => Promise<any>} addDropped   Add files dragged in from outside to a folder.
  *
  * @typedef {object} HostProject

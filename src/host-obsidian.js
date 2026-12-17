@@ -68,6 +68,8 @@ function createHost(plugin) {
       process: (file, fn) => app.vault.process(file, fn),
       create: (path, text) => app.vault.create(path, text),
       createFolder: (path) => app.vault.createFolder(path),
+      // Move or rename a file or folder to a new path, keeping links to it up to date.
+      move: (file, newPath) => app.fileManager.renameFile(file, newPath),
       // Files dragged in from outside go into a folder (notes become notes; PDF, Word and RTF stay files).
       addDropped: (files, destPath) => plugin.addDropped(files, destPath),
     },
