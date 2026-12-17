@@ -55,6 +55,8 @@ function fakeVault(files) {
     tags: () => [],
     create: async (path, text) => { if (nodes.has(path)) throw new Error('File already exists'); return add(path, text); },
     createFolder: async (path) => folder(path),
+    set: (path, text) => { texts.set(path, text); },
+    remove: (f) => { nodes.delete(f.path); texts.delete(f.path); if (f.parent) f.parent.children = f.parent.children.filter((c) => c !== f); },
     move: async (f, newPath) => {
       const parentOf = (p) => { const i = p.lastIndexOf('/'); return i < 0 ? root : folder(p.slice(0, i)); };
       const re = (n, from, to) => {

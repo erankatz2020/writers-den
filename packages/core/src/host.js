@@ -32,6 +32,7 @@
  * @property {HostSettings} settings
  * @property {HostNotepad} notepad
  * @property {HostOutline} outline
+ * @property {HostTimeline} timeline
  * @property {(path:string) => string} backLabel         The words on a "back to the project" button for a project folder path.
  * @property {(el:HTMLElement, path:string) => (void|Promise<void>)} goProject   Take the tab that holds el back to that project's screen.
  */
@@ -50,11 +51,13 @@
  * Groups added as screens need them. Each group gets an Obsidian version first and a desktop version later.
  * @typedef {object} HostUi
  * @property {(el:HTMLElement, name:string) => void} icon       Draw the named icon into an element.
- * @property {(text:string) => void} notice                   A short message that fades by itself.
+ * @property {(text:(string|DocumentFragment), ms?:number) => {hide:()=>void}} notice   A short message that fades by itself (after ms, if given). Returns the notice, so it can be hidden early.
  * @property {(onChoose:(f:FileRef)=>void, onDone?:()=>void) => void} pickNote   Search the notes and pick one.
  * @property {(title:string, quote:string, value:string, okText:string, onSubmit:(v:string)=>void) => void} editText   A small box to edit some text.
  * @property {(title:string, value:string, onSubmit:(v:string)=>void, allowEmpty?:boolean) => void} askName   A small box that asks for a name.
  * @property {(folder:FileRef, taken:Set<string>, onChoose:(f:FileRef)=>void) => void} pickChapterFile   Search a folder's notes (leaving out the names in `taken`) and pick one.
+ * @property {(onSubmit:(name:string, dashed:boolean)=>void) => void} askKind   A box that asks for a new kind of relationship: its name, and whether it is drawn dashed.
+ * @property {(title:string, noteName:string, done:(choice:string)=>void) => void} askDeleteEvent   Ask whether to delete an event only, or its wiki note too (done gets 'event' or 'both'; closing it chooses nothing).
  * @property {(e:MouseEvent, items:MenuItemSpec[]) => void} menu   Show a context menu at the mouse.
  *
  * @typedef {{separator:true} | {title:string, icon?:string, checked?:boolean, onClick?:()=>void, iconColor?:string, iconFill?:boolean}} MenuItemSpec
@@ -74,6 +77,7 @@
  * @property {(path:string, text:string) => Promise<FileRef>} create   Make a new file.
  * @property {(path:string) => Promise<any>} createFolder   Make a new folder.
  * @property {(target:string, sourcePath:string) => (FileRef|null)} resolveLink   The note a [[link]] points to, seen from the note that holds the link.
+ * @property {(file:FileRef) => Promise<any>} trash   Move a file to the trash.
  * @property {(file:FileRef, newPath:string) => Promise<any>} move   Move or rename a file or folder, keeping links to it up to date.
  * @property {(files:File[], destPath:string) => Promise<any>} addDropped   Add files dragged in from outside to a folder.
  *
@@ -106,6 +110,16 @@
  * @property {(folder:FileRef) => (FileRef|null)} chaptersFolder   The project's Chapters folder, if it has one.
  * @property {(folder:FileRef) => Promise<FileRef>} newChapterFolder   The folder a new chapter file goes into (made if needed).
  * @property {() => Map<string, {undo:string[], redo:string[]}>} histories   Undo and redo lists per outline note.
+ *
+ * @typedef {object} HostTimeline   The project's timeline file and the wiki notes its events can have.
+ * @property {(folder:{path:string}) => string} path   Where the project's _timeline.json is.
+ * @property {(folder:FileRef) => Promise<{data:any, error:string, readOnly:boolean, exists:boolean}>} read   Read and check the timeline file.
+ * @property {(folder:FileRef, data:any) => Promise<boolean>} write   Save timeline data (false when the file has to be left alone).
+ * @property {(projectPath:string) => Map<string, string>} noteIds   The wiki notes that carry a timeline-id: id to path.
+ * @property {(projectPath:string, category:string) => {name:string, path:string}[]} wikiEntries   The project's wiki entries of one category.
+ * @property {(projectPath:string, opts:{cat:string, name:string, desc?:string, fm?:string[]}) => Promise<(FileRef|null)>} createWikiNote   Make a wiki note in the right category.
+ * @property {(file:FileRef) => Promise<any>} openWikiNote   Open a wiki note.
+ * @property {(projectPath:string) => FileRef[]} projectChapters   The project's chapter notes.
  *
  * @typedef {object} HostNotepad
  * @property {() => Promise<string>} read

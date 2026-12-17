@@ -21,11 +21,14 @@ function createHost(plugin) {
 
     ui: {
       icon: (el, name) => setIcon(el, name),
-      notice: (text) => { new Notice(text); },
+      // text can be a document fragment; ms is how long it stays. Returns the notice, which has hide().
+      notice: (text, ms) => new Notice(text, ms),
       pickNote: (onChoose, onDone) => plugin.pickNote(onChoose, onDone),
       editText: (title, quote, value, okText, onSubmit) => plugin.editText(title, quote, value, okText, onSubmit),
       askName: (title, value, onSubmit, allowEmpty) => plugin.askName(title, value, onSubmit, allowEmpty),
       pickChapterFile: (folder, taken, onChoose) => plugin.pickChapterFile(folder, taken, onChoose),
+      askKind: (onSubmit) => plugin.askKind(onSubmit),
+      askDeleteEvent: (title, noteName, done) => plugin.askDeleteEvent(title, noteName, done),
       // items: { title, icon, checked, onClick, iconColor, iconFill } or { separator: true }
       menu: (e, items) => {
         const m = new Menu();
@@ -71,6 +74,7 @@ function createHost(plugin) {
       process: (file, fn) => app.vault.process(file, fn),
       create: (path, text) => app.vault.create(path, text),
       createFolder: (path) => app.vault.createFolder(path),
+      trash: (file) => app.fileManager.trashFile(file),
       // Move or rename a file or folder to a new path, keeping links to it up to date.
       move: (file, newPath) => app.fileManager.renameFile(file, newPath),
       // Files dragged in from outside go into a folder (notes become notes; PDF, Word and RTF stay files).
@@ -116,6 +120,18 @@ function createHost(plugin) {
     settings: {
       get: () => plugin.settings,
       save: () => plugin.saveSettings(),
+    },
+
+    // The project's timeline file (_timeline.json) and the wiki notes its events can have.
+    timeline: {
+      path: (folder) => plugin.timelinePath(folder),
+      read: (folder) => plugin.readTimeline(folder),
+      write: (folder, data) => plugin.writeTimeline(folder, data),
+      noteIds: (projectPath) => plugin.tlNoteIds(projectPath),
+      wikiEntries: (projectPath, category) => plugin.tlWikiEntries(projectPath, category),
+      createWikiNote: (projectPath, opts) => plugin.createWikiNote(projectPath, opts),
+      openWikiNote: (file) => plugin.openWikiNote(file),
+      projectChapters: (projectPath) => plugin.projectChapters(projectPath),
     },
 
     // The project's outline note and what it drives (chapter order and numbers).

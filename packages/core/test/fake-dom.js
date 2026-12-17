@@ -3,6 +3,7 @@
 // It is enough to draw a core screen in a test and read back what it wrote. Not a browser.
 class FakeEl {
   constructor(tag = 'div', opts = {}, parent = null) {
+    this.dataset = {};
     this.tag = tag; this.parent = parent; this.children = []; this.listeners = {};
     this.cls = opts.cls || ''; this.text = opts.text || ''; this.attr = opts.attr || {};
     this.value = opts.value !== undefined ? opts.value : ''; this.selected = false; this.style = { setProperty() {} }; this.tabIndex = 0; this.disabled = false;
@@ -33,6 +34,7 @@ class FakeEl {
   select() {}
   setSelectionRange() {}
   addEventListener(name, fn) { (this.listeners[name] = this.listeners[name] || []).push(fn); }
+  dispatchEvent(ev) { for (const fn of this.listeners[ev && ev.type || 'change'] || []) fn(ev || {}); }
   click() { for (const fn of this.listeners.click || []) fn({ stopPropagation() {}, preventDefault() {}, metaKey: false, ctrlKey: false }); }
   // everything under this element, in order
   all() { const out = []; const walk = (e) => { for (const c of e.children) { out.push(c); if (c.children) walk(c); } }; walk(this); return out; }
@@ -42,5 +44,7 @@ class FakeEl {
 }
 // the screens use window for timers
 if (!global.window) global.window = { setTimeout, clearTimeout, requestAnimationFrame: (f) => setTimeout(f, 0) };
+if (!global.activeDocument) global.activeDocument = { createDocumentFragment: () => new FakeEl() };
+if (!global.Event) global.Event = class { constructor(type) { this.type = type; } };
 
 module.exports = { FakeEl };
