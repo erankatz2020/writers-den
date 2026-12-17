@@ -4,6 +4,7 @@
 // `calls` records what the screens asked for; `notepadText` is the notepad file's text, kept in memory.
 const { parseNotepad, serializeNotepad } = require('../src/logic/notepad');
 const { fakeVault } = require('./fake-vault');
+const { tlParse } = require('../src/logic/timeline');
 
 function fakeHost(over = {}) {
   const calls = [];
@@ -19,9 +20,11 @@ function fakeHost(over = {}) {
     goProject: (el, path) => { calls.push('goProject:' + path); },
     ui: {
       icon: (el, name) => { calls.push('icon:' + name); },
-      notice: (text) => { calls.push('notice:' + text); },
+      notice: (text, ms) => { calls.push('notice:' + (typeof text === 'string' ? text : '[fragment]')); const n = { hide() { calls.push('notice.hide'); }, text, ms }; state.lastNotice = n; return n; },
       pickNote: (onChoose, onDone) => { calls.push('pickNote'); state.picker = { onChoose, onDone }; },
       pickChapterFile: (folder, taken, onChoose) => { calls.push('pickChapterFile'); state.chapterPicker = { folder, taken, onChoose }; },
+      askKind: (onSubmit) => { calls.push('askKind'); state.kindAsker = { onSubmit }; },
+      askDeleteEvent: (title, noteName, done) => { calls.push('askDeleteEvent:' + title + ':' + noteName); state.deleteAsker = { title, noteName, done }; },
       askName: (title, value, onSubmit, allowEmpty) => { calls.push('askName:' + title); state.asker = { title, value, onSubmit, allowEmpty }; },
       menu: (e, items) => { calls.push('menu'); state.menu = items; },
       editText: (title, quote, value, okText, onSubmit) => { calls.push('editText:' + title); state.editor = { title, quote, value, okText, onSubmit }; },
@@ -41,6 +44,7 @@ function fakeHost(over = {}) {
       create: (path, text) => state.vault.create(path, text),
       createFolder: (path) => state.vault.createFolder(path),
       resolveLink: (target, source) => state.vault.resolveLink(target, source),
+      trash: async (f) => { calls.push('trash:' + f.path); state.vault.remove(f); },
       move: (f, newPath) => { calls.push('move:' + f.path + ':' + newPath); return state.vault.move(f, newPath); },
       addDropped: async (files, dest) => { calls.push('addDropped:' + files.map((x) => x.name).join(',') + ':' + dest); },
     },
@@ -62,6 +66,16 @@ function fakeHost(over = {}) {
     settings: {
       get: () => state.settings,
       save: () => { calls.push('saveSettings'); },
+    },
+    timeline: {
+      path: (folder) => (folder.path && folder.path !== '/' ? folder.path + '/' : '') + '_timeline.json',
+      read: async (folder) => { const f = state.vault.get((folder.path && folder.path !== '/' ? folder.path + '/' : '') + '_timeline.json'); const r = tlParse(f ? state.vault.text(f.path) : ''); return Object.assign(r, { exists: !!f }); },
+      write: async (folder, data) => { calls.push('timeline.write:' + folder.path); state.timelineWritten = data; return true; },
+      noteIds: (projectPath) => { const m = new Map(); for (const [id, path] of Object.entries(state.noteIds || {})) if (path.startsWith(projectPath + '/')) m.set(id, path); return m; },
+      wikiEntries: (projectPath, cat) => (state.wikiEntries || []).filter((w) => w.cat === cat),
+      createWikiNote: async (projectPath, o) => { calls.push('createWikiNote:' + o.cat + ':' + o.name); return state.vault.create(projectPath + '/' + o.name + '.md', '---\ntype: wiki\n' + (o.fm || []).join('\n') + '\n---\n' + (o.desc || '')); },
+      openWikiNote: async (f) => { calls.push('openWikiNote:' + f.path); },
+      projectChapters: (projectPath) => state.vault.root.children.filter(() => false),
     },
     outline: {
       find: (folder) => folder.children.filter((c) => !c.children && state.vault.frontmatter(c) && state.vault.frontmatter(c).type === 'outline'),
