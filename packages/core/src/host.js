@@ -54,6 +54,8 @@
  * @typedef {object} HostUi
  * @property {(el:HTMLElement, name:string) => void} icon       Draw the named icon into an element.
  * @property {(text:(string|DocumentFragment), ms?:number) => {hide:()=>void}} notice   A short message that fades by itself (after ms, if given). Returns the notice, so it can be hidden early.
+ * @property {(spec:{title?:string, cls?:string, build:(el:HTMLElement, ctl:{close:()=>void, setTitle:(t:string)=>void, modalEl:HTMLElement})=>void, onClose?:()=>void}) => void} dialog   Open a window; the core fills el. cls is a class for the window itself.
+ * @property {(spec:{placeholder:string, items:()=>any[], text:(item:any)=>string, onChoose:(item:any)=>void, onDone?:()=>void}) => void} pick   Open a search list over items.
  * @property {(onChoose:(f:FileRef)=>void, onDone?:()=>void) => void} pickNote   Search the notes and pick one.
  * @property {(title:string, quote:string, value:string, okText:string, onSubmit:(v:string)=>void) => void} editText   A small box to edit some text.
  * @property {(title:string, value:string, onSubmit:(v:string)=>void, allowEmpty?:boolean) => void} askName   A small box that asks for a name.
@@ -85,6 +87,7 @@
  * @property {(target:string, sourcePath:string) => (FileRef|null)} resolveLink   The note a [[link]] points to, seen from the note that holds the link.
  * @property {(file:FileRef) => Promise<any>} trash   Move a file to the trash.
  * @property {() => FileRef[]} markdown   Every note in the vault.
+ * @property {() => FileRef[]} all   Every file and folder the vault has loaded.
  * @property {(file:FileRef) => Promise<ArrayBuffer>} readBinary   Read a file's bytes.
  * @property {(file:FileRef, path:string) => Promise<FileRef>} copy   Copy a file to a new path.
  * @property {(file:FileRef, sourcePath:string) => string} link   A link to a file, as Obsidian writes it from the note at sourcePath.

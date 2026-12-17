@@ -21,6 +21,7 @@ const { TimelineUI } = require('../packages/core/src/ui/timeline');
 const { WikiUI } = require('../packages/core/src/ui/wiki');
 const { ShelfUI } = require('../packages/core/src/ui/shelf');
 const { MS_FM, MS_LINK, TYPE_ICONS } = require('../packages/core/src/logic/shelf');
+const { askName, editText, askKind, askDeleteEvent, pickNote, askFolder, pickChapterFile } = require('../packages/core/src/ui/dialogs');
 const { DESK_RAIL } = require('../packages/core/src/logic/desk');
 const { tlDateBoxes } = require('../packages/core/src/ui/timeline-widgets');
 const { trimEnd, makeChapter, parseOutline, serializeOutline } = require('../packages/core/src/logic/outline');
@@ -109,6 +110,23 @@ const NP_VIEW = 'writing-den-notepad';
 // The notepad file's reading and writing is in packages/core/src/logic/notepad.js, its screen in packages/core/src/ui/notepad.js.
 
 // Asks for an optional comment when you send a selection to the notepad.
+// The windows the core asks for. A core dialog fills contentEl itself (host.ui.dialog); a core picker gives the list and what to do with the choice (host.ui.pick).
+class CoreDialog extends Modal {
+  constructor(app, spec) { super(app); this.spec = spec; }
+  onOpen() {
+    if (this.spec.cls) this.modalEl.addClass(this.spec.cls);
+    if (this.spec.title) this.titleEl.setText(this.spec.title);
+    this.spec.build(this.contentEl, { close: () => this.close(), setTitle: (t) => this.titleEl.setText(t), modalEl: this.modalEl });
+  }
+  onClose() { this.contentEl.empty(); if (this.spec.onClose) this.spec.onClose(); }
+}
+class CorePicker extends FuzzySuggestModal {
+  constructor(app, spec) { super(app); this.spec = spec; this.setPlaceholder(spec.placeholder || ''); }
+  getItems() { return this.spec.items(); }
+  getItemText(f) { return this.spec.text(f); }
+  onChooseItem(f) { this.spec.onChoose(f); }
+  onClose() { super.onClose(); if (this.spec.onDone) window.setTimeout(() => this.spec.onDone(), 0); }
+}
 class CommentModal extends Modal {
   constructor(app, text, onSubmit) { super(app); this.text = text; this.onSubmit = onSubmit; }
   onOpen() {
@@ -129,34 +147,8 @@ class CommentModal extends Modal {
 }
 
 // Asks for a new kind of relationship: its name, and whether it is drawn as a broken line.
-class KindModal extends Modal {
-  constructor(app, onSubmit) { super(app); this.onSubmit = onSubmit; }
-  onOpen() {
-    const c = this.contentEl;
-    c.createEl('h3', { text: 'New kind of relationship' });
-    this.inp = c.createEl('input', { cls: 'wr-sh-name', attr: { type: 'text', placeholder: 'For example mentor, neighbour, ex', maxlength: '40', dir: 'auto', 'aria-label': 'Name of the new kind' } });
-    const dl = c.createEl('label', { cls: 'wr-kind-dashed' });
-    this.dash = dl.createEl('input', { attr: { type: 'checkbox' } });
-    dl.createSpan({ text: ' Draw it as a dashed line, like rival and enemy (for ties with tension)' });
-    c.createDiv({ cls: 'wr-hm-sub', text: 'It is kept with this project and shows in every list of kinds, here and on the Timeline.' });
-    const row = c.createDiv({ cls: 'wr-np-modal-row' });
-    row.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
-    row.createEl('button', { text: 'Add', cls: 'mod-cta' }).addEventListener('click', () => this.submit());
-    this.inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.submit(); } });
-    window.setTimeout(() => this.inp.focus(), 0);
-  }
-  submit() { const n = this.inp.value.trim(); if (!n) { this.inp.focus(); return; } this.close(); this.onSubmit(n, this.dash.checked); }
-  onClose() { this.contentEl.empty(); }
-}
 
 // The notepad's screen. It draws into any element, so the sidebar view and the Zen slide-in panel share it.
-class NotePicker extends FuzzySuggestModal {
-  constructor(app, onChoose, onDone) { super(app); this.onChoose = onChoose; this.onDone = onDone; this.setPlaceholder('Choose the research note'); }
-  getItems() { return this.app.vault.getMarkdownFiles().filter((f) => !f.name.startsWith('_')); }
-  getItemText(f) { return f.path.replace(/\.md$/, ''); }
-  onChooseItem(f) { this.onChoose(f); }
-  onClose() { super.onClose(); window.setTimeout(() => this.onDone && this.onDone(), 0); }
-}
 
 // The notepad in the sidebar: a thin view around NotepadUI.
 class NotepadView extends ItemView {
@@ -178,44 +170,9 @@ class NotepadView extends ItemView {
 // ---------------------------------------------------------------------------------------------
 const SH_VIEW = 'writing-den-shelf';
 
-class NameModal extends Modal {
-  constructor(app, title, value, onSubmit, allowEmpty) { super(app); this.title = title; this.value = value || ''; this.onSubmit = onSubmit; this.allowEmpty = !!allowEmpty; }
-  onOpen() {
-    const c = this.contentEl;
-    c.createEl('h3', { text: this.title });
-    this.inp = c.createEl('input', { cls: 'wr-sh-name', attr: { type: 'text', dir: 'auto' } });
-    this.inp.value = this.value;
-    const row = c.createDiv({ cls: 'wr-np-modal-row' });
-    row.createEl('span', { cls: 'wr-np-hint', text: 'Enter to confirm, Esc to cancel' });
-    const b = row.createEl('button', { text: 'OK', cls: 'mod-cta' });
-    const go = () => { const v = this.inp.value.trim(); this.close(); if (v || this.allowEmpty) this.onSubmit(v); };
-    b.addEventListener('click', go);
-    this.inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
-    window.setTimeout(() => { this.inp.focus(); this.inp.select(); }, 0);
-  }
-  onClose() { this.contentEl.empty(); }
-}
 
-class FolderPicker extends FuzzySuggestModal {
-  constructor(app, onChoose) { super(app); this.onChoose = onChoose; this.setPlaceholder('Move to which folder?'); }
-  getItems() { return this.app.vault.getAllLoadedFiles().filter((f) => f.children && !f.path.startsWith('.')); }
-  getItemText(f) { return f.path === '/' ? '/ (vault root)' : f.path; }
-  onChooseItem(f) { this.onChoose(f); }
-}
 
 // Pick an existing file in the outline's folder to link to a planned chapter.
-class ChapterFilePicker extends FuzzySuggestModal {
-  constructor(app, folder, taken, onChoose) { super(app); this.folder = folder; this.taken = taken; this.onChoose = onChoose; this.setPlaceholder('Link which file to this chapter?'); }
-  getItems() {
-    return this.app.vault.getMarkdownFiles().filter((f) => {
-      if (f.name.startsWith('_') || f.parent !== this.folder || this.taken.has(f.basename)) return false;
-      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
-      return !(fm && ['outline', 'wiki', 'cards'].includes(fm.type));
-    });
-  }
-  getItemText(f) { return f.basename; }
-  onChooseItem(f) { this.onChoose(f); }
-}
 
 // Add to a canvas: lists the project's chapters, wiki entries and other files, marking the ones already on it.
 class CanvasChaptersModal extends Modal {
@@ -1245,23 +1202,6 @@ function passageRegex(p) {
   const w = String(p).trim().split(/\s+/).filter(Boolean);
   if (!w.length) return null;
   try { return new RegExp(w.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'u'); } catch { return null; }
-}
-class TextModal extends Modal {
-  constructor(app, title, quote, value, okText, onSubmit) { super(app); this.t = title; this.q = quote; this.v = value; this.ok = okText; this.onSubmit = onSubmit; }
-  onOpen() {
-    const c = this.contentEl;
-    c.createEl('h3', { text: this.t });
-    if (this.q) c.createDiv({ cls: 'wr-np-modal-quote', text: this.q.length > 300 ? this.q.slice(0, 300) + '…' : this.q }).setAttribute('dir', 'auto');
-    this.ta = c.createEl('textarea', { cls: 'wr-np-edit-area', attr: { rows: '4', dir: 'auto' } });
-    this.ta.value = this.v || '';
-    const row = c.createDiv({ cls: 'wr-np-modal-row' });
-    row.createEl('span', { cls: 'wr-np-hint', text: 'Cmd+Enter to save, Esc to cancel' });
-    row.createEl('button', { text: this.ok, cls: 'mod-cta' }).addEventListener('click', () => this.submit());
-    this.ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); this.submit(); } });
-    window.setTimeout(() => this.ta.focus(), 0);
-  }
-  submit() { const v = this.ta.value.trim(); if (!v) return; this.close(); this.onSubmit(v); }
-  onClose() { this.contentEl.empty(); }
 }
 
 class HistoryView extends ItemView {
@@ -2360,20 +2300,6 @@ class ReplaceModal extends Modal {
 
 
 // Deleting an event that has a wiki note: delete the note too, or keep it?
-class TlDeleteModal extends Modal {
-  constructor(app, title, noteName, done) { super(app); this.title = title; this.noteName = noteName; this.done = done; }
-  onOpen() {
-    const c = this.contentEl;
-    c.createEl('h3', { text: 'Delete “' + this.title + '”?' });
-    c.createDiv({ cls: 'wr-hm-sub', text: 'This event has a wiki note, “' + this.noteName + '”. You can keep the note (it stays in the wiki, no longer linked to the timeline) or move it to the trash too.' });
-    const row = c.createDiv({ cls: 'wr-np-modal-row' });
-    const pick = (v) => { this.picked = true; this.close(); this.done(v); };
-    row.createEl('button', { text: 'Cancel' }).addEventListener('click', () => { this.close(); });
-    row.createEl('button', { text: 'Delete event, keep note' }).addEventListener('click', () => pick('event'));
-    row.createEl('button', { text: 'Delete event and note', cls: 'mod-warning' }).addEventListener('click', () => pick('both'));
-  }
-  onClose() { this.contentEl.empty(); }
-}
 
 
 // Timeline tab: the screen is TimelineUI (packages/core/src/ui/timeline.js); this view keeps the tab's state, the file
@@ -3481,16 +3407,18 @@ module.exports = class WritersDen extends Plugin {
     new Notice('Research note: ' + f.basename + '. Hover the right edge to read it.');
   }
   // Dialogs the core screens ask for through the Host (they become core code in phase 4).
-  askName(title, value, onSubmit, allowEmpty) { new NameModal(this.app, title, value, onSubmit, allowEmpty).open(); }
+  openDialog(spec) { new CoreDialog(this.app, spec).open(); }
+  openPicker(spec) { new CorePicker(this.app, spec).open(); }
+  askName(title, value, onSubmit, allowEmpty) { askName(this.host, title, value, onSubmit, allowEmpty); }
   askWikiCategories(projectPath, done) { new WikiCategoryModal(this, projectPath, done).open(); }
-  askFolder(onPick) { new FolderPicker(this.app, onPick).open(); }
+  askFolder(onPick) { askFolder(this.host, onPick); }
   askNewFile(folder, onCreate, opts) { new NewFileModal(this.app, folder, onCreate, undefined, false, opts).open(); }
   askNewProject() { new NewProjectModal(this).open(); }
-  askKind(onSubmit) { new KindModal(this.app, onSubmit).open(); }
-  askDeleteEvent(title, noteName, done) { new TlDeleteModal(this.app, title, noteName, done).open(); }
-  pickChapterFile(folder, taken, onChoose) { new ChapterFilePicker(this.app, folder, taken, onChoose).open(); }
-  pickNote(onChoose, onDone) { new NotePicker(this.app, onChoose, onDone).open(); }
-  editText(title, quote, value, okText, onSubmit) { new TextModal(this.app, title, quote, value, okText, onSubmit).open(); }
+  askKind(onSubmit) { askKind(this.host, onSubmit); }
+  askDeleteEvent(title, noteName, done) { askDeleteEvent(this.host, title, noteName, done); }
+  pickChapterFile(folder, taken, onChoose) { pickChapterFile(this.host, folder, taken, onChoose); }
+  pickNote(onChoose, onDone) { pickNote(this.host, onChoose, onDone); }
+  editText(title, quote, value, okText, onSubmit) { editText(this.host, title, quote, value, okText, onSubmit); }
   notepadUIs() {
     const out = [];
     for (const l of this.app.workspace.getLeavesOfType(NP_VIEW)) if (l.view && l.view.ui) out.push(l.view.ui);
@@ -4950,7 +4878,7 @@ module.exports = class WritersDen extends Plugin {
     if (!f) return;
     const passage = sel.replace(/\s+/g, ' ').trim();
     const task = kind === 'task';
-    new TextModal(this.app, task ? 'Add a task' : 'Comment', sel, '', task ? 'Add task' : 'Add comment', (v) => {
+    this.editText(task ? 'Add a task' : 'Comment', sel, '', task ? 'Add task' : 'Add comment', (v) => {
       this.notepadUpdate((m) => { m.comments.unshift({ path: f.path, date: this.today(), kind: task ? 'task' : 'comment', passage, text: v.replace(/\n/g, '\n') }); })
         .then(() => new Notice((task ? 'Task added (Notepad > Tasks)' : 'Comment added (Notepad > Comments)')));
     }).open();

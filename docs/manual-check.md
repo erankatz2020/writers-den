@@ -98,6 +98,10 @@ measure @ app.js:11
 - [x] Restart Obsidian. The room, Shelf and Notepad come back as you left them.
 - [x] Narrow the window to about 1100 px (a MacBook Air M2 is 1470): Home, Wiki and Timeline still fit and scroll. The plugin is desktop only.
 
+## Small dialogs (phase 4)
+
+- [ ] Each opens, looks as before and submits with the button and the keyboard: a name box (Rename a note, New folder, Rename a wiki entry), the comment or task box in the editor right-click menu, New kind of relationship, Delete event with a wiki note (Cancel, keep note, delete both), the research-note picker, the Move-to-folder picker, Link a file to a chapter.
+
 Write the date, version and anything that failed at the bottom of each run:
 
 | Date   | Version          | Result      | Notes |

@@ -25,6 +25,9 @@ function createHost(plugin) {
       icon: (el, name) => setIcon(el, name),
       // text can be a document fragment; ms is how long it stays. Returns the notice, which has hide().
       notice: (text, ms) => new Notice(text, ms),
+      // A window the core fills in (spec: { title?, cls?, build(el, ctl), onClose? }) and a search list (spec: { placeholder, items, text, onChoose, onDone? }).
+      dialog: (spec) => plugin.openDialog(spec),
+      pick: (spec) => plugin.openPicker(spec),
       pickNote: (onChoose, onDone) => plugin.pickNote(onChoose, onDone),
       editText: (title, quote, value, okText, onSubmit) => plugin.editText(title, quote, value, okText, onSubmit),
       askName: (title, value, onSubmit, allowEmpty) => plugin.askName(title, value, onSubmit, allowEmpty),
@@ -82,6 +85,7 @@ function createHost(plugin) {
       createFolder: (path) => app.vault.createFolder(path),
       trash: (file) => app.fileManager.trashFile(file),
       markdown: () => app.vault.getMarkdownFiles(),
+      all: () => app.vault.getAllLoadedFiles(),
       readBinary: (file) => app.vault.readBinary(file),
       copy: (file, path) => app.vault.copy(file, path),
       // A [[link]] (or markdown link) to a file, as Obsidian writes it from the note at sourcePath.

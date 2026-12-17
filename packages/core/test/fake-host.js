@@ -4,6 +4,7 @@
 // `calls` records what the screens asked for; `notepadText` is the notepad file's text, kept in memory.
 const { parseNotepad, serializeNotepad } = require('../src/logic/notepad');
 const { fakeVault } = require('./fake-vault');
+const { FakeEl } = require('./fake-dom');
 const { tlParse } = require('../src/logic/timeline');
 
 function fakeHost(over = {}) {
@@ -21,6 +22,9 @@ function fakeHost(over = {}) {
     ui: {
       icon: (el, name) => { calls.push('icon:' + name); },
       notice: (text, ms) => { calls.push('notice:' + (typeof text === 'string' ? text : '[fragment]')); const n = { hide() { calls.push('notice.hide'); }, text, ms }; state.lastNotice = n; return n; },
+      // The core's own dialogs run for real against a fake element; the test reads state.dialog and clicks in it.
+      dialog: (spec) => { calls.push('dialog'); const el = new FakeEl(); let closed = 0; const ctl = { close() { closed++; calls.push('dialog.close'); }, setTitle() {}, modalEl: new FakeEl() }; spec.build(el, ctl); state.dialog = { el, ctl, spec, closed: () => closed }; },
+      pick: (spec) => { calls.push('pick:' + spec.placeholder); state.pick = { spec, items: spec.items(), texts: spec.items().map(spec.text) }; },
       pickNote: (onChoose, onDone) => { calls.push('pickNote'); state.picker = { onChoose, onDone }; },
       pickChapterFile: (folder, taken, onChoose) => { calls.push('pickChapterFile'); state.chapterPicker = { folder, taken, onChoose }; },
       askWikiCategories: (projectPath, done) => { calls.push('askWikiCategories:' + projectPath); state.wikiCatsDone = done; },
@@ -54,6 +58,7 @@ function fakeHost(over = {}) {
       onChange: (fn) => { calls.push('onChange'); state.changed = fn; },
       pdfToMarkdown: async () => 'pdf text',
       markdown: () => { const out = []; const walk = (n) => { for (const c of n.children || []) { if (c.children) walk(c); else if (c.extension === 'md') out.push(c); } }; walk(state.vault.root); return out; },
+      all: () => { const out = [state.vault.root]; const walk = (n) => { for (const c of n.children || []) { out.push(c); if (c.children) walk(c); } }; walk(state.vault.root); return out; },
       resolvedLinks: () => state.resolvedLinks || {},
       trash: async (f) => { calls.push('trash:' + f.path); state.vault.remove(f); },
       move: (f, newPath) => { calls.push('move:' + f.path + ':' + newPath); return state.vault.move(f, newPath); },
