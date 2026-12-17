@@ -738,8 +738,8 @@ class NewFileModal extends Modal {
 const SH_COLORS = [['Red', '#e5534b'], ['Orange', '#e08a2c'], ['Yellow', '#c9a227'], ['Green', '#3fa55b'], ['Teal', '#2a9d9d'], ['Blue', '#3b82f6'], ['Purple', '#8b5cf6'], ['Pink', '#ec4899'], ['Gray', '#8a8f98']];
 const SH_VIEWS = ['grid', 'list', 'details'];
 // Reference files the Shelf shows next to notes and canvases (Obsidian opens all of these itself).
-const SHELF_REF_EXT = new Set(['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'bmp', 'mp3', 'wav', 'ogg', 'm4a', 'flac', 'webm', 'mp4', 'mov', 'mkv', 'ogv']);
-const SHELF_REF_ICONS = { pdf: 'wd-pdf', png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image', svg: 'image', avif: 'image', bmp: 'image', mp3: 'music', wav: 'music', ogg: 'music', m4a: 'music', flac: 'music', webm: 'film', mp4: 'film', mov: 'film', mkv: 'film', ogv: 'film' };
+const SHELF_REF_EXT = new Set(['pdf', 'docx', 'rtf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'bmp', 'mp3', 'wav', 'ogg', 'm4a', 'flac', 'webm', 'mp4', 'mov', 'mkv', 'ogv']);
+const SHELF_REF_ICONS = { pdf: 'wd-pdf', docx: 'wd-doc', rtf: 'wd-rtf', png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image', svg: 'image', avif: 'image', bmp: 'image', mp3: 'music', wav: 'music', ogg: 'music', m4a: 'music', flac: 'music', webm: 'film', mp4: 'film', mov: 'film', mkv: 'film', ogv: 'film' };
 
 // ---- import: Word (.docx) and RTF to markdown, without any library ----
 const ZIP_MAX = 64 * 1024 * 1024;   // refuse to unpack more than this from one zip entry
@@ -3211,8 +3211,9 @@ class WikiView extends ItemView {
     });
   }
 }
-// Files dropped from outside Obsidian become project files. Notes, Word and RTF files are brought in as notes
-// (like Import); PDFs, images, audio and video are copied as they are, so Obsidian opens them natively.
+// Files brought in from outside Obsidian (dropped on the Shelf, or picked with its Import button) become project files.
+// Notes and plain text (.md, .markdown, .txt) come in as notes; PDF, Word, RTF, images, audio and video are kept as the
+// original file. To get an editable note from a PDF, Word or RTF file, use "Make an editable note" in its Shelf menu.
 async function addFilesToFolder(app, files, destPath) {
   const dir = destPath && destPath !== '/' ? destPath + '/' : '';
   let added = 0; const failed = [];
@@ -3221,14 +3222,12 @@ async function addFilesToFolder(app, files, destPath) {
       const dot = file.name.lastIndexOf('.');
       const ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase() : '';
       const base = (dot > 0 ? file.name.slice(0, dot) : file.name).replace(/[\\/:*?"<>|#^[\]]/g, ' ').replace(/\s+/g, ' ').trim() || 'Imported';
-      const asNote = ['md', 'markdown', 'txt', 'docx', 'rtf'].includes(ext);
+      const asNote = ['md', 'markdown', 'txt'].includes(ext);
       if (!asNote && !SHELF_REF_EXT.has(ext)) { failed.push(file.name); continue; }
       const outExt = asNote ? 'md' : ext;
       let path = dir + base + '.' + outExt, n = 1;
       while (app.vault.getAbstractFileByPath(path)) path = dir + base + ' ' + (++n) + '.' + outExt;
       if (!asNote) await app.vault.createBinary(path, await file.arrayBuffer());
-      else if (ext === 'docx') await app.vault.create(path, await docxToMarkdown(await file.arrayBuffer()));
-      else if (ext === 'rtf') await app.vault.create(path, rtfToText(await file.text()));
       else await app.vault.create(path, await file.text());
       added++;
     } catch (err) { console.error('Writer\u2019s Den drop', err); failed.push(file.name); }
@@ -3446,7 +3445,7 @@ class ShelfUI {
     ib(btns, 'file-plus', 'New file', () => this.newFile(folder));
     ib(btns, 'folder-plus', 'New folder', () => this.newFolder(folder));
     ib(btns, 'book-plus', 'New Project', () => { if (this.onPicked) this.onPicked(); new NewProjectModal(this.plugin).open(); });
-    ib(btns, 'upload', 'Import .md, .txt, .docx, .rtf or .pdf files', () => this.importFiles(folder));
+    ib(btns, 'upload', 'Add files (notes become notes; PDF, Word and RTF files are kept as they are)', () => this.importFiles(folder));
     ib(btns, 'file-output', 'Compile / export this project', () => this.plugin.openCompile(rootObj && rootObj.children ? rootObj : null));
     const nextView = SH_VIEWS[(SH_VIEWS.indexOf(view) + 1) % SH_VIEWS.length];
     ib(btns, { grid: 'list', list: 'table', details: 'layout-grid' }[view] || 'list', 'View: ' + view + ' (click for ' + nextView + ')', async () => { s.shelfView = nextView; await this.plugin.saveSettings(); this.render(); });
@@ -3647,6 +3646,8 @@ class ShelfUI {
     }
     if (fmc && fmc.frontmatter && fmc.frontmatter.type === 'outline') { this.plugin.openOutline(f); if (this.onPicked) this.onPicked(); return; }
     if (fmc && fmc.frontmatter && fmc.frontmatter.type === 'cards') { this.plugin.openCardstack(f); if (this.onPicked) this.onPicked(); return; }
+    // Obsidian has no view for Word or RTF files: they open in the computer's own app.
+    if (['docx', 'rtf'].includes(String(f.extension).toLowerCase()) && typeof this.app.openWithDefaultApp === 'function') { void this.app.openWithDefaultApp(f.path); return; }
     // Everything opened from the Shelf gets its own tab; a file that is already open in a tab is brought forward instead of opened twice.
     const ws = this.app.workspace;
     let leaf = null;
@@ -3813,6 +3814,8 @@ class ShelfUI {
       m.addItem((i) => i.setTitle('Open').setIcon('file-text').onClick(() => this.openItem(f, false)));
       if (!f.children) m.addItem((i) => i.setTitle('Open in a new tab').setIcon('file-plus').onClick(() => this.openItem(f, true)));
     }
+    const convertible = files.filter((x) => ['pdf', 'docx', 'rtf'].includes(String(x.extension).toLowerCase()));
+    if (convertible.length) m.addItem((i) => i.setTitle('Make an editable note').setIcon('pencil').onClick(() => { void this.makeNotes(convertible); }));
     const noteFiles = files.filter((x) => x.extension === 'md');
     if (noteFiles.length) {
       const allFav = noteFiles.every((x) => this.isFav(x));
@@ -3918,25 +3921,29 @@ class ShelfUI {
     const inp = document.createElement('input');
     inp.type = 'file'; inp.multiple = true; inp.accept = '.md,.markdown,.txt,.docx,.rtf,.pdf';
     inp.addEventListener('change', async () => {
-      const dir = folder.path && folder.path !== '/' ? folder.path + '/' : '';
-      let count = 0; const failed = [];
-      for (const file of Array.from(inp.files || [])) {
-        try {
-          const base = file.name.replace(/\.(md|markdown|txt|docx|rtf|pdf)$/i, '').replace(/[\\/:*?"<>|#^[\]]/g, ' ').trim() || 'Imported';
-          let text;
-          if (/\.docx$/i.test(file.name)) text = await docxToMarkdown(await file.arrayBuffer());
-          else if (/\.pdf$/i.test(file.name)) text = await pdfToMarkdown(await file.arrayBuffer());
-          else if (/\.rtf$/i.test(file.name)) text = rtfToText(await file.text());
-          else text = await file.text();
-          let path = dir + base + '.md', n = 1;
-          while (this.app.vault.getAbstractFileByPath(path)) path = dir + base + ' ' + (++n) + '.md';
-          await this.app.vault.create(path, text);
-          count++;
-        } catch (err) { console.error('Writer\u2019s Den import', err); failed.push(file.name); }
-      }
-      new Notice((count ? 'Imported ' + count + (count === 1 ? ' file' : ' files') + '.' : 'Nothing imported.') + (failed.length ? ' Could not read: ' + failed.join(', ') + '.' : ''));
+      // the same as dropping the files on the Shelf: notes become notes, PDF, Word and RTF files are kept as they are
+      await addFilesToFolder(this.app, Array.from(inp.files || []), folder.path);
     });
     inp.click();
+  }
+  // "Make an editable note": a note next to a PDF, Word or RTF file, with its text. The original file is kept.
+  async makeNotes(files) {
+    const made = [], failed = [];
+    for (const f of files) {
+      try {
+        const ext = String(f.extension).toLowerCase(), buf = await this.app.vault.readBinary(f);
+        let text;
+        if (ext === 'docx') text = await docxToMarkdown(buf);
+        else if (ext === 'pdf') text = await pdfToMarkdown(buf);
+        else text = rtfToText(new TextDecoder('utf-8').decode(buf));
+        const dir = f.parent && f.parent.path && f.parent.path !== '/' ? f.parent.path + '/' : '';
+        let path = dir + f.basename + '.md', n = 1;
+        while (this.app.vault.getAbstractFileByPath(path)) path = dir + f.basename + ' ' + (++n) + '.md';
+        made.push(await this.app.vault.create(path, text));
+      } catch (err) { console.error('Writer\u2019s Den make note', err); failed.push(f.name); }
+    }
+    new Notice((made.length ? 'Made ' + (made.length === 1 ? 'a note' : made.length + ' notes') + ' from ' + (made.length === 1 ? 'the file' : 'the files') + '. The original ' + (made.length === 1 ? 'file is' : 'files are') + ' kept.' : 'No note made.') + (failed.length ? ' Could not read: ' + failed.join(', ') + '.' : ''));
+    if (made.length === 1) this.openItem(made[0], false);
   }
 }
 
@@ -8247,6 +8254,8 @@ module.exports = class WritersDen extends Plugin {
   async onload() {
     // A document with "PDF" on it, for PDF files on the Shelf (Obsidian's icon set has none).
     addIcon('wd-pdf', '<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M26 10 H60 L80 30 V88 Q80 92 76 92 H30 Q26 92 26 88 Z"/><path d="M60 10 V30 H80"/><path d="M34 76 V55 H40 A5.5 5.5 0 0 1 40 66 H34"/><path d="M48 55 V76 M48 55 H51 A10.5 10.5 0 0 1 51 76 H48"/><path d="M64 76 V55 H73 M64 65.5 H71"/></g>');
+    addIcon('wd-doc', '<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M26 10 H60 L80 30 V88 Q80 92 76 92 H30 Q26 92 26 88 Z"/><path d="M60 10 V30 H80"/><path d="M32 55 V76 M32 55 H35 A6 10.5 0 0 1 35 76 H32"/><path d="M46 65.5 A5 10.5 0 1 0 56 65.5 A5 10.5 0 1 0 46 65.5"/><path d="M72 57 H68 A4.5 9 0 0 0 68 74 H72"/></g>');
+    addIcon('wd-rtf', '<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M26 10 H60 L80 30 V88 Q80 92 76 92 H30 Q26 92 26 88 Z"/><path d="M60 10 V30 H80"/><path d="M33 76 V55 H39 A5 5.5 0 0 1 39 66 H33 M39 66 L44 76"/><path d="M47 55 H59 M53 55 V76"/><path d="M63 76 V55 H73 M63 65.5 H71"/></g>');
     const saved = (await this.loadData()) || {};
     this.settings = Object.assign({}, DEFAULTS, saved);
     // names used before Drawer became Shelf and Scratchpad became Notepad
