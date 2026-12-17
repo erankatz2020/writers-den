@@ -14,13 +14,27 @@ class FakeEl {
   empty() { this.children = []; }
   appendChild(c) { this.children.push(c); return c; }
   setText(t) { this.text = t; }
-  addClass(c) { this.cls = (this.cls + ' ' + c).trim(); }
+  addClass(c) { if (!this.cls.split(/\s+/).includes(c)) this.cls = (this.cls + ' ' + c).trim(); }
+  removeClass(c) { this.cls = this.cls.split(/\s+/).filter((x) => x && x !== c).join(' '); }
+  setAttribute(k, v) { this.attr[k] = v; }
+  setAttr(k, v) { this.attr[k] = v; }
+  getAttribute(k) { return this.attr[k] === undefined ? null : this.attr[k]; }
+  contains(e) { return e === this || this.all().includes(e); }
+  replaceWith(n) { if (!this.parent) return; const i = this.parent.children.indexOf(this); if (i >= 0) this.parent.children[i] = n; n.parent = this.parent; }
+  querySelector(sel) { const c = sel.replace(/^\./, ''); return this.all().find((e) => e.cls.split(/\s+/).includes(c)) || null; }
+  querySelectorAll() { return []; }
+  focus() {}
+  select() {}
+  setSelectionRange() {}
   addEventListener(name, fn) { (this.listeners[name] = this.listeners[name] || []).push(fn); }
-  click() { for (const fn of this.listeners.click || []) fn(); }
+  click() { for (const fn of this.listeners.click || []) fn({ stopPropagation() {}, preventDefault() {}, metaKey: false, ctrlKey: false }); }
   // everything under this element, in order
   all() { const out = []; const walk = (e) => { for (const c of e.children) { out.push(c); if (c.children) walk(c); } }; walk(this); return out; }
   byClass(c) { return this.all().filter((e) => e.cls.split(/\s+/).includes(c)); }
   // the text of this element and everything inside it
   textAll() { return [this.text, ...this.children.map((c) => (c.textAll ? c.textAll() : c.textContent || ''))].filter(Boolean).join(' '); }
 }
+// the screens use window for timers
+if (!global.window) global.window = { setTimeout, clearTimeout, requestAnimationFrame: (f) => setTimeout(f, 0) };
+
 module.exports = { FakeEl };

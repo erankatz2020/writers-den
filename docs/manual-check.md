@@ -20,6 +20,7 @@ Baseline: run on 0.9.0 first, on the same vault, and keep the notes. Later runs 
 - [x] `Shelf show/hide` and `Shelf: slide in/out` work. Files are listed; sorting and the colour options work.
 - [x] A PDF on the Shelf opens. `Canvas: add chapters or project files` adds chapters to a canvas.
 - [x] `Notepad show/hide`. Type a note; it survives a reload. `Notepad: add a task` adds a task.
+- [ ] Notepad, all four tabs, in the sidebar and in the Zen slide-in panel: Tasks (add, tick, click to edit, drag to reorder, delete); Notes (the + button, click to edit, pin, drag into a note, Insert at the cursor, Copy, delete); Comments (This note / All, click jumps to the passage, Edit, resolve); the research note (Choose a note, drag a note onto the panel, links open, it comes back to where you scrolled, the split button, Open it in a pane).
 
 ## 3. Organizer, Corkboard, Outline, Manuscript
 - [x] `Organizer: open in a tab` shows the chapters. (It has no drag and drop; reordering is in the Outline and the Corkboard.)

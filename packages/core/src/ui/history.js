@@ -41,7 +41,7 @@ class HistoryUI {
     // tabs and navigation
     const bar = c.createDiv({ cls: 'wr-hi-bar' });
     const hp = this.scope && this.scope !== 'all' ? this.scope : '';
-    const back = bar.createEl('button', { attr: { 'aria-label': 'Back to the project' } }); host.setIcon(back.createSpan(), 'chevron-left'); back.createSpan({ text: ' ' + host.backLabel(hp) });
+    const back = bar.createEl('button', { attr: { 'aria-label': 'Back to the project' } }); host.ui.icon(back.createSpan(), 'chevron-left'); back.createSpan({ text: ' ' + host.backLabel(hp) });
     back.addEventListener('click', () => host.goProject(c, hp));
     const seg = bar.createDiv({ cls: 'wr-log-seg' });
     for (const [k, l] of [['daily', 'Daily'], ['monthly', 'Monthly'], ['yearly', 'Yearly'], ['calendar', 'Calendar']]) {

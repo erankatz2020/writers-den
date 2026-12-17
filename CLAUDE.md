@@ -46,8 +46,8 @@ the views, dialogs, editor extensions and the plugin class (phases 3 to 5).
 Tests that need only the core load it with CORE from test/load-plugin.js; the rest still build the plugin with the
 stand-in loader (they use the plugin class or desk-rail). The loader goes when those move in phase 3.
 The core is linted: no obsidian, electron, fs or path under packages/core/src (eslint.config.mjs).
-Phase 3 started, one screen per pull request. Done: the Writing log and Writing history screens (packages/core/src/ui/writing-log.js and history.js, taking (host, el)),
+Phase 3 started, one screen per pull request. Done: the Writing log, Writing history and Notepad screens (packages/core/src/ui/writing-log.js, history.js and notepad.js, taking (host, el)),
 the Host contract (packages/core/src/host.js, with src/host-obsidian.js and packages/core/test/fake-host.js beside it) and the log file maths
-(packages/core/src/logic/log.js). packages/core/test/fake-dom.js is a tiny stand-in DOM for testing screens; number formatting is in logic/format.js and svgEl in ui/dom.js. Next: Shelf.
+(packages/core/src/logic/log.js). packages/core/test/fake-dom.js is a tiny stand-in DOM for testing screens; number formatting is in logic/format.js and svgEl in ui/dom.js. The Host now has groups (ui, render, files, workspace, settings, notepad); the notepad file's reading and writing is in logic/notepad.js. The Notepad's dialogs (pick a note, edit a comment) are still plugin classes the Host opens, until phase 4. Next: Organizer and Corkboard.
 Not yet set up: npm workspaces (waiting for phase 3, when the plugin becomes its own package).
 Plugin version 0.9.3.
