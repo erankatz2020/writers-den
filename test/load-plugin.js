@@ -36,7 +36,8 @@ const CORE = Object.assign({},
   require('../packages/core/src/logic/wiki'),
   require('../packages/core/src/logic/cite'),
   require('../packages/core/src/logic/refs'),
-  require('../packages/core/src/logic/export'));
+  require('../packages/core/src/logic/export'),
+  require('../packages/core/src/logic/import'));
 
 function loadPlugin() {
   const file = path.join(__dirname, '..', 'src', 'plugin.js');
@@ -60,4 +61,4 @@ function fakePlugin(WritersDen, items, cite) {
   return p;
 }
 
-module.exports = { loadPlugin, fakePlugin, obsidian: stub, fixture: (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8') };
+module.exports = { loadPlugin, fakePlugin, CORE, obsidian: stub, fixture: (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8') };

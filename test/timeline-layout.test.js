@@ -2,8 +2,7 @@
 // Timeline phase 2, the parts that need no screen: scales, ticks, lanes, vertical gaps, and adding and deleting events.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPlugin, fixture } = require('./load-plugin');
-const L = loadPlugin();
+const { CORE: L, fixture } = require('./load-plugin');   // the core modules; no plugin needed
 
 const data = () => L.tlParse(fixture('timeline-sample.json')).data;
 const iso = (t) => new Date(t).toISOString().slice(0, 10);

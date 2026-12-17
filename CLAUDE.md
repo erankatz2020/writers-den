@@ -39,8 +39,12 @@ Phase 0 done: test/plugin-loads.test.js, docs/manual-check.md and this file are 
 Phase 1 done: esbuild bundles src/plugin.js into main.js; styles.css is still a copy. Released in: not yet.
 Phase 2 started, one area per pull request. Moved into packages/core/src/logic/: chapters, replace (find and replace across a project), hebrew (the shared prefix pattern), timeline (dates, events, tracks, relationships, calendar, story player), wiki (categories, names, aliases, templates, finding names without an entry), cite (finding @keys, locators, clusters, styles, bibliography text; refFamily stays there because it and the citation code need each other), refs (reading BibTeX, CSL JSON and RIS files; formatting a source in a style).
 export (building a Word, ePub, HTML, Markdown or plain-text book from chapters; the zip writer; footnotes).
-Still in src/plugin.js: import (Word, RTF, PDF text), and exEpub (it makes the book's id with window.crypto, which the core can't use until the Host contract in phase 3).
-The tests that still need test/load-plugin.js stay there; the loader goes when the last area has moved.
+import (Word and RTF to markdown, the PDF text layout guess).
+Phase 2 is done: all plain logic is in packages/core/src/logic/. What it left in src/plugin.js on purpose: exEpub and
+pdfToMarkdown (they need window.crypto and Obsidian's pdf.js, so they wait for the Host contract in phase 3), plus
+the views, dialogs, editor extensions and the plugin class (phases 3 to 5).
+Tests that need only the core load it with CORE from test/load-plugin.js; the rest still build the plugin with the
+stand-in loader (they use the plugin class or desk-rail). The loader goes when those move in phase 3.
 The core is linted: no obsidian, electron, fs or path under packages/core/src (eslint.config.mjs).
 Not yet set up: npm workspaces (waiting for phase 3, when the plugin becomes its own package).
 Plugin version 0.9.2.
