@@ -8,6 +8,9 @@ const { Prec } = require('@codemirror/state');
 // Plain logic that works without Obsidian lives in packages/core/src/logic/ (bundled into main.js by esbuild).
 const { CH_DIR_PROP, chDefaultName, chDirName, chMovePlan, chNumber, chSortByNumber, chRenumber } = require('../packages/core/src/logic/chapters');
 const { WIKI_PREFIX } = require('../packages/core/src/logic/hebrew');
+const { dateAdd, parseLog, parseLogFiles, serializeLog } = require('../packages/core/src/logic/log');
+const { WritingLogUI } = require('../packages/core/src/ui/writing-log');
+const { createHost } = require('./host-obsidian');
 const { docxToMarkdown, pdfPagesToText, rtfToText } = require('../packages/core/src/logic/import');
 const { EX_CSS, EX_FORMATS, exBlocksHtml, exBook, exDocx, exEsc, exFnCtx, exFootnotes, exHtmlDoc, exInline, exIsRtl, exMarkdown, exNotes, exNotesHtml, exPlain, exStrip, exZip } = require('../packages/core/src/logic/export');
 const { REF_EXTS, refFormat, refParse, refPlain } = require('../packages/core/src/logic/refs');
@@ -2844,199 +2847,15 @@ class ShelfView extends ItemView {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Writing log: words and minutes per day, kept in a plain markdown table. One file per project
-// (_writing-log.md in the project folder), or "Writing Log.md" for notes outside any project.
-// ---------------------------------------------------------------------------------------------
-const LOG_FILES = '## By chapter';
-// Per-chapter words and minutes live in a second table at the end of the log file; the day table above it is unchanged.
-function parseLogFiles(text) {
-  const files = new Map();
-  const i = String(text).indexOf('\n' + LOG_FILES);
-  if (i < 0) return files;
-  for (const ln of String(text).slice(i).split('\n')) {
-    const m = /^\|\s*(.+?)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(-?\d+)\s*\|\s*(-?[\d.]+)\s*\|\s*$/.exec(ln);
-    if (m) files.set(m[2] + '\t' + m[1], { words: parseInt(m[3], 10), mins: parseFloat(m[4]) });
-  }
-  return files;
-}
-function parseLog(text) {
-  const rows = new Map();
-  const cut = String(text).indexOf('\n' + LOG_FILES);
-  if (cut >= 0) text = String(text).slice(0, cut);
-  for (const ln of String(text).split('\n')) {
-    const m = /^\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(-?\d+)\s*\|\s*(-?[\d.]+)\s*\|(?:\s*(\d+)\s*\|\s*(\d+)\s*\|)?/.exec(ln);
-    if (!m) continue;
-    const words = parseInt(m[2], 10);
-    rows.set(m[1], { words, mins: parseFloat(m[3]), added: m[4] !== undefined ? parseInt(m[4], 10) : Math.max(words, 0), deleted: m[5] !== undefined ? parseInt(m[5], 10) : Math.max(-words, 0) });
-  }
-  return rows;
-}
-function serializeLog(rows, files) {
-  const dates = [...rows.keys()].sort().reverse();
-  const body = dates.map((d) => { const r = rows.get(d); return '| ' + d + ' | ' + r.words + ' | ' + r.mins + ' | ' + r.added + ' | ' + r.deleted + ' |'; });
-  return '---\ntype: writing-log\n---\n\n# Writing log\n\nWords (net), minutes of active writing, and words added and deleted per day. Kept up to date by Writer’s Den.\n\n| Date | Words | Minutes | Added | Deleted |\n|---|---|---|---|---|\n' + body.join('\n') + '\n' + chapterSection(files);
-}
-function chapterSection(files) {
-  if (!files || !files.size) return '';
-  const keys = [...files.keys()].sort().reverse();
-  const body = keys.map((k) => { const [d, n] = k.split('\t'); const r = files.get(k); return '| ' + n + ' | ' + d + ' | ' + r.words + ' | ' + r.mins + ' |'; });
-  return '\n' + LOG_FILES + '\n\nWords (net) and minutes per chapter per day.\n\n| Chapter | Date | Words | Minutes |\n|---|---|---|---|\n' + body.join('\n') + '\n';
-}
-function dateAdd(str, n) {
-  const [y, m, d] = str.split('-').map(Number);
-  return new Date(y, m - 1, d + n).toLocaleDateString('en-CA');
-}
-
+// Writing log: the screen is in packages/core/src/ui/writing-log.js, the log file maths in packages/core/src/logic/log.js.
 const LG_VIEW = 'writing-den-log';
 
-function mondayOf(str) {
-  const [y, m, d] = str.split('-').map(Number);
-  return dateAdd(str, -((new Date(y, m - 1, d).getDay() + 6) % 7));
-}
-function bucketOf(date, period) {
-  if (period === 'day') return date;
-  if (period === 'week') return mondayOf(date);
-  if (period === 'month') return date.slice(0, 7);
-  return date.slice(0, 4);
-}
-function bucketsFor(period, today) {
-  const out = [];
-  if (period === 'day') for (let i = 29; i >= 0; i--) out.push(dateAdd(today, -i));
-  else if (period === 'week') { const m = mondayOf(today); for (let i = 11; i >= 0; i--) out.push(dateAdd(m, -7 * i)); }
-  else if (period === 'month') { const [y, mo] = today.split('-').map(Number); for (let i = 11; i >= 0; i--) out.push(new Date(y, mo - 1 - i, 1).toLocaleDateString('en-CA').slice(0, 7)); }
-  else { const y = +today.slice(0, 4); for (let i = 4; i >= 0; i--) out.push(String(y - i)); }
-  return out;
-}
-function bucketStart(b) { return b.length === 4 ? b + '-01-01' : b.length === 7 ? b + '-01' : b; }
-
-// The log's screen. It draws into any element, so a popup and a sidebar tab share it.
-class WritingLogUI {
-  constructor(plugin, contentEl) { this.plugin = plugin; this.contentEl = contentEl; this.manual = false; this.scope = 'all'; this.chapter = 'all'; this.period = 'day'; this.onPin = null; }
-  async draw() {
-    const p = this.plugin, c = this.contentEl;
-    if (!this.manual) { const pf = p.projectFolder(p.contextFile()); this.scope = pf ? pf.path : 'all'; }
-    const sources = await p.logSources();
-    if (!c.isConnected) return;
-    const chosen = this.scope === 'all' ? sources : sources.filter((x) => x.key === this.scope);
-    const names = new Map();
-    for (const sr of chosen) for (const k of sr.files.keys()) { const [dd, n] = k.split('\t'); if (!names.has(n) || names.get(n) < dd) names.set(n, dd); }
-    if (this.chapter !== 'all' && !names.has(this.chapter)) this.chapter = 'all';
-    const data = new Map();
-    const addTo = (d, r) => { const o = data.get(d) || { words: 0, mins: 0 }; o.words += r.words; o.mins += r.mins; data.set(d, o); };
-    if (this.chapter === 'all') { for (const sr of chosen) for (const [d, r] of sr.rows) addTo(d, r); }
-    else for (const sr of chosen) for (const [k, r] of sr.files) { const [dd, n] = k.split('\t'); if (n === this.chapter) addTo(dd, r); }
-
-    c.empty();
-    const top = c.createDiv({ cls: 'wr-log-top' });
-    top.createEl('h3', { text: 'Writing log' });
-    const btns = top.createDiv({ cls: 'wr-log-btns' });
-    const hb = btns.createEl('button', { text: 'History tab' }); hb.addEventListener('click', () => (this.onHistory ? this.onHistory() : p.openHistory()));
-    if (this.onPin) { const pin = btns.createEl('button', { text: 'Pin to sidebar' }); pin.addEventListener('click', () => this.onPin()); }
-
-    const bar = c.createDiv({ cls: 'wr-log-controls' });
-    const sel = bar.createEl('select', { cls: 'dropdown' });
-    for (const pr of p.allProjects()) { const o = sel.createEl('option', { text: 'Project: ' + pr.name, value: pr.path }); if (this.scope === pr.path) o.selected = true; }
-    const oa = sel.createEl('option', { text: 'All writing', value: 'all' }); if (this.scope === 'all') oa.selected = true;
-    sel.addEventListener('change', () => { this.manual = true; this.scope = sel.value; this.chapter = 'all'; this.draw(); });
-    if (names.size) {
-      const cs = bar.createEl('select', { cls: 'dropdown' });
-      cs.createEl('option', { text: 'All chapters', value: 'all' });
-      for (const n of [...names.keys()].sort((a, b) => a.localeCompare(b))) { const o = cs.createEl('option', { text: n, value: n }); if (this.chapter === n) o.selected = true; }
-      cs.addEventListener('change', () => { this.chapter = cs.value; this.draw(); });
-    }
-    const seg = bar.createDiv({ cls: 'wr-log-seg' });
-    for (const [k, l] of [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']]) {
-      const b = seg.createEl('button', { text: l, cls: this.period === k ? 'is-active' : '' });
-      b.addEventListener('click', () => { this.period = k; this.draw(); });
-    }
-
-    const today = p.today();
-    const val = (d) => (data.get(d) ? data.get(d).words : 0);
-    let week = 0; for (let i = 0; i < 7; i++) week += val(dateAdd(today, -i));
-    const month = [...data.entries()].filter(([d]) => d.slice(0, 7) === today.slice(0, 7)).reduce((a, [, r]) => a + r.words, 0);
-    const total = [...data.values()].reduce((a, r) => a + r.words, 0);
-    const mins = [...data.values()].reduce((a, r) => a + r.mins, 0);
-    let best = null; for (const [d, r] of data) if (!best || r.words > best.words) best = { d, words: r.words };
-    let streak = 0, dd = val(today) > 0 ? today : dateAdd(today, -1);
-    while (val(dd) > 0) { streak++; dd = dateAdd(dd, -1); }
-    const cards = c.createDiv({ cls: 'wr-log-cards' });
-    for (const [label, v] of [['Today', val(today)], ['Last 7 days', week], ['This month', month], ['Total', total], ['Streak', streak + (streak === 1 ? ' day' : ' days')], ['Best day', best ? best.words : 0], ['Time written', Math.round(mins) + ' min']]) {
-      const k = cards.createDiv({ cls: 'wr-log-card' });
-      k.createDiv({ cls: 'wr-log-num', text: String(v) });
-      k.createDiv({ cls: 'wr-log-label', text: label });
-    }
-
-    // totals per bucket (day / week / month / year)
-    const sums = new Map();
-    for (const [d, r] of data) { const b = bucketOf(d, this.period); const o = sums.get(b) || { words: 0, mins: 0, days: 0 }; o.words += r.words; o.mins += r.mins; if (r.words > 0) o.days++; sums.set(b, o); }
-    const buckets = bucketsFor(this.period, today);
-    const cur = bucketOf(today, this.period);
-    const bval = (b) => (sums.get(b) ? Math.max(0, sums.get(b).words) : 0);
-    const max = Math.max(1, ...buckets.map(bval));
-    const chart = c.createDiv({ cls: 'wr-log-chart' });
-    const every = { day: 5, week: 2, month: 1, year: 1 }[this.period];
-    buckets.forEach((b, i) => {
-      const col = chart.createDiv({ cls: 'wr-log-col', attr: { title: b + ': ' + bval(b) + ' words' } });
-      const br = col.createDiv({ cls: 'wr-log-bar' + (b === cur ? ' is-today' : '') });
-      br.style.height = Math.round(bval(b) / max * 100) + '%';
-      const lab = this.period === 'day' ? b.slice(8) : this.period === 'week' ? b.slice(5) : this.period === 'month' ? b.slice(2) : b;
-      col.createDiv({ cls: 'wr-log-day', text: (buckets.length - 1 - i) % every === 0 ? lab : '' });
-    });
-
-    // which project the words came from, over the range the chart shows
-    if (this.scope === 'all') {
-      const from = bucketStart(buckets[0]);
-      const per = sources.map((sr) => { let w = 0, m = 0; for (const [d, r] of sr.rows) if (d >= from) { w += r.words; m += r.mins; } return { name: sr.name, words: w, mins: Math.round(m * 10) / 10 }; }).filter((x) => x.words !== 0 || x.mins > 0).sort((a, b) => b.words - a.words);
-      if (per.length) {
-        c.createEl('h4', { text: 'By project (' + { day: 'last 30 days', week: 'last 12 weeks', month: 'last 12 months', year: 'last 5 years' }[this.period] + ')' });
-        const pm = Math.max(1, ...per.map((x) => Math.max(0, x.words)));
-        const list = c.createDiv({ cls: 'wr-log-proj' });
-        for (const x of per) {
-          const row = list.createDiv({ cls: 'wr-log-proj-row' });
-          row.createSpan({ cls: 'wr-log-proj-name', text: x.name });
-          const bw = row.createDiv({ cls: 'wr-log-proj-bar' });
-          bw.createDiv({ cls: 'wr-log-proj-fill' }).style.width = Math.round(Math.max(0, x.words) / pm * 100) + '%';
-          row.createSpan({ cls: 'wr-log-proj-num', text: x.words + ' words · ' + x.mins + ' min' });
-        }
-      }
-    }
-
-    if (this.chapter !== 'all') c.createDiv({ cls: 'wr-hi-note', text: 'Chapter figures are counted from the day this feature was added, so earlier writing is not included.' });
-    // which chapter the words went into, over the range the chart shows
-    if (this.chapter === 'all' && names.size) {
-      const from = bucketStart(buckets[0]), perc = new Map();
-      for (const sr of chosen) for (const [k, r] of sr.files) { const [dd, n] = k.split('\t'); if (dd < from) continue; const o = perc.get(n) || { words: 0, mins: 0 }; o.words += r.words; o.mins += r.mins; perc.set(n, o); }
-      const per = [...perc.entries()].map(([n, o]) => ({ name: n, words: o.words, mins: Math.round(o.mins * 10) / 10 })).filter((x) => x.words || x.mins).sort((a, b) => b.words - a.words);
-      if (per.length) {
-        c.createEl('h4', { text: 'By chapter (' + { day: 'last 30 days', week: 'last 12 weeks', month: 'last 12 months', year: 'last 5 years' }[this.period] + ')' });
-        const pm = Math.max(1, ...per.map((x) => Math.max(0, x.words)));
-        const list = c.createDiv({ cls: 'wr-log-proj' });
-        for (const x of per) {
-          const row = list.createDiv({ cls: 'wr-log-proj-row' });
-          row.createSpan({ cls: 'wr-log-proj-name', text: x.name });
-          const bw = row.createDiv({ cls: 'wr-log-proj-bar' });
-          bw.createDiv({ cls: 'wr-log-proj-fill' }).style.width = Math.round(Math.max(0, x.words) / pm * 100) + '%';
-          row.createSpan({ cls: 'wr-log-proj-num', text: x.words + ' words \u00b7 ' + x.mins + ' min' });
-        }
-      }
-    }
-
-    const rows = [...sums.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 90);
-    const wrap = c.createDiv({ cls: 'wr-log-table' });
-    const tbl = wrap.createEl('table');
-    const hr = tbl.createEl('thead').createEl('tr');
-    for (const h of [{ day: 'Date', week: 'Week of', month: 'Month', year: 'Year' }[this.period], 'Words', 'Minutes', this.period === 'day' ? '' : 'Days written']) hr.createEl('th', { text: h });
-    const tb = tbl.createEl('tbody');
-    for (const [b, r] of rows) { const tr = tb.createEl('tr'); tr.createEl('td', { text: b }); tr.createEl('td', { text: String(r.words) }); tr.createEl('td', { text: String(Math.round(r.mins * 10) / 10) }); tr.createEl('td', { text: this.period === 'day' ? '' : String(r.days) }); }
-    if (!rows.length) c.createDiv({ cls: 'wr-np-empty', text: 'Nothing logged yet. Start writing in a note and it will appear here.' });
-  }
-}
 
 class WritingLogModal extends Modal {
   constructor(app, plugin) { super(app); this.plugin = plugin; }
   onOpen() {
     this.modalEl.addClass('wr-log-modal');
-    this.ui = new WritingLogUI(this.plugin, this.contentEl);
+    this.ui = new WritingLogUI(this.plugin.host, this.contentEl);
     this.ui.onPin = () => { this.close(); this.plugin.toggleLogSidebar(true); };
     this.ui.onHistory = () => { this.close(); this.plugin.openHistory(); };
     this.ui.draw();
@@ -3048,7 +2867,7 @@ class WritingLogView extends ItemView {
   getViewType() { return LG_VIEW; }
   getDisplayText() { return 'Writing log'; }
   getIcon() { return 'bar-chart-3'; }
-  async onOpen() { this.contentEl.addClass('wr-log-view'); this.ui = new WritingLogUI(this.plugin, this.contentEl); await this.ui.draw(); }
+  async onOpen() { this.contentEl.addClass('wr-log-view'); this.ui = new WritingLogUI(this.plugin.host, this.contentEl); await this.ui.draw(); }
   async onClose() { this.ui = null; }
 }
 
@@ -6241,6 +6060,7 @@ class TimelineView extends ItemView {
 
 module.exports = class WritersDen extends Plugin {
   async onload() {
+    this.host = createHost(this);
     // A document with "PDF" on it, for PDF files on the Shelf (Obsidian's icon set has none).
     addIcon('wd-pdf', '<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M26 10 H60 L80 30 V88 Q80 92 76 92 H30 Q26 92 26 88 Z"/><path d="M60 10 V30 H80"/><path d="M34 76 V55 H40 A5.5 5.5 0 0 1 40 66 H34"/><path d="M48 55 V76 M48 55 H51 A10.5 10.5 0 0 1 51 76 H48"/><path d="M64 76 V55 H73 M64 65.5 H71"/></g>');
     addIcon('wd-doc', '<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M26 10 H60 L80 30 V88 Q80 92 76 92 H30 Q26 92 26 88 Z"/><path d="M60 10 V30 H80"/><path d="M32 55 V76 M32 55 H35 A6 10.5 0 0 1 35 76 H32"/><path d="M46 65.5 A5 10.5 0 1 0 56 65.5 A5 10.5 0 1 0 46 65.5"/><path d="M72 57 H68 A4.5 9 0 0 0 68 74 H72"/></g>');
