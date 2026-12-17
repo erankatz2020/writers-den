@@ -1,10 +1,12 @@
 // "npm run build" for Writers Den.
 //
-// The plugin is hand-written, so there is nothing to compile or bundle. The build
-// makes the two files Obsidian installs as exact, byte-for-byte copies of the source:
-//   src/plugin.js  -> main.js
-//   src/plugin.css -> styles.css
-// after checking that the JavaScript parses, the CSS braces balance, and
+// It checks the sources, then bundles them with esbuild into the two files Obsidian installs:
+//   src/plugin.js  -> main.js    (one CommonJS file; not minified, so it stays readable for review)
+//   src/plugin.css -> styles.css (an exact copy)
+// obsidian, electron and @codemirror/* are left out of the bundle: Obsidian supplies them at run time,
+// and Node's own modules are never bundled. Today src/plugin.js is one file with nothing of its own to
+// pull in, so main.js is the same code in esbuild's wrapper; once code moves into packages/core the
+// same step bundles it. The checks before it: the JavaScript parses, the CSS braces balance, and
 // manifest.json (released as it is in the repo) agrees with versions.json.
 // The sources are not named main.js or styles.css, so a build that starts with
 // every main.js and styles.css removed still works.
@@ -14,6 +16,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const crypto = require("crypto");
+const esbuild = require("esbuild");
 
 const root = path.join(__dirname, "..");
 const problems = [];
@@ -79,10 +82,34 @@ if (problems.length) {
   process.exit(1);
 }
 
-fs.writeFileSync(path.join(root, "main.js"), js);
+try {
+  esbuild.buildSync({
+    entryPoints: [path.join(root, "src", "plugin.js")],
+    outfile: path.join(root, "main.js"),
+    bundle: true,
+    format: "cjs",
+    platform: "node",   // Node's built-in modules stay as require() calls
+    target: "esnext",   // no syntax is rewritten
+    external: ["obsidian", "electron", "@codemirror/*", "@lezer/*"],
+    logLevel: "warning",
+  });
+} catch {
+  console.error("Build failed: esbuild could not bundle src/plugin.js");
+  process.exit(1);
+}
+// What Obsidian supplies must not have been bundled in, and the plugin must still be the module's export.
+{
+  const out = fs.readFileSync(path.join(root, "main.js"), "utf8");
+  const bad = [];
+  if (!out.includes('require("obsidian")')) bad.push('main.js does not require("obsidian")');
+  if (!out.includes('require("@codemirror/view")')) bad.push('main.js does not require("@codemirror/view")');
+  if (/^\/\/ node_modules\//m.test(out)) bad.push("a package from node_modules was bundled into main.js");
+  if (!/module\.exports\s*=/.test(out)) bad.push("main.js has no module.exports");
+  if (bad.length) { console.error("Build failed:\n- " + bad.join("\n- ")); process.exit(1); }
+}
 fs.writeFileSync(path.join(root, "styles.css"), css);
 
-console.log("Built main.js and styles.css (exact copies of src/plugin.js and src/plugin.css). Release files:");
+console.log("Built main.js (bundled by esbuild from src/plugin.js) and styles.css (a copy of src/plugin.css). Release files:");
 for (const name of ["main.js", "manifest.json", "styles.css"]) {
   const bytes = fs.readFileSync(path.join(root, name));
   const sha = crypto.createHash("sha256").update(bytes).digest("hex");

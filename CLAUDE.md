@@ -36,6 +36,7 @@ A long-form writing tool on plain markdown files. One repo, three packages:
 
 ## Where the split stands
 Phase 0 done: test/plugin-loads.test.js, docs/manual-check.md and this file are in; no code has moved.
-Everything above describes the target. Today the code is still src/plugin.js and src/plugin.css
-(npm run build copies them to main.js and styles.css), and the tests are in test/.
+Phase 1 done (esbuild bundles src/plugin.js into main.js; styles.css is still a copy). Released in: not yet.
+Everything above describes the target. Today the code is still src/plugin.js and src/plugin.css,
+and the tests are in test/.
 The manual check was run once on 0.9.0 (Dec 17) as the baseline; its notes are in docs/manual-check.md. Plugin version 0.9.0.
