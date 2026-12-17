@@ -2,7 +2,7 @@
 // Writer’s Den: a focus band + typewriter scrolling + a scoped paper look,
 // applied to ONE pinned writing pane or to ALL panes (a setting).
 // Plain JavaScript on purpose: no build step, no dependencies. Obsidian supplies the modules below.
-const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Menu, Modal, FuzzySuggestModal, SuggestModal, requestUrl, sanitizeHTMLToDom, TFile, getAllTags, normalizePath, setIcon, editorInfoField, loadPdfJs, addIcon, AbstractInputSuggest, MarkdownRenderer, Component, editorLivePreviewField } = require('obsidian');
+const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Menu, Modal, FuzzySuggestModal, SuggestModal, requestUrl, sanitizeHTMLToDom, TFile, normalizePath, setIcon, editorInfoField, addIcon, AbstractInputSuggest, MarkdownRenderer, Component, editorLivePreviewField } = require('obsidian');
 const { EditorView, Decoration, ViewPlugin, WidgetType } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
 // Plain logic that works without Obsidian lives in packages/core/src/logic/ (bundled into main.js by esbuild).
@@ -24,8 +24,7 @@ const { MS_FM, MS_LINK, SHELF_REF_EXT, TYPE_ICONS } = require('../packages/core/
 const { tlDateBoxes } = require('../packages/core/src/ui/timeline-widgets');
 const { trimEnd, makeChapter, parseOutline, serializeOutline } = require('../packages/core/src/logic/outline');
 const { createHost } = require('./host-obsidian');
-const { docxToMarkdown, pdfPagesToText, rtfToText } = require('../packages/core/src/logic/import');
-const { EX_CSS, EX_FORMATS, exBlocksHtml, exBook, exDocx, exEsc, exFnCtx, exFootnotes, exHtmlDoc, exInline, exIsRtl, exMarkdown, exNotes, exNotesHtml, exPlain, exStrip, exZip } = require('../packages/core/src/logic/export');
+const { exEpub, EX_FORMATS, exBlocksHtml, exBook, exDocx, exFnCtx, exFootnotes, exHtmlDoc, exInline, exIsRtl, exMarkdown, exNotes, exNotesHtml, exPlain, exStrip } = require('../packages/core/src/logic/export');
 const { REF_EXTS, refFormat, refParse, refPlain } = require('../packages/core/src/logic/refs');
 const { CITE_STYLES, citeBibMd, citeCluster, citeCslOf, citeFallbackBib, citeIsNoteStyle, citeJoin, citeLocParts, citeLocator, citeMakeKey, citeMatches, citeNotePage, citeParse, citeRebuild, citeRefTitle, citeReplaceText, citeScan, citeShort, citeText, zotCompact } = require('../packages/core/src/logic/cite');
 const { wikiMatches, wikiRegexes, WK_CAT_PROP, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkGroups, wkKey, wkOptions, wkPlan, wkTemplateCats, wkTemplateText, wkYamlValue } = require('../packages/core/src/logic/wiki');
@@ -343,40 +342,8 @@ class NewFileModal extends Modal {
 
 
 
-async function pdfToMarkdown(buf) {
-  const pdfjs = await loadPdfJs();
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
-  const pages = [];
-  for (let n = 1; n <= doc.numPages; n++) { const page = await doc.getPage(n); const tc = await page.getTextContent(); pages.push(tc.items); }
-  try { doc.destroy(); } catch { /* ignore */ }
-  const text = pdfPagesToText(pages);
-  if (text.trim().length < 20) throw new Error('no text layer (a scanned PDF)');
-  return text;
-}
 
 
-// ---- ePub 3 ----
-function exEpub(book) {
-  const efc = exFnCtx(book);
-  const id = 'urn:uuid:' + (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : 'wd-' + Date.now());
-  const x = (title, inner, dir) => '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="' + book.lang + '" xml:lang="' + book.lang + '" dir="' + dir + '"><head><meta charset="utf-8"/><title>' + exEsc(title) + '</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body>' + inner + '</body></html>';
-  const files = [];
-  const chap = book.chapters.map((ch, i) => ({ href: 'ch' + String(i + 1).padStart(3, '0') + '.xhtml', id: 'ch' + (i + 1), title: ch.title, ch }));
-  if (book.titlePage) files.push({ name: 'OEBPS/title.xhtml', data: x(book.title, '<div class="titlepage"><h1 dir="' + (exIsRtl(book.title) ? 'rtl' : 'ltr') + '">' + exEsc(book.title) + '</h1>' + (book.author ? '<p class="author">' + exEsc(book.author) + '</p>' : '') + '</div>', book.rtl ? 'rtl' : 'ltr') });
-  for (const c of chap) files.push({ name: 'OEBPS/' + c.href, data: x(c.title, '<h1 dir="' + (exIsRtl(c.title) ? 'rtl' : 'ltr') + '">' + exEsc(c.title) + '</h1>' + exBlocksHtml(c.ch.blocks, efc) + exNotesHtml(efc), book.rtl ? 'rtl' : 'ltr') });
-  const nav = x('Contents', '<nav epub:type="toc" id="toc"><h1>' + (book.rtl ? 'תוכן עניינים' : 'Contents') + '</h1><ol>' + chap.map((c) => '<li><a href="' + c.href + '">' + exEsc(c.title) + '</a></li>').join('') + '</ol></nav>', book.rtl ? 'rtl' : 'ltr');
-  const ncx = '<?xml version="1.0" encoding="UTF-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="' + exEsc(id) + '"/></head><docTitle><text>' + exEsc(book.title) + '</text></docTitle><navMap>' + chap.map((c, i) => '<navPoint id="n' + (i + 1) + '" playOrder="' + (i + 1) + '"><navLabel><text>' + exEsc(c.title) + '</text></navLabel><content src="' + c.href + '"/></navPoint>').join('') + '</navMap></ncx>';
-  const manifest = (book.titlePage ? '<item id="title" href="title.xhtml" media-type="application/xhtml+xml"/>' : '') + '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="css" href="style.css" media-type="text/css"/>' + chap.map((c) => '<item id="' + c.id + '" href="' + c.href + '" media-type="application/xhtml+xml"/>').join('');
-  const spine = (book.titlePage ? '<itemref idref="title"/>' : '') + chap.map((c) => '<itemref idref="' + c.id + '"/>').join('');
-  const opf = '<?xml version="1.0" encoding="UTF-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">' + exEsc(id) + '</dc:identifier><dc:title>' + exEsc(book.title) + '</dc:title>' + (book.author ? '<dc:creator>' + exEsc(book.author) + '</dc:creator>' : '') + '<dc:language>' + book.lang + '</dc:language><meta property="dcterms:modified">' + new Date().toISOString().replace(/\.\d+Z$/, 'Z') + '</meta></metadata><manifest>' + manifest + '</manifest><spine toc="ncx"' + (book.rtl ? ' page-progression-direction="rtl"' : '') + '>' + spine + '</spine></package>';
-  const css = EX_CSS.replace(/@page[^\n]*\n/, '').replace(/body \{[^}]*\}\n/, 'body { font-family: serif; line-height: 1.5; }\n').replace('.titlepage { text-align: center; padding-top: 28%; }', '.titlepage { text-align: center; margin-top: 30%; }');
-  return exZip([
-    { name: 'mimetype', data: 'application/epub+zip' },
-    { name: 'META-INF/container.xml', data: '<?xml version="1.0" encoding="UTF-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>' },
-    { name: 'OEBPS/content.opf', data: opf }, { name: 'OEBPS/nav.xhtml', data: nav }, { name: 'OEBPS/toc.ncx', data: ncx }, { name: 'OEBPS/style.css', data: css },
-    ...files,
-  ]);
-}
 
 
 // A citation shown formatted in the editor; a click opens it for editing (like a citation in Zotero's Word add-on).
@@ -3550,7 +3517,6 @@ module.exports = class WritersDen extends Plugin {
   addDropped(files, dest) { return addFilesToFolder(this.app, files, dest); }
   askName(title, value, onSubmit, allowEmpty) { new NameModal(this.app, title, value, onSubmit, allowEmpty).open(); }
   askWikiCategories(projectPath, done) { new WikiCategoryModal(this, projectPath, done).open(); }
-  pdfToMarkdown(buf) { return pdfToMarkdown(buf); }
   askFolder(onPick) { new FolderPicker(this.app, onPick).open(); }
   askNewFile(folder, onCreate, opts) { new NewFileModal(this.app, folder, onCreate, undefined, false, opts).open(); }
   askNewProject() { new NewProjectModal(this).open(); }
@@ -5551,7 +5517,7 @@ module.exports = class WritersDen extends Plugin {
     const path = (ext) => dir + '/' + base + '.' + ext;
     const f = o.format;
     if (f === 'docx') { const p = path('docx'); await ad.writeBinary(p, exDocx(book).buffer); return done({ path: p }); }
-    if (f === 'epub') { const p = path('epub'); await ad.writeBinary(p, exEpub(book).buffer); return done({ path: p }); }
+    if (f === 'epub') { const p = path('epub'); await ad.writeBinary(p, exEpub(book, window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : '').buffer); return done({ path: p }); }
     if (f === 'md') { const p = path('md'); await ad.write(p, exMarkdown(book)); return done({ path: p }); }
     if (f === 'txt') { const p = path('txt'); await ad.write(p, exPlain(book)); return done({ path: p }); }
     const hp = path('html'); await ad.write(hp, exHtmlDoc(book));
