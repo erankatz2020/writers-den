@@ -4,9 +4,10 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadPlugin, obsidian } = require('./load-plugin');
 const L = loadPlugin();
+const R = require('../packages/core/src/logic/replace');   // the search, preview and undo pieces
 
-const find = (text, word, opt) => L.rpFind(text, L.rpRegex(word, opt)).map((m) => m.text);
-const replace = (text, word, by, opt) => L.rpApply(text, L.rpFind(text, L.rpRegex(word, opt)), by);
+const find = (text, word, opt) => R.rpFind(text, R.rpRegex(word, opt)).map((m) => m.text);
+const replace = (text, word, by, opt) => R.rpApply(text, R.rpFind(text, R.rpRegex(word, opt)), by);
 const WW = { wholeWord: true };
 
 test('whole word: possessives match, longer words do not', () => {
@@ -29,7 +30,7 @@ test('names with spaces and punctuation', () => {
   assert.equal(replace('Dr. Smith and Dr.  Smith', 'Dr. Smith', 'Dr. Jones', WW), 'Dr. Jones and Dr. Jones');
   assert.deepEqual(find('a+b (c) $5', '(c)', WW), ['(c)']);
   assert.equal(replace('cost $5 then $5.', '$5', '$6', WW), 'cost $6 then $6.');
-  assert.equal(L.rpRegex('   '), null);
+  assert.equal(R.rpRegex('   '), null);
 });
 
 test('Hebrew: a name after the prefix letters ו ה ב כ ל מ ש is found, and the prefix is kept', () => {
@@ -45,18 +46,18 @@ test('properties, [[links]] and `code` are left alone', () => {
 
 test('only the chosen matches are replaced', () => {
   const t = 'Anna, Anna, Anna.';
-  const ms = L.rpFind(t, L.rpRegex('Anna', WW));
-  assert.equal(L.rpApply(t, [ms[0], ms[2]], 'Lena'), 'Lena, Anna, Lena.');
-  assert.equal(L.rpApply(t, [], 'Lena'), t);
-  assert.throws(() => L.rpApply('Bob, Anna, Anna.', ms, 'Lena'), /changed/);
+  const ms = R.rpFind(t, R.rpRegex('Anna', WW));
+  assert.equal(R.rpApply(t, [ms[0], ms[2]], 'Lena'), 'Lena, Anna, Lena.');
+  assert.equal(R.rpApply(t, [], 'Lena'), t);
+  assert.throws(() => R.rpApply('Bob, Anna, Anna.', ms, 'Lena'), /changed/);
 });
 
 test('the preview shows the words around a match on its own line', () => {
   const t = 'First line.\nShe said that Anna would come.\nLast line.';
-  const [m] = L.rpFind(t, L.rpRegex('Anna', WW));
-  assert.deepEqual(L.rpSnippet(t, m), { before: 'She said that ', after: ' would come.' });
+  const [m] = R.rpFind(t, R.rpRegex('Anna', WW));
+  assert.deepEqual(R.rpSnippet(t, m), { before: 'She said that ', after: ' would come.' });
   const long = 'x'.repeat(60) + ' Anna ' + 'y'.repeat(60);
-  const s = L.rpSnippet(long, L.rpFind(long, L.rpRegex('Anna', WW))[0], 10);
+  const s = R.rpSnippet(long, R.rpFind(long, R.rpRegex('Anna', WW))[0], 10);
   assert.equal(s.before, '…xxxxxxxxx ');
   assert.equal(s.after, ' yyyyyyyyy…');
 });
@@ -159,13 +160,13 @@ test('only the ticked matches of a file are replaced', async () => {
 
 test('spots a wiki entry whose name or alias is the text being replaced', () => {
   const e = [{ file: { basename: 'Anna' }, aliases: ['Annie'] }, { file: { basename: 'Rose' }, aliases: [] }];
-  assert.deepEqual(L.rpWikiHits(e, 'anna').map((h) => h.kind + ':' + h.file.basename), ['name:Anna']);
-  assert.deepEqual(L.rpWikiHits(e, 'anna', true), []);
-  assert.deepEqual(L.rpWikiHits(e, ' Annie ').map((h) => h.kind + ':' + h.alias), ['alias:Annie']);
-  assert.deepEqual(L.rpWikiHits(e, 'Ann'), []);
-  assert.equal(L.rpWikiNameProblem('Lena'), '');
-  assert.match(L.rpWikiNameProblem('Lena/2'), /cannot contain/);
-  assert.match(L.rpWikiNameProblem(' '), /empty/);
+  assert.deepEqual(R.rpWikiHits(e, 'anna').map((h) => h.kind + ':' + h.file.basename), ['name:Anna']);
+  assert.deepEqual(R.rpWikiHits(e, 'anna', true), []);
+  assert.deepEqual(R.rpWikiHits(e, ' Annie ').map((h) => h.kind + ':' + h.alias), ['alias:Annie']);
+  assert.deepEqual(R.rpWikiHits(e, 'Ann'), []);
+  assert.equal(R.rpWikiNameProblem('Lena'), '');
+  assert.match(R.rpWikiNameProblem('Lena/2'), /cannot contain/);
+  assert.match(R.rpWikiNameProblem(' '), /empty/);
 });
 
 const WIKI_BOOK = {
@@ -216,12 +217,12 @@ test('the wiki entry can be renamed even with no mentions in the text', async ()
 
 test('a word inside the entry\'s name: offers to rename just that word, and to change the matching alias', () => {
   const e = [{ file: { basename: 'Ebenezer Scrooge' }, aliases: ['Scrooge', 'Mr. Scrooge'] }, { file: { basename: 'Scroogeson' }, aliases: [] }];
-  const hits = L.rpWikiHits(e, 'Scrooge');
+  const hits = R.rpWikiHits(e, 'Scrooge');
   assert.deepEqual(hits.map((h) => h.kind + ':' + (h.alias || h.file.basename) + (h.part ? ' (part)' : '')), ['name:Ebenezer Scrooge (part)', 'alias:Scrooge']);
-  assert.equal(L.rpWikiTarget(hits[0], 'Marley'), 'Ebenezer Marley');
-  assert.equal(L.rpWikiTarget(hits[0], ''), 'Ebenezer');
-  assert.equal(L.rpWikiTarget(hits[1], ' Marley '), 'Marley');
-  assert.deepEqual(L.rpWikiHits(e, 'scrooge', true), []);
+  assert.equal(R.rpWikiTarget(hits[0], 'Marley'), 'Ebenezer Marley');
+  assert.equal(R.rpWikiTarget(hits[0], ''), 'Ebenezer');
+  assert.equal(R.rpWikiTarget(hits[1], ' Marley '), 'Marley');
+  assert.deepEqual(R.rpWikiHits(e, 'scrooge', true), []);
 });
 
 test('renaming a surname: the entry is renamed and the alias changed, links follow, one undo puts it all back', async () => {
@@ -243,16 +244,16 @@ test('renaming a surname: the entry is renamed and the alias changed, links foll
 // ---- After a wiki entry is renamed: "Update N mentions of 'Old' in the book?" ----
 
 test('a rename counts only when the name changed, not a move to another folder', () => {
-  assert.deepEqual(L.rpRenamed('Book/Wiki/Anna.md', 'Book/Wiki/Lena.md'), { from: 'Anna', to: 'Lena' });
-  assert.equal(L.rpRenamed('Book/Wiki/Anna.md', 'Book/Wiki/People/Anna.md'), null);
-  assert.deepEqual(L.rpRenamed('Book/Wiki/Ebenezer Scrooge.md', 'Book/Wiki/People/Ebenezer Marley.md'), { from: 'Ebenezer Scrooge', to: 'Ebenezer Marley' });
+  assert.deepEqual(R.rpRenamed('Book/Wiki/Anna.md', 'Book/Wiki/Lena.md'), { from: 'Anna', to: 'Lena' });
+  assert.equal(R.rpRenamed('Book/Wiki/Anna.md', 'Book/Wiki/People/Anna.md'), null);
+  assert.deepEqual(R.rpRenamed('Book/Wiki/Ebenezer Scrooge.md', 'Book/Wiki/People/Ebenezer Marley.md'), { from: 'Ebenezer Scrooge', to: 'Ebenezer Marley' });
 });
 
 test('match case is turned on when the name is also an everyday word in the book', () => {
-  assert.equal(L.rpCaseMatters('Rose', ['Rose', 'rose']), true);
-  assert.equal(L.rpCaseMatters('Rose', ['Rose', 'ROSE']), false);
-  assert.equal(L.rpCaseMatters('Anna', ['Anna']), false);
-  assert.equal(L.rpCaseMatters('דני', ['דני']), false);
+  assert.equal(R.rpCaseMatters('Rose', ['Rose', 'rose']), true);
+  assert.equal(R.rpCaseMatters('Rose', ['Rose', 'ROSE']), false);
+  assert.equal(R.rpCaseMatters('Anna', ['Anna']), false);
+  assert.equal(R.rpCaseMatters('דני', ['דני']), false);
 });
 
 // The project after Obsidian renamed the entry (and updated [[links]]), as the rename check sees it.
@@ -352,14 +353,14 @@ test('after renaming a two-word entry with a list of aliases (the Demo Vault cas
 
 // ---- Close spellings ("Ebenezer" in the book, "Ebinezer" in the wiki) ----
 
-const near = (text, name) => L.rpNearList(L.rpNear(text, name), [name]);
+const near = (text, name) => R.rpNearList(R.rpNear(text, name), [name]);
 
 test('typo distance: changed, added, left out, and swapped letters', () => {
-  assert.equal(L.rpDist('ebenezer', 'ebinezer', 2), 1);
-  assert.equal(L.rpDist('scrooge', 'scroge', 2), 1);
-  assert.equal(L.rpDist('marley', 'mraley', 2), 1);
-  assert.equal(L.rpDist('marley', 'marlie', 2), 2);
-  assert.equal(L.rpDist('cratchit', 'tim', 1), 2);   // stops counting above the limit
+  assert.equal(R.rpDist('ebenezer', 'ebinezer', 2), 1);
+  assert.equal(R.rpDist('scrooge', 'scroge', 2), 1);
+  assert.equal(R.rpDist('marley', 'mraley', 2), 1);
+  assert.equal(R.rpDist('marley', 'marlie', 2), 2);
+  assert.equal(R.rpDist('cratchit', 'tim', 1), 2);   // stops counting above the limit
 });
 
 test('finds close spellings of a name: same words, a small typo each, case alone does not count', () => {
@@ -375,7 +376,7 @@ test('close spellings stay careful: short names, other first letters, lower-case
   assert.deepEqual(near('---\nname: Ebenezer Scrooge\n---\n[[Ebenezer Scrooge]] `Ebenezer Scrooge`', 'Ebinezer Scrooge'), []);
   assert.deepEqual(near('Ebenezer Marley', 'Ebinezer Scrooge'), []);       // every word must be close
   assert.deepEqual(near('Ebenezer', 'Ebinezer Scrooge'), []);              // same number of words
-  assert.equal(L.rpNearOk('Bob'), false); assert.equal(L.rpNearOk('Ebinezer Scrooge'), true);
+  assert.equal(R.rpNearOk('Bob'), false); assert.equal(R.rpNearOk('Ebinezer Scrooge'), true);
 });
 
 const CAROL = {
