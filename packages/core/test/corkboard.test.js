@@ -1,0 +1,157 @@
+'use strict';
+// The Corkboard screen, drawn with a fake host, an in-memory vault and a fake DOM: no Obsidian involved.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { CorkboardUI } = require('../src/ui/corkboard');
+const { OrganizerUI } = require('../src/ui/organizer');
+const { fakeHost } = require('./fake-host');
+const { fakeVault } = require('./fake-vault');
+const { FakeEl } = require('./fake-dom');
+
+const tick = () => new Promise((r) => setImmediate(r));
+const settle = () => new Promise((r) => setTimeout(r, 250));
+const FILES = {
+  'Book/_project.md': '---\ntype: project\n---\n',
+  'Book/_order.md': '---\ntype: order\n---\n\n- Ch2.md\n- Ch1.md\n',
+  'Book/Ch1.md': '---\nflag: draft\ntarget: 100\ndescription: The rain\n---\n' + 'word '.repeat(50),
+  'Book/Ch2.md': '---\nflag: done\n---\n' + 'word '.repeat(20),
+  'Book/Notes/Idea.md': 'one two three',
+  'Book/cover.png': 'x',
+};
+async function open(over, files = FILES) {
+  const host = fakeHost(Object.assign({ currentProjectPath: () => 'Book', allProjects: () => [{ name: 'Book', path: 'Book' }] }, over));
+  host.state.vault = fakeVault(files);
+  const el = new FakeEl();
+  const ui = new CorkboardUI(host, el);
+  await ui.draw();
+  return { host, el, ui };
+}
+const titles = (el) => el.byClass('wr-cb-title').map((t) => t.text);
+const cardFor = (el, path) => el.byClass('wr-cb-card').find((c) => c.attr && c.attr['data-path'] === path);
+const button = (el, label) => el.all().find((e) => e.tag === 'button' && e.attr && e.attr['aria-label'] === label);
+
+test('it is an Organizer that shows cards in the manual order, with the notes of a folder after it', async () => {
+  const { el, ui } = await open();
+  assert.ok(ui instanceof OrganizerUI);
+  assert.deepEqual(titles(el), ['Ch2', 'Ch1', 'Notes', 'Idea', 'cover.png']);
+});
+
+test('a card shows its description, words and how far it is to its target', async () => {
+  const { el } = await open();
+  const ch1 = cardFor(el, 'Book/Ch1.md');
+  assert.match(ch1.byClass('wr-cb-desc')[0].text, /The rain/);
+  assert.match(ch1.byClass('wr-cb-foot')[0].textAll(), /50 words/);
+  assert.match(ch1.byClass('wr-cb-foot')[0].textAll(), /50%/);
+  assert.match(cardFor(el, 'Book/Ch2.md').byClass('wr-cb-desc')[0].text, /Double-click to add a description/);
+  assert.match(cardFor(el, 'Book/Notes').byClass('wr-cb-foot')[0].textAll(), /1 note · 3 words/);
+});
+
+test('double-clicking a folder card goes into it, and the crumb comes back', async () => {
+  const { el, ui } = await open();
+  for (const fn of cardFor(el, 'Book/Notes').listeners.dblclick) fn({});
+  assert.equal(ui.cwd, 'Book/Notes');
+  assert.deepEqual(titles(ui.contentEl), ['Idea']);
+  assert.ok(ui.contentEl.byClass('wr-cb-crumb').length >= 2);
+  ui.contentEl.byClass('wr-cb-crumb')[0].click();
+  assert.equal(ui.cwd, null);
+  assert.deepEqual(titles(ui.contentEl), ['Ch2', 'Ch1', 'Notes', 'Idea', 'cover.png']);
+});
+
+test('dragging a card onto another saves the order to _order.md and renumbers the chapters', async () => {
+  const { host, el, ui } = await open();
+  const fire = (card, name, ev) => { for (const fn of card.listeners[name]) fn(ev); };
+  const ev = (x) => ({ dataTransfer: { setData() {}, types: [] }, clientX: x, preventDefault() {}, stopPropagation() {} });
+  const ch1 = cardFor(el, 'Book/Ch1.md'), ch2 = cardFor(el, 'Book/Ch2.md');
+  fire(ch1, 'dragstart', ev(0));
+  fire(ch2, 'dragover', ev(-1));                     // left half of Ch2: before it
+  fire(ch2, 'drop', ev(-1));
+  await settle();
+  const text = host.state.vault.text('Book/_order.md');
+  assert.match(text, /- Ch1\.md\n- Ch2\.md\n- Notes\n- Idea\.md\n- cover\.png/);
+  assert.ok(host.calls.some((c) => c.startsWith('renumber:Book:')));
+  assert.match(ui.msg, /Moved 1 card/);
+});
+
+test('with a filter on, cards cannot be dragged', async () => {
+  const { el, ui } = await open();
+  ui.q = 'rain'; ui.renderRows();
+  assert.notEqual(cardFor(ui.contentEl, 'Book/Ch1.md').draggable, true);
+  assert.equal(cardFor(el, 'Book/Ch1.md') === undefined, false);
+});
+
+test('New note asks for a name, makes the note and opens it; a taken name gets a number', async () => {
+  const { host, ui, el } = await open();
+  button(el, 'New note in this folder').click();
+  assert.equal(host.state.asker.title, 'New note');
+  await host.state.asker.onSubmit('Ch3');
+  assert.ok(host.state.vault.get('Book/Ch3.md'));
+  assert.ok(host.calls.includes('openInEditor:Book/Ch3.md:false'));
+  await host.state.asker.onSubmit('Ch3');
+  assert.ok(host.state.vault.get('Book/Ch3 2.md'));
+  assert.ok(ui);
+});
+
+test('New folder makes the folder, and says so when the name is taken', async () => {
+  const { host, el } = await open();
+  button(el, 'New folder in this folder').click();
+  await host.state.asker.onSubmit('Drafts');
+  assert.ok(host.state.vault.get('Book/Drafts'));
+  await host.state.asker.onSubmit('Notes');
+  assert.ok(host.calls.includes('notice:That name is taken.'));
+});
+
+test('double-clicking a description edits it and saves it to the note', async () => {
+  const { host, el } = await open();
+  const desc = cardFor(el, 'Book/Ch2.md').byClass('wr-cb-desc')[0];
+  for (const fn of desc.listeners.dblclick) fn({ stopPropagation() {} });
+  const ta = desc.all().find((e) => e.tag === 'textarea');
+  ta.value = 'Storm night';
+  for (const fn of ta.listeners.keydown) fn({ key: 'Enter', shiftKey: false, stopPropagation() {}, preventDefault() {} });
+  await settle();
+  assert.match(host.state.vault.text('Book/Ch2.md'), /description: Storm night/);
+});
+
+test('a file with no properties keeps its description in the project description file', async () => {
+  const { host, el } = await open();
+  const desc = cardFor(el, 'Book/cover.png').byClass('wr-cb-desc')[0];
+  for (const fn of desc.listeners.dblclick) fn({ stopPropagation() {} });
+  const ta = desc.all().find((e) => e.tag === 'textarea');
+  ta.value = 'The cover';
+  for (const fn of ta.listeners.keydown) fn({ key: 'Enter', shiftKey: false, stopPropagation() {}, preventDefault() {} });
+  await settle();
+  assert.ok(host.calls.includes('writeDesc:Book/cover.png:The cover'));
+});
+
+test('the card menu is built through the host, with the flags', async () => {
+  const { host, el } = await open();
+  const card = cardFor(el, 'Book/Ch1.md');
+  for (const fn of card.listeners.contextmenu) fn({ preventDefault() {} });
+  assert.ok(host.calls.includes('menu'));
+  assert.deepEqual(host.state.menu.filter((i) => i.title).map((i) => i.title), ['Open', 'Open in new tab', 'No flag', 'Flag: Draft', 'Flag: Revise', 'Flag: Done']);
+  host.state.menu[1].onClick();
+  await tick();
+  assert.ok(host.calls.includes('openInEditor:Book/Ch1.md:true'));
+});
+
+test('files dropped from outside go into the folder shown, or the folder card they land on', async () => {
+  const { host, el } = await open();
+  const wrap = el.byClass('wr-cb-wrap')[0];
+  const drop = (target) => { for (const fn of wrap.listeners.drop) fn({ target, dataTransfer: { types: ['Files'], files: [{ name: 'a.pdf' }] }, preventDefault() {}, stopPropagation() {} }); };
+  drop({});
+  await tick(); await tick();
+  assert.ok(host.calls.includes('addDropped:a.pdf:Book'));
+  const folderCard = cardFor(el, 'Book/Notes');
+  drop({ closest: () => folderCard });
+  await tick(); await tick();
+  assert.ok(host.calls.includes('addDropped:a.pdf:Book/Notes'));
+});
+
+test('the card size slider is remembered', async () => {
+  const { host, el } = await open();
+  const zoom = el.all().find((e) => e.cls.includes('wr-cb-zoom'));
+  zoom.value = '300';
+  for (const fn of zoom.listeners.input) fn();
+  assert.equal(host.state.settings.cardSize, 300);
+  await new Promise((r) => setTimeout(r, 700));
+  assert.ok(host.calls.includes('saveSettings'));
+});

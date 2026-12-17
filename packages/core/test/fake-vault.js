@@ -50,6 +50,9 @@ function fakeVault(files) {
     read: async (f) => texts.get(f.path),
     frontmatter: (f) => (f.extension === 'md' ? parseFm(texts.get(f.path) || '') : null),
     tags: () => [],
+    create: async (path, text) => { if (nodes.has(path)) throw new Error('File already exists'); return add(path, text); },
+    createFolder: async (path) => folder(path),
+    process: async (f, fn) => { texts.set(f.path, fn(texts.get(f.path))); f.stat.mtime = ++clock; },
     processFrontMatter: async (f, fn) => { const fm = parseFm(texts.get(f.path)) || {}; fn(fm); texts.set(f.path, writeFm(texts.get(f.path), fm)); f.stat.mtime = ++clock; },
   };
 }

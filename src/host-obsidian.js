@@ -65,6 +65,11 @@ function createHost(plugin) {
       frontmatter: (file) => { const c = app.metadataCache.getFileCache(file); return (c && c.frontmatter) || null; },
       tags: (file) => { const c = app.metadataCache.getFileCache(file); return c ? (getAllTags(c) || []) : []; },
       processFrontMatter: (file, fn) => app.fileManager.processFrontMatter(file, fn),
+      process: (file, fn) => app.vault.process(file, fn),
+      create: (path, text) => app.vault.create(path, text),
+      createFolder: (path) => app.vault.createFolder(path),
+      // Files dragged in from outside go into a folder (notes become notes; PDF, Word and RTF stay files).
+      addDropped: (files, destPath) => plugin.addDropped(files, destPath),
     },
 
     // Things about the writer's project that the plugin class still answers.
@@ -73,6 +78,8 @@ function createHost(plugin) {
       byChapterNumber: (items) => plugin.byChapterNumber(items),
       countWords: (text) => plugin.countWords(text),
       statCache: () => plugin.orgCache || (plugin.orgCache = new Map()),
+      renumberFromOrder: (folder, names) => plugin.renumberFromOrder(folder, names),
+      writeDescFile: (file, text) => plugin.writeDescFile(file, text),
     },
 
     workspace: {

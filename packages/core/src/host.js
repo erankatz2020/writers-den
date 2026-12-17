@@ -6,7 +6,7 @@
 // packages/core/src/ui/ takes (host, el) and only calls what is listed here.
 // Rule: add a method here, in host-obsidian.js and in fake-host.js together, never one without the others.
 //
-// This file grows one screen at a time during phase 3. So far: the Writing log, the Writing history, the Notepad and the Organizer.
+// This file grows one screen at a time during phase 3. So far: the Writing log, the Writing history, the Notepad, the Organizer and the Corkboard.
 
 /**
  * One writing log file's figures: the project it belongs to, and its rows.
@@ -67,11 +67,17 @@
  * @property {(file:FileRef) => (Object<string, any>|null)} frontmatter   The note's properties, if it has any.
  * @property {(file:FileRef) => string[]} tags                 The note's tags (with or without #).
  * @property {(file:FileRef, fn:(fm:any)=>void) => Promise<void>} processFrontMatter   Change the note's properties in place.
+ * @property {(file:FileRef, fn:(text:string)=>string) => Promise<any>} process   Change a file's text in place (fn gets the text, returns the new text).
+ * @property {(path:string, text:string) => Promise<FileRef>} create   Make a new file.
+ * @property {(path:string) => Promise<any>} createFolder   Make a new folder.
+ * @property {(files:File[], destPath:string) => Promise<any>} addDropped   Add files dragged in from outside to a folder.
  *
  * @typedef {object} HostProject
  * @property {(folder:FileRef) => Promise<Object<string,string>>} readDescs   File descriptions kept for a folder.
  * @property {(items:FileRef[]) => FileRef[]} byChapterNumber   Numbered chapters in their number order.
  * @property {(text:string) => number} countWords
+ * @property {(folder:FileRef, names:string[]) => Promise<void>} renumberFromOrder   Renumber a folder's chapters after a manual reorder.
+ * @property {(file:FileRef, text:string) => Promise<void>} writeDescFile   Keep a description for a file that has no properties (a PDF, an image).
  * @property {() => Map<string, any>} statCache             Words, characters and paragraphs per note, remembered between draws.
  *
  * @typedef {object} HostWorkspace
