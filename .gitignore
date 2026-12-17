@@ -5,6 +5,6 @@ node_modules/
 *.bak*
 .hotreload
 
-# made by "npm run build" from src/plugin.js and src/plugin.css; released, not stored in the repo
+# made by "npm run build" (esbuild) from src/plugin.js and src/plugin.css; released, not stored in the repo
 /main.js
 /styles.css
