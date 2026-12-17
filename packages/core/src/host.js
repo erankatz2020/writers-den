@@ -93,6 +93,7 @@
  * @property {() => Object<string, Object<string, number>>} resolvedLinks   Which notes link to which: source path, then target path, then how many links.
  * @property {(file:FileRef, newPath:string) => Promise<any>} move   Move or rename a file or folder, keeping links to it up to date.
  * @property {(files:File[], destPath:string) => Promise<any>} addDropped   Add files dragged in from outside to a folder.
+ * @property {(path:string, data:ArrayBuffer) => Promise<any>} createBinary   Make a file from bytes (a kept PDF, Word file or image).
  *
  * @typedef {object} HostProject
  * @property {(folder:FileRef) => Promise<Object<string,string>>} readDescs   File descriptions kept for a folder.

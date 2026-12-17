@@ -20,7 +20,8 @@ const { OutlineUI } = require('../packages/core/src/ui/outline');
 const { TimelineUI } = require('../packages/core/src/ui/timeline');
 const { WikiUI } = require('../packages/core/src/ui/wiki');
 const { ShelfUI } = require('../packages/core/src/ui/shelf');
-const { MS_FM, MS_LINK, SHELF_REF_EXT, TYPE_ICONS } = require('../packages/core/src/logic/shelf');
+const { MS_FM, MS_LINK, TYPE_ICONS } = require('../packages/core/src/logic/shelf');
+const { DESK_RAIL } = require('../packages/core/src/logic/desk');
 const { tlDateBoxes } = require('../packages/core/src/ui/timeline-widgets');
 const { trimEnd, makeChapter, parseOutline, serializeOutline } = require('../packages/core/src/logic/outline');
 const { createHost } = require('./host-obsidian');
@@ -255,16 +256,6 @@ class CanvasChaptersModal extends Modal {
   onClose() { this.contentEl.empty(); }
 }
 
-// The project page's left rail, top to bottom, in the order a book is made: plan, organise, build the world, write it out.
-// The New button always comes after these. [key, icon, label, tooltip]
-const DESK_RAIL = [
-  ['outline', 'list-tree', 'Outline', 'Open the outline'],
-  ['organizer', 'table', 'Organizer', 'Open the organizer'],
-  ['wiki', 'users', 'Wiki', 'Open the wiki'],
-  ['timeline', 'clock', 'Timeline', 'Open the timeline'],
-  ['corkboard', 'layout-grid', 'Corkboard', 'Open the corkboard'],
-  ['manuscript', 'book-open', 'Manuscript', 'Open the manuscript'],
-];
 
 // New file: choose a kind, name it, add a description and tags. Kinds other than "Text" get a frontmatter type.
 const KINDS = [
@@ -1207,30 +1198,6 @@ class WikiView extends ItemView {
     await this.ui.draw();
   }
   async onClose() { await this.ui.close(); }
-}
-// Files brought in from outside Obsidian (dropped on the Shelf, or picked with its Import button) become project files.
-// Notes and plain text (.md, .markdown, .txt) come in as notes; PDF, Word, RTF, images, audio and video are kept as the
-// original file. To get an editable note from a PDF, Word or RTF file, use "Make an editable note" in its Shelf menu.
-async function addFilesToFolder(app, files, destPath) {
-  const dir = destPath && destPath !== '/' ? destPath + '/' : '';
-  let added = 0; const failed = [];
-  for (const file of files) {
-    try {
-      const dot = file.name.lastIndexOf('.');
-      const ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase() : '';
-      const base = (dot > 0 ? file.name.slice(0, dot) : file.name).replace(/[\\/:*?"<>|#^[\]]/g, ' ').replace(/\s+/g, ' ').trim() || 'Imported';
-      const asNote = ['md', 'markdown', 'txt'].includes(ext);
-      if (!asNote && !SHELF_REF_EXT.has(ext)) { failed.push(file.name); continue; }
-      const outExt = asNote ? 'md' : ext;
-      let path = dir + base + '.' + outExt, n = 1;
-      while (app.vault.getAbstractFileByPath(path)) path = dir + base + ' ' + (++n) + '.' + outExt;
-      if (!asNote) await app.vault.createBinary(path, await file.arrayBuffer());
-      else await app.vault.create(path, await file.text());
-      added++;
-    } catch (err) { console.error('Writer\u2019s Den drop', err); failed.push(file.name); }
-  }
-  if (added || failed.length) new Notice((added ? 'Added ' + added + (added === 1 ? ' file' : ' files') + ' to ' + (destPath ? destPath.split('/').pop() : 'the project') + '.' : 'Nothing added.') + (failed.length ? ' Could not add: ' + failed.join(', ') + ' (type not supported, or a folder).' : ''));
-  return added;
 }
 
 
@@ -3514,7 +3481,6 @@ module.exports = class WritersDen extends Plugin {
     new Notice('Research note: ' + f.basename + '. Hover the right edge to read it.');
   }
   // Dialogs the core screens ask for through the Host (they become core code in phase 4).
-  addDropped(files, dest) { return addFilesToFolder(this.app, files, dest); }
   askName(title, value, onSubmit, allowEmpty) { new NameModal(this.app, title, value, onSubmit, allowEmpty).open(); }
   askWikiCategories(projectPath, done) { new WikiCategoryModal(this, projectPath, done).open(); }
   askFolder(onPick) { new FolderPicker(this.app, onPick).open(); }

@@ -3,8 +3,8 @@
 // are kept as they are, and "Make an editable note" makes a note next to such a file.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPlugin } = require('./load-plugin');
-const L = loadPlugin();
+const L = Object.assign({}, require('../packages/core/src/logic/shelf'), require('../packages/core/src/ui/add-files'), require('../packages/core/src/ui/shelf'));
+const host = (vault) => ({ files: { get: (p) => vault.getAbstractFileByPath(p), create: (p, d) => vault.create(p, d), createBinary: (p, d) => vault.createBinary(p, d) }, ui: { notice() {} } });
 
 function fakeVault(existing) {
   const have = new Set(existing || []);
@@ -21,7 +21,7 @@ const file = (name, text) => ({ name, arrayBuffer: async () => new TextEncoder()
 
 test('PDF, Word and RTF files are kept as files; notes and text become notes', async () => {
   const vault = fakeVault();
-  const added = await L.addFilesToFolder({ vault }, [file('Paper.pdf', '%PDF'), file('Draft.docx', 'PK'), file('Old.rtf', '{\\rtf1 hi}'), file('Notes.md', '# hi'), file('List.txt', 'a')], 'Book');
+  const added = await L.addFilesToFolder(host(vault), [file('Paper.pdf', '%PDF'), file('Draft.docx', 'PK'), file('Old.rtf', '{\\rtf1 hi}'), file('Notes.md', '# hi'), file('List.txt', 'a')], 'Book');
   assert.equal(added, 5);
   const by = Object.fromEntries(vault.made.map((m) => [m.path, m.binary]));
   assert.equal(by['Book/Paper.pdf'], true);
@@ -34,7 +34,7 @@ test('PDF, Word and RTF files are kept as files; notes and text become notes', a
 
 test('a name that is taken gets a number, and the kept file is never overwritten', async () => {
   const vault = fakeVault(['Book/Paper.pdf']);
-  await L.addFilesToFolder({ vault }, [file('Paper.pdf', '%PDF')], 'Book');
+  await L.addFilesToFolder(host(vault), [file('Paper.pdf', '%PDF')], 'Book');
   assert.deepEqual(vault.made.map((m) => m.path), ['Book/Paper 2.pdf']);
 });
 

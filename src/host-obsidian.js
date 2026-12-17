@@ -2,13 +2,14 @@
 // The Obsidian side of the Host contract (packages/core/src/host.js).
 // It wraps the plugin object, so the core screens never touch the plugin class or Obsidian directly.
 // Phase 3 of the shared core split: this grows one screen at a time.
+const { addFilesToFolder } = require('../packages/core/src/ui/add-files');
 const { pdfToMarkdown } = require('../packages/core/src/logic/import');
 const { Component, MarkdownRenderer, MarkdownView, Menu, Notice, TFile, getAllTags, loadPdfJs, setIcon } = require('obsidian');
 
 /** @param {any} plugin The Writer's Den plugin. @returns {import('../packages/core/src/host').Host} */
 function createHost(plugin) {
   const app = plugin.app;
-  return {
+  const host = {
     today: () => plugin.today(),
     currentProjectPath: () => {
       const pf = plugin.projectFolder(plugin.contextFile());
@@ -96,7 +97,8 @@ function createHost(plugin) {
       // Move or rename a file or folder to a new path, keeping links to it up to date.
       move: (file, newPath) => app.fileManager.renameFile(file, newPath),
       // Files dragged in from outside go into a folder (notes become notes; PDF, Word and RTF stay files).
-      addDropped: (files, destPath) => plugin.addDropped(files, destPath),
+      addDropped: (files, destPath) => addFilesToFolder(host, files, destPath),
+      createBinary: (path, data) => app.vault.createBinary(path, data),
     },
 
     // Things about the writer's project that the plugin class still answers.
@@ -232,6 +234,7 @@ function createHost(plugin) {
       scrollMemory: () => { if (!plugin.rsScroll) plugin.rsScroll = {}; return plugin.rsScroll; },
     },
   };
+  return host;
 }
 
 module.exports = { createHost };
