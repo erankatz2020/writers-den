@@ -3039,7 +3039,7 @@ class WikiView extends ItemView {
       new NameModal(this.app, 'New category', '', (v) => { const key = wkKey(v); if (key) this.setCategory(f, key); }).open();
     });
     if (cur === 'event') this.drawEventDate(m, f).catch((e) => console.error('Writer’s Den event date', e));   // the row is placed at once; its boxes fill in when the timeline is read
-    const relBox = cur === 'character' ? m.createDiv({ cls: 'wr-wk-rel' }) : null;   // filled in below the quick facts once the timeline is read
+    const relBox = cur === 'character' ? m.createDiv({ cls: 'wr-wk-rel' }) : null;   // placed below the description once it exists, and filled in when the timeline is read
     const desc = m.createEl('input', { cls: 'wr-wk-desc', attr: { type: 'text', dir: 'auto', placeholder: 'Description (optional)', maxlength: '200' } });
     desc.value = fm.description ? String(fm.description) : '';
     desc.addEventListener('change', () => this.setFm(f, (x) => { const v = desc.value.trim(); if (v) x.description = v; else delete x.description; }));
@@ -3065,7 +3065,6 @@ class WikiView extends ItemView {
     for (const k of facts) this.factRow(qf, f, k, String(fm[k]));
     const addf = qf.createEl('button', { cls: 'wr-hm-btn', text: '+ Add a fact' });
     addf.addEventListener('click', () => { addf.remove(); this.factRow(qf, f, '', '', true); });
-    if (relBox) { qf.after(relBox); this.drawRelations(relBox, f).catch((e) => console.error('Writer’s Den character relationships', e)); }
     // body
     const raw = await this.app.vault.read(f);
     const mm = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/.exec(raw);
@@ -3073,6 +3072,7 @@ class WikiView extends ItemView {
     const ta = m.createEl('textarea', { cls: 'wr-wk-text', attr: { dir: 'auto', placeholder: 'Write about this entry…', spellcheck: 'true' } });
     ta.value = bodyText;
     this._ta = { f, ta };
+    if (relBox) { ta.after(relBox); this.drawRelations(relBox, f).catch((e) => console.error('Writer’s Den character relationships', e)); }   // the description comes first; the graph sits below it
     ta.addEventListener('input', () => { window.clearTimeout(this._save); this._save = window.setTimeout(() => this.flushBody(), 700); });
     ta.addEventListener('blur', () => this.flushBody());
     // links
