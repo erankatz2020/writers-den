@@ -46,5 +46,8 @@ the views, dialogs, editor extensions and the plugin class (phases 3 to 5).
 Tests that need only the core load it with CORE from test/load-plugin.js; the rest still build the plugin with the
 stand-in loader (they use the plugin class or desk-rail). The loader goes when those move in phase 3.
 The core is linted: no obsidian, electron, fs or path under packages/core/src (eslint.config.mjs).
+Phase 3 started, one screen per pull request. Done: the Writing log screen (packages/core/src/ui/writing-log.js, taking (host, el)),
+the Host contract (packages/core/src/host.js, with src/host-obsidian.js and packages/core/test/fake-host.js beside it) and the log file maths
+(packages/core/src/logic/log.js). packages/core/test/fake-dom.js is a tiny stand-in DOM for testing screens. Next: Writing history.
 Not yet set up: npm workspaces (waiting for phase 3, when the plugin becomes its own package).
 Plugin version 0.9.3.
