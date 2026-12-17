@@ -215,7 +215,7 @@ test('dropping a column on itself, or something that is not a column, changes no
 });
 
 test('a custom property column can be moved like any other', async () => {
-  const { host, el } = await open();
+  const { host } = await open();
   host.state.settings.orgCols = ['flag', 'fm:mood', 'words'];
   const ui2 = new OrganizerUI(host, new FakeEl());
   await ui2.draw();
