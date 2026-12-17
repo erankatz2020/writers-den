@@ -2,8 +2,7 @@
 // Project home contents: chapters follow their `chapter` property, not the order of their file names.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPlugin } = require('./load-plugin');
-const L = loadPlugin();
+const L = require('../src/logic/chapters');
 
 test('a chapter number is read from the chapter property', () => {
   assert.equal(L.chNumber({ chapter: 16 }), 16);
