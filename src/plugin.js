@@ -8242,7 +8242,7 @@ class TimelineView extends ItemView {
       if (had && !withNote) await this.app.fileManager.processFrontMatter(nf, (fm) => { fm['timeline-id'] = id; });
       this.sel = id; this.changed();
     });
-    note = new Notice(frag, 15000);
+    note = new Notice(frag, 60000);   // a minute to change your mind (was 15 seconds)
   }
   // Makes the event's wiki note: prose only, the date and the rest stay in the timeline.
   async makeNote(ev) {
