@@ -5,7 +5,7 @@ class FakeEl {
   constructor(tag = 'div', opts = {}, parent = null) {
     this.tag = tag; this.parent = parent; this.children = []; this.listeners = {};
     this.cls = opts.cls || ''; this.text = opts.text || ''; this.attr = opts.attr || {};
-    this.value = opts.value !== undefined ? opts.value : ''; this.selected = false; this.style = {};
+    this.value = opts.value !== undefined ? opts.value : ''; this.selected = false; this.style = { setProperty() {} }; this.tabIndex = 0; this.disabled = false;
   }
   get isConnected() { return true; }
   createEl(tag, opts = {}) { const e = new FakeEl(tag, opts, this); this.children.push(e); return e; }
@@ -24,6 +24,9 @@ class FakeEl {
   querySelector(sel) { const c = sel.replace(/^\./, ''); return this.all().find((e) => e.cls.split(/\s+/).includes(c)) || null; }
   querySelectorAll() { return []; }
   focus() {}
+  toggleClass(c, on) { if (on) this.addClass(c); else this.removeClass(c); }
+  scrollIntoView() {}
+  setCssProps() {}
   select() {}
   setSelectionRange() {}
   addEventListener(name, fn) { (this.listeners[name] = this.listeners[name] || []).push(fn); }

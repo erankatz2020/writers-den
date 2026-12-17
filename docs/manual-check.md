@@ -24,6 +24,7 @@ Baseline: run on 0.9.0 first, on the same vault, and keep the notes. Later runs 
 
 ## 3. Organizer, Corkboard, Outline, Manuscript
 - [x] `Organizer: open in a tab` shows the chapters. (It has no drag and drop; reordering is in the Outline and the Corkboard.)
+- [ ] Organizer in full: the project menu and Whole vault; folders expand and collapse (chevron, double-click, Collapse all); Sort (menu and column heads, three clicks cycle up, down, manual), Filter by flag, Properties (turn columns on and off, add a property column, right-click a head to hide it); click, Shift-click and Cmd-click select, arrow keys move, Cmd+A selects all, Enter opens; double-click opens a note (Cmd for a new tab); the flag cell opens a flag menu (colours show) and right-click gives Open, Open in new tab and the flags; double-click Description, Target, Type or a property cell to edit it (with several rows selected it changes them all); Undo and Redo (buttons and Cmd+Z); the back button returns to the project; edits made elsewhere appear after a moment.
 - [x] `Corkboard: open in a tab` shows a card per chapter. Edit a synopsis; it saves.
 - [x] `Outline: open in a tab` shows the order. Reorder, then `Outline: apply its order to the chapters now`.
 - [x] Make a Manuscript from the Shelf (or open an existing one). It shows the chapters in one scroll.

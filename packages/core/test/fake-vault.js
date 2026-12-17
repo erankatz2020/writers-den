@@ -1,0 +1,56 @@
+'use strict';
+// A small in-memory vault for tests, Obsidian-shaped: a folder has `children`; a note has path, name, basename,
+// extension and stat. Give it { 'Book/Ch1.md': 'text', ... }. Front matter is read from a leading --- block.
+function parseFm(text) {
+  const m = /^---\n([\s\S]*?)\n---\n?/.exec(text);
+  if (!m) return null;
+  const fm = {};
+  for (const ln of m[1].split('\n')) {
+    const k = /^([\w-]+):\s*(.*)$/.exec(ln);
+    if (!k) continue;
+    const v = k[2].trim();
+    fm[k[1]] = v !== '' && !isNaN(Number(v)) ? Number(v) : v;
+  }
+  return fm;
+}
+function writeFm(text, fm) {
+  const body = text.replace(/^---\n[\s\S]*?\n---\n?/, '');
+  const keys = Object.keys(fm);
+  return keys.length ? '---\n' + keys.map((k) => k + ': ' + fm[k]).join('\n') + '\n---\n' + body : body;
+}
+
+function fakeVault(files) {
+  const nodes = new Map();
+  const texts = new Map();
+  const root = { path: '/', name: '', children: [], isRoot: true };
+  nodes.set('/', root);
+  let clock = 1700000000000;
+  const folder = (path) => {
+    if (nodes.has(path)) return nodes.get(path);
+    const parts = path.split('/'); const name = parts.pop();
+    const f = { path, name, children: [] };
+    nodes.set(path, f);
+    (parts.length ? folder(parts.join('/')) : root).children.push(f);
+    return f;
+  };
+  const add = (path, text) => {
+    const parts = path.split('/'); const name = parts.pop();
+    const dot = name.lastIndexOf('.');
+    const f = { path, name, basename: dot > 0 ? name.slice(0, dot) : name, extension: dot > 0 ? name.slice(dot + 1) : '', stat: { mtime: clock, ctime: clock } };
+    clock += 1000;
+    nodes.set(path, f); texts.set(path, text);
+    (parts.length ? folder(parts.join('/')) : root).children.push(f);
+    return f;
+  };
+  for (const [p, t] of Object.entries(files)) add(p, t);
+  return {
+    root, add,
+    get: (path) => nodes.get(path) || null,
+    text: (path) => texts.get(path),
+    read: async (f) => texts.get(f.path),
+    frontmatter: (f) => (f.extension === 'md' ? parseFm(texts.get(f.path) || '') : null),
+    tags: () => [],
+    processFrontMatter: async (f, fn) => { const fm = parseFm(texts.get(f.path)) || {}; fn(fm); texts.set(f.path, writeFm(texts.get(f.path), fm)); f.stat.mtime = ++clock; },
+  };
+}
+module.exports = { fakeVault };

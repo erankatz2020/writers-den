@@ -6,7 +6,7 @@
 // packages/core/src/ui/ takes (host, el) and only calls what is listed here.
 // Rule: add a method here, in host-obsidian.js and in fake-host.js together, never one without the others.
 //
-// This file grows one screen at a time during phase 3. So far: the Writing log, the Writing history and the Notepad.
+// This file grows one screen at a time during phase 3. So far: the Writing log, the Writing history, the Notepad and the Organizer.
 
 /**
  * One writing log file's figures: the project it belongs to, and its rows.
@@ -27,6 +27,7 @@
  * @property {HostUi} ui
  * @property {HostRender} render
  * @property {HostFiles} files
+ * @property {HostProject} project
  * @property {HostWorkspace} workspace
  * @property {HostSettings} settings
  * @property {HostNotepad} notepad
@@ -50,16 +51,33 @@
  * @property {(text:string) => void} notice                   A short message that fades by itself.
  * @property {(onChoose:(f:FileRef)=>void, onDone?:()=>void) => void} pickNote   Search the notes and pick one.
  * @property {(title:string, quote:string, value:string, okText:string, onSubmit:(v:string)=>void) => void} editText   A small box to edit some text.
+ * @property {(title:string, value:string, onSubmit:(v:string)=>void, allowEmpty?:boolean) => void} askName   A small box that asks for a name.
+ * @property {(e:MouseEvent, items:MenuItemSpec[]) => void} menu   Show a context menu at the mouse.
+ *
+ * @typedef {{separator:true} | {title:string, icon?:string, checked?:boolean, onClick?:()=>void, iconColor?:string, iconFill?:boolean}} MenuItemSpec
  *
  * @typedef {object} HostRender
  * @property {() => {markdown:(md:string, el:HTMLElement, sourcePath:string)=>(void|Promise<void>), dispose:()=>void}} session   Render markdown like reading view.
  *
  * @typedef {object} HostFiles
+ * @property {(path:string) => (FileRef|null)} get              The file or folder at a vault path. A folder has `children`.
+ * @property {() => FileRef} root                              The top folder.
+ * @property {(file:FileRef) => Promise<string>} read           A file's text.
  * @property {(file:FileRef) => Promise<string>} cachedRead    A file's text (may be a moment old; fine for showing).
+ * @property {(file:FileRef) => (Object<string, any>|null)} frontmatter   The note's properties, if it has any.
+ * @property {(file:FileRef) => string[]} tags                 The note's tags (with or without #).
+ * @property {(file:FileRef, fn:(fm:any)=>void) => Promise<void>} processFrontMatter   Change the note's properties in place.
+ *
+ * @typedef {object} HostProject
+ * @property {(folder:FileRef) => Promise<Object<string,string>>} readDescs   File descriptions kept for a folder.
+ * @property {(items:FileRef[]) => FileRef[]} byChapterNumber   Numbered chapters in their number order.
+ * @property {(text:string) => number} countWords
+ * @property {() => Map<string, any>} statCache             Words, characters and paragraphs per note, remembered between draws.
  *
  * @typedef {object} HostWorkspace
  * @property {() => (FileRef|null)} currentFile                  The note the writer is on.
  * @property {(file:FileRef) => (void|Promise<void>)} openFile   Open a file in a new tab.
+ * @property {(file:FileRef, newTab?:boolean) => Promise<void>} openInEditor   Open a note in an editor, reusing an open one unless a new tab is wanted.
  * @property {(link:string, sourcePath:string, newTab?:boolean) => (void|Promise<void>)} openLink   Open a [[link]] as written in sourcePath.
  * @property {(e:DragEvent) => (FileRef|null)} noteFromDrag      Which note is being dragged, if any.
  *
