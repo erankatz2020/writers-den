@@ -33,7 +33,8 @@ const CORE = Object.assign({},
   require('../packages/core/src/logic/chapters'),
   require('../packages/core/src/logic/replace'),
   require('../packages/core/src/logic/timeline'),
-  require('../packages/core/src/logic/wiki'));
+  require('../packages/core/src/logic/wiki'),
+  require('../packages/core/src/logic/cite'));
 
 function loadPlugin() {
   const file = path.join(__dirname, '..', 'src', 'plugin.js');
