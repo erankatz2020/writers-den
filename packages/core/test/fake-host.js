@@ -36,12 +36,18 @@ function fakeHost(over = {}) {
       frontmatter: (f) => state.vault.frontmatter(f),
       tags: (f) => state.vault.tags(f),
       processFrontMatter: (f, fn) => state.vault.processFrontMatter(f, fn),
+      process: (f, fn) => state.vault.process(f, fn),
+      create: (path, text) => state.vault.create(path, text),
+      createFolder: (path) => state.vault.createFolder(path),
+      addDropped: async (files, dest) => { calls.push('addDropped:' + files.map((x) => x.name).join(',') + ':' + dest); },
     },
     project: {
       readDescs: async () => state.descs,
       byChapterNumber: (items) => items,
       countWords: (text) => (String(text).replace(/^---\n[\s\S]*?\n---\n?/, '').match(/\S+/g) || []).length,
       statCache: () => state.orgCache,
+      renumberFromOrder: async (folder, names) => { calls.push('renumber:' + folder.path + ':' + names.join(',')); },
+      writeDescFile: async (f, text) => { calls.push('writeDesc:' + f.path + ':' + text); },
     },
     workspace: {
       currentFile: () => null,

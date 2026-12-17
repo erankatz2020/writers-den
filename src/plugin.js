@@ -16,6 +16,7 @@ const { parseNotepad, serializeNotepad } = require('../packages/core/src/logic/n
 const { NotepadUI } = require('../packages/core/src/ui/notepad');
 const { FLAGS } = require('../packages/core/src/logic/organizer');
 const { OrganizerUI } = require('../packages/core/src/ui/organizer');
+const { CorkboardUI } = require('../packages/core/src/ui/corkboard');
 const { createHost } = require('./host-obsidian');
 const { docxToMarkdown, pdfPagesToText, rtfToText } = require('../packages/core/src/logic/import');
 const { EX_CSS, EX_FORMATS, exBlocksHtml, exBook, exDocx, exEsc, exFnCtx, exFootnotes, exHtmlDoc, exInline, exIsRtl, exMarkdown, exNotes, exNotesHtml, exPlain, exStrip, exZip } = require('../packages/core/src/logic/export');
@@ -2567,191 +2568,8 @@ class OrganizerView extends ItemView {
 // ---------------------------------------------------------------------------------------------
 const CB_VIEW = 'writing-den-corkboard';
 
-class CorkboardUI extends OrganizerUI {
-  // Until the Corkboard moves to the core it still reads the plugin and app from its base class.
-  constructor(plugin, el) { super(plugin.host, el); this.plugin = plugin; this.app = plugin.app; this.cwd = null; this.drag = null; }
-  cwdPath() { return this.cwd === null ? this.rootFolder.path : this.cwd; }
-  topNodes() {
-    const p = this.cwdPath();
-    if (p === this.rootFolder.path) return this.nodes;
-    const find = (list) => { for (const n of list) { if (n.isFolder && n.f.path === p) return n; const r = find(n.children); if (r) return r; } return null; };
-    const fn = find(this.nodes);
-    return fn ? fn.children : this.nodes;
-  }
-  collect(list, depth, out) {
-    for (const n of list) {
-      if (!this.passes(n)) continue;
-      out.push({ n, depth });
-      if (n.isFolder && n.children.length) this.collect(n.children, depth + 1, out);
-    }
-  }
-  render() {
-    const c = this.contentEl, p = this.plugin, s = p.settings;
-    c.empty(); c.addClass('wr-og-view'); c.tabIndex = 0;
-    if (this.cwd !== null && !(this.cwd + '/').startsWith(this.rootFolder.path === '/' ? '' : this.rootFolder.path + '/')) this.cwd = null;
-    const head = c.createDiv({ cls: 'wr-og-head' });
-    const sel = head.createEl('select', { cls: 'dropdown' });
-    for (const pr of p.allProjects()) { const o = sel.createEl('option', { text: pr.name, value: pr.path }); if (this.scope === pr.path) o.selected = true; }
-    const ov = sel.createEl('option', { text: 'Whole vault', value: '' }); if (!this.scope) ov.selected = true;
-    sel.addEventListener('change', () => { this.manual = true; this.scope = sel.value; this.cwd = null; this.sel.clear(); this.draw(); });
-    // breadcrumb
-    const root = this.rootFolder, here = this.cwdPath();
-    const crumbs = head.createDiv({ cls: 'wr-cb-crumbs' });
-    const parts = [{ name: root.path === '/' ? 'Vault' : root.name, path: root.path }];
-    if (here !== root.path) { let acc = root.path === '/' ? '' : root.path; for (const q of here.slice(acc ? acc.length + 1 : 0).split('/')) { acc = acc ? acc + '/' + q : q; parts.push({ name: q, path: acc }); } }
-    parts.forEach((pt, i) => {
-      if (i) crumbs.createSpan({ cls: 'wr-cb-sep', text: '›' });
-      const a = crumbs.createSpan({ cls: 'wr-cb-crumb' + (i === parts.length - 1 ? ' is-last' : ''), text: pt.name });
-      if (i < parts.length - 1) a.addEventListener('click', () => { this.cwd = pt.path === root.path ? null : pt.path; this.sel.clear(); this.render(); });
-    });
-
-    const tb = c.createDiv({ cls: 'wr-og-bar' });
-    this.btn(tb, 'chevron-left', this.plugin.backLabel(this.scope), 'Back to the project', () => this.plugin.goProject(this.plugin.leafOf(c), this.scope));
-    this.btn(tb, 'plus', 'New note', 'New note in this folder', () => this.newNote());
-    this.btn(tb, 'folder-plus', 'New folder', 'New folder in this folder', () => this.newFolder());
-    const fb = this.btn(tb, 'filter', 'Filter', 'Filter by flag', (e) => this.filterMenu(e)); if (this.flagFilter.size) fb.addClass('is-on');
-    const ub = this.btn(tb, 'undo-2', '', 'Undo (Cmd+Z)', () => this.doUndo()); if (!this.undo.length) ub.disabled = true;
-    const rb = this.btn(tb, 'redo-2', '', 'Redo (Shift+Cmd+Z)', () => this.doRedo()); if (!this.redo.length) rb.disabled = true;
-    this.statusEl = tb.createSpan({ cls: 'wr-og-status' });
-    const zoom = tb.createEl('input', { cls: 'wr-cb-zoom', attr: { type: 'range', min: '150', max: '420', step: '10', 'aria-label': 'Card size' } });
-    zoom.value = String(s.cardSize || 240);
-    zoom.addEventListener('input', () => { s.cardSize = +zoom.value; this.board && this.board.style.setProperty('--cb-w', s.cardSize + 'px'); window.clearTimeout(this._zt); this._zt = window.setTimeout(() => p.saveSettings(), 600); });
-    const q = tb.createEl('input', { cls: 'wr-og-q', attr: { type: 'search', placeholder: 'Find name or description…', dir: 'auto' } });
-    q.value = this.q;
-    q.addEventListener('input', () => { this.q = q.value.trim(); this.renderRows(); });
-    this.updateStatus();
-
-    const wrap = c.createDiv({ cls: 'wr-og-wrap wr-cb-wrap' });
-    // files dragged in from Finder or the desktop go into the folder shown (or into the folder card they are dropped on)
-    const outside = (e) => !this.drag && e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
-    const folderUnder = (e) => { const card = e.target.closest && e.target.closest('.wr-cb-card.is-folder'); const row = card && this.rows.find((r) => r.el === card); return row ? row.n.f.path : this.cwdPath(); };
-    wrap.addEventListener('dragover', (e) => { if (!outside(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; wrap.addClass('is-drop-files'); });
-    wrap.addEventListener('dragleave', (e) => { if (!wrap.contains(e.relatedTarget)) wrap.removeClass('is-drop-files'); });
-    wrap.addEventListener('drop', async (e) => {
-      wrap.removeClass('is-drop-files');
-      if (!outside(e)) return;
-      e.preventDefault(); e.stopPropagation();
-      const dest = folderUnder(e);
-      await addFilesToFolder(this.app, Array.from(e.dataTransfer.files || []), dest);
-      this.draw();
-    });
-    this.board = wrap.createDiv({ cls: 'wr-cb-board' });
-    this.board.style.setProperty('--cb-w', (s.cardSize || 240) + 'px');
-    this.renderRows();
-  }
-  renderRows() {
-    const board = this.board; if (!board) return;
-    board.empty();
-    const items = []; this.collect(this.topNodes(), 0, items);
-    this.items = items; this.rows = [];
-    const canDrag = !this.filtering();
-    if (!items.length) board.createDiv({ cls: 'wr-og-empty', text: this.filtering() ? 'Nothing matches.' : 'No notes here yet.' });
-    items.forEach(({ n, depth }, i) => {
-      const f = n.f, md = this.isMd(f), a = n.isFolder ? n.tot : n.own, fm = md ? this.fmOf(f) : {};
-      const fl = String(fm.flag || '').toLowerCase();
-      const card = board.createDiv({ cls: 'wr-cb-card' + (n.isFolder ? ' is-folder' : '') + (this.sel.has(f.path) ? ' is-selected' : ''), attr: { 'data-path': f.path } });
-      this.rows.push({ n, el: card });
-      if (FLAGS[fl]) card.style.borderTopColor = FLAGS[fl].color;
-      else if (n.isFolder) { const col = (this.plugin.settings.shelfColors || {})[f.path]; if (col) card.style.borderTopColor = col; }
-      const top = card.createDiv({ cls: 'wr-cb-top' });
-      const ic = top.createSpan({ cls: 'wr-og-ic' }); setIcon(ic, n.isFolder ? 'folder' : md ? 'file-text' : 'file');
-      top.createSpan({ cls: 'wr-cb-title', text: md ? f.basename : f.name, attr: { dir: 'auto' } });
-      if (md) { const fi = top.createSpan({ cls: 'wr-og-flag wr-cb-flag' }); setIcon(fi, 'pin'); if (FLAGS[fl]) this.paintFlag(fi, fl); else fi.addClass('is-empty'); fi.addEventListener('click', (e) => { e.stopPropagation(); if (!this.sel.has(f.path)) { this.sel.clear(); this.sel.add(f.path); this.anchor = f.path; this.paintSel(); } this.flagMenu(e, n); }); }
-      const desc = card.createDiv({ cls: 'wr-cb-desc', attr: { dir: 'auto' } });
-      const dt = md ? (fm.description ? String(fm.description) : '') : (n.desc || '');
-      if (dt) desc.setText(dt); else if (!n.isFolder) { desc.setText('Double-click to add a description'); desc.addClass('is-empty'); }
-      if (!n.isFolder) desc.addEventListener('dblclick', (e) => { e.stopPropagation(); this.editDesc(desc, n); });
-      const foot = card.createDiv({ cls: 'wr-cb-foot' });
-      if (n.isFolder) foot.createSpan({ text: a.notes + (a.notes === 1 ? ' note' : ' notes') + ' · ' + fmtN(a.words) + ' words' });
-      else if (md) {
-        foot.createSpan({ text: fmtN(a.words) + ' words' });
-        if (a.tt) { const pct = Math.round(a.tw / a.tt * 100); const tg = foot.createSpan({ cls: 'wr-cb-tg ' + (pct >= 100 ? 'is-high' : pct >= 50 ? 'is-mid' : 'is-low'), text: pct + '%' }); tg.setAttr('title', fmtN(a.tw) + ' of ' + fmtN(a.tt) + ' words'); }
-      } else foot.createSpan({ text: (f.extension || '').toUpperCase() });
-      card.addEventListener('click', (e) => { this.pick(e, i); this.contentEl.focus({ preventScroll: true }); });
-      card.addEventListener('dblclick', (e) => { if (n.isFolder) { this.cwd = f.path; this.sel.clear(); this.render(); } else this.open(f, e.metaKey || e.ctrlKey); });
-      card.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!this.sel.has(f.path)) { this.sel.clear(); this.sel.add(f.path); this.anchor = f.path; this.cursor = i; this.paintSel(); } this.cardMenu(e, n); });
-      if (canDrag) {
-        card.draggable = true;
-        card.addEventListener('dragstart', (e) => { const set = this.sel.has(f.path) ? new Set(this.sel) : new Set([f.path]); this.drag = set; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', f.path); window.setTimeout(() => this.rows.forEach((r) => r.el.toggleClass('is-dragging', set.has(r.n.f.path))), 0); });
-        card.addEventListener('dragend', () => { this.drag = null; this.clearDrop(); this.rows.forEach((r) => r.el.removeClass('is-dragging')); });
-        card.addEventListener('dragover', (e) => { if (!this.drag || this.drag.has(f.path)) return; e.preventDefault(); const r = card.getBoundingClientRect(); const after = e.clientX > r.left + r.width / 2; this.clearDrop(); card.addClass(after ? 'is-drop-after' : 'is-drop-before'); });
-        card.addEventListener('drop', (e) => { if (!this.drag) return; e.preventDefault(); const r = card.getBoundingClientRect(); const after = e.clientX > r.left + r.width / 2; const set = this.drag; this.drag = null; this.clearDrop(); this.moveCards(set, f.path, after); });
-      }
-    });
-  }
-  clearDrop() { if (this.board) this.board.querySelectorAll('.is-drop-before, .is-drop-after').forEach((x) => { x.removeClass('is-drop-before'); x.removeClass('is-drop-after'); }); }
-  async moveCards(set, targetPath, after) {
-    const all = this.items.map((x) => ({ path: x.n.f.path, name: x.n.f.name }));
-    const moving = all.filter((x) => set.has(x.path)), rest = all.filter((x) => !set.has(x.path));
-    let ti = rest.findIndex((x) => x.path === targetPath);
-    if (ti < 0 || !moving.length) return;
-    if (after) ti++;
-    rest.splice(ti, 0, ...moving);
-    const here = this.cwdPath();
-    const dir = here && here !== '/' ? here + '/' : '';
-    const text = '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + rest.map((e) => '- ' + e.name).join('\n') + '\n';
-    const file = this.app.vault.getAbstractFileByPath(dir + '_order.md');
-    if (file instanceof TFile) await this.app.vault.process(file, () => text); else await this.app.vault.create(dir + '_order.md', text);
-    const fo = here && here !== '/' ? this.app.vault.getAbstractFileByPath(here) : this.app.vault.getRoot();
-    if (fo && fo.children) await this.plugin.renumberFromOrder(fo, rest.map((e) => e.name));
-    this.msg = 'Moved ' + moving.length + (moving.length === 1 ? ' card' : ' cards');
-    this.draw();
-  }
-  editDesc(el, n) {
-    const f = n.f, cur = f.extension === 'md' ? String(this.fmOf(f).description || '') : (n.desc || '');
-    el.empty(); el.removeClass('is-empty');
-    const ta = el.createEl('textarea', { cls: 'wr-cb-edit', attr: { dir: 'auto' } });
-    ta.value = cur; ta.focus();
-    let done = false;
-    const finish = async (ok) => {
-      if (done) return; done = true;
-      if (ok && ta.value.trim() !== cur) {
-        if (f.extension === 'md') await this.change([f], 'description', ta.value.trim(), 'Description on 1 note');
-        else await this.plugin.writeDescFile(f, ta.value.trim());
-      }
-      this.draw();
-    };
-    ta.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); finish(false); } else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); finish(true); } });
-    ta.addEventListener('blur', () => finish(true));
-    ta.addEventListener('click', (e) => e.stopPropagation());
-    ta.addEventListener('dblclick', (e) => e.stopPropagation());
-  }
-  cardMenu(e, n) {
-    const m = new Menu(), f = n.f;
-    if (n.isFolder) m.addItem((i) => i.setTitle('Open folder').setIcon('folder-open').onClick(() => { this.cwd = f.path; this.sel.clear(); this.render(); }));
-    else {
-      m.addItem((i) => i.setTitle('Open').setIcon('file-text').onClick(() => this.open(f, false)));
-      m.addItem((i) => i.setTitle('Open in new tab').setIcon('file-plus').onClick(() => this.open(f, true)));
-      if (this.isMd(f)) {
-        m.addSeparator();
-        const files = this.targets(n);
-        for (const [k, l] of [['', 'No flag'], ['draft', 'Flag: Draft'], ['revise', 'Flag: Revise'], ['done', 'Flag: Done']]) m.addItem((i) => i.setTitle(l).setIcon('flag').onClick(() => this.setFlag(files, k)));
-      }
-    }
-    m.showAtMouseEvent(e);
-  }
-  newFolder() {
-    const here = this.cwdPath(), dir = here && here !== '/' ? here + '/' : '';
-    new NameModal(this.app, 'New folder', '', async (v) => {
-      const path = dir + v;
-      if (this.app.vault.getAbstractFileByPath(path)) { new Notice('That name is taken.'); return; }
-      await this.app.vault.createFolder(path);
-      this.draw();
-    }).open();
-  }
-  newNote() {
-    const here = this.cwdPath(), dir = here && here !== '/' ? here + '/' : '';
-    new NameModal(this.app, 'New note', '', async (v) => {
-      let path = dir + v + '.md', k = 1;
-      while (this.app.vault.getAbstractFileByPath(path)) path = dir + v + ' ' + (++k) + '.md';
-      const f = await this.app.vault.create(path, '');
-      this.open(f, false);
-    }).open();
-  }
-}
-
 class CorkboardView extends OrganizerView {
-  makeUI() { return new CorkboardUI(this.plugin, this.contentEl); }
+  makeUI() { return new CorkboardUI(this.plugin.host, this.contentEl); }
   getViewType() { return CB_VIEW; }
   getDisplayText() { return 'Corkboard'; }
   getIcon() { return 'layout-grid'; }
@@ -6113,6 +5931,7 @@ module.exports = class WritersDen extends Plugin {
     new Notice('Research note: ' + f.basename + '. Hover the right edge to read it.');
   }
   // Dialogs the core screens ask for through the Host (they become core code in phase 4).
+  addDropped(files, dest) { return addFilesToFolder(this.app, files, dest); }
   askName(title, value, onSubmit, allowEmpty) { new NameModal(this.app, title, value, onSubmit, allowEmpty).open(); }
   pickNote(onChoose, onDone) { new NotePicker(this.app, onChoose, onDone).open(); }
   editText(title, quote, value, okText, onSubmit) { new TextModal(this.app, title, quote, value, okText, onSubmit).open(); }
