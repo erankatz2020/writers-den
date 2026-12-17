@@ -45,7 +45,7 @@ test('the Shelf lists Word and RTF files, so a kept file can be seen', () => {
 test('Make an editable note: a note beside the file with its text, the original kept', async () => {
   const vault = fakeVault(['Book/Old.rtf']);
   const shelf = Object.create(L.ShelfUI.prototype);
-  shelf.app = { vault };
+  shelf.host = { files: { get: (p) => vault.getAbstractFileByPath(p), create: (p, d) => vault.create(p, d), readBinary: (f) => vault.readBinary(f), pdfToMarkdown: async () => '' }, ui: { notice() {} } };
   const opened = []; shelf.openItem = (f) => opened.push(f.path);
   const rtf = { name: 'Old.rtf', basename: 'Old', extension: 'rtf', parent: { path: 'Book' }, bytes: new TextEncoder().encode('{\\rtf1\\ansi Hello there}').buffer };
   await shelf.makeNotes([rtf]);

@@ -37,7 +37,9 @@ const CORE = Object.assign({},
   require('../packages/core/src/logic/cite'),
   require('../packages/core/src/logic/refs'),
   require('../packages/core/src/logic/export'),
-  require('../packages/core/src/logic/import'));
+  require('../packages/core/src/logic/import'),
+  require('../packages/core/src/logic/shelf'),
+  require('../packages/core/src/ui/shelf'));
 
 function loadPlugin() {
   const file = path.join(__dirname, '..', 'src', 'plugin.js');

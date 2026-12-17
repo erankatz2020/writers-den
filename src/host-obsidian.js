@@ -27,6 +27,9 @@ function createHost(plugin) {
       editText: (title, quote, value, okText, onSubmit) => plugin.editText(title, quote, value, okText, onSubmit),
       askName: (title, value, onSubmit, allowEmpty) => plugin.askName(title, value, onSubmit, allowEmpty),
       pickChapterFile: (folder, taken, onChoose) => plugin.pickChapterFile(folder, taken, onChoose),
+      askFolder: (onPick) => plugin.askFolder(onPick),
+      askNewFile: (folder, onCreate, opts) => plugin.askNewFile(folder, onCreate, opts),
+      askNewProject: () => plugin.askNewProject(),
       askKind: (onSubmit) => plugin.askKind(onSubmit),
       askWikiCategories: (projectPath, done) => plugin.askWikiCategories(projectPath, done),
       askDeleteEvent: (title, noteName, done) => plugin.askDeleteEvent(title, noteName, done),
@@ -77,6 +80,16 @@ function createHost(plugin) {
       createFolder: (path) => app.vault.createFolder(path),
       trash: (file) => app.fileManager.trashFile(file),
       markdown: () => app.vault.getMarkdownFiles(),
+      readBinary: (file) => app.vault.readBinary(file),
+      copy: (file, path) => app.vault.copy(file, path),
+      // A [[link]] (or markdown link) to a file, as Obsidian writes it from the note at sourcePath.
+      link: (file, sourcePath) => app.fileManager.generateMarkdownLink(file, sourcePath),
+      // Calls fn after a file was created, deleted, renamed or its properties changed.
+      onChange: (fn) => {
+        for (const ev of ['create', 'delete', 'rename']) plugin.registerEvent(app.vault.on(ev, fn));
+        plugin.registerEvent(app.metadataCache.on('changed', fn));
+      },
+      pdfToMarkdown: (buf) => plugin.pdfToMarkdown(buf),
       // The notes that link to each note: { source path: { target path: count } }.
       resolvedLinks: () => app.metadataCache.resolvedLinks,
       // Move or rename a file or folder to a new path, keeping links to it up to date.
@@ -112,6 +125,17 @@ function createHost(plugin) {
         await leaf.openFile(file);
         if (leaf.view instanceof MarkdownView) plugin.addToDen(leaf);
       },
+      // Word and RTF files have no Obsidian view: they open in the computer's own app (when this Obsidian can).
+      canOpenExternal: () => typeof app.openWithDefaultApp === 'function',
+      openExternal: (path) => app.openWithDefaultApp(path),
+      // A file already open in a tab is brought forward; otherwise it opens in a new tab.
+      openOrFocus: (file) => {
+        const ws = app.workspace;
+        let leaf = null;
+        ws.iterateAllLeaves((l) => { if (!leaf && l.view && l.view.file === file && l.getRoot && l.getRoot() === ws.rootSplit) leaf = l; });
+        if (leaf) { ws.setActiveLeaf(leaf, { focus: true }); return; }
+        ws.getLeaf('tab').openFile(file);
+      },
       openLink: (link, sourcePath, newTab) => app.workspace.openLinkText(link, sourcePath, newTab),
       // Which note is being dragged? From the Shelf, the file explorer or a tab; or a [[link]] dropped as text.
       noteFromDrag: (e) => {
@@ -146,6 +170,21 @@ function createHost(plugin) {
       open: (projectPath, sel) => plugin.openTimeline(projectPath, sel),
       edit: (projectPath, fn, create) => plugin.tlEdit(projectPath, fn, create),
       dataFor: (projectPath) => plugin.tlDataFor(projectPath),
+    },
+
+    // What the Shelf needs from the plugin: its copy and cut clipboard, the file being dragged, and the other screens it opens.
+    shelf: {
+      clip: () => plugin.drClip,
+      setClip: (c) => { plugin.drClip = c; },
+      setDragFile: (path) => { plugin.dragFile = path; },
+      projectFolder: (fileOrLike) => plugin.projectFolder(fileOrLike),
+      wikiCatOptions: (projectPath) => plugin.wikiCatOptions(projectPath),
+      createKindFile: (folder, o) => plugin.createKindFile(folder, o),
+      tlLink: (path) => (plugin.tlLinkOf ? plugin.tlLinkOf(path) : null),
+      openOutline: (file) => plugin.openOutline(file),
+      openCardstack: (file) => plugin.openCardstack(file),
+      openManuscript: (file) => plugin.openManuscript(file),
+      openCompile: (folder) => plugin.openCompile(folder),
     },
 
     // A project's wiki (its story bible): categories, name hints, aliases, and linking an entry to a timeline event.
