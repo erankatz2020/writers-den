@@ -1,0 +1,8 @@
+{
+  "name": "@writers-den/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Writer's Den shared core: the logic and screens that the Obsidian plugin and the desktop app both use. It never imports obsidian, electron or fs; everything outside the app comes through the Host (src/host.js).",
+  "license": "AGPL-3.0-only",
+  "main": "src/host.js"
+}

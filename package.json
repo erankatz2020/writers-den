@@ -3,6 +3,9 @@
   "private": true,
   "description": "Dev tooling only: the plugin has no runtime dependencies. npm run build bundles src/plugin.js into main.js with esbuild and copies src/plugin.css to styles.css.",
   "license": "AGPL-3.0-only",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "build": "node scripts/build.js",
     "lint": "eslint .",
