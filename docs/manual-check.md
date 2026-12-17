@@ -1,0 +1,94 @@
+# Manual check (about 15 minutes)
+
+Run this in a test vault before a release, and after any phase of the shared core split (see CLAUDE.md). Tick each line; write down anything that differs from the baseline run on 0.9.0.
+
+**Set up first**
+
+1. `npm test`, `npm run lint` and `npm run build` pass.
+2. Copy `main.js`, `styles.css` and `manifest.json` into `<test vault>/.obsidian/plugins/writing-den/`, then reload Obsidian.
+3. Open the Console (Cmd+Opt+I on macOS, Ctrl+Shift+I on Windows). Keep it open. **Nothing red at any point** is part of every step below.
+4. Use a vault with one project: a few chapters, a Wiki with a character and a location, a `References/library.bib` file, and `test/fixtures/timeline-sample.json` copied in as `_timeline.json`.
+
+Baseline: run on 0.9.0 first, on the same vault, and keep the notes. Later runs are compared to that.
+
+## 1. Start and Home
+- [x] Settings → Community plugins: turn Writer's Den off and on. No error, no red in the Console.
+- [x] Command `Project Home` opens Home. Project name, word count and the buttons show.
+- [x] Command `Writing Projects` lists the project. `New Project` makes a second one (delete it after).
+
+## 2. Shelf and Notepad
+- [x] `Shelf show/hide` and `Shelf: slide in/out` work. Files are listed; sorting and the colour options work.
+- [x] A PDF on the Shelf opens. `Canvas: add chapters or project files` adds chapters to a canvas.
+- [x] `Notepad show/hide`. Type a note; it survives a reload. `Notepad: add a task` adds a task.
+
+## 3. Organizer, Corkboard, Outline, Manuscript
+- [x] `Organizer: open in a tab` shows the chapters. (It has no drag and drop; reordering is in the Outline and the Corkboard.)
+- [x] `Corkboard: open in a tab` shows a card per chapter. Edit a synopsis; it saves.
+- [x] `Outline: open in a tab` shows the order. Reorder, then `Outline: apply its order to the chapters now`.
+- [x] Make a Manuscript from the Shelf (or open an existing one). It shows the chapters in one scroll.
+
+## 4. Timeline
+- [x] `Timeline: open` shows the sample events. Switch tabs, orientation and zoom.
+- [ ] `Timeline: add event` and `Timeline: add event at cursor` add events. Delete one and undo.
+**timeline: add event** ads an event on today's day in the calendar, but i can't click to edit it. all in all, in the calendar i should be able to edit events by clicking at them.
+
+**timeline: add event at cursor** does the same as add event, but then i can click on the event in the calendar and it brings me to the linked chapter, not the event.
+
+- [x] Relationships tab: drag the circles, step the slider, see the lines change.
+- [x] `Timeline: show selected event’s note` opens its wiki page.
+
+## 5. Wiki
+- [ ] `Wiki` opens. Entries are grouped by category. Change a category on one entry.
+      **dragging from category only works if i place the item on the category title, not in the "group" itself, which is annoying if you have many items**
+- [x] Open a character. Description, aliases and quick facts edit and save.
+- [x] The character's Relationships graph shows (on 0.9.0 above the text; below it once the layout change ships). Drag a node. Change a kind or label; check it on the Timeline.
+- [x] Names in a chapter are underlined (`Wiki underline: on/off`). Hover shows a preview (`Wiki hover preview: on/off`).
+- [x] `Wiki: where does this page appear?` lists chapters. `Wiki: add first and last names of characters as aliases` runs.
+
+## 6. Writing room (editor)
+- [x] `Writer’s Den on/off` turns the room on in a chapter.
+- [x] Focus band (`Focus band on/off`) dims the lines around the caret.
+- [x] Typewriter scrolling keeps the caret line in the middle while typing.
+- [x] Hemingway: backspace, cut, paste and undo are blocked; turn it off and they work.
+- [x] `Prose check: on/off` colours words; `Prose check: what the colors mean` opens.
+- [x] `Comment on selection` and `Add a task about the selection` work.
+- [x] Paper look: `Cycle paper look` goes through the looks. `Page look on/off`, `Focus view on/off`, `Zen on/off` work, and Escape leaves Zen.
+- [x] Text size bigger, smaller and reset change the writing pane only.
+- [x] Check the editor features in **both live preview and source mode**.
+
+## 7. Writing log
+- [x] `Writing session: start/pause timer` counts; `new session` resets.
+- [x] `Writing log: show/hide in the sidebar` and `Writing history: open in a tab` show today's words.
+
+## 8. Citations
+- [x] `Insert citation` finds an entry from `library.bib` and inserts it. The chip is coloured and hover shows a card.
+- [x] `Insert citation with the author in the sentence` gives Smith (2020).
+- [x] `Citations: reference style for this project` switches APA, MLA, Chicago; the bibliography follows.
+- [x] `Citations: reload the sources` picks up an edit to the .bib file.
+
+## 9. Export and import
+- [x] `Compile / export the project` → Word: the .docx opens in Word with footnotes and the bibliography.
+- [x] Export → PDF: the PDF has the right pages and fonts.
+- [x] Export → ePub, Markdown and text each write a file.
+- [x] Shelf import button: import a .docx, an .rtf, a .txt and a .pdf. Each arrives in the project.
+- [x] `Replace in project` replaces in several chapters; `Undo the last replace in project` restores them.
+
+## 10. Finish
+- [ ] Console has no red lines from the whole run.
+      this:
+      4app.js:245 Uncaught TypeError: o.isShown is not a function
+    at bt (app.js:245:11028)
+    at Ite (app.js:245:10805)
+    at app.js:245:10387
+    at app.js:245:9816
+2app.js:11 Measure loop restarted more than 5 times
+measure @ app.js:11
+
+- [x] Restart Obsidian. The room, Shelf and Notepad come back as you left them.
+- [x] Narrow the window to about 1100 px (a MacBook Air M2 is 1470): Home, Wiki and Timeline still fit and scroll. The plugin is desktop only.
+
+Write the date, version and anything that failed at the bottom of each run:
+
+| Date   | Version          | Result      | Notes |
+| ------ | ---------------- | ----------- | ----- |
+| dec 17 | 0.9.0 (baseline) | see in text |       |
