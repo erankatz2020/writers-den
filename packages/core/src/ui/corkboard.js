@@ -22,7 +22,8 @@ class CorkboardUI extends OrganizerUI {
     for (const n of list) {
       if (!this.passes(n)) continue;
       out.push({ n, depth });
-      if (n.isFolder && n.children.length) this.collect(n.children, depth + 1, out);
+      // one flat list: a folder card holds its own files (open it to see them); only a search looks inside folders
+      if (n.isFolder && n.children.length && this.filtering()) this.collect(n.children, depth + 1, out);
     }
   }
   render() {
@@ -63,12 +64,20 @@ class CorkboardUI extends OrganizerUI {
 
     const wrap = c.createDiv({ cls: 'wr-og-wrap wr-cb-wrap' });
     // files dragged in from Finder or the desktop go into the folder shown (or into the folder card they are dropped on)
-    const outside = (e) => !this.drag && e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+    const outside = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
     const folderUnder = (e) => { const card = e.target.closest && e.target.closest('.wr-cb-card.is-folder'); const row = card && this.rows.find((r) => r.el === card); return row ? row.n.f.path : this.cwdPath(); };
-    wrap.addEventListener('dragover', (e) => { if (!outside(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; wrap.addClass('is-drop-files'); });
-    wrap.addEventListener('dragleave', (e) => { if (!wrap.contains(e.relatedTarget)) wrap.removeClass('is-drop-files'); });
+    const clearFiles = () => { wrap.removeClass('is-drop-files'); wrap.querySelectorAll('.wr-cb-card.is-drop-files').forEach((x) => x.removeClass('is-drop-files')); };
+    wrap.addEventListener('dragover', (e) => {
+      if (!outside(e)) { if (this.drag) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } return; }   // a card being moved: the whole board is a fair target
+      e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy';
+      // show where the files would go: the folder card under the pointer, or else the folder shown
+      clearFiles();
+      const card = e.target.closest && e.target.closest('.wr-cb-card.is-folder');
+      if (card) card.addClass('is-drop-files'); else wrap.addClass('is-drop-files');
+    });
+    wrap.addEventListener('dragleave', (e) => { if (!wrap.contains(e.relatedTarget)) clearFiles(); });
     wrap.addEventListener('drop', async (e) => {
-      wrap.removeClass('is-drop-files');
+      clearFiles();
       if (!outside(e)) return;
       e.preventDefault(); e.stopPropagation();
       const dest = folderUnder(e);
@@ -114,8 +123,8 @@ class CorkboardUI extends OrganizerUI {
         card.draggable = true;
         card.addEventListener('dragstart', (e) => { const set = this.sel.has(f.path) ? new Set(this.sel) : new Set([f.path]); this.drag = set; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', f.path); window.setTimeout(() => this.rows.forEach((r) => r.el.toggleClass('is-dragging', set.has(r.n.f.path))), 0); });
         card.addEventListener('dragend', () => { this.drag = null; this.clearDrop(); this.rows.forEach((r) => r.el.removeClass('is-dragging')); });
-        card.addEventListener('dragover', (e) => { if (!this.drag || this.drag.has(f.path)) return; e.preventDefault(); const r = card.getBoundingClientRect(); const after = e.clientX > r.left + r.width / 2; this.clearDrop(); card.addClass(after ? 'is-drop-after' : 'is-drop-before'); });
-        card.addEventListener('drop', (e) => { if (!this.drag) return; e.preventDefault(); const r = card.getBoundingClientRect(); const after = e.clientX > r.left + r.width / 2; const set = this.drag; this.drag = null; this.clearDrop(); this.moveCards(set, f.path, after); });
+        card.addEventListener('dragover', (e) => { if (!this.drag || this.drag.has(f.path)) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'move'; const r = card.getBoundingClientRect(); const after = e.clientX > r.left + r.width / 2; this.clearDrop(); card.addClass(after ? 'is-drop-after' : 'is-drop-before'); });
+        card.addEventListener('drop', (e) => { if (!this.drag) return; e.preventDefault(); e.stopPropagation(); const r = card.getBoundingClientRect(); const after = e.clientX > r.left + r.width / 2; const set = this.drag; this.drag = null; this.clearDrop(); this.moveCards(set, f.path, after); });
       }
     });
   }
@@ -134,6 +143,8 @@ class CorkboardUI extends OrganizerUI {
     if (file && !file.children) await this.host.files.process(file, () => text); else await this.host.files.create(dir + '_order.md', text);
     const fo = here && here !== '/' ? this.host.files.get(here) : this.host.files.root();
     if (fo && fo.children) await this.host.project.renumberFromOrder(fo, rest.map((e) => e.name));
+    // the chapter numbers just written take a moment to reach the property cache the cards are read from (the Organizer waits the same way)
+    await new Promise((r) => window.setTimeout(r, 250));
     this.msg = 'Moved ' + moving.length + (moving.length === 1 ? ' card' : ' cards');
     this.draw();
   }

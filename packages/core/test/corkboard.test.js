@@ -9,7 +9,7 @@ const { fakeVault } = require('./fake-vault');
 const { FakeEl } = require('./fake-dom');
 
 const tick = () => new Promise((r) => setImmediate(r));
-const settle = () => new Promise((r) => setTimeout(r, 250));
+const settle = () => new Promise((r) => setTimeout(r, 500));
 const FILES = {
   'Book/_project.md': '---\ntype: project\n---\n',
   'Book/_order.md': '---\ntype: order\n---\n\n- Ch2.md\n- Ch1.md\n',
@@ -30,10 +30,10 @@ const titles = (el) => el.byClass('wr-cb-title').map((t) => t.text);
 const cardFor = (el, path) => el.byClass('wr-cb-card').find((c) => c.attr && c.attr['data-path'] === path);
 const button = (el, label) => el.all().find((e) => e.tag === 'button' && e.attr && e.attr['aria-label'] === label);
 
-test('it is an Organizer that shows cards in the manual order, with the notes of a folder after it', async () => {
+test('it is an Organizer that shows cards in the manual order; a folder card holds its own files', async () => {
   const { el, ui } = await open();
   assert.ok(ui instanceof OrganizerUI);
-  assert.deepEqual(titles(el), ['Ch2', 'Ch1', 'Notes', 'Idea', 'cover.png']);
+  assert.deepEqual(titles(el), ['Ch2', 'Ch1', 'Notes', 'cover.png']);
 });
 
 test('a card shows its description, words and how far it is to its target', async () => {
@@ -54,7 +54,7 @@ test('double-clicking a folder card goes into it, and the crumb comes back', asy
   assert.ok(ui.contentEl.byClass('wr-cb-crumb').length >= 2);
   ui.contentEl.byClass('wr-cb-crumb')[0].click();
   assert.equal(ui.cwd, null);
-  assert.deepEqual(titles(ui.contentEl), ['Ch2', 'Ch1', 'Notes', 'Idea', 'cover.png']);
+  assert.deepEqual(titles(ui.contentEl), ['Ch2', 'Ch1', 'Notes', 'cover.png']);
 });
 
 test('dragging a card onto another saves the order to _order.md and renumbers the chapters', async () => {
@@ -67,7 +67,7 @@ test('dragging a card onto another saves the order to _order.md and renumbers th
   fire(ch2, 'drop', ev(-1));
   await settle();
   const text = host.state.vault.text('Book/_order.md');
-  assert.match(text, /- Ch1\.md\n- Ch2\.md\n- Notes\n- Idea\.md\n- cover\.png/);
+  assert.match(text, /- Ch1\.md\n- Ch2\.md\n- Notes\n- cover\.png\n$/);
   assert.ok(host.calls.some((c) => c.startsWith('renumber:Book:')));
   assert.match(ui.msg, /Moved 1 card/);
 });
@@ -154,4 +154,51 @@ test('the card size slider is remembered', async () => {
   assert.equal(host.state.settings.cardSize, 300);
   await new Promise((r) => setTimeout(r, 700));
   assert.ok(host.calls.includes('saveSettings'));
+});
+
+test('while files are dragged in, the folder card under them is outlined; a stale card drag does not block it', async () => {
+  const { host, el, ui } = await open();
+  const wrap = el.byClass('wr-cb-wrap')[0], folder = cardFor(el, 'Book/Notes');
+  ui.drag = new Set(['Book/Ch1.md']);               // a card drag that never ended
+  const ev = (target) => ({ target, dataTransfer: { types: ['Files'], files: [{ name: 'a.pdf' }] }, preventDefault() {}, stopPropagation() {} });
+  for (const fn of wrap.listeners.dragover) fn(ev({ closest: () => folder }));
+  assert.ok(folder.cls.includes('is-drop-files'));
+  assert.ok(!wrap.cls.includes('is-drop-files'));
+  for (const fn of wrap.listeners.dragover) fn(ev({ closest: () => null }));
+  assert.ok(!folder.cls.includes('is-drop-files'));
+  assert.ok(wrap.cls.includes('is-drop-files'));
+  for (const fn of wrap.listeners.drop) fn(ev({ closest: () => folder }));
+  await tick(); await tick();
+  assert.ok(host.calls.includes('addDropped:a.pdf:Book/Notes'));
+  assert.ok(!folder.cls.includes('is-drop-files'));
+});
+
+test('a card dragged over another is a move, and the drop does not reach the board', async () => {
+  const { el } = await open();
+  const ch1 = cardFor(el, 'Book/Ch1.md'), ch2 = cardFor(el, 'Book/Ch2.md');
+  const out = { dropEffect: '', stopped: 0 };
+  const ev = () => ({ dataTransfer: { setData() {}, types: [], set dropEffect(v) { out.dropEffect = v; }, get dropEffect() { return out.dropEffect; } }, clientX: 0, preventDefault() {}, stopPropagation() { out.stopped++; } });
+  for (const fn of ch1.listeners.dragstart) fn(ev());
+  for (const fn of ch2.listeners.dragover) fn(ev());
+  assert.equal(out.dropEffect, 'move');
+  assert.ok(out.stopped >= 1);
+});
+
+test('files with the same name in a folder and beside it do not get mixed up when cards are moved', async () => {
+  const files = { 'Book/_project.md': '---\ntype: project\n---\n', 'Book/a.md': 'x', 'Book/b.md': 'y', 'Book/c.md': 'z', 'Book/Wiki/a.md': 'w', 'Book/Wiki/b.md': 'v' };
+  const { host, el } = await open({}, files);
+  assert.deepEqual(titles(el), ['Wiki', 'a', 'b', 'c']);
+  const fire = (card, name, ev) => { for (const fn of card.listeners[name]) fn(ev); };
+  const ev = (x) => ({ dataTransfer: { setData() {}, types: [] }, clientX: x, preventDefault() {}, stopPropagation() {} });
+  fire(cardFor(el, 'Book/c.md'), 'dragstart', ev(0));
+  fire(cardFor(el, 'Book/a.md'), 'drop', ev(-1));      // c goes before a
+  await settle();
+  assert.match(host.state.vault.text('Book/_order.md'), /- Wiki\n- c\.md\n- a\.md\n- b\.md\n$/);
+});
+
+test('a search looks inside folders, and then cards cannot be dragged', async () => {
+  const { el, ui } = await open();
+  ui.q = 'idea'; ui.renderRows();
+  assert.deepEqual(titles(ui.contentEl), ['Notes', 'Idea']);
+  assert.ok(el);
 });

@@ -537,6 +537,10 @@ body.wr-zen .wr-on[class*="wr-paper-"] .inline-title:not(#wr-weight) { color: va
 .theme-light .wr-cb-card:hover { box-shadow: 0 14px 26px rgba(90, 60, 30, 0.32); }
 .wr-cb-card.is-folder { background: #e6d8b8; }
 .theme-light .wr-cb-card.is-folder { background: #f3e9d2; }
+/* the line that shows where a dragged card lands, and the outline on a folder card that will receive dropped files, must win over the card's own shadow in every theme */
+.wr-cb-card.is-drop-before, .wr-cb-card.is-drop-before:hover, .theme-light .wr-cb-card.is-drop-before { box-shadow: -8px 0 0 0 var(--interactive-accent); }
+.wr-cb-card.is-drop-after, .wr-cb-card.is-drop-after:hover, .theme-light .wr-cb-card.is-drop-after { box-shadow: 8px 0 0 0 var(--interactive-accent); }
+.wr-cb-card.is-drop-files, .wr-cb-card.is-drop-files:hover { outline: 3px solid var(--interactive-accent); outline-offset: 2px; }
 .wr-cb-title { font-family: var(--font-text); font-size: 1.05em; }
 
 /* The ribbon quill lights up while the Den is on. */
