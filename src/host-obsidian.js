@@ -25,6 +25,7 @@ function createHost(plugin) {
       pickNote: (onChoose, onDone) => plugin.pickNote(onChoose, onDone),
       editText: (title, quote, value, okText, onSubmit) => plugin.editText(title, quote, value, okText, onSubmit),
       askName: (title, value, onSubmit, allowEmpty) => plugin.askName(title, value, onSubmit, allowEmpty),
+      pickChapterFile: (folder, taken, onChoose) => plugin.pickChapterFile(folder, taken, onChoose),
       // items: { title, icon, checked, onClick, iconColor, iconFill } or { separator: true }
       menu: (e, items) => {
         const m = new Menu();
@@ -62,6 +63,8 @@ function createHost(plugin) {
       root: () => app.vault.getRoot(),
       read: (file) => app.vault.read(file),
       cachedRead: (file) => app.vault.cachedRead(file),
+      // The note a [[link]] points to (or null), as seen from the note that holds the link.
+      resolveLink: (target, sourcePath) => app.metadataCache.getFirstLinkpathDest(target, sourcePath),
       frontmatter: (file) => { const c = app.metadataCache.getFileCache(file); return (c && c.frontmatter) || null; },
       tags: (file) => { const c = app.metadataCache.getFileCache(file); return c ? (getAllTags(c) || []) : []; },
       processFrontMatter: (file, fn) => app.fileManager.processFrontMatter(file, fn),
@@ -113,6 +116,20 @@ function createHost(plugin) {
     settings: {
       get: () => plugin.settings,
       save: () => plugin.saveSettings(),
+    },
+
+    // The project's outline note and what it drives (chapter order and numbers).
+    outline: {
+      find: (folder) => plugin.findOutlines(folder),
+      create: (folder) => plugin.createOutline(folder),
+      openRaw: (file) => plugin.openRaw(file),
+      syncOrder: (file) => plugin.syncOutlineOrder(file),
+      syncNumbers: (file) => plugin.syncChapterNumbers(file),
+      chapterHome: (folder) => plugin.chapterHome(folder),
+      chaptersFolder: (folder) => plugin.chaptersFolder(folder),
+      newChapterFolder: (folder) => plugin.newChapterFolder(folder),
+      // Undo and redo lists per outline note, kept for the session.
+      histories: () => plugin.olHist || (plugin.olHist = new Map()),
     },
 
     notepad: {

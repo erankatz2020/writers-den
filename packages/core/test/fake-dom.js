@@ -24,6 +24,8 @@ class FakeEl {
   querySelector(sel) { const c = sel.replace(/^\./, ''); return this.all().find((e) => e.cls.split(/\s+/).includes(c)) || null; }
   querySelectorAll(sel) { const cs = sel.split(',').map((x) => x.trim().split('.').pop()); return this.all().filter((e) => cs.some((c) => e.cls.split(/\s+/).includes(c))); }
   focus() {}
+  hide() { this.hidden = true; }
+  show() { this.hidden = false; }
   getBoundingClientRect() { return { left: 0, width: 0, top: 0, height: 0 }; }
   toggleClass(c, on) { if (on) this.addClass(c); else this.removeClass(c); }
   scrollIntoView() {}

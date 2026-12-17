@@ -31,6 +31,7 @@
  * @property {HostWorkspace} workspace
  * @property {HostSettings} settings
  * @property {HostNotepad} notepad
+ * @property {HostOutline} outline
  * @property {(path:string) => string} backLabel         The words on a "back to the project" button for a project folder path.
  * @property {(el:HTMLElement, path:string) => (void|Promise<void>)} goProject   Take the tab that holds el back to that project's screen.
  */
@@ -42,6 +43,7 @@
  * @property {string} name
  * @property {string} basename
  * @property {string} extension
+ * @property {FileRef} [parent]   The folder it is in.
  */
 
 /**
@@ -52,6 +54,7 @@
  * @property {(onChoose:(f:FileRef)=>void, onDone?:()=>void) => void} pickNote   Search the notes and pick one.
  * @property {(title:string, quote:string, value:string, okText:string, onSubmit:(v:string)=>void) => void} editText   A small box to edit some text.
  * @property {(title:string, value:string, onSubmit:(v:string)=>void, allowEmpty?:boolean) => void} askName   A small box that asks for a name.
+ * @property {(folder:FileRef, taken:Set<string>, onChoose:(f:FileRef)=>void) => void} pickChapterFile   Search a folder's notes (leaving out the names in `taken`) and pick one.
  * @property {(e:MouseEvent, items:MenuItemSpec[]) => void} menu   Show a context menu at the mouse.
  *
  * @typedef {{separator:true} | {title:string, icon?:string, checked?:boolean, onClick?:()=>void, iconColor?:string, iconFill?:boolean}} MenuItemSpec
@@ -70,6 +73,7 @@
  * @property {(file:FileRef, fn:(text:string)=>string) => Promise<any>} process   Change a file's text in place (fn gets the text, returns the new text).
  * @property {(path:string, text:string) => Promise<FileRef>} create   Make a new file.
  * @property {(path:string) => Promise<any>} createFolder   Make a new folder.
+ * @property {(target:string, sourcePath:string) => (FileRef|null)} resolveLink   The note a [[link]] points to, seen from the note that holds the link.
  * @property {(file:FileRef, newPath:string) => Promise<any>} move   Move or rename a file or folder, keeping links to it up to date.
  * @property {(files:File[], destPath:string) => Promise<any>} addDropped   Add files dragged in from outside to a folder.
  *
@@ -91,6 +95,17 @@
  * @typedef {object} HostSettings
  * @property {() => any} get    The live settings object.
  * @property {() => (void|Promise<void>)} save
+ *
+ * @typedef {object} HostOutline   The project's outline note and what it drives.
+ * @property {(folder:FileRef) => FileRef[]} find   The outline notes of a project folder.
+ * @property {(folder:FileRef) => Promise<(FileRef|null)>} create   Make an outline from the current chapters.
+ * @property {(file:FileRef) => Promise<any>} openRaw   Open the outline note as text.
+ * @property {(file:FileRef) => Promise<any>} syncOrder   Put the linked chapters in the outline's order (in _order.md).
+ * @property {(file:FileRef) => Promise<any>} syncNumbers   Give the linked chapters their numbers from the outline order.
+ * @property {(folder:FileRef) => FileRef} chapterHome   The folder that holds the project's chapters.
+ * @property {(folder:FileRef) => (FileRef|null)} chaptersFolder   The project's Chapters folder, if it has one.
+ * @property {(folder:FileRef) => Promise<FileRef>} newChapterFolder   The folder a new chapter file goes into (made if needed).
+ * @property {() => Map<string, {undo:string[], redo:string[]}>} histories   Undo and redo lists per outline note.
  *
  * @typedef {object} HostNotepad
  * @property {() => Promise<string>} read
