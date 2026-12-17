@@ -2,8 +2,7 @@
 // Timeline phase 3: how events, notes and chapters follow renames and deletes.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPlugin, fixture } = require('./load-plugin');
-const L = loadPlugin();
+const { CORE: L, fixture } = require('./load-plugin');   // the core modules; no plugin needed
 
 const data = () => {
   const d = L.tlParse(fixture('timeline-sample.json')).data;

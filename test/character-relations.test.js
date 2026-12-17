@@ -2,8 +2,7 @@
 // Relationships on a character's wiki page: the same relationships as the Timeline, plus ties set by hand "from the start".
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPlugin, fixture } = require('./load-plugin');
-const L = loadPlugin();
+const { CORE: L, fixture } = require('./load-plugin');   // the core modules; no plugin needed
 const data = () => L.tlParse(fixture('timeline-sample.json')).data;
 const order = (d) => L.tlResolveAll(d.events).placed.map((x) => x.ev.id);
 

@@ -2,8 +2,7 @@
 // Timeline phase 6: relationship phases, edges as of an event, the change list.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPlugin, fixture } = require('./load-plugin');
-const L = loadPlugin();
+const { CORE: L, fixture } = require('./load-plugin');   // the core modules; no plugin needed
 const data = () => L.tlParse(fixture('timeline-sample.json')).data;
 const order = (d) => L.tlResolveAll(d.events).placed.map((x) => x.ev.id);
 const at = (d, id) => L.tlRelEdges(d, order(d), order(d).indexOf(id));

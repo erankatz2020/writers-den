@@ -2,8 +2,7 @@
 // Timeline phase 1: _timeline.json reading and writing, the four date types, relative resolution, and the Unplaced tray.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPlugin, fixture } = require('./load-plugin');
-const L = loadPlugin();
+const { CORE: L, fixture } = require('./load-plugin');   // the core modules; no plugin needed
 
 const sample = () => JSON.parse(fixture('timeline-sample.json'));
 const day = (y, m, d) => ({ type: 'day', y, m, d });
