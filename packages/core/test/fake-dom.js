@@ -21,6 +21,9 @@ class FakeEl {
   setAttr(k, v) { this.attr[k] = v; }
   getAttribute(k) { return this.attr[k] === undefined ? null : this.attr[k]; }
   contains(e) { return e === this || this.all().includes(e); }
+  get ownerDocument() { return { createElementNS: (ns, tag) => new FakeEl(tag) }; }
+  after(n) { if (!this.parent) return; if (n.parent) n.parent.children = n.parent.children.filter((c) => c !== n); const i = this.parent.children.indexOf(this); this.parent.children.splice(i + 1, 0, n); n.parent = this.parent; }
+  remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); }
   replaceWith(n) { if (!this.parent) return; const i = this.parent.children.indexOf(this); if (i >= 0) this.parent.children[i] = n; n.parent = this.parent; }
   querySelector(sel) { const c = sel.replace(/^\./, ''); return this.all().find((e) => e.cls.split(/\s+/).includes(c)) || null; }
   querySelectorAll(sel) { const cs = sel.split(',').map((x) => x.trim().split('.').pop()); return this.all().filter((e) => cs.some((c) => e.cls.split(/\s+/).includes(c))); }

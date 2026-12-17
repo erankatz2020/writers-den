@@ -33,6 +33,7 @@
  * @property {HostNotepad} notepad
  * @property {HostOutline} outline
  * @property {HostTimeline} timeline
+ * @property {HostWiki} wiki
  * @property {(path:string) => string} backLabel         The words on a "back to the project" button for a project folder path.
  * @property {(el:HTMLElement, path:string) => (void|Promise<void>)} goProject   Take the tab that holds el back to that project's screen.
  */
@@ -56,6 +57,7 @@
  * @property {(title:string, quote:string, value:string, okText:string, onSubmit:(v:string)=>void) => void} editText   A small box to edit some text.
  * @property {(title:string, value:string, onSubmit:(v:string)=>void, allowEmpty?:boolean) => void} askName   A small box that asks for a name.
  * @property {(folder:FileRef, taken:Set<string>, onChoose:(f:FileRef)=>void) => void} pickChapterFile   Search a folder's notes (leaving out the names in `taken`) and pick one.
+ * @property {(projectPath:string, done:()=>void) => void} askWikiCategories   The box that sets wiki categories from folders (done runs after it changed something).
  * @property {(onSubmit:(name:string, dashed:boolean)=>void) => void} askKind   A box that asks for a new kind of relationship: its name, and whether it is drawn dashed.
  * @property {(title:string, noteName:string, done:(choice:string)=>void) => void} askDeleteEvent   Ask whether to delete an event only, or its wiki note too (done gets 'event' or 'both'; closing it chooses nothing).
  * @property {(e:MouseEvent, items:MenuItemSpec[]) => void} menu   Show a context menu at the mouse.
@@ -78,6 +80,8 @@
  * @property {(path:string) => Promise<any>} createFolder   Make a new folder.
  * @property {(target:string, sourcePath:string) => (FileRef|null)} resolveLink   The note a [[link]] points to, seen from the note that holds the link.
  * @property {(file:FileRef) => Promise<any>} trash   Move a file to the trash.
+ * @property {() => FileRef[]} markdown   Every note in the vault.
+ * @property {() => Object<string, Object<string, number>>} resolvedLinks   Which notes link to which: source path, then target path, then how many links.
  * @property {(file:FileRef, newPath:string) => Promise<any>} move   Move or rename a file or folder, keeping links to it up to date.
  * @property {(files:File[], destPath:string) => Promise<any>} addDropped   Add files dragged in from outside to a folder.
  *
@@ -92,6 +96,7 @@
  * @typedef {object} HostWorkspace
  * @property {() => (FileRef|null)} currentFile                  The note the writer is on.
  * @property {(file:FileRef) => (void|Promise<void>)} openFile   Open a file in a new tab.
+ * @property {(file:FileRef) => Promise<any>} openInDen   Open a note in a new tab and add the tab to Writer's Den.
  * @property {(file:FileRef, newTab?:boolean) => Promise<void>} openInEditor   Open a note in an editor, reusing an open one unless a new tab is wanted.
  * @property {(link:string, sourcePath:string, newTab?:boolean) => (void|Promise<void>)} openLink   Open a [[link]] as written in sourcePath.
  * @property {(e:DragEvent) => (FileRef|null)} noteFromDrag      Which note is being dragged, if any.
@@ -120,6 +125,24 @@
  * @property {(projectPath:string, opts:{cat:string, name:string, desc?:string, fm?:string[]}) => Promise<(FileRef|null)>} createWikiNote   Make a wiki note in the right category.
  * @property {(file:FileRef) => Promise<any>} openWikiNote   Open a wiki note.
  * @property {(projectPath:string) => FileRef[]} projectChapters   The project's chapter notes.
+ * @property {(projectPath:string, kind:string, id:string, path:string) => Promise<any>} attachNote   Link a wiki note to a character or location on the timeline.
+ * @property {(projectPath:string, sel?:string) => Promise<any>} open   Open the project's Timeline tab (with an event selected if given).
+ * @property {(projectPath:string, fn:(data:any)=>boolean, create?:boolean) => Promise<boolean>} edit   Change the project's timeline wherever it lives (an open tab or the file).
+ * @property {(projectPath:string) => Promise<{data:any, error:string, readOnly:boolean, exists:boolean}>} dataFor   The timeline as it is now, with unsaved edits of an open tab.
+ *
+ * @typedef {object} HostWiki   A project's wiki: categories, name hints, aliases, and the link between an entry and a timeline event.
+ * @property {(projectPath:string) => string[]} extraCats   Categories the writer made that no entry uses yet.
+ * @property {(projectPath:string) => any[]} migrationPlan   Entries that only have a folder as their category.
+ * @property {(projectPath:string) => Promise<any[]>} hints   Names in the chapters that have no entry yet.
+ * @property {(projectPath:string, name:string) => Promise<any>} hideHint   Stop suggesting a name.
+ * @property {(projectPath:string, cat:string, done:(file:(FileRef|null))=>void) => void} newEntry   Ask for a name and make a new entry.
+ * @property {(projectPath:string, key:string) => Promise<any>} addCat   Add an empty category.
+ * @property {(projectPath:string, key:string) => Promise<any>} dropCat   Remove an empty category.
+ * @property {(file:FileRef, cat:string) => Promise<any>} addNameAliases   Add the first and last names of a character as aliases.
+ * @property {(projectPath:string) => Promise<any>} addNameAliasesAll   The same for every character.
+ * @property {(file:FileRef, patch:object) => Promise<any>} linkEvent   Put an entry on the timeline as an event, or change its date.
+ * @property {(file:FileRef) => Promise<any>} eventOf   The timeline event an entry is linked to, or null.
+ * @property {(file:FileRef) => string[]} namesOf   The entry's name and aliases.
  *
  * @typedef {object} HostNotepad
  * @property {() => Promise<string>} read
