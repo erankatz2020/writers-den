@@ -379,6 +379,10 @@ body.wr-zen .wr-on .view-header { display: none; }
 .wr-og-cell { padding: 5px 8px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-inline-end: 1px solid var(--background-modifier-border); display: flex; align-items: center; position: relative; }
 .wr-og-h { cursor: pointer; user-select: none; justify-content: center; }
 .wr-og-h:hover { background: var(--background-modifier-hover); }
+.wr-og-h[draggable="true"] { cursor: grab; }
+.wr-og-h.is-col-dragging { opacity: 0.5; }
+.wr-og-h.is-col-over-before { box-shadow: inset 3px 0 0 var(--interactive-accent); }
+.wr-og-h.is-col-over-after { box-shadow: inset -3px 0 0 var(--interactive-accent); }
 .wr-og-arrow { display: inline-flex; margin-inline-start: 4px; }
 .wr-og-arrow svg { width: 13px; height: 13px; }
 .wr-og-body .wr-og-row { cursor: default; }

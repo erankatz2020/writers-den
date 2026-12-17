@@ -145,3 +145,81 @@ test('the menu builder collects items for the host', () => {
   assert.equal(shown.items[0].checked, true);
   assert.equal(shown.items[2].iconFill, true);
 });
+
+const key = (ui, k, extra = {}) => { const ev = { key: k, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, target: { tagName: 'DIV' }, preventDefault() { this.prevented = true; }, ...extra }; for (const fn of ui.contentEl.listeners.keydown) fn(ev); return ev; };
+
+test('Right closes the folder the cursor is on and Left opens it again', async () => {
+  const { el, ui } = await open();
+  ui.start();
+  ui.pick({}, 0);                                   // the Notes folder
+  assert.ok(names(el).includes('Idea'));
+  key(ui, 'ArrowLeft');                              // already open: nothing happens
+  assert.ok(names(el).includes('Idea'));
+  const ev = key(ui, 'ArrowRight');
+  assert.equal(ev.prevented, true);
+  assert.ok(!names(el).includes('Idea'));
+  assert.ok(ui.sel.has('Book/Notes'), 'the row stays selected');
+  key(ui, 'ArrowRight');                             // already closed: nothing happens
+  assert.ok(!names(el).includes('Idea'));
+  key(ui, 'ArrowLeft');
+  assert.ok(names(el).includes('Idea'));
+});
+
+test('Left and Right do nothing on a note, with a modifier held, or while a filter is on', async () => {
+  const { el, ui } = await open();
+  ui.start();
+  ui.pick({}, 2);                                    // Ch1, a note
+  const ev = key(ui, 'ArrowRight');
+  assert.notEqual(ev.prevented, true);
+  ui.pick({}, 0);
+  key(ui, 'ArrowRight', { metaKey: true });
+  assert.ok(names(el).includes('Idea'));
+  ui.q = 'Idea'; ui.renderRows();
+  ui.pick({}, 0);
+  key(ui, 'ArrowRight');
+  assert.ok(names(el).includes('Idea'));
+});
+
+const headFor = (el, label) => el.byClass('wr-og-h').find((h) => h.textAll() === label);
+const drag = (from, to, clientX) => {
+  const ev = () => ({ dataTransfer: { setData() {}, effectAllowed: '', dropEffect: '' }, clientX, preventDefault() {} });
+  for (const fn of from.listeners.dragstart) fn(ev());
+  for (const fn of to.listeners.dragover) fn(ev());
+  for (const fn of to.listeners.drop) fn(ev());
+};
+
+test('dragging a column head onto another moves it before or after, and the order is saved', async () => {
+  const { host, el, ui } = await open();
+  assert.deepEqual(ui.cols, ['flag', 'words', 'target', 'read', 'synopsis']);
+  assert.equal(headFor(el, 'Read time').draggable, true);
+  assert.notEqual(headFor(el, 'Name').draggable, true, 'Name stays put');
+  drag(headFor(el, 'Read time'), headFor(el, 'Flag'), -1);        // left half: before
+  await tick(); await tick();
+  assert.deepEqual(host.state.settings.orgCols, ['read', 'flag', 'words', 'target', 'synopsis']);
+  assert.ok(host.calls.includes('saveSettings'));
+  assert.deepEqual(ui.contentEl.byClass('wr-og-h').map((h) => h.textAll()), ['Name', 'Read time', 'Flag', 'Words', 'Target', 'Description']);
+  drag(headFor(ui.contentEl, 'Read time'), headFor(ui.contentEl, 'Target'), 10);   // right half: after
+  await tick(); await tick();
+  assert.deepEqual(host.state.settings.orgCols, ['flag', 'words', 'target', 'read', 'synopsis']);
+});
+
+test('dropping a column on itself, or something that is not a column, changes nothing', async () => {
+  const { host, el } = await open();
+  drag(headFor(el, 'Words'), headFor(el, 'Words'), 10);
+  await tick();
+  assert.equal(host.state.settings.orgCols, undefined);
+  const w = headFor(el, 'Words');
+  for (const fn of w.listeners.drop) fn({ dataTransfer: {}, clientX: 0, preventDefault() {} });
+  await tick();
+  assert.equal(host.state.settings.orgCols, undefined);
+});
+
+test('a custom property column can be moved like any other', async () => {
+  const { host, el } = await open();
+  host.state.settings.orgCols = ['flag', 'fm:mood', 'words'];
+  const ui2 = new OrganizerUI(host, new FakeEl());
+  await ui2.draw();
+  drag(headFor(ui2.contentEl, 'mood'), headFor(ui2.contentEl, 'Flag'), -1);
+  await tick(); await tick();
+  assert.deepEqual(host.state.settings.orgCols, ['fm:mood', 'flag', 'words']);
+});

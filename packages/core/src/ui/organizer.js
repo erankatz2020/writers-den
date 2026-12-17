@@ -188,6 +188,7 @@ class OrganizerUI {
       h.createSpan({ text: ogLabel(id) });
       if (s && s.col === id) { const ar = h.createSpan({ cls: 'wr-og-arrow' }); host.ui.icon(ar, s.dir === 'desc' ? 'arrow-down' : 'arrow-up'); }
       h.addEventListener('click', () => this.sortBy(id));
+      if (id !== 'name') this.colDnd(h, id);
       if (id !== 'name') h.addEventListener('contextmenu', (e) => { e.preventDefault(); const m = new Menu(host); m.addItem((i) => i.setTitle('Hide column').setIcon('eye-off').onClick(() => this.toggleCol(id))); m.showAtMouseEvent(e); });
     }
     this.bodyEl = this.table.createDiv({ cls: 'wr-og-body' });
@@ -287,6 +288,47 @@ class OrganizerUI {
   }
 
   // ---- menus ----
+  // Drag a column head onto another to put it before or after that one (the Name column stays first).
+  colDnd(h, id) {
+    h.draggable = true;
+    const clear = () => { h.removeClass('is-col-over-before'); h.removeClass('is-col-over-after'); };
+    const side = (e) => {
+      const r = h.getBoundingClientRect ? h.getBoundingClientRect() : { left: 0, width: 0 };
+      const rtl = typeof window.getComputedStyle === 'function' && window.getComputedStyle(h).direction === 'rtl';
+      const leftHalf = e.clientX < r.left + r.width / 2;
+      return leftHalf !== rtl ? 'before' : 'after';
+    };
+    h.addEventListener('dragstart', (e) => {
+      this.colDrag = id;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/x-wd-column', id);
+      h.addClass('is-col-dragging');
+    });
+    h.addEventListener('dragend', () => { this.colDrag = null; h.removeClass('is-col-dragging'); clear(); });
+    h.addEventListener('dragover', (e) => {
+      if (!this.colDrag || this.colDrag === id) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+      clear(); h.addClass('is-col-over-' + side(e));
+    });
+    h.addEventListener('dragleave', clear);
+    h.addEventListener('drop', (e) => {
+      const from = this.colDrag; clear();
+      if (!from || from === id) return;
+      e.preventDefault();
+      this.colDrag = null;
+      this.moveCol(from, id, side(e));
+    });
+  }
+  async moveCol(from, to, where) {
+    const list = this.cols.slice();
+    const i = list.indexOf(from);
+    if (i < 0 || !list.includes(to) || from === to) return;
+    list.splice(i, 1);
+    list.splice(list.indexOf(to) + (where === 'after' ? 1 : 0), 0, from);
+    this.host.settings.get().orgCols = list;
+    await this.host.settings.save();
+    this.render();
+  }
   async toggleCol(id) {
     const s = this.host.settings.get(), list = this.cols.slice(), i = list.indexOf(id);
     if (i >= 0) list.splice(i, 1); else list.push(id);
@@ -412,6 +454,16 @@ class OrganizerUI {
         const ni = Math.max(0, Math.min(this.rows.length - 1, (this.cursor === undefined ? -1 : this.cursor) + (e.key === 'ArrowDown' ? 1 : -1)));
         this.pick({ shiftKey: e.shiftKey }, ni);
         this.rows[ni].el.scrollIntoView({ block: 'nearest' });
+      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !mod && !e.shiftKey && !e.altKey) {
+        // Left opens the folder the cursor is on, Right closes it.
+        const r = this.cursor !== undefined ? this.rows[this.cursor] : null;
+        if (!r || !r.n.isFolder || !r.n.children.length || this.filtering()) return;
+        e.preventDefault();
+        const path = r.n.f.path, open = !this.collapsed.has(path);
+        if (e.key === 'ArrowLeft' && !open) this.collapsed.delete(path);
+        else if (e.key === 'ArrowRight' && open) this.collapsed.add(path);
+        else return;
+        this.renderRows();
       } else if (e.key === 'Enter' && this.cursor !== undefined && this.rows[this.cursor]) { e.preventDefault(); const n = this.rows[this.cursor].n; if (!n.isFolder) this.open(n.f, mod); }
       else if (e.key === 'Escape') { this.sel.clear(); this.paintSel(); }
     });
