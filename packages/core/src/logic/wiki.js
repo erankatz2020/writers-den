@@ -1,4 +1,5 @@
 'use strict';
+const { WIKI_PREFIX } = require('./hebrew');
 // Wiki: categories, names and aliases, templates, and the finder for names in the chapters that have no entry yet.
 // Plain functions with no host. Moved out of src/plugin.js unchanged (phase 2 of the shared core split).
 
@@ -154,4 +155,32 @@ function wkCatColor(key) {
   return spare[h % spare.length];
 }
 
-module.exports = { WK_ALIASES, WK_CATS, WK_CAT_COLORS, WK_CAT_PROP, WK_NOT_NAMES, WK_PARTICLES, WK_RESERVED, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkGroups, wkIsBuiltin, wkKey, wkLabel, wkNameParts, wkOptions, wkPlan, wkTemplateCats, wkTemplateText, wkYamlValue };
+// Wiki underline: the pattern for each name (and alias), and where they appear in a line. Hebrew names also match with
+// the one- or two-letter prefixes (ו ה ב כ ל מ ש), so "למרה" finds "מרה". Skips [[links]] and `code`.
+function wikiRegexes(names) {
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+  const sorted = names.slice().sort((a, b) => b.length - a.length);
+  const heb = sorted.filter((n) => /^[֐-׿]/.test(n)), oth = sorted.filter((n) => !/^[֐-׿]/.test(n));
+  const out = [];
+  if (oth.length) out.push(new RegExp('(?<![\\p{L}\\p{N}])()(' + oth.map(esc).join('|') + ')(?![\\p{L}\\p{N}])', 'giu'));
+  if (heb.length) out.push(new RegExp('(?<![\\p{L}\\p{N}])(' + WIKI_PREFIX + ')(' + heb.map(esc).join('|') + ')(?![\\p{L}\\p{N}])', 'giu'));
+  return out;
+}
+// Every [from, to, matchedText] for the wiki names in a line, skipping [[links]] and `code`.
+function wikiMatches(text, regs) {
+  const skip = []; let m;
+  const sk = /\[\[[^\]]*\]\]|`[^`]*`/g;
+  while ((m = sk.exec(text))) skip.push([m.index, m.index + m[0].length]);
+  const out = [];
+  for (const re of regs) {
+    re.lastIndex = 0;
+    while ((m = re.exec(text))) {
+      const from = m.index + m[1].length, to = from + m[2].length;
+      if (!skip.some(([a, b]) => from < b && to > a)) out.push([from, to, m[2]]);
+      if (m[0].length === 0) re.lastIndex++;
+    }
+  }
+  return out;
+}
+
+module.exports = { wikiMatches, wikiRegexes, WK_ALIASES, WK_CATS, WK_CAT_COLORS, WK_CAT_PROP, WK_NOT_NAMES, WK_PARTICLES, WK_RESERVED, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkGroups, wkIsBuiltin, wkKey, wkLabel, wkNameParts, wkOptions, wkPlan, wkTemplateCats, wkTemplateText, wkYamlValue };

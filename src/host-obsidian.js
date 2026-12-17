@@ -2,7 +2,7 @@
 // The Obsidian side of the Host contract (packages/core/src/host.js).
 // It wraps the plugin object, so the core screens never touch the plugin class or Obsidian directly.
 // Phase 3 of the shared core split: this grows one screen at a time.
-const { Component, MarkdownRenderer, Menu, Notice, TFile, getAllTags, setIcon } = require('obsidian');
+const { Component, MarkdownRenderer, MarkdownView, Menu, Notice, TFile, getAllTags, setIcon } = require('obsidian');
 
 /** @param {any} plugin The Writer's Den plugin. @returns {import('../packages/core/src/host').Host} */
 function createHost(plugin) {
@@ -28,6 +28,7 @@ function createHost(plugin) {
       askName: (title, value, onSubmit, allowEmpty) => plugin.askName(title, value, onSubmit, allowEmpty),
       pickChapterFile: (folder, taken, onChoose) => plugin.pickChapterFile(folder, taken, onChoose),
       askKind: (onSubmit) => plugin.askKind(onSubmit),
+      askWikiCategories: (projectPath, done) => plugin.askWikiCategories(projectPath, done),
       askDeleteEvent: (title, noteName, done) => plugin.askDeleteEvent(title, noteName, done),
       // items: { title, icon, checked, onClick, iconColor, iconFill } or { separator: true }
       menu: (e, items) => {
@@ -75,6 +76,9 @@ function createHost(plugin) {
       create: (path, text) => app.vault.create(path, text),
       createFolder: (path) => app.vault.createFolder(path),
       trash: (file) => app.fileManager.trashFile(file),
+      markdown: () => app.vault.getMarkdownFiles(),
+      // The notes that link to each note: { source path: { target path: count } }.
+      resolvedLinks: () => app.metadataCache.resolvedLinks,
       // Move or rename a file or folder to a new path, keeping links to it up to date.
       move: (file, newPath) => app.fileManager.renameFile(file, newPath),
       // Files dragged in from outside go into a folder (notes become notes; PDF, Word and RTF stay files).
@@ -101,6 +105,12 @@ function createHost(plugin) {
         if (!leaf) leaf = ws.getLeaf('tab');
         await leaf.openFile(file);
         ws.revealLeaf(leaf);
+      },
+      // Open a note in a new tab and add the tab to Writer's Den.
+      openInDen: async (file) => {
+        const leaf = app.workspace.getLeaf('tab');
+        await leaf.openFile(file);
+        if (leaf.view instanceof MarkdownView) plugin.addToDen(leaf);
       },
       openLink: (link, sourcePath, newTab) => app.workspace.openLinkText(link, sourcePath, newTab),
       // Which note is being dragged? From the Shelf, the file explorer or a tab; or a [[link]] dropped as text.
@@ -132,6 +142,26 @@ function createHost(plugin) {
       createWikiNote: (projectPath, opts) => plugin.createWikiNote(projectPath, opts),
       openWikiNote: (file) => plugin.openWikiNote(file),
       projectChapters: (projectPath) => plugin.projectChapters(projectPath),
+      attachNote: (projectPath, kind, id, path) => plugin.tlAttachNote(projectPath, kind, id, path),
+      open: (projectPath, sel) => plugin.openTimeline(projectPath, sel),
+      edit: (projectPath, fn, create) => plugin.tlEdit(projectPath, fn, create),
+      dataFor: (projectPath) => plugin.tlDataFor(projectPath),
+    },
+
+    // A project's wiki (its story bible): categories, name hints, aliases, and linking an entry to a timeline event.
+    wiki: {
+      extraCats: (projectPath) => plugin.wikiExtraCats(projectPath),
+      migrationPlan: (projectPath) => plugin.wikiMigrationPlan(projectPath),
+      hints: (projectPath) => plugin.wikiHints(projectPath),
+      hideHint: (projectPath, name) => plugin.wikiHideHint(projectPath, name),
+      newEntry: (projectPath, cat, done) => plugin.newWikiEntry(projectPath, cat, done),
+      addCat: (projectPath, key) => plugin.wikiAddCat(projectPath, key),
+      dropCat: (projectPath, key) => plugin.wikiDropCat(projectPath, key),
+      addNameAliases: (file, cat) => plugin.wikiAddNameAliases(file, cat),
+      addNameAliasesAll: (projectPath) => plugin.wikiAddNameAliasesAll(projectPath),
+      linkEvent: (file, patch) => plugin.wikiLinkEvent(file, patch),
+      eventOf: (file) => plugin.wikiEventOf(file),
+      namesOf: (file) => plugin.wikiNamesOf(file),
     },
 
     // The project's outline note and what it drives (chapter order and numbers).
