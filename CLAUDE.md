@@ -35,8 +35,11 @@ A long-form writing tool on plain markdown files. One repo, three packages:
   and per-paragraph direction handling intact.
 
 ## Where the split stands
-Phase 0 done: test/plugin-loads.test.js, docs/manual-check.md and this file are in; no code has moved.
-Phase 1 done (esbuild bundles src/plugin.js into main.js; styles.css is still a copy). Released in: not yet.
-Everything above describes the target. Today the code is still src/plugin.js and src/plugin.css,
-and the tests are in test/.
-The manual check was run once on 0.9.0 (Dec 17) as the baseline; its notes are in docs/manual-check.md. Plugin version 0.9.0.
+Phase 0 done: test/plugin-loads.test.js, docs/manual-check.md and this file are in.
+Phase 1 done: esbuild bundles src/plugin.js into main.js; styles.css is still a copy. Released in: not yet.
+Phase 2 started, one area per pull request. Moved into packages/core/src/logic/: chapters.
+Still in src/plugin.js: replace in project, timeline, wiki, citations, reference files, export, import.
+The tests that still need test/load-plugin.js stay there; the loader goes when the last area has moved.
+The core is linted: no obsidian, electron, fs or path under packages/core/src (eslint.config.mjs).
+Not yet set up: npm workspaces (waiting for phase 3, when the plugin becomes its own package).
+Plugin version 0.9.1.
