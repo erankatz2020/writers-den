@@ -70,7 +70,8 @@ Baseline: run on 0.9.0 first, on the same vault, and keep the notes. Later runs 
 - [x] `Compile / export the project` → Word: the .docx opens in Word with footnotes and the bibliography.
 - [x] Export → PDF: the PDF has the right pages and fonts.
 - [x] Export → ePub, Markdown and text each write a file.
-- [x] Shelf import button: import a .docx, an .rtf, a .txt and a .pdf. Each arrives in the project.
+- [ ] Shelf import button and dragging files onto the Shelf work the same way: a .txt or .md arrives as a note; a .pdf, .docx and .rtf arrive as the original file.
+- [ ] Right-click a PDF, Word or RTF file in the Shelf, choose "Make an editable note": a note with its text appears beside it and the original stays.
 - [x] `Replace in project` replaces in several chapters; `Undo the last replace in project` restores them.
 
 ## 10. Finish
