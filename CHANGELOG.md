@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.3
+
+Bringing files into the Shelf is clearer.
+
+- **One way in.** Dragging files onto the Shelf and the Import button now do the same thing. Notes and text files (.md, .txt) arrive as notes. PDF, Word and RTF files are kept as the original file.
+- **Make an editable note.** Right-click a PDF, Word or RTF file in the Shelf to make a note with its text beside it. The original stays.
+- **Word and RTF files in the Shelf.** They are listed, with icons of their own like the PDF, and open in your computer's own app.
+
 ## 0.9.2
 
 One small fix.
