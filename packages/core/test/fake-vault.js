@@ -30,7 +30,8 @@ function fakeVault(files) {
     const parts = path.split('/'); const name = parts.pop();
     const f = { path, name, children: [] };
     nodes.set(path, f);
-    (parts.length ? folder(parts.join('/')) : root).children.push(f);
+    f.parent = parts.length ? folder(parts.join('/')) : root;
+    f.parent.children.push(f);
     return f;
   };
   const add = (path, text) => {
@@ -39,13 +40,15 @@ function fakeVault(files) {
     const f = { path, name, basename: dot > 0 ? name.slice(0, dot) : name, extension: dot > 0 ? name.slice(dot + 1) : '', stat: { mtime: clock, ctime: clock } };
     clock += 1000;
     nodes.set(path, f); texts.set(path, text);
-    (parts.length ? folder(parts.join('/')) : root).children.push(f);
+    f.parent = parts.length ? folder(parts.join('/')) : root;
+    f.parent.children.push(f);
     return f;
   };
   for (const [p, t] of Object.entries(files)) add(p, t);
   return {
     root, add,
     get: (path) => nodes.get(path) || null,
+    resolveLink: (target, source) => { const n = target.replace(/\.md$/, ''); for (const [p, f] of nodes) if (!f.children && f.extension === 'md' && (f.basename === n.split('/').pop() && (p === n + '.md' || p.endsWith('/' + n + '.md') || n === f.basename))) return f; return null; },
     text: (path) => texts.get(path),
     read: async (f) => texts.get(f.path),
     frontmatter: (f) => (f.extension === 'md' ? parseFm(texts.get(f.path) || '') : null),
@@ -64,7 +67,7 @@ function fakeVault(files) {
       oldParent.children = oldParent.children.filter((c) => c !== f);
       re(f, from, newPath); f.name = newPath.split('/').pop();
       if (f.basename !== undefined) { const dot = f.name.lastIndexOf('.'); f.basename = dot > 0 ? f.name.slice(0, dot) : f.name; }
-      newParent.children.push(f);
+      f.parent = newParent; newParent.children.push(f);
     },
     process: async (f, fn) => { texts.set(f.path, fn(texts.get(f.path))); f.stat.mtime = ++clock; },
     processFrontMatter: async (f, fn) => { const fm = parseFm(texts.get(f.path)) || {}; fn(fm); texts.set(f.path, writeFm(texts.get(f.path), fm)); f.stat.mtime = ++clock; },

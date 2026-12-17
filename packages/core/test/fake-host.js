@@ -21,6 +21,7 @@ function fakeHost(over = {}) {
       icon: (el, name) => { calls.push('icon:' + name); },
       notice: (text) => { calls.push('notice:' + text); },
       pickNote: (onChoose, onDone) => { calls.push('pickNote'); state.picker = { onChoose, onDone }; },
+      pickChapterFile: (folder, taken, onChoose) => { calls.push('pickChapterFile'); state.chapterPicker = { folder, taken, onChoose }; },
       askName: (title, value, onSubmit, allowEmpty) => { calls.push('askName:' + title); state.asker = { title, value, onSubmit, allowEmpty }; },
       menu: (e, items) => { calls.push('menu'); state.menu = items; },
       editText: (title, quote, value, okText, onSubmit) => { calls.push('editText:' + title); state.editor = { title, quote, value, okText, onSubmit }; },
@@ -39,6 +40,7 @@ function fakeHost(over = {}) {
       process: (f, fn) => state.vault.process(f, fn),
       create: (path, text) => state.vault.create(path, text),
       createFolder: (path) => state.vault.createFolder(path),
+      resolveLink: (target, source) => state.vault.resolveLink(target, source),
       move: (f, newPath) => { calls.push('move:' + f.path + ':' + newPath); return state.vault.move(f, newPath); },
       addDropped: async (files, dest) => { calls.push('addDropped:' + files.map((x) => x.name).join(',') + ':' + dest); },
     },
@@ -60,6 +62,17 @@ function fakeHost(over = {}) {
     settings: {
       get: () => state.settings,
       save: () => { calls.push('saveSettings'); },
+    },
+    outline: {
+      find: (folder) => folder.children.filter((c) => !c.children && state.vault.frontmatter(c) && state.vault.frontmatter(c).type === 'outline'),
+      create: async (folder) => { calls.push('outline.create:' + folder.path); return state.vault.create(folder.path + '/Outline.md', '---\ntype: outline\n---\n'); },
+      openRaw: async (f) => { calls.push('openRaw:' + f.path); },
+      syncOrder: async (f) => { calls.push('syncOrder:' + f.path); },
+      syncNumbers: async (f) => { calls.push('syncNumbers:' + f.path); },
+      chapterHome: (folder) => folder,
+      chaptersFolder: () => null,
+      newChapterFolder: async (folder) => folder,
+      histories: () => state.olHist || (state.olHist = new Map()),
     },
     notepad: {
       read: async () => state.notepadText,
