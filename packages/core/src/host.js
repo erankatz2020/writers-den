@@ -6,7 +6,7 @@
 // packages/core/src/ui/ takes (host, el) and only calls what is listed here.
 // Rule: add a method here, in host-obsidian.js and in fake-host.js together, never one without the others.
 //
-// This file grows one screen at a time during phase 3. So far: the Writing log and the Writing history.
+// This file grows one screen at a time during phase 3. So far: the Writing log, the Writing history and the Notepad.
 
 /**
  * One writing log file's figures: the project it belongs to, and its rows.
@@ -24,9 +24,61 @@
  * @property {() => Array<{name:string, path:string}>} allProjects   Every writing project.
  * @property {() => Promise<LogSource[]>} logSources     The writing log figures, one entry per log file.
  * @property {() => (void|Promise<void>)} openHistory    Open the Writing history screen.
- * @property {(el:HTMLElement, name:string) => void} setIcon   Draw the named icon into an element.
+ * @property {HostUi} ui
+ * @property {HostRender} render
+ * @property {HostFiles} files
+ * @property {HostWorkspace} workspace
+ * @property {HostSettings} settings
+ * @property {HostNotepad} notepad
  * @property {(path:string) => string} backLabel         The words on a "back to the project" button for a project folder path.
  * @property {(el:HTMLElement, path:string) => (void|Promise<void>)} goProject   Take the tab that holds el back to that project's screen.
+ */
+
+/**
+ * A file or folder as the screens see it: Obsidian's shape (paths are relative to the vault or project root).
+ * @typedef {object} FileRef
+ * @property {string} path
+ * @property {string} name
+ * @property {string} basename
+ * @property {string} extension
+ */
+
+/**
+ * Groups added as screens need them. Each group gets an Obsidian version first and a desktop version later.
+ * @typedef {object} HostUi
+ * @property {(el:HTMLElement, name:string) => void} icon       Draw the named icon into an element.
+ * @property {(text:string) => void} notice                   A short message that fades by itself.
+ * @property {(onChoose:(f:FileRef)=>void, onDone?:()=>void) => void} pickNote   Search the notes and pick one.
+ * @property {(title:string, quote:string, value:string, okText:string, onSubmit:(v:string)=>void) => void} editText   A small box to edit some text.
+ *
+ * @typedef {object} HostRender
+ * @property {() => {markdown:(md:string, el:HTMLElement, sourcePath:string)=>(void|Promise<void>), dispose:()=>void}} session   Render markdown like reading view.
+ *
+ * @typedef {object} HostFiles
+ * @property {(file:FileRef) => Promise<string>} cachedRead    A file's text (may be a moment old; fine for showing).
+ *
+ * @typedef {object} HostWorkspace
+ * @property {() => (FileRef|null)} currentFile                  The note the writer is on.
+ * @property {(file:FileRef) => (void|Promise<void>)} openFile   Open a file in a new tab.
+ * @property {(link:string, sourcePath:string, newTab?:boolean) => (void|Promise<void>)} openLink   Open a [[link]] as written in sourcePath.
+ * @property {(e:DragEvent) => (FileRef|null)} noteFromDrag      Which note is being dragged, if any.
+ *
+ * @typedef {object} HostSettings
+ * @property {() => any} get    The live settings object.
+ * @property {() => (void|Promise<void>)} save
+ *
+ * @typedef {object} HostNotepad
+ * @property {() => Promise<string>} read
+ * @property {(fn:(model:any)=>void) => Promise<void>} update
+ * @property {() => Promise<FileRef>} file
+ * @property {() => string} label
+ * @property {() => (FileRef|null)} researchFile
+ * @property {(f:FileRef) => void} setResearch
+ * @property {(comment:any) => (void|Promise<void>)} jumpToPassage
+ * @property {(text:string) => void} insertIntoNote
+ * @property {() => ({ui:any, pinned:boolean}|null)} overlay    The Zen slide-in panel, if it is open.
+ * @property {() => void} renderAll                              Redraw every open Notepad.
+ * @property {() => Object<string, number>} scrollMemory         Where the research note was scrolled to, per note.
  */
 
 module.exports = {};
