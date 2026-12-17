@@ -2889,10 +2889,14 @@ class WikiView extends ItemView {
     row.createSpan({ cls: 'wr-wk-count', text: String(g.items.length) });
     row.addEventListener('click', () => { this.curCat = g.key; if (open) this.collapsed.add(g.key); else this.collapsed.delete(g.key); this.draw(); });
     row.addEventListener('contextmenu', (e) => this.catMenu(e, g));
-    row.addEventListener('dragover', (e) => { if (this.drag) { e.preventDefault(); row.addClass('is-drop'); } });
-    row.addEventListener('dragleave', () => row.removeClass('is-drop'));
-    row.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); row.removeClass('is-drop'); this.dropOn(g.key); });
-    if (open) { for (const it of g.items) this.entryRow(list, it.f, 1); for (const h of this.hintsFor(g.key)) this.hintRow(list, h); }
+    // The whole category takes a drop, not just its title: dropping on any entry in it (or a suggestion) files the dragged entry there.
+    const takeDrop = (el) => {
+      el.addEventListener('dragover', (e) => { if (this.drag) { e.preventDefault(); row.addClass('is-drop'); } });
+      el.addEventListener('dragleave', (e) => { if (!e.relatedTarget || !row.contains(e.relatedTarget)) row.removeClass('is-drop'); });
+      el.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); row.removeClass('is-drop'); this.dropOn(g.key); });
+    };
+    takeDrop(row);
+    if (open) { for (const it of g.items) takeDrop(this.entryRow(list, it.f, 1)); for (const h of this.hintsFor(g.key)) takeDrop(this.hintRow(list, h)); }
   }
   // ---- suggestions: names with no entry yet, greyed out ----
   loadHints() {
@@ -2921,6 +2925,7 @@ class WikiView extends ItemView {
     row.addEventListener('click', () => make(h.kind || 'character'));
     row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); make(h.kind || 'character'); } });
     row.addEventListener('contextmenu', (e) => this.hintMenu(e, h, make));
+    return row;
   }
   hintMenu(e, h, make) {
     e.preventDefault();
@@ -2946,6 +2951,7 @@ class WikiView extends ItemView {
     row.addEventListener('contextmenu', (e) => this.entryMenu(e, f));
     row.addEventListener('dragstart', (e) => { this.drag = f.path; e.dataTransfer.setData('text/plain', f.path); });
     row.addEventListener('dragend', () => { this.drag = null; });
+    return row;
   }
   // ---- actions ----
   // New entry: the plugin asks for the name and category and makes the note (in Wiki, or the folder an older wiki kept that category in).
@@ -3492,7 +3498,7 @@ class ShelfUI {
     const ib = (parent, icon, label, fn, extra) => { const b = parent.createDiv({ cls: 'clickable-icon wr-np-btn' + (extra ? ' ' + extra : ''), attr: { 'aria-label': label } }); setIcon(b, icon); b.addEventListener('click', fn); return b; };
     ib(btns, 'file-plus', 'New file', () => this.newFile(folder));
     ib(btns, 'folder-plus', 'New folder', () => this.newFolder(folder));
-    ib(btns, 'book-plus', 'New Project', () => new NewProjectModal(this.plugin).open());
+    ib(btns, 'book-plus', 'New Project', () => { if (this.onPicked) this.onPicked(); new NewProjectModal(this.plugin).open(); });
     ib(btns, 'upload', 'Import .md, .txt, .docx, .rtf or .pdf files', () => this.importFiles(folder));
     ib(btns, 'file-output', 'Compile / export this project', () => this.plugin.openCompile(rootObj && rootObj.children ? rootObj : null));
     const nextView = SH_VIEWS[(SH_VIEWS.indexOf(view) + 1) % SH_VIEWS.length];
@@ -3948,11 +3954,13 @@ class ShelfUI {
 
   // ---- creating and importing ----
   newFile(folder) {
+    if (this.onPicked) this.onPicked();   // the slide-in closes so the dialog is not hidden behind it
     const pf = this.plugin.projectFolder({ parent: folder });
     const opts = pf ? { cats: this.plugin.wikiCatOptions(pf.path), cat: '' } : null;   // a wiki entry made inside a project can pick its category
     new NewFileModal(this.app, folder, async (o) => { const f = await this.plugin.createKindFile(folder, o); if (f) { if (o.kind === 'outline') this.plugin.openOutline(f); else if (o.kind === 'cards') this.plugin.openCardstack(f); else if (o.kind === 'manuscript') this.plugin.openManuscript(f); else this.openItem(f, false); } }, undefined, false, opts).open();
   }
   newFolder(folder) {
+    if (this.onPicked) this.onPicked();   // the slide-in closes so the dialog is not hidden behind it
     new NameModal(this.app, 'New folder', '', async (v) => {
       const path = (folder.path && folder.path !== '/' ? folder.path + '/' : '') + v;
       if (this.app.vault.getAbstractFileByPath(path)) { new Notice('That name is taken.'); return; }
