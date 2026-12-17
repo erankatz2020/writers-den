@@ -455,13 +455,13 @@ class OrganizerUI {
         this.pick({ shiftKey: e.shiftKey }, ni);
         this.rows[ni].el.scrollIntoView({ block: 'nearest' });
       } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !mod && !e.shiftKey && !e.altKey) {
-        // Left opens the folder the cursor is on, Right closes it.
+        // Right opens the folder the cursor is on, Left closes it (as in the Mac Finder).
         const r = this.cursor !== undefined ? this.rows[this.cursor] : null;
         if (!r || !r.n.isFolder || !r.n.children.length || this.filtering()) return;
         e.preventDefault();
         const path = r.n.f.path, open = !this.collapsed.has(path);
-        if (e.key === 'ArrowLeft' && !open) this.collapsed.delete(path);
-        else if (e.key === 'ArrowRight' && open) this.collapsed.add(path);
+        if (e.key === 'ArrowRight' && !open) this.collapsed.delete(path);
+        else if (e.key === 'ArrowLeft' && open) this.collapsed.add(path);
         else return;
         this.renderRows();
       } else if (e.key === 'Enter' && this.cursor !== undefined && this.rows[this.cursor]) { e.preventDefault(); const n = this.rows[this.cursor].n; if (!n.isFolder) this.open(n.f, mod); }

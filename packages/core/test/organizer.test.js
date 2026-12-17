@@ -148,20 +148,20 @@ test('the menu builder collects items for the host', () => {
 
 const key = (ui, k, extra = {}) => { const ev = { key: k, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, target: { tagName: 'DIV' }, preventDefault() { this.prevented = true; }, ...extra }; for (const fn of ui.contentEl.listeners.keydown) fn(ev); return ev; };
 
-test('Right closes the folder the cursor is on and Left opens it again', async () => {
+test('Left closes the folder the cursor is on and Right opens it again', async () => {
   const { el, ui } = await open();
   ui.start();
   ui.pick({}, 0);                                   // the Notes folder
   assert.ok(names(el).includes('Idea'));
-  key(ui, 'ArrowLeft');                              // already open: nothing happens
+  key(ui, 'ArrowRight');                             // already open: nothing happens
   assert.ok(names(el).includes('Idea'));
-  const ev = key(ui, 'ArrowRight');
+  const ev = key(ui, 'ArrowLeft');
   assert.equal(ev.prevented, true);
   assert.ok(!names(el).includes('Idea'));
   assert.ok(ui.sel.has('Book/Notes'), 'the row stays selected');
-  key(ui, 'ArrowRight');                             // already closed: nothing happens
+  key(ui, 'ArrowLeft');                              // already closed: nothing happens
   assert.ok(!names(el).includes('Idea'));
-  key(ui, 'ArrowLeft');
+  key(ui, 'ArrowRight');
   assert.ok(names(el).includes('Idea'));
 });
 
@@ -169,14 +169,14 @@ test('Left and Right do nothing on a note, with a modifier held, or while a filt
   const { el, ui } = await open();
   ui.start();
   ui.pick({}, 2);                                    // Ch1, a note
-  const ev = key(ui, 'ArrowRight');
+  const ev = key(ui, 'ArrowLeft');
   assert.notEqual(ev.prevented, true);
   ui.pick({}, 0);
-  key(ui, 'ArrowRight', { metaKey: true });
+  key(ui, 'ArrowLeft', { metaKey: true });
   assert.ok(names(el).includes('Idea'));
   ui.q = 'Idea'; ui.renderRows();
   ui.pick({}, 0);
-  key(ui, 'ArrowRight');
+  key(ui, 'ArrowLeft');
   assert.ok(names(el).includes('Idea'));
 });
 
