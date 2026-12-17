@@ -47,4 +47,4 @@ Tests that need only the core load it with CORE from test/load-plugin.js; the re
 stand-in loader (they use the plugin class or desk-rail). The loader goes when those move in phase 3.
 The core is linted: no obsidian, electron, fs or path under packages/core/src (eslint.config.mjs).
 Not yet set up: npm workspaces (waiting for phase 3, when the plugin becomes its own package).
-Plugin version 0.9.2.
+Plugin version 0.9.3.
