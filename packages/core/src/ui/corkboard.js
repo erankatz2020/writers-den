@@ -123,12 +123,56 @@ class CorkboardUI extends OrganizerUI {
         card.draggable = true;
         card.addEventListener('dragstart', (e) => { const set = this.sel.has(f.path) ? new Set(this.sel) : new Set([f.path]); this.drag = set; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', f.path); window.setTimeout(() => this.rows.forEach((r) => r.el.toggleClass('is-dragging', set.has(r.n.f.path))), 0); });
         card.addEventListener('dragend', () => { this.drag = null; this.clearDrop(); this.rows.forEach((r) => r.el.removeClass('is-dragging')); });
-        card.addEventListener('dragover', (e) => { if (!this.drag || this.drag.has(f.path)) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'move'; const r = card.getBoundingClientRect(); const after = e.clientX > r.left + r.width / 2; this.clearDrop(); card.addClass(after ? 'is-drop-after' : 'is-drop-before'); });
-        card.addEventListener('drop', (e) => { if (!this.drag) return; e.preventDefault(); e.stopPropagation(); const r = card.getBoundingClientRect(); const after = e.clientX > r.left + r.width / 2; const set = this.drag; this.drag = null; this.clearDrop(); this.moveCards(set, f.path, after); });
+        // On a folder card the middle half means "into this folder"; the outer quarters mean before or after it, as on any card.
+        const zone = (e) => {
+          const r = card.getBoundingClientRect(), x = r.width ? (e.clientX - r.left) / r.width : 0.5;
+          if (n.isFolder && x > 0.25 && x < 0.75) return 'into';
+          return e.clientX > r.left + r.width / 2 ? 'after' : 'before';
+        };
+        card.addEventListener('dragover', (e) => { if (!this.drag || this.drag.has(f.path)) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'move'; this.clearDrop(); card.addClass('is-drop-' + zone(e)); });
+        card.addEventListener('drop', (e) => {
+          if (!this.drag) return; e.preventDefault(); e.stopPropagation();
+          const z = zone(e), set = this.drag; this.drag = null; this.clearDrop();
+          if (z === 'into') this.moveInto(set, f.path); else this.moveCards(set, f.path, z === 'after');
+        });
       }
     });
   }
-  clearDrop() { if (this.board) this.board.querySelectorAll('.is-drop-before, .is-drop-after').forEach((x) => { x.removeClass('is-drop-before'); x.removeClass('is-drop-after'); }); }
+  clearDrop() { if (this.board) this.board.querySelectorAll('.is-drop-before, .is-drop-after, .is-drop-into').forEach((x) => { x.removeClass('is-drop-before'); x.removeClass('is-drop-after'); x.removeClass('is-drop-into'); }); }
+  // Drag cards onto a folder card: the files move into that folder, and the order lists of both folders are kept tidy.
+  async moveInto(set, destPath) {
+    const host = this.host, dest = host.files.get(destPath);
+    if (!dest || !dest.children) return;
+    const here = this.cwdPath(), moved = [];
+    for (const row of this.items) {
+      const f = row.n.f;
+      if (!set.has(f.path)) continue;
+      if (destPath === f.path || destPath.startsWith(f.path + '/')) continue;
+      const to = destPath + '/' + f.name;
+      if (host.files.get(to)) { host.ui.notice('"' + f.name + '" already exists in ' + dest.name + '.'); continue; }
+      await host.files.move(f, to);
+      moved.push(f.name);
+    }
+    if (!moved.length) { this.draw(); return; }
+    // out of the old folder's order list, onto the end of the new folder's (when it has one)
+    const dir = (p) => (p && p !== '/' ? p + '/' : '');
+    const src = host.files.get(dir(here) + '_order.md');
+    if (src && !src.children) {
+      const lines = (await host.files.read(src)).split('\n');
+      const drop = new Set(moved.map((m) => '- ' + m));
+      await host.files.process(src, () => lines.filter((l) => !drop.has(l.trimEnd())).join('\n'));
+    }
+    const dst = host.files.get(destPath + '/_order.md');
+    if (dst && !dst.children) {
+      const t = await host.files.read(dst);
+      await host.files.process(dst, () => t.replace(/\n*$/, '\n') + moved.map((m) => '- ' + m).join('\n') + '\n');
+    }
+    this.msg = 'Moved ' + moved.length + (moved.length === 1 ? ' card' : ' cards') + ' to ' + dest.name;
+    host.ui.notice('Moved ' + moved.length + (moved.length === 1 ? ' item' : ' items') + ' to ' + dest.name + '.');
+    this.sel.clear();
+    await new Promise((r) => window.setTimeout(r, 150));
+    this.draw();
+  }
   async moveCards(set, targetPath, after) {
     const all = this.items.map((x) => ({ path: x.n.f.path, name: x.n.f.name }));
     const moving = all.filter((x) => set.has(x.path)), rest = all.filter((x) => !set.has(x.path));

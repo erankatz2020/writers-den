@@ -52,6 +52,20 @@ function fakeVault(files) {
     tags: () => [],
     create: async (path, text) => { if (nodes.has(path)) throw new Error('File already exists'); return add(path, text); },
     createFolder: async (path) => folder(path),
+    move: async (f, newPath) => {
+      const parentOf = (p) => { const i = p.lastIndexOf('/'); return i < 0 ? root : folder(p.slice(0, i)); };
+      const re = (n, from, to) => {
+        const old = n.path; n.path = to + n.path.slice(from.length);
+        nodes.delete(old); nodes.set(n.path, n);
+        if (texts.has(old)) { texts.set(n.path, texts.get(old)); texts.delete(old); }
+        for (const c of n.children || []) re(c, from, to);
+      };
+      const oldParent = parentOf(f.path), newParent = parentOf(newPath), from = f.path;
+      oldParent.children = oldParent.children.filter((c) => c !== f);
+      re(f, from, newPath); f.name = newPath.split('/').pop();
+      if (f.basename !== undefined) { const dot = f.name.lastIndexOf('.'); f.basename = dot > 0 ? f.name.slice(0, dot) : f.name; }
+      newParent.children.push(f);
+    },
     process: async (f, fn) => { texts.set(f.path, fn(texts.get(f.path))); f.stat.mtime = ++clock; },
     processFrontMatter: async (f, fn) => { const fm = parseFm(texts.get(f.path)) || {}; fn(fm); texts.set(f.path, writeFm(texts.get(f.path), fm)); f.stat.mtime = ++clock; },
   };

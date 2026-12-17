@@ -202,3 +202,57 @@ test('a search looks inside folders, and then cards cannot be dragged', async ()
   assert.deepEqual(titles(ui.contentEl), ['Notes', 'Idea']);
   assert.ok(el);
 });
+
+// A pointer position over a card: the fake card is 100 wide, so clientX 50 is the middle.
+const withBox = (card) => { card.getBoundingClientRect = () => ({ left: 0, width: 100, top: 0, height: 100 }); return card; };
+
+test('dragging a card onto the middle of a folder card moves it into that folder and tidies both order lists', async () => {
+  const files = Object.assign({}, FILES, { 'Book/Notes/_order.md': '---\ntype: order\n---\n\n- Idea.md\n' });
+  const { host, el } = await open({}, files);
+  const folder = withBox(cardFor(el, 'Book/Notes')), ch1 = cardFor(el, 'Book/Ch1.md');
+  const ev = (x) => ({ dataTransfer: { setData() {}, types: [] }, clientX: x, preventDefault() {}, stopPropagation() {} });
+  for (const fn of ch1.listeners.dragstart) fn(ev(0));
+  for (const fn of folder.listeners.dragover) fn(ev(50));
+  assert.ok(folder.cls.includes('is-drop-into'), 'the folder card is outlined');
+  assert.ok(!folder.cls.includes('is-drop-before') && !folder.cls.includes('is-drop-after'));
+  for (const fn of folder.listeners.drop) fn(ev(50));
+  await settle();
+  assert.ok(host.calls.includes('move:Book/Ch1.md:Book/Notes/Ch1.md'));
+  assert.ok(host.state.vault.get('Book/Notes/Ch1.md'));
+  assert.ok(!host.state.vault.get('Book/Ch1.md'));
+  assert.ok(!/Ch1\.md/.test(host.state.vault.text('Book/_order.md')), 'gone from the old list');
+  assert.match(host.state.vault.text('Book/_order.md'), /- Ch2\.md/);
+  assert.match(host.state.vault.text('Book/Notes/_order.md'), /- Idea\.md\n- Ch1\.md\n$/);
+  assert.ok(host.calls.includes('notice:Moved 1 item to Notes.'));
+});
+
+test('the outer quarters of a folder card still mean before or after it', async () => {
+  const { host, el } = await open();
+  const folder = withBox(cardFor(el, 'Book/Notes')), ch1 = cardFor(el, 'Book/Ch1.md');
+  const ev = (x) => ({ dataTransfer: { setData() {}, types: [] }, clientX: x, preventDefault() {}, stopPropagation() {} });
+  for (const fn of ch1.listeners.dragstart) fn(ev(0));
+  for (const fn of folder.listeners.dragover) fn(ev(10));
+  assert.ok(folder.cls.includes('is-drop-before'));
+  for (const fn of folder.listeners.dragover) fn(ev(90));
+  assert.ok(folder.cls.includes('is-drop-after') && !folder.cls.includes('is-drop-before'));
+  for (const fn of folder.listeners.drop) fn(ev(10));
+  await settle();
+  assert.ok(!host.calls.some((c) => c.startsWith('move:')));
+  assert.match(host.state.vault.text('Book/_order.md'), /- Ch1\.md\n- Notes\n/);
+});
+
+test('a name that is already in the folder is not overwritten, and a folder cannot go into itself', async () => {
+  const files = Object.assign({}, FILES, { 'Book/Notes/Ch1.md': 'other' });
+  const { host, el } = await open({}, files);
+  const folder = withBox(cardFor(el, 'Book/Notes')), ch1 = cardFor(el, 'Book/Ch1.md');
+  const ev = (x) => ({ dataTransfer: { setData() {}, types: [] }, clientX: x, preventDefault() {}, stopPropagation() {} });
+  for (const fn of ch1.listeners.dragstart) fn(ev(0));
+  for (const fn of folder.listeners.drop) fn(ev(50));
+  await settle();
+  assert.ok(host.calls.includes('notice:"Ch1.md" already exists in Notes.'));
+  assert.ok(host.state.vault.get('Book/Ch1.md'));
+  assert.equal(host.state.vault.text('Book/Notes/Ch1.md'), 'other');
+  for (const fn of folder.listeners.dragstart) fn(ev(0));
+  for (const fn of folder.listeners.dragover) fn(ev(50));
+  assert.ok(!folder.cls.includes('is-drop-into'), 'not onto itself');
+});

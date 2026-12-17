@@ -39,6 +39,7 @@ function fakeHost(over = {}) {
       process: (f, fn) => state.vault.process(f, fn),
       create: (path, text) => state.vault.create(path, text),
       createFolder: (path) => state.vault.createFolder(path),
+      move: (f, newPath) => { calls.push('move:' + f.path + ':' + newPath); return state.vault.move(f, newPath); },
       addDropped: async (files, dest) => { calls.push('addDropped:' + files.map((x) => x.name).join(',') + ':' + dest); },
     },
     project: {
