@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1
+
+Small fixes.
+
+- **Shelf slide-in closes for dialogs.** Clicking New file, New folder or New Project in the slide-in Shelf now closes it first, so the dialog is no longer hidden behind it.
+- **Wiki: drop anywhere on a category.** Dragging an entry to another category works on the whole group (its title, its entries and its suggestions), not only on the title.
+- **Character page order.** The description and text come first, with the Relationships graph below them.
+
 ## 0.9.0
 
 Events can last a while.
