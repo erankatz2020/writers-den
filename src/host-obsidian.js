@@ -2,7 +2,7 @@
 // The Obsidian side of the Host contract (packages/core/src/host.js).
 // It wraps the plugin object, so the core screens never touch the plugin class or Obsidian directly.
 // Phase 3 of the shared core split: this grows one screen at a time.
-const { Component, MarkdownRenderer, Notice, TFile, setIcon } = require('obsidian');
+const { Component, MarkdownRenderer, Menu, Notice, TFile, getAllTags, setIcon } = require('obsidian');
 
 /** @param {any} plugin The Writer's Den plugin. @returns {import('../packages/core/src/host').Host} */
 function createHost(plugin) {
@@ -24,6 +24,25 @@ function createHost(plugin) {
       notice: (text) => { new Notice(text); },
       pickNote: (onChoose, onDone) => plugin.pickNote(onChoose, onDone),
       editText: (title, quote, value, okText, onSubmit) => plugin.editText(title, quote, value, okText, onSubmit),
+      askName: (title, value, onSubmit, allowEmpty) => plugin.askName(title, value, onSubmit, allowEmpty),
+      // items: { title, icon, checked, onClick, iconColor, iconFill } or { separator: true }
+      menu: (e, items) => {
+        const m = new Menu();
+        for (const it of items) {
+          if (it.separator) { m.addSeparator(); continue; }
+          m.addItem((i) => {
+            i.setTitle(it.title);
+            if (it.icon) i.setIcon(it.icon);
+            if ('checked' in it) i.setChecked(it.checked);
+            if (it.onClick) i.onClick(it.onClick);
+            if (it.iconColor && i.dom) {
+              const ic = i.dom.querySelector('.menu-item-icon');
+              if (ic) { ic.style.color = it.iconColor; const sv = ic.querySelector('svg'); if (sv && it.iconFill) sv.style.fill = it.iconColor; }
+            }
+          });
+        }
+        m.showAtMouseEvent(e);
+      },
     },
 
     render: {
@@ -39,12 +58,34 @@ function createHost(plugin) {
     },
 
     files: {
+      get: (path) => app.vault.getAbstractFileByPath(path),
+      root: () => app.vault.getRoot(),
+      read: (file) => app.vault.read(file),
       cachedRead: (file) => app.vault.cachedRead(file),
+      frontmatter: (file) => { const c = app.metadataCache.getFileCache(file); return (c && c.frontmatter) || null; },
+      tags: (file) => { const c = app.metadataCache.getFileCache(file); return c ? (getAllTags(c) || []) : []; },
+      processFrontMatter: (file, fn) => app.fileManager.processFrontMatter(file, fn),
+    },
+
+    // Things about the writer's project that the plugin class still answers.
+    project: {
+      readDescs: (folder) => plugin.readDescs(folder),
+      byChapterNumber: (items) => plugin.byChapterNumber(items),
+      countWords: (text) => plugin.countWords(text),
+      statCache: () => plugin.orgCache || (plugin.orgCache = new Map()),
     },
 
     workspace: {
       currentFile: () => plugin.contextFile(),
       openFile: (file) => app.workspace.getLeaf('tab').openFile(file),
+      // Open a note in an editor tab: reuse an open one unless a new tab is wanted.
+      openInEditor: async (file, newTab) => {
+        const ws = app.workspace;
+        let leaf = newTab ? null : ws.getLeavesOfType('markdown')[0];
+        if (!leaf) leaf = ws.getLeaf('tab');
+        await leaf.openFile(file);
+        ws.revealLeaf(leaf);
+      },
       openLink: (link, sourcePath, newTab) => app.workspace.openLinkText(link, sourcePath, newTab),
       // Which note is being dragged? From the Shelf, the file explorer or a tab; or a [[link]] dropped as text.
       noteFromDrag: (e) => {

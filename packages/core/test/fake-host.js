@@ -3,10 +3,11 @@
 // Keep it in step with the contract: a method added to host.js is added here too.
 // `calls` records what the screens asked for; `notepadText` is the notepad file's text, kept in memory.
 const { parseNotepad, serializeNotepad } = require('../src/logic/notepad');
+const { fakeVault } = require('./fake-vault');
 
 function fakeHost(over = {}) {
   const calls = [];
-  const state = { notepadText: '# Notepad\n', settings: {}, scroll: {}, files: new Map(), research: null, overlay: null, uis: [] };
+  const state = { notepadText: '# Notepad\n', settings: {}, scroll: {}, files: new Map(), vault: fakeVault({}), orgCache: new Map(), descs: {}, opened: [], research: null, overlay: null, uis: [] };
   const host = {
     calls, state,
     today: () => '2026-03-15',
@@ -20,17 +21,32 @@ function fakeHost(over = {}) {
       icon: (el, name) => { calls.push('icon:' + name); },
       notice: (text) => { calls.push('notice:' + text); },
       pickNote: (onChoose, onDone) => { calls.push('pickNote'); state.picker = { onChoose, onDone }; },
+      askName: (title, value, onSubmit, allowEmpty) => { calls.push('askName:' + title); state.asker = { title, value, onSubmit, allowEmpty }; },
+      menu: (e, items) => { calls.push('menu'); state.menu = items; },
       editText: (title, quote, value, okText, onSubmit) => { calls.push('editText:' + title); state.editor = { title, quote, value, okText, onSubmit }; },
     },
     render: {
       session: () => ({ markdown: (md, el) => { calls.push('markdown'); el.createDiv({ text: md }); }, dispose: () => {} }),
     },
     files: {
-      cachedRead: async (file) => state.files.get(file.path) || '',
+      get: (path) => state.vault.get(path),
+      root: () => state.vault.root,
+      read: (f) => state.vault.read(f),
+      cachedRead: async (file) => state.files.get(file.path) || state.vault.text(file.path) || '',
+      frontmatter: (f) => state.vault.frontmatter(f),
+      tags: (f) => state.vault.tags(f),
+      processFrontMatter: (f, fn) => state.vault.processFrontMatter(f, fn),
+    },
+    project: {
+      readDescs: async () => state.descs,
+      byChapterNumber: (items) => items,
+      countWords: (text) => (String(text).replace(/^---\n[\s\S]*?\n---\n?/, '').match(/\S+/g) || []).length,
+      statCache: () => state.orgCache,
     },
     workspace: {
       currentFile: () => null,
       openFile: (file) => { calls.push('openFile:' + file.path); },
+      openInEditor: async (file, newTab) => { calls.push('openInEditor:' + file.path + ':' + !!newTab); },
       openLink: (link, source, newTab) => { calls.push('openLink:' + link + ':' + source + ':' + !!newTab); },
       noteFromDrag: () => null,
     },
