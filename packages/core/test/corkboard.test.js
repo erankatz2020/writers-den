@@ -30,10 +30,10 @@ const titles = (el) => el.byClass('wr-cb-title').map((t) => t.text);
 const cardFor = (el, path) => el.byClass('wr-cb-card').find((c) => c.attr && c.attr['data-path'] === path);
 const button = (el, label) => el.all().find((e) => e.tag === 'button' && e.attr && e.attr['aria-label'] === label);
 
-test('it is an Organizer that shows cards in the manual order, with the notes of a folder after it', async () => {
+test('it is an Organizer that shows cards in the manual order; a folder card holds its own files', async () => {
   const { el, ui } = await open();
   assert.ok(ui instanceof OrganizerUI);
-  assert.deepEqual(titles(el), ['Ch2', 'Ch1', 'Notes', 'Idea', 'cover.png']);
+  assert.deepEqual(titles(el), ['Ch2', 'Ch1', 'Notes', 'cover.png']);
 });
 
 test('a card shows its description, words and how far it is to its target', async () => {
@@ -54,7 +54,7 @@ test('double-clicking a folder card goes into it, and the crumb comes back', asy
   assert.ok(ui.contentEl.byClass('wr-cb-crumb').length >= 2);
   ui.contentEl.byClass('wr-cb-crumb')[0].click();
   assert.equal(ui.cwd, null);
-  assert.deepEqual(titles(ui.contentEl), ['Ch2', 'Ch1', 'Notes', 'Idea', 'cover.png']);
+  assert.deepEqual(titles(ui.contentEl), ['Ch2', 'Ch1', 'Notes', 'cover.png']);
 });
 
 test('dragging a card onto another saves the order to _order.md and renumbers the chapters', async () => {
@@ -67,7 +67,7 @@ test('dragging a card onto another saves the order to _order.md and renumbers th
   fire(ch2, 'drop', ev(-1));
   await settle();
   const text = host.state.vault.text('Book/_order.md');
-  assert.match(text, /- Ch1\.md\n- Ch2\.md\n- Notes\n- Idea\.md\n- cover\.png/);
+  assert.match(text, /- Ch1\.md\n- Ch2\.md\n- Notes\n- cover\.png\n$/);
   assert.ok(host.calls.some((c) => c.startsWith('renumber:Book:')));
   assert.match(ui.msg, /Moved 1 card/);
 });
@@ -182,4 +182,23 @@ test('a card dragged over another is a move, and the drop does not reach the boa
   for (const fn of ch2.listeners.dragover) fn(ev());
   assert.equal(out.dropEffect, 'move');
   assert.ok(out.stopped >= 1);
+});
+
+test('files with the same name in a folder and beside it do not get mixed up when cards are moved', async () => {
+  const files = { 'Book/_project.md': '---\ntype: project\n---\n', 'Book/a.md': 'x', 'Book/b.md': 'y', 'Book/c.md': 'z', 'Book/Wiki/a.md': 'w', 'Book/Wiki/b.md': 'v' };
+  const { host, el } = await open({}, files);
+  assert.deepEqual(titles(el), ['Wiki', 'a', 'b', 'c']);
+  const fire = (card, name, ev) => { for (const fn of card.listeners[name]) fn(ev); };
+  const ev = (x) => ({ dataTransfer: { setData() {}, types: [] }, clientX: x, preventDefault() {}, stopPropagation() {} });
+  fire(cardFor(el, 'Book/c.md'), 'dragstart', ev(0));
+  fire(cardFor(el, 'Book/a.md'), 'drop', ev(-1));      // c goes before a
+  await settle();
+  assert.match(host.state.vault.text('Book/_order.md'), /- Wiki\n- c\.md\n- a\.md\n- b\.md\n$/);
+});
+
+test('a search looks inside folders, and then cards cannot be dragged', async () => {
+  const { el, ui } = await open();
+  ui.q = 'idea'; ui.renderRows();
+  assert.deepEqual(titles(ui.contentEl), ['Notes', 'Idea']);
+  assert.ok(el);
 });

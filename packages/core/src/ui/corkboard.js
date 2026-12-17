@@ -22,7 +22,8 @@ class CorkboardUI extends OrganizerUI {
     for (const n of list) {
       if (!this.passes(n)) continue;
       out.push({ n, depth });
-      if (n.isFolder && n.children.length) this.collect(n.children, depth + 1, out);
+      // one flat list: a folder card holds its own files (open it to see them); only a search looks inside folders
+      if (n.isFolder && n.children.length && this.filtering()) this.collect(n.children, depth + 1, out);
     }
   }
   render() {
