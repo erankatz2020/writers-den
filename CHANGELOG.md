@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.2
+
+One small fix.
+
+- **Timeline: Undo stays longer.** After you delete an event, the Undo message now stays for a minute instead of 15 seconds.
+
 ## 0.9.1
 
 Small fixes.
