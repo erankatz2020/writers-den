@@ -12,14 +12,15 @@ class FakeEl {
   createDiv(opts = {}) { return this.createEl('div', opts); }
   createSpan(opts = {}) { return this.createEl('span', opts); }
   empty() { this.children = []; }
+  appendChild(c) { this.children.push(c); return c; }
   setText(t) { this.text = t; }
   addClass(c) { this.cls = (this.cls + ' ' + c).trim(); }
   addEventListener(name, fn) { (this.listeners[name] = this.listeners[name] || []).push(fn); }
   click() { for (const fn of this.listeners.click || []) fn(); }
   // everything under this element, in order
-  all() { const out = []; const walk = (e) => { for (const c of e.children) { out.push(c); walk(c); } }; walk(this); return out; }
+  all() { const out = []; const walk = (e) => { for (const c of e.children) { out.push(c); if (c.children) walk(c); } }; walk(this); return out; }
   byClass(c) { return this.all().filter((e) => e.cls.split(/\s+/).includes(c)); }
   // the text of this element and everything inside it
-  textAll() { return [this.text, ...this.children.map((c) => c.textAll())].filter(Boolean).join(' '); }
+  textAll() { return [this.text, ...this.children.map((c) => (c.textAll ? c.textAll() : c.textContent || ''))].filter(Boolean).join(' '); }
 }
 module.exports = { FakeEl };

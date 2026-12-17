@@ -60,6 +60,7 @@ Baseline: run on 0.9.0 first, on the same vault, and keep the notes. Later runs 
 - [x] `Writing session: start/pause timer` counts; `new session` resets.
 - [x] `Writing log: show/hide in the sidebar` and `Writing history: open in a tab` show today's words.
 - [ ] The Writing log pop-up (ribbon or command) and the sidebar tab show the same figures: the cards, the chart, the By project and By chapter lists and the table. The Project and Chapter menus and the Day/Week/Month/Year buttons change them; the History tab button opens the history, and Pin to sidebar pins the log.
+- [ ] The Writing history tab (command `Writing history: open in a tab`): the Daily, Monthly, Yearly and Calendar buttons and the ‹ › arrows work; the numbers, the charts and the calendar colours show; hovering a day shows its figures; the project menu changes them; the back button returns to the project.
 
 ## 8. Citations
 - [x] `Insert citation` finds an entry from `library.bib` and inserts it. The chip is coloured and hover shows a card.

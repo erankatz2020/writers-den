@@ -6,7 +6,7 @@
 // packages/core/src/ui/ takes (host, el) and only calls what is listed here.
 // Rule: add a method here, in host-obsidian.js and in fake-host.js together, never one without the others.
 //
-// This file grows one screen at a time during phase 3. So far: the Writing log.
+// This file grows one screen at a time during phase 3. So far: the Writing log and the Writing history.
 
 /**
  * One writing log file's figures: the project it belongs to, and its rows.
@@ -24,6 +24,9 @@
  * @property {() => Array<{name:string, path:string}>} allProjects   Every writing project.
  * @property {() => Promise<LogSource[]>} logSources     The writing log figures, one entry per log file.
  * @property {() => (void|Promise<void>)} openHistory    Open the Writing history screen.
+ * @property {(el:HTMLElement, name:string) => void} setIcon   Draw the named icon into an element.
+ * @property {(path:string) => string} backLabel         The words on a "back to the project" button for a project folder path.
+ * @property {(el:HTMLElement, path:string) => (void|Promise<void>)} goProject   Take the tab that holds el back to that project's screen.
  */
 
 module.exports = {};
