@@ -71,6 +71,7 @@ Baseline: run on 0.9.0 first, on the same vault, and keep the notes. Later runs 
 - [x] Export → PDF: the PDF has the right pages and fonts.
 - [x] Export → ePub, Markdown and text each write a file.
 - [ ] Shelf import button and dragging files onto the Shelf work the same way: a .txt or .md arrives as a note; a .pdf, .docx and .rtf arrive as the original file.
+- [ ] In the Shelf a PDF, a Word file and an RTF file each show an icon of their own kind (PDF, DOC, RTF), in grid, list and details views.
 - [ ] Right-click a PDF, Word or RTF file in the Shelf, choose "Make an editable note": a note with its text appears beside it and the original stays.
 - [x] `Replace in project` replaces in several chapters; `Undo the last replace in project` restores them.
 

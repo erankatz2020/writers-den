@@ -57,3 +57,12 @@ test('Make an editable note: a note beside the file with its text, the original 
   await shelf.makeNotes([rtf]);
   assert.equal(vault.made[1].path, 'Book/Old 2.md');
 });
+
+test('every kind of file the Shelf lists has an icon of its own kind, Word and RTF files included', () => {
+  for (const e of L.SHELF_REF_EXT) assert.ok(L.SHELF_REF_ICONS[e], 'no icon for .' + e);
+  assert.equal(L.SHELF_REF_ICONS.docx, 'wd-doc');
+  assert.equal(L.SHELF_REF_ICONS.rtf, 'wd-rtf');
+  assert.equal(L.SHELF_REF_ICONS.pdf, 'wd-pdf');
+  const shelf = Object.create(L.ShelfUI.prototype);
+  assert.equal(shelf.iconFor({ extension: 'DOCX' }), 'wd-doc');
+});

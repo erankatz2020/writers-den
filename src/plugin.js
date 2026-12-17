@@ -792,7 +792,7 @@ const SH_COLORS = [['Red', '#e5534b'], ['Orange', '#e08a2c'], ['Yellow', '#c9a22
 const SH_VIEWS = ['grid', 'list', 'details'];
 // Reference files the Shelf shows next to notes and canvases (Obsidian opens all of these itself).
 const SHELF_REF_EXT = new Set(['pdf', 'docx', 'rtf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'bmp', 'mp3', 'wav', 'ogg', 'm4a', 'flac', 'webm', 'mp4', 'mov', 'mkv', 'ogv']);
-const SHELF_REF_ICONS = { pdf: 'wd-pdf', png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image', svg: 'image', avif: 'image', bmp: 'image', mp3: 'music', wav: 'music', ogg: 'music', m4a: 'music', flac: 'music', webm: 'film', mp4: 'film', mov: 'film', mkv: 'film', ogv: 'film' };
+const SHELF_REF_ICONS = { pdf: 'wd-pdf', docx: 'wd-doc', rtf: 'wd-rtf', png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image', svg: 'image', avif: 'image', bmp: 'image', mp3: 'music', wav: 'music', ogg: 'music', m4a: 'music', flac: 'music', webm: 'film', mp4: 'film', mov: 'film', mkv: 'film', ogv: 'film' };
 
 // ---- import: Word (.docx) and RTF to markdown, without any library ----
 const ZIP_MAX = 64 * 1024 * 1024;   // refuse to unpack more than this from one zip entry
@@ -8307,6 +8307,8 @@ module.exports = class WritersDen extends Plugin {
   async onload() {
     // A document with "PDF" on it, for PDF files on the Shelf (Obsidian's icon set has none).
     addIcon('wd-pdf', '<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M26 10 H60 L80 30 V88 Q80 92 76 92 H30 Q26 92 26 88 Z"/><path d="M60 10 V30 H80"/><path d="M34 76 V55 H40 A5.5 5.5 0 0 1 40 66 H34"/><path d="M48 55 V76 M48 55 H51 A10.5 10.5 0 0 1 51 76 H48"/><path d="M64 76 V55 H73 M64 65.5 H71"/></g>');
+    addIcon('wd-doc', '<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M26 10 H60 L80 30 V88 Q80 92 76 92 H30 Q26 92 26 88 Z"/><path d="M60 10 V30 H80"/><path d="M32 55 V76 M32 55 H35 A6 10.5 0 0 1 35 76 H32"/><path d="M46 65.5 A5 10.5 0 1 0 56 65.5 A5 10.5 0 1 0 46 65.5"/><path d="M72 57 H68 A4.5 9 0 0 0 68 74 H72"/></g>');
+    addIcon('wd-rtf', '<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M26 10 H60 L80 30 V88 Q80 92 76 92 H30 Q26 92 26 88 Z"/><path d="M60 10 V30 H80"/><path d="M33 76 V55 H39 A5 5.5 0 0 1 39 66 H33 M39 66 L44 76"/><path d="M47 55 H59 M53 55 V76"/><path d="M63 76 V55 H73 M63 65.5 H71"/></g>');
     const saved = (await this.loadData()) || {};
     this.settings = Object.assign({}, DEFAULTS, saved);
     // names used before Drawer became Shelf and Scratchpad became Notepad
