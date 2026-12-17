@@ -27,6 +27,8 @@ jobs:
           [ "$listed" = "$min" ] || { echo "versions.json needs \"$v\": \"$min\""; exit 1; }
       # The same build Obsidian's review runs: main.js is bundled by esbuild from src/plugin.js,
       # styles.css is an exact copy of src/plugin.css; manifest.json stays as in the repo.
+      - name: Install the build tools
+        run: npm ci
       - name: Build
         run: |
           npm run build
