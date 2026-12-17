@@ -28,10 +28,16 @@ const NAMES = [
   'tlHuman', 'tlScale', 'tlTicks', 'tlPack', 'tlGapHeight', 'tlIsRtl', 'tlConvertDate', 'tlDefaultDate', 'tlDateFromParts', 'tlPartsOfDate', 'tlPartsProblem', 'wkTemplateText', 'wkTemplateCats', 'tlAddEvent', 'tlDeleteEvent', 'tlRestoreEvent', 'WK_CATS', 'WK_CAT_PROP', 'wkKey', 'wkIsBuiltin', 'wkLabel', 'wkCategoryOf', 'wkGroups', 'wkOptions', 'wkPlan', 'wkYamlValue', 'WK_RESERVED', 'tlNoteName', 'tlRemapPath', 'tlForgetPath', 'tlChapterLinks', 'wkNameParts', 'wkAliasesToAdd', 'TL_PALETTE', 'tlColorOf', 'tlTrackX', 'tlTickMode', 'tlSpanFit', 'tlArcBeats', 'tlArcFit', 'tlDefaultTracks', 'tlDefaultArc', 'tlHex', 'tlEventColor', 'tlEventDots', 'tlHasFullDates', 'tlCalKeys', 'tlCalMonth', 'tlMonthKey', 'wkCatColor', 'WK_CAT_COLORS', 'tlRelEdges', 'tlRelChanges', 'tlCirclePos', 'tlAddPhase', 'tlRemovePhase', 'tlPhasesAt', 'TL_KINDS', 'TL_START', 'tlCharOfNote', 'tlEnsureChar', 'tlCharRels', 'tlStarPos', 'tlStepWhen', 'tlKindsOf', 'tlIsDashed', 'tlAddKind', 'tlCleanKinds', 'tlShortName', 'tlLabelX', 'tlForceStep', 'wkFindNames', 'tlEndSpan', 'tlUntil', 'tlEndProblem', 'tlOngoing',
 ];
 
+// Functions that moved into packages/core/src/logic/ are required straight from there.
+const CORE = Object.assign({},
+  require('../packages/core/src/logic/chapters'),
+  require('../packages/core/src/logic/replace'),
+  require('../packages/core/src/logic/timeline'));
+
 function loadPlugin() {
   const file = path.join(__dirname, '..', 'src', 'plugin.js');
   const src = fs.readFileSync(file, 'utf8') +
-    '\nmodule.exports.__test = { ' + NAMES.join(', ') + ' };\n';
+    '\nmodule.exports.__test = { ' + NAMES.filter((n) => !(n in CORE)).join(', ') + ' };\n';
   const m = new Module(file, module);
   m.filename = file;
   m.paths = Module._nodeModulePaths(path.dirname(file));
@@ -39,7 +45,7 @@ function loadPlugin() {
   m.require = (id) => (id in FAKE ? FAKE[id] : realRequire(id));
   m._compile(src, file);
   const WritersDen = m.exports;
-  return { WritersDen, ...WritersDen.__test };
+  return { WritersDen, ...WritersDen.__test, ...CORE };
 }
 
 // A stand-in for the plugin with only the parts the citation code reads: the settings and the sources.
