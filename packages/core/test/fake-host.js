@@ -10,6 +10,9 @@ function fakeHost(over = {}) {
     allProjects: () => [],
     logSources: async () => [],
     openHistory: () => { calls.push('openHistory'); },
+    setIcon: (el, name) => { calls.push('icon:' + name); },
+    backLabel: (path) => (path && path !== 'all' ? path.split('/').pop() : 'Writing Projects'),
+    goProject: (el, path) => { calls.push('goProject:' + path); },
     ...over,
   };
   return host;

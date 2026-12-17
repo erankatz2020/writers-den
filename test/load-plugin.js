@@ -47,7 +47,19 @@ function loadPlugin() {
   m.filename = file;
   m.paths = Module._nodeModulePaths(path.dirname(file));
   const realRequire = m.require.bind(m);
-  m.require = (id) => (id in FAKE ? FAKE[id] : realRequire(id));
+  // src/host-obsidian.js needs obsidian too, so it is loaded the same way, with the stand-ins.
+  const hostFile = path.join(__dirname, '..', 'src', 'host-obsidian.js');
+  m.require = (id) => {
+    if (id in FAKE) return FAKE[id];
+    if (id === './host-obsidian') {
+      const h = new Module(hostFile, m);
+      h.filename = hostFile; h.paths = Module._nodeModulePaths(path.dirname(hostFile));
+      h.require = (x) => (x in FAKE ? FAKE[x] : Module.prototype.require.call(h, x));
+      h._compile(fs.readFileSync(hostFile, 'utf8'), hostFile);
+      return h.exports;
+    }
+    return realRequire(id);
+  };
   m._compile(src, file);
   const WritersDen = m.exports;
   return { WritersDen, ...WritersDen.__test, ...CORE };
