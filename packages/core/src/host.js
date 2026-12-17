@@ -34,6 +34,7 @@
  * @property {HostOutline} outline
  * @property {HostTimeline} timeline
  * @property {HostWiki} wiki
+ * @property {HostShelf} shelf
  * @property {(path:string) => string} backLabel         The words on a "back to the project" button for a project folder path.
  * @property {(el:HTMLElement, path:string) => (void|Promise<void>)} goProject   Take the tab that holds el back to that project's screen.
  */
@@ -58,6 +59,9 @@
  * @property {(title:string, value:string, onSubmit:(v:string)=>void, allowEmpty?:boolean) => void} askName   A small box that asks for a name.
  * @property {(folder:FileRef, taken:Set<string>, onChoose:(f:FileRef)=>void) => void} pickChapterFile   Search a folder's notes (leaving out the names in `taken`) and pick one.
  * @property {(projectPath:string, done:()=>void) => void} askWikiCategories   The box that sets wiki categories from folders (done runs after it changed something).
+ * @property {(onPick:(folder:FileRef)=>void) => void} askFolder   A box that picks a folder.
+ * @property {(folder:FileRef, onCreate:(o:object)=>void, opts?:object) => void} askNewFile   The New file box (kinds of file; wiki entries may pick a category).
+ * @property {() => void} askNewProject   The New project box.
  * @property {(onSubmit:(name:string, dashed:boolean)=>void) => void} askKind   A box that asks for a new kind of relationship: its name, and whether it is drawn dashed.
  * @property {(title:string, noteName:string, done:(choice:string)=>void) => void} askDeleteEvent   Ask whether to delete an event only, or its wiki note too (done gets 'event' or 'both'; closing it chooses nothing).
  * @property {(e:MouseEvent, items:MenuItemSpec[]) => void} menu   Show a context menu at the mouse.
@@ -81,6 +85,11 @@
  * @property {(target:string, sourcePath:string) => (FileRef|null)} resolveLink   The note a [[link]] points to, seen from the note that holds the link.
  * @property {(file:FileRef) => Promise<any>} trash   Move a file to the trash.
  * @property {() => FileRef[]} markdown   Every note in the vault.
+ * @property {(file:FileRef) => Promise<ArrayBuffer>} readBinary   Read a file's bytes.
+ * @property {(file:FileRef, path:string) => Promise<FileRef>} copy   Copy a file to a new path.
+ * @property {(file:FileRef, sourcePath:string) => string} link   A link to a file, as Obsidian writes it from the note at sourcePath.
+ * @property {(fn:()=>void) => void} onChange   Call fn after a file was created, deleted, renamed or its properties changed.
+ * @property {(buf:ArrayBuffer) => Promise<string>} pdfToMarkdown   The text of a PDF as markdown.
  * @property {() => Object<string, Object<string, number>>} resolvedLinks   Which notes link to which: source path, then target path, then how many links.
  * @property {(file:FileRef, newPath:string) => Promise<any>} move   Move or rename a file or folder, keeping links to it up to date.
  * @property {(files:File[], destPath:string) => Promise<any>} addDropped   Add files dragged in from outside to a folder.
@@ -96,6 +105,9 @@
  * @typedef {object} HostWorkspace
  * @property {() => (FileRef|null)} currentFile                  The note the writer is on.
  * @property {(file:FileRef) => (void|Promise<void>)} openFile   Open a file in a new tab.
+ * @property {() => boolean} canOpenExternal   Can a file open in the computer's own app?
+ * @property {(path:string) => Promise<any>} openExternal   Open a file in the computer's own app.
+ * @property {(file:FileRef) => void} openOrFocus   Bring a file's tab forward if it is open, else open it in a new tab.
  * @property {(file:FileRef) => Promise<any>} openInDen   Open a note in a new tab and add the tab to Writer's Den.
  * @property {(file:FileRef, newTab?:boolean) => Promise<void>} openInEditor   Open a note in an editor, reusing an open one unless a new tab is wanted.
  * @property {(link:string, sourcePath:string, newTab?:boolean) => (void|Promise<void>)} openLink   Open a [[link]] as written in sourcePath.
@@ -143,6 +155,19 @@
  * @property {(file:FileRef, patch:object) => Promise<any>} linkEvent   Put an entry on the timeline as an event, or change its date.
  * @property {(file:FileRef) => Promise<any>} eventOf   The timeline event an entry is linked to, or null.
  * @property {(file:FileRef) => string[]} namesOf   The entry's name and aliases.
+ *
+ * @typedef {object} HostShelf   What the Shelf needs from the plugin: its clipboard, the file being dragged, and the screens it opens.
+ * @property {() => ({mode:string, paths:string[]}|null)} clip   The copied or cut files.
+ * @property {(clip:({mode:string, paths:string[]}|null)) => void} setClip   Remember copied or cut files.
+ * @property {(path:(string|null)) => void} setDragFile   Remember which file is being dragged (so the editor can take a drop).
+ * @property {(fileOrLike:object) => (FileRef|null)} projectFolder   The project a file or folder belongs to.
+ * @property {(projectPath:string) => any[]} wikiCatOptions   Categories a new wiki entry can have.
+ * @property {(folder:FileRef, o:object) => Promise<(FileRef|null)>} createKindFile   Make a file of a kind (chapter, outline, wiki entry...).
+ * @property {(path:string) => ({project:string, id:string}|null)} tlLink   The timeline event a note is linked to.
+ * @property {(file:FileRef) => any} openOutline   Open an outline note in the Outline.
+ * @property {(file:FileRef) => any} openCardstack   Open a cards note in the Cards screen.
+ * @property {(file:FileRef) => any} openManuscript   Open a manuscript note in the Manuscript.
+ * @property {(folder:(FileRef|null)) => any} openCompile   Open the Compile / export screen.
  *
  * @typedef {object} HostNotepad
  * @property {() => Promise<string>} read

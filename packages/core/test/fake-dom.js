@@ -6,6 +6,7 @@ class FakeEl {
     this.dataset = {};
     this.tag = tag; this.parent = parent; this.children = []; this.listeners = {};
     this.cls = opts.cls || ''; this.text = opts.text || ''; this.attr = opts.attr || {};
+    for (const k of Object.keys(this.attr)) if (k.startsWith('data-')) this.dataset[k.slice(5).replace(/-(\w)/g, (m, c) => c.toUpperCase())] = this.attr[k];
     this.value = opts.value !== undefined ? opts.value : ''; this.selected = false; this.style = { setProperty() {} }; this.tabIndex = 0; this.disabled = false;
   }
   get isConnected() { return true; }
