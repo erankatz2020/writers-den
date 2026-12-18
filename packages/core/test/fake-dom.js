@@ -22,7 +22,7 @@ class FakeEl {
   setAttr(k, v) { this.attr[k] = v; }
   getAttribute(k) { return this.attr[k] === undefined ? null : this.attr[k]; }
   contains(e) { return e === this || this.all().includes(e); }
-  get ownerDocument() { return { createElementNS: (ns, tag) => new FakeEl(tag) }; }
+  get ownerDocument() { return { createElementNS: (ns, tag) => new FakeEl(tag), defaultView: { setTimeout: (fn) => { fn(); return 0; } } }; }
   after(n) { if (!this.parent) return; if (n.parent) n.parent.children = n.parent.children.filter((c) => c !== n); const i = this.parent.children.indexOf(this); this.parent.children.splice(i + 1, 0, n); n.parent = this.parent; }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); }
   replaceWith(n) { if (!this.parent) return; const i = this.parent.children.indexOf(this); if (i >= 0) this.parent.children[i] = n; n.parent = this.parent; }
