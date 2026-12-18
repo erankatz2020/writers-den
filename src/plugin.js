@@ -2,7 +2,8 @@
 // Writer’s Den: a focus band + typewriter scrolling + a scoped paper look,
 // applied to ONE pinned writing pane or to ALL panes (a setting).
 // Plain JavaScript on purpose: no build step, no dependencies. Obsidian supplies the modules below.
-const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Menu, Modal, FuzzySuggestModal, SuggestModal, requestUrl, sanitizeHTMLToDom, TFile, normalizePath, setIcon, editorInfoField, addIcon, AbstractInputSuggest, MarkdownRenderer, Component, editorLivePreviewField } = require('obsidian');
+const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Modal, FuzzySuggestModal, SuggestModal, requestUrl, sanitizeHTMLToDom, TFile, normalizePath, setIcon, editorInfoField, addIcon, AbstractInputSuggest, MarkdownRenderer, Component, editorLivePreviewField } = require('obsidian');
+const { Menu } = require('../packages/core/src/ui/menu');
 const { EditorView, Decoration, ViewPlugin, WidgetType } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
 // Plain logic that works without Obsidian lives in packages/core/src/logic/ (bundled into main.js by esbuild).
@@ -500,7 +501,7 @@ class HomeView extends ItemView {
     };
     for (const [key, icon, label, tip] of DESK_RAIL) rbtn(icon, label, tip, open[key]);
     rbtn('plus', 'New', 'Create something new', (ev) => {
-      const m = new Menu();
+      const m = new Menu(p.host);
       m.addItem((i) => i.setTitle('Chapter').setIcon('file-text').onClick(() => this.createKind('text', folder, path)));
       m.addSeparator();
       for (const [k, label, icon] of [['cards', 'Cards', 'layout-grid'], ['wiki', 'Wiki entry', 'users']]) m.addItem((i) => i.setTitle(label).setIcon(icon).onClick(() => this.createKind(k, folder, path)));
@@ -1157,7 +1158,7 @@ class ManuscriptView extends ItemView {
       const pfile = this.plugin.citeProjectFile(this.file), st = this.plugin.citeStyleFor(this.file);
       const sname = (CITE_STYLES.find((x) => x[0] === st) || [])[1] || st;
       this.btn(bar, 'quote', 'References', 'Citations: insert one, reference style (' + sname + '), reload the sources', (e) => {
-        const mn = new Menu();
+        const mn = new Menu(this.plugin.host);
         if (!this.preview) mn.addItem((it) => it.setTitle('Insert citation…').setIcon('quote').onClick(() => this.plugin.openCite()));
         mn.addItem((it) => it.setTitle('Reference style: ' + sname + '…').setIcon('library').onClick(() => citeStyleDialog(this.plugin.host, pfile, () => window.setTimeout(() => this.render(), 300))));
         mn.addItem((it) => it.setTitle('Reload the sources').setIcon('refresh-cw').onClick(async () => {
@@ -1246,7 +1247,7 @@ class ManuscriptView extends ItemView {
     ch.wEl = h.createSpan({ cls: 'wr-ms-ol-w' });
     const more = h.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': 'More' } }); setIcon(more, 'more-horizontal');
     more.addEventListener('click', (e) => {
-      const mn = new Menu();
+      const mn = new Menu(this.plugin.host);
       if (ch.file) mn.addItem((it) => it.setTitle('Open note').setIcon('file-text').onClick(() => this.app.workspace.getLeaf('tab').openFile(ch.file)));
       if (i > 0) mn.addItem((it) => it.setTitle('Move up').setIcon('arrow-up').onClick(async () => { const a = this.model.items; [a[i - 1], a[i]] = [a[i], a[i - 1]]; await this.commit(true); }));
       if (i < this.chs.length - 1) mn.addItem((it) => it.setTitle('Move down').setIcon('arrow-down').onClick(async () => { const a = this.model.items; [a[i + 1], a[i]] = [a[i], a[i + 1]]; await this.commit(true); }));
@@ -1866,7 +1867,7 @@ module.exports = class WritersDen extends Plugin {
     new Notice('Removed from Writer’s Den: ' + leaf.getDisplayText());
   }
   addPaneMenu(e) {
-    const m = new Menu(), targets = this.targetLeaves();
+    const m = new Menu(this.host), targets = this.targetLeaves();
     const leaves = this.noteLeaves();
     if (leaves.length < 2) m.addItem((i) => i.setTitle('Open another note in a pane first').setDisabled(true));
     for (const l of leaves) {

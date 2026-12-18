@@ -153,6 +153,13 @@ measure @ app.js:11
 - [ ] A manuscript in a project without an outline: "New manuscript", give it a name, then pick the files that go in.
 - [ ] Typing in a wiki entry, the notepad or another helper note does not change today's words, the goal or the writing log; typing in a chapter does.
 
+## Menus (phase 4, part 7)
+
+- [ ] Home, "New" button: Chapter, Cards, Wiki entry, Blank canvas.
+- [ ] Manuscript, a chapter's "...": Open note, Move up/down, Remove from manuscript.
+- [ ] Manuscript, "References" (academic project or Zotero): Insert citation, Reference style, Reload the sources.
+- [ ] "+ Pane" chip: lists the open notes, ticks the ones in the Den; with fewer than two shows the grey hint.
+
 Write the date, version and anything that failed at the bottom of each run:
 
 | Date   | Version          | Result      | Notes |
