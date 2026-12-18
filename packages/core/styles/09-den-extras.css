@@ -1,6 +1,6 @@
 /* Lamp glow and edge shadow (colors per look; any other look uses the accent color). */
 .wr-glow, .wr-vig { position: absolute; pointer-events: none; z-index: 5; }
-.wr-glow { --wr-g: color-mix(in srgb, var(--wr-glow-base, var(--text-accent)) calc(var(--wr-glow, 0.5) * var(--wr-glow-k, 42%)), transparent);
+.wr-glow { --wr-g: color-mix(in srgb, var(--wr-glow-base, var(--wd-text-accent)) calc(var(--wr-glow, 0.5) * var(--wr-glow-k, 42%)), transparent);
   background: linear-gradient(to right, transparent 0%, var(--wr-g) 7%, var(--wr-g) 93%, transparent 100%);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.2) 18%, rgba(0,0,0,.6) 34%, #000 50%, rgba(0,0,0,.6) 66%, rgba(0,0,0,.2) 82%, transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.2) 18%, rgba(0,0,0,.6) 34%, #000 50%, rgba(0,0,0,.6) 66%, rgba(0,0,0,.2) 82%, transparent 100%); }
@@ -16,37 +16,37 @@ body.wr-zen .wr-paper-lamplight { background: radial-gradient(ellipse at 50% 38%
 body.wr-zen .wr-paper-parchment { background: radial-gradient(ellipse at 50% 38%, #fcf6e8 0%, #f3e9d2 50%, #e0d2b4 100%); }
 body.wr-zen .wr-paper-library { background: radial-gradient(ellipse at 50% 38%, #1f362b 0%, #12211a 45%, #080f0c 100%); }
 body.wr-zen .wr-on[class*="wr-paper-"] .inline-title { font-size: 15px; font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; }
-body.wr-zen .wr-on[class*="wr-paper-"] .inline-title:not(#wr-weight) { color: var(--text-muted); }
+body.wr-zen .wr-on[class*="wr-paper-"] .inline-title:not(#wr-weight) { color: var(--wd-text-muted); }
 
 /* Corkboard: index cards on a desk. */
-.wr-cb-wrap { background: repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0 2px, transparent 2px 5px), radial-gradient(ellipse at 50% 15%, var(--background-secondary), var(--background-secondary-alt) 90%); padding: 18px; border-radius: 10px; }
+.wr-cb-wrap { background: repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0 2px, transparent 2px 5px), radial-gradient(ellipse at 50% 15%, var(--wd-background-secondary), var(--wd-background-secondary-alt) 90%); padding: 18px; border-radius: 10px; }
 .wr-cb-board { gap: 24px; }
-.wr-cb-card { --text-normal: #3a2c20; --text-muted: #6c5b49; --text-faint: #8a7a64; --icon-color: #6c5b49; background: #f1e5cb; color: #3a2c20; border: 0; border-top: 3px solid #b8553a; border-radius: 4px; box-shadow: 0 1px 0 rgba(255,255,255,0.5) inset, 0 8px 18px rgba(0,0,0,0.38); font-family: var(--font-text); transition: transform 0.12s ease, box-shadow 0.12s ease; }
+.wr-cb-card { --text-normal: #3a2c20; --text-muted: #6c5b49; --text-faint: #8a7a64; --icon-color: #6c5b49; background: #f1e5cb; color: #3a2c20; border: 0; border-top: 3px solid #b8553a; border-radius: 4px; box-shadow: 0 1px 0 rgba(255,255,255,0.5) inset, 0 8px 18px rgba(0,0,0,0.38); font-family: var(--wd-font-text); transition: transform 0.12s ease, box-shadow 0.12s ease; }
 .theme-light .wr-cb-card { background: #fffaf0; box-shadow: 0 1px 0 #fff inset, 0 8px 18px rgba(90, 60, 30, 0.26); }
 .wr-cb-card:hover { transform: translateY(-3px) rotate(-0.6deg); box-shadow: 0 14px 26px rgba(0,0,0,0.45); }
 .theme-light .wr-cb-card:hover { box-shadow: 0 14px 26px rgba(90, 60, 30, 0.32); }
 .wr-cb-card.is-folder { background: #e6d8b8; }
 .theme-light .wr-cb-card.is-folder { background: #f3e9d2; }
 /* the line that shows where a dragged card lands, and the outline on a folder card that will receive dropped files, must win over the card's own shadow in every theme */
-.wr-cb-card.is-drop-before, .wr-cb-card.is-drop-before:hover, .theme-light .wr-cb-card.is-drop-before { box-shadow: -8px 0 0 0 var(--interactive-accent); }
-.wr-cb-card.is-drop-after, .wr-cb-card.is-drop-after:hover, .theme-light .wr-cb-card.is-drop-after { box-shadow: 8px 0 0 0 var(--interactive-accent); }
-.wr-cb-card.is-drop-files, .wr-cb-card.is-drop-files:hover, .wr-cb-card.is-drop-into, .wr-cb-card.is-drop-into:hover { outline: 3px solid var(--interactive-accent); outline-offset: 2px; }
-.wr-cb-title { font-family: var(--font-text); font-size: 1.05em; }
+.wr-cb-card.is-drop-before, .wr-cb-card.is-drop-before:hover, .theme-light .wr-cb-card.is-drop-before { box-shadow: -8px 0 0 0 var(--wd-interactive-accent); }
+.wr-cb-card.is-drop-after, .wr-cb-card.is-drop-after:hover, .theme-light .wr-cb-card.is-drop-after { box-shadow: 8px 0 0 0 var(--wd-interactive-accent); }
+.wr-cb-card.is-drop-files, .wr-cb-card.is-drop-files:hover, .wr-cb-card.is-drop-into, .wr-cb-card.is-drop-into:hover { outline: 3px solid var(--wd-interactive-accent); outline-offset: 2px; }
+.wr-cb-title { font-family: var(--wd-font-text); font-size: 1.05em; }
 
 /* The ribbon quill lights up while the Den is on. */
-.wr-ribbon-lit { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--text-accent) 75%, transparent)); }
-.wr-ribbon-lit:not(#wr-weight) { color: var(--text-accent); }
-.wr-ribbon-lit svg { stroke: var(--text-accent); }
+.wr-ribbon-lit { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--wd-text-accent) 75%, transparent)); }
+.wr-ribbon-lit:not(#wr-weight) { color: var(--wd-text-accent); }
+.wr-ribbon-lit svg { stroke: var(--wd-text-accent); }
 
 /* Zen word count: faint, bottom corner, never in the way. */
-.wr-zen-count { position: fixed; right: 22px; bottom: 14px; z-index: 30; font: 12px var(--font-interface); letter-spacing: 0.06em; color: var(--text-faint, #8a7b66); opacity: 0.55; pointer-events: none; transition: opacity 0.3s ease; }
+.wr-zen-count { position: fixed; right: 22px; bottom: 14px; z-index: 30; font: 12px var(--wd-font-interface); letter-spacing: 0.06em; color: var(--wd-text-faint, #8a7b66); opacity: 0.55; pointer-events: none; transition: opacity 0.3s ease; }
 .wr-zen-count:hover { opacity: 0.9; }
 body:not(.wr-zen) .wr-zen-count { display: none; }
 
 /* Den bar in Zen: hidden until the mouse reaches the bottom edge (default), always shown, or hidden. */
 body.wr-zen.wr-zenbar-hide .wr-denbar { display: none; }
 body.wr-zen.wr-zenbar-hover .wr-denbar, body.wr-zen:not(.wr-zenbar-show):not(.wr-zenbar-hide) .wr-denbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; opacity: 0; transition: opacity 0.2s ease; background: transparent; border-top-color: transparent; }
-body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):not(.wr-zenbar-hide) .wr-denbar:hover { opacity: 1; background: var(--background-secondary); border-top-color: var(--background-modifier-border); }
+body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):not(.wr-zenbar-hide) .wr-denbar:hover { opacity: 1; background: var(--wd-background-secondary); border-top-color: var(--wd-background-modifier-border); }
 .wr-zen-count { bottom: 38px; }
 
 /* No arrow rows on the band grips; the line stays draggable. */

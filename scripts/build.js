@@ -2,7 +2,7 @@
 //
 // It checks the sources, then bundles them with esbuild into the two files Obsidian installs:
 //   src/plugin.js  -> main.js    (one CommonJS file; not minified, so it stays readable for review)
-//   packages/core/styles/*.css (in file-name order) -> styles.css (joined, one after the other)
+//   src/obsidian-vars.css, then packages/core/styles/*.css (in file-name order) -> styles.css (joined, one after the other)
 // obsidian, electron and @codemirror/* are left out of the bundle: Obsidian supplies them at run time,
 // and Node's own modules are never bundled. Today src/plugin.js is one file with nothing of its own to
 // pull in, so main.js is the same code in esbuild's wrapper; once code moves into packages/core the
@@ -47,9 +47,11 @@ if (js) {
 const styleDir = path.join(root, "packages", "core", "styles");
 const styleFiles = fs.existsSync(styleDir) ? fs.readdirSync(styleDir).filter((n) => n.endsWith(".css")).sort() : [];
 if (!styleFiles.length) problems.push("packages/core/styles has no .css files");
+// What the host's own names (--wd-*) mean in Obsidian comes first, then the core's files.
 const parts = [];
-for (const name of styleFiles) {
-  const bytes = readBytes(path.join("packages", "core", "styles", name));
+const hostVars = "src/obsidian-vars.css";
+for (const name of [null, ...styleFiles]) {
+  const bytes = readBytes(name ? path.join("packages", "core", "styles", name) : hostVars);
   if (!bytes) continue;
   const stripped = bytes.toString("utf8")
     .replace(/\/\*[\s\S]*?\*\//g, "")
@@ -59,7 +61,7 @@ for (const name of styleFiles) {
     if (ch === "{") depth++;
     else if (ch === "}" && --depth < 0) break;
   }
-  if (depth !== 0) problems.push(`packages/core/styles/${name} has unbalanced { }`);
+  if (depth !== 0) problems.push(`${name ? "packages/core/styles/" + name : hostVars} has unbalanced { }`);
   parts.push(bytes);
 }
 const css = Buffer.concat(parts);

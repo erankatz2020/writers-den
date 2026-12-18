@@ -14,16 +14,16 @@
 }
 .wr-mask-top {
   top: 0;
-  background: linear-gradient(to bottom, var(--wr-cover, var(--background-primary)) 0, var(--wr-cover, var(--background-primary)) calc(100% - 56px), transparent 100%);
+  background: linear-gradient(to bottom, var(--wr-cover, var(--wd-background-primary)) 0, var(--wr-cover, var(--wd-background-primary)) calc(100% - 56px), transparent 100%);
 }
 .wr-mask-bottom {
   bottom: 0;
-  background: linear-gradient(to top, var(--wr-cover, var(--background-primary)) 0, var(--wr-cover, var(--background-primary)) calc(100% - 56px), transparent 100%);
+  background: linear-gradient(to top, var(--wr-cover, var(--wd-background-primary)) 0, var(--wr-cover, var(--wd-background-primary)) calc(100% - 56px), transparent 100%);
 }
 .wr-noframe .wr-mask, .wr-noframe .wr-grip-v { display: none; }
 
 /* Mouse grips (like Word-Smith's): a line with a row of arrows at the band's top and bottom edge, and a strip at each side of the text column. */
-.wr-grip { position: absolute; z-index: 7; touch-action: none; --wr-grip-color: var(--text-muted); }
+.wr-grip { position: absolute; z-index: 7; touch-action: none; --wr-grip-color: var(--wd-text-muted); }
 .wr-grip-v { height: 30px; cursor: ns-resize; }
 .wr-grip-v::after { content: ''; position: absolute; left: 0; right: 0; height: 2px; background: var(--wr-grip-color); opacity: 0.85; }
 .wr-grip-top::after { bottom: 0; }
@@ -31,9 +31,9 @@
 .wr-arrows { position: absolute; left: 0; right: 0; display: flex; justify-content: space-around; color: var(--wr-grip-color); font-size: 13px; line-height: 1; opacity: 0.85; pointer-events: none; }
 .wr-grip-top .wr-arrows { top: 5px; }
 .wr-grip-bottom .wr-arrows { bottom: 5px; }
-.wr-grip-h { width: 10px; cursor: ew-resize; background: var(--background-modifier-border); opacity: 0.55; border-radius: 3px; }
+.wr-grip-h { width: 10px; cursor: ew-resize; background: var(--wd-background-modifier-border); opacity: 0.55; border-radius: 3px; }
 .wr-grip-h::after { content: ''; position: absolute; top: 50%; left: 3px; height: 48px; width: 3px; margin-top: -24px; border-radius: 2px; background: var(--wr-grip-color); opacity: 0.8; }
-.wr-grip:hover, .wr-grip.is-dragging { --wr-grip-color: var(--text-accent); }
+.wr-grip:hover, .wr-grip.is-dragging { --wr-grip-color: var(--wd-text-accent); }
 .wr-grip-h:hover, .wr-grip-h.is-dragging { opacity: 1; }
 .wr-grips-off .wr-grip { display: none; }
 /* Band off: no handles on screen. The side strips only show when the mouse is on them. */
@@ -46,7 +46,7 @@
 .wr-status { display: inline-flex; gap: 10px; align-items: center; }
 .wr-chip { cursor: pointer; opacity: 0.45; white-space: nowrap; }
 .wr-chip:hover { opacity: 0.85; }
-.wr-chip.is-on { opacity: 1; color: var(--text-accent); }
+.wr-chip.is-on { opacity: 1; color: var(--wd-text-accent); }
 
 /* Typewriter scrolling: room above and below so the first and last lines can reach the middle. */
 .wr-tw .cm-content:not(#wr-weight) { padding-bottom: var(--wr-pad, 40vh); }
@@ -78,33 +78,33 @@
 .wr-on[class*="wr-paper-"] .cm-scroller,
 .wr-on[class*="wr-paper-"] .view-content,
 .wr-on[class*="wr-paper-"] .markdown-preview-view {
-  background: var(--background-primary);
+  background: var(--wd-background-primary);
 }
 /* Properties (frontmatter) take their colors from the look too; Obsidian resolves these once at the top level, so they must be re-set here. */
 .wr-on[class*="wr-paper-"], .wr-on[class*="wr-paper-"] :is(.metadata-container, .markdown-source-view, .markdown-preview-view) {
-  --metadata-label-text-color: var(--text-muted); --metadata-label-text-color-hover: var(--text-normal);
-  --metadata-input-text-color: var(--text-normal); --metadata-property-background-color-hover: rgba(127, 127, 127, 0.12);
-  --metadata-divider-color: var(--background-modifier-border); --collapse-icon-color: var(--text-faint); --icon-color: var(--text-muted);
+  --metadata-label-text-color: var(--wd-text-muted); --metadata-label-text-color-hover: var(--wd-text-normal);
+  --metadata-input-text-color: var(--wd-text-normal); --metadata-property-background-color-hover: rgba(127, 127, 127, 0.12);
+  --metadata-divider-color: var(--wd-background-modifier-border); --collapse-icon-color: var(--wd-text-faint); --icon-color: var(--wd-text-muted);
 }
-.wr-on[class*="wr-paper-"] .metadata-properties-heading, .wr-on[class*="wr-paper-"] .metadata-add-button { color: var(--text-muted); }
-.wr-on[class*="wr-paper-"] .metadata-property-key, .wr-on[class*="wr-paper-"] .metadata-property-icon { color: var(--text-muted); }
-.wr-on[class*="wr-paper-"] .metadata-input-longtext, .wr-on[class*="wr-paper-"] .metadata-input, .wr-on[class*="wr-paper-"] .metadata-property-value { color: var(--text-normal); }
+.wr-on[class*="wr-paper-"] .metadata-properties-heading, .wr-on[class*="wr-paper-"] .metadata-add-button { color: var(--wd-text-muted); }
+.wr-on[class*="wr-paper-"] .metadata-property-key, .wr-on[class*="wr-paper-"] .metadata-property-icon { color: var(--wd-text-muted); }
+.wr-on[class*="wr-paper-"] .metadata-input-longtext, .wr-on[class*="wr-paper-"] .metadata-input, .wr-on[class*="wr-paper-"] .metadata-property-value { color: var(--wd-text-normal); }
 /* The look decides the ink: body text stays readable whatever the app theme or light/dark mode says. */
-.wr-on[class*="wr-paper-"] .cm-content, .wr-on[class*="wr-paper-"] .cm-line, .wr-on[class*="wr-paper-"] .markdown-preview-view { color: var(--text-normal); }
-.wr-on[class*="wr-paper-"] .inline-title { color: var(--inline-title-color); }
-.wr-on[class*="wr-paper-"] .cm-cursor:not(#wr-weight) { border-left-color: var(--caret-color); }
+.wr-on[class*="wr-paper-"] .cm-content, .wr-on[class*="wr-paper-"] .cm-line, .wr-on[class*="wr-paper-"] .markdown-preview-view { color: var(--wd-text-normal); }
+.wr-on[class*="wr-paper-"] .inline-title { color: var(--wd-inline-title-color); }
+.wr-on[class*="wr-paper-"] .cm-cursor:not(#wr-weight) { border-left-color: var(--wd-caret-color); }
 /* The note title, the top bar and headings follow the paper look too (a theme can set them to its own colors). */
 .wr-on[class*="wr-paper-"] {
-  --icon-color: var(--text-muted);
-  --icon-color-hover: var(--text-normal);
+  --icon-color: var(--wd-text-muted);
+  --icon-color-hover: var(--wd-text-normal);
 }
-.wr-on[class*="wr-paper-"] .view-header { background: var(--background-primary); border-bottom-color: var(--background-modifier-border); }
+.wr-on[class*="wr-paper-"] .view-header { background: var(--wd-background-primary); border-bottom-color: var(--wd-background-modifier-border); }
 .wr-on[class*="wr-paper-"] .view-header-title,
-.wr-on[class*="wr-paper-"] .view-header-breadcrumb { color: var(--text-muted); }
-.wr-on[class*="wr-paper-"] .view-header-title-parent .view-header-breadcrumb-separator { color: var(--text-faint); }
+.wr-on[class*="wr-paper-"] .view-header-breadcrumb { color: var(--wd-text-muted); }
+.wr-on[class*="wr-paper-"] .view-header-title-parent .view-header-breadcrumb-separator { color: var(--wd-text-faint); }
 
 /* The Den bar: the writing chips, docked at the bottom of each writing pane. */
-.wr-denbar { display: flex; gap: 14px; align-items: center; flex: none; height: 28px; padding: 0 14px; font-size: var(--font-ui-smaller); background: var(--background-secondary); border-top: 1px solid var(--background-modifier-border); color: var(--text-muted); overflow-x: auto; }
+.wr-denbar { display: flex; gap: 14px; align-items: center; flex: none; height: 28px; padding: 0 14px; font-size: var(--wd-font-ui-smaller); background: var(--wd-background-secondary); border-top: 1px solid var(--wd-background-modifier-border); color: var(--wd-text-muted); overflow-x: auto; }
 
 /* Zen: hide the window chrome. Window-level, so it applies to the whole window. */
 body.wr-zen .workspace-ribbon:not(#wr-weight), body.wr-zen .status-bar:not(#wr-weight), body.wr-zen .workspace-tab-header-container:not(#wr-weight) { display: none; }
@@ -112,26 +112,26 @@ body.wr-zen .wr-on .view-header { display: none; }
 
 /* Page look: the text column is a sheet, slightly lighter than the darker ground around it (no outline), with roomy margins. */
 .wr-on.wr-page {
-  --wr-ground: color-mix(in srgb, var(--background-primary) 72%, black);
+  --wr-ground: color-mix(in srgb, var(--wd-background-primary) 72%, black);
   --wr-cover: var(--wr-ground);
 }
 .wr-on.wr-page .cm-editor:not(#wr-weight), .wr-on.wr-page .cm-scroller:not(#wr-weight), .wr-on.wr-page .view-content:not(#wr-weight) { background: var(--wr-ground); }
-.wr-on.wr-page .cm-content { background: var(--background-primary); box-shadow: 0 0 36px rgba(0, 0, 0, 0.28); box-sizing: border-box; }
+.wr-on.wr-page .cm-content { background: var(--wd-background-primary); box-shadow: 0 0 36px rgba(0, 0, 0, 0.28); box-sizing: border-box; }
 .wr-on.wr-page .cm-content:not(#wr-weight) { padding-left: clamp(28px, 7%, 76px); padding-right: clamp(28px, 7%, 76px); }
 /* Reading view gets the same sheet, so page settings apply in both modes (reading stays read-only).
    The pane is the ground; the centred column (the sizer) is the sheet. */
 .wr-on.wr-page .markdown-preview-view:not(#wr-weight) { background: var(--wr-ground); }
-.wr-on.wr-page .markdown-preview-sizer { background: var(--background-primary); box-shadow: 0 0 36px rgba(0, 0, 0, 0.28); box-sizing: border-box; }
+.wr-on.wr-page .markdown-preview-sizer { background: var(--wd-background-primary); box-shadow: 0 0 36px rgba(0, 0, 0, 0.28); box-sizing: border-box; }
 .wr-on.wr-page .markdown-preview-sizer:not(#wr-weight) { padding-left: clamp(28px, 7%, 76px); padding-right: clamp(28px, 7%, 76px); }
 .wr-on.wr-just .cm-line { text-align: justify; }
 
 /* Hemingway: a brief flash when a locked key is pressed. */
 .wr-on.wr-flash .view-content::after {
   content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 9;
-  box-shadow: inset 0 0 0 4px var(--text-accent);
+  box-shadow: inset 0 0 0 4px var(--wd-text-accent);
 }
 
 /* Tab icon: marks the panes where Writer’s Den is on. */
-.wr-tab-icon { display: flex; align-items: center; color: var(--text-accent); margin-right: 2px; }
+.wr-tab-icon { display: flex; align-items: center; color: var(--wd-text-accent); margin-right: 2px; }
 .wr-tab-icon svg { width: 14px; height: 14px; }
 

@@ -184,7 +184,7 @@ class HistoryUI {
           const v = valOf(r);
           if (v > 0) {
             const good = mode === 'added' || (mode === 'net' && r.net > 0);
-            cell.style.background = 'color-mix(in srgb, ' + (good ? 'var(--color-green)' : 'var(--color-red)') + ' ' + Math.round(18 + 62 * Math.min(1, v / top)) + '%, transparent)';
+            cell.style.background = 'color-mix(in srgb, ' + (good ? 'var(--wd-color-green)' : 'var(--wd-color-red)') + ' ' + Math.round(18 + 62 * Math.min(1, v / top)) + '%, transparent)';
           }
         }
         const rr = r || { added: 0, deleted: 0, net: 0 };

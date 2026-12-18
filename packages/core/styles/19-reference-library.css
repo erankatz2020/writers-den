@@ -1,9 +1,9 @@
 /* Reference library window */
 .wr-cite-lib .wr-cite-lib-list { max-height: 55vh; overflow-y: auto; }
 .wr-cite-lib .wr-cite-lib-row { cursor: pointer; border-radius: 6px; padding: 6px 8px; }
-.wr-cite-lib .wr-cite-lib-row:hover { background: var(--background-modifier-hover); }
+.wr-cite-lib .wr-cite-lib-row:hover { background: var(--wd-background-modifier-hover); }
 .wr-cite-lib .wr-cite-lib-d { margin: 10px 0 14px; }
-.wr-cite-lib .wr-cite-lib-k { color: var(--text-muted); }
+.wr-cite-lib .wr-cite-lib-k { color: var(--wd-text-muted); }
 
 /* the notice after deleting a project: the message and an Undo button side by side */
 .wr-undo-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
