@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.9.5
+
+You can now delete a project, and delete notes from more places. Plus a library view for your sources, and many small fixes to dialogs and menus.
+
+- **Delete a project.** A trash button on a project's Home, and Delete project… when you right-click a project in the list. A window names the project and how many notes are in it (Cancel is the default); the whole folder goes to the trash, and an Undo stays on screen for a minute.
+- **Delete notes from the lists.** Right-click a chapter on Home, in the Outline, the Organizer or the Corkboard and choose Delete… (or press Delete on selected notes). The window says if the outline, a manuscript or the timeline links to the note. It goes to the project's trash, with an Undo for a minute; Shelf > Show > Trash restores it later. In the Outline the chapter's heading stays unless you choose "Delete note and remove from outline".
+- **Show library.** In the References menu of a manuscript: a searchable list of every source, with details and an Insert button.
+- **Delete a manuscript.** A trash button in the manuscript's toolbar (the chapters stay).
+- **New manuscript in a project with an outline** asks whether to follow the outline or pick the chapters, and lets you pick files for a new manuscript.
+- **The writing log counts only chapters.** Wiki notes, the notepad and other notes no longer add to your words.
+- **Comment boxes show their shortcut** (Cmd+Enter on Mac, Ctrl+Enter elsewhere) on the Send button.
+- **Right-click on selected text** offers Comment and Add a task.
+- **Citation picker:** after picking a source the others stay in the list, so you can choose several.
+- **Wiki:** "Where it appears" in the Wiki tab, and the spelling check catches typos in the short word of a full name.
+- **Dialog warnings stand out** (red, bold, with a bar) in New Project, Compile and Move chapters.
+- Fixes: Show legend in the settings did nothing; the slide-in Shelf now closes before Rename, Move, Description and Tags.
+- Under the hood: the dialogs, menus and project files moved into the shared core of the planned desktop app. Nothing else should look different.
+
 ## 0.9.4
 
 Dragging works in the Corkboard, and the Organizer gets keys and movable columns.
