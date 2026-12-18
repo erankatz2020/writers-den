@@ -65,6 +65,7 @@ test('New Project: a name is needed, a bad character is refused, and the answers
   assert.equal(byPlaceholder(el, '(vault root)').value, 'Projects');
   btn(el, 'Create').click(); await tick();
   assert.match(el.byClass('wr-ex-status').map((e) => e.text).join(' '), /Give the project a name/);
+  assert.ok(el.byClass('wr-ex-status').some((e) => /Give the project a name/.test(e.text) && e.cls.includes('is-warn')), 'a warning is marked so it stands out');
   const name = byPlaceholder(el, 'My Book');
   name.value = 'a/b'; btn(el, 'Create').click(); await tick();
   assert.ok(h.calls.includes('notice:That name has a character that is not allowed in a file name.'));

@@ -10,6 +10,9 @@ const { tlEndProblem } = require('../logic/timeline');
 const { wkKey } = require('../logic/wiki');
 const { tlDateBoxes } = require('./timeline-widgets');
 
+// A message under a dialog: a warning stands out (red, bold, boxed); an ordinary message ('Working…') does not.
+const warn = (el, text) => { el.setText(text); el.addClass('is-warn'); };
+const say = (el, text) => { el.setText(text); el.removeClass('is-warn'); };
 const later = (el, fn, ms) => el.ownerDocument.defaultView.setTimeout(fn, ms || 0);
 
 // New file: choose a kind, name it, add a description and tags. Kinds other than "Text" get a frontmatter type.
@@ -132,8 +135,8 @@ function newProjectDialog(host) {
       cancel.addEventListener('click', () => ctl.close());
       const run = async () => {
         const n = name.value.trim();
-        if (!n) { status.setText('Give the project a name.'); return; }
-        if (/[\\/:*?"<>|]/.test(n)) { host.ui.notice('That name has a character that is not allowed in a file name.'); status.setText('The name cannot contain \\ / : * ? " < > |'); return; }
+        if (!n) { warn(status, 'Give the project a name.'); return; }
+        if (/[\\/:*?"<>|]/.test(n)) { host.ui.notice('That name has a character that is not allowed in a file name.'); warn(status, 'The name cannot contain \\ / : * ? " < > |'); return; }
         go.disabled = true;
         const o = {
           name: n, location: loc.value, lang: lang.value, structure: structure.value,
@@ -141,9 +144,9 @@ function newProjectDialog(host) {
           extras: { wiki: ex.wiki.checked },
           kind: kind.value, template: template.value, style: style.value === 'other' ? styleId.value.trim() : style.value,
         };
-        if (o.kind === 'academic' && !o.style) { status.setText('Type a style ID, or pick a style from the list.'); go.disabled = false; return; }
+        if (o.kind === 'academic' && !o.style) { warn(status, 'Type a style ID, or pick a style from the list.'); go.disabled = false; return; }
         try { const ok = await host.project.create(o); if (ok) ctl.close(); else go.disabled = false; }
-        catch (e) { console.error(e); status.setText('Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
+        catch (e) { console.error(e); warn(status, 'Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
       };
       go.addEventListener('click', run);
       name.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
@@ -211,14 +214,14 @@ function compileDialog(host, folder, chapters) {
       cancel.addEventListener('click', () => ctl.close());
       go.addEventListener('click', async () => {
         const chosen = chapters.filter((ch) => sel.has(ch.file.path) && !(s.exportSkipDrafts && ch.flag === 'draft'));
-        if (!chosen.length) { status.setText('Pick at least one chapter.'); return; }
-        go.disabled = true; status.setText('Working…');
+        if (!chosen.length) { warn(status, 'Pick at least one chapter.'); return; }
+        go.disabled = true; say(status, 'Working…');
         try {
           const out = await host.project.compile(folder, chosen, { title: t.value.trim() || folder.name, author: a.value.trim(), format: f.value, titlePage: !!s.exportTitlePage, pageNumbers: !!s.exportPageNumbers, comments: !!s.exportComments, tasks: !!s.exportTasks });
           host.ui.notice(out.note || 'Exported ' + chosen.length + (chosen.length === 1 ? ' chapter' : ' chapters') + ' to ' + out.path, 8000);
           ctl.close();
           host.workspace.showInFolder(out.path);
-        } catch (e) { console.error(e); status.setText('Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
+        } catch (e) { console.error(e); warn(status, 'Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
       });
     },
   });
@@ -251,16 +254,16 @@ function chapterMoveDialog(host, folder, done) {
       const go = foot.createEl('button', { text: 'Move', cls: 'mod-cta' });
       go.addEventListener('click', async () => {
         const dir = name.value.trim();
-        if (!dir || /[\\/:*?"<>|]/.test(dir) || dir.startsWith('_') || dir.startsWith('.')) { status.setText('Pick a plain folder name, for example Chapters.'); return; }
+        if (!dir || /[\\/:*?"<>|]/.test(dir) || dir.startsWith('_') || dir.startsWith('.')) { warn(status, 'Pick a plain folder name, for example Chapters.'); return; }
         const names = boxes.filter((b) => b.box.checked).map((b) => b.it.name);
-        if (!names.length) { status.setText('Tick at least one chapter.'); return; }
+        if (!names.length) { warn(status, 'Tick at least one chapter.'); return; }
         go.disabled = true;
         try {
           const res = await host.project.moveChaptersToFolder(folder, dir, names);
           host.ui.notice('Moved ' + res.moved + (res.moved === 1 ? ' chapter' : ' chapters') + ' into ' + dir + '.' + (res.skipped.length ? ' Left in place (a file with that name is already in ' + dir + '): ' + res.skipped.join(', ') + '.' : ''));
           ctl.close();
           if (done) done();
-        } catch (e) { console.error(e); status.setText('Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
+        } catch (e) { console.error(e); warn(status, 'Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
       });
     },
   });
