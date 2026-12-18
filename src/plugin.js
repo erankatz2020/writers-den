@@ -4,6 +4,7 @@
 // Plain JavaScript on purpose: no build step, no dependencies. Obsidian supplies the modules below.
 const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Modal, FuzzySuggestModal, SuggestModal, requestUrl, sanitizeHTMLToDom, TFile, normalizePath, setIcon, editorInfoField, addIcon, AbstractInputSuggest, MarkdownRenderer, Component, editorLivePreviewField } = require('obsidian');
 const { Menu } = require('../packages/core/src/ui/menu');
+const { wikiMarks } = require('../packages/core/src/editor/wiki-marks');
 const { countWords } = require('../packages/core/src/logic/words');
 const { EditorView, Decoration, ViewPlugin, WidgetType } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
@@ -34,7 +35,7 @@ const { createHost } = require('./host-obsidian');
 const { exEpub, exBlocksHtml, exBook, exDocx, exFnCtx, exFootnotes, exHtmlDoc, exInline, exIsRtl, exMarkdown, exNotes, exNotesHtml, exPlain, exStrip } = require('../packages/core/src/logic/export');
 const { REF_EXTS, refFormat, refParse, refPlain } = require('../packages/core/src/logic/refs');
 const { CITE_STYLES, citeIsNoteStyle, citeJoin, citeLocator, citeMakeKey, citeMatches, citeNotePage, citeParse, citeRefTitle, citeShort, citeText, zotCompact } = require('../packages/core/src/logic/cite');
-const { wikiMatches, wikiRegexes, WK_CAT_PROP, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkKey, wkOptions, wkPlan, wkTemplateCats, wkYamlValue } = require('../packages/core/src/logic/wiki');
+const { wikiRegexes, WK_CAT_PROP, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkKey, wkOptions, wkPlan, wkTemplateCats, wkYamlValue } = require('../packages/core/src/logic/wiki');
 const { TL_FILE, TL_RES, tlChapterLinks, tlColorOf, tlForgetPath, tlParse, tlRemapPath, tlSerialize } = require('../packages/core/src/logic/timeline');
 
 const DEFAULTS = {
@@ -3083,24 +3084,8 @@ module.exports = class WritersDen extends Plugin {
         if (!file) return Decoration.none;
         const w = plugin.wikiFor(file);
         if (!w.regs.length) return Decoration.none;
-        const doc = view.state.doc, out = [];
-        let fmEnd = 0;
-        if (doc.line(1).text === '---') for (let i = 2; i <= Math.min(doc.lines, 80); i++) if (doc.line(i).text === '---') { fmEnd = i; break; }
-        for (const { from, to } of view.visibleRanges) {
-          let pos = from;
-          while (pos <= to) {
-            const line = doc.lineAt(pos);
-            if (line.number > fmEnd && line.length) {
-              for (const [a, b, txt] of wikiMatches(line.text, w.regs)) {
-                const target = w.byName.get(txt.toLowerCase());
-                if (!target || target === file) continue;
-                const col = w.colorOf(target);
-                out.push(Decoration.mark(col ? { class: 'wr-wiki is-colored', attributes: { 'data-wiki': target.path, style: '--wr-wiki-c: ' + col } } : { class: 'wr-wiki', attributes: { 'data-wiki': target.path } }).range(line.from + a, line.from + b));
-              }
-            }
-            pos = line.to + 1;
-          }
-        }
+        const marks = wikiMarks(view.state.doc, view.visibleRanges, w, file);
+        const out = marks.map((m) => Decoration.mark(m.color ? { class: m.cls, attributes: { 'data-wiki': m.path, style: '--wr-wiki-c: ' + m.color } } : { class: m.cls, attributes: { 'data-wiki': m.path } }).range(m.from, m.to));
         return Decoration.set(out, true);
       }
     }, { decorations: (v) => v.decorations });

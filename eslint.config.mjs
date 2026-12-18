@@ -16,7 +16,7 @@ export default defineConfig([
       globals: { ...globals.browser, ...globals.node },
       // The core modules have no tsconfig of their own yet (they get one when the packages do, in phase 3), so they are linted
       // through the default project. typescript-eslint stops at 8 such files unless told otherwise.
-      parserOptions: { projectService: { allowDefaultProject: ["src/plugin.js", "src/host-obsidian.js", "packages/core/src/logic/*.js", "packages/core/src/ui/*.js", "packages/core/src/host.js"], maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 80 } },
+      parserOptions: { projectService: { allowDefaultProject: ["src/plugin.js", "src/host-obsidian.js", "packages/core/src/logic/*.js", "packages/core/src/ui/*.js", "packages/core/src/editor/*.js", "packages/core/src/host.js"], maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 120 } },
     },
     rules: {
       // Obsidian loads main.js inside a function, so top-level declarations are not globals.
