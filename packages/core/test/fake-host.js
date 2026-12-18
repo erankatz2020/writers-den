@@ -23,6 +23,7 @@ function fakeHost(over = {}) {
       icon: (el, name) => { calls.push('icon:' + name); },
       notice: (text, ms) => { calls.push('notice:' + (typeof text === 'string' ? text : '[fragment]')); const n = { hide() { calls.push('notice.hide'); }, text, ms }; state.lastNotice = n; return n; },
       // The core's own dialogs run for real against a fake element; the test reads state.dialog and clicks in it.
+      folderSuggest: (input) => { calls.push('folderSuggest'); },
       dialog: (spec) => { calls.push('dialog'); const el = new FakeEl(); let closed = 0; const ctl = { close() { closed++; calls.push('dialog.close'); }, setTitle() {}, modalEl: new FakeEl() }; spec.build(el, ctl); state.dialog = { el, ctl, spec, closed: () => closed }; },
       pick: (spec) => { calls.push('pick:' + spec.placeholder); state.pick = { spec, items: spec.items(), texts: spec.items().map(spec.text) }; },
       pickNote: (onChoose, onDone) => { calls.push('pickNote'); state.picker = { onChoose, onDone }; },
@@ -66,6 +67,11 @@ function fakeHost(over = {}) {
       addDropped: async (files, dest) => { calls.push('addDropped:' + files.map((x) => x.name).join(',') + ':' + dest); },
     },
     project: {
+      create: async (o) => { calls.push('project.create:' + o.name); state.created = o; return true; },
+      chapterMoveCandidates: (folder) => state.moveCandidates || [],
+      moveChaptersToFolder: async (folder, dir, names) => { calls.push('moveChapters:' + dir + ':' + names.join(',')); return { moved: names.length, skipped: [] }; },
+      compile: async (folder, chosen, o) => { calls.push('compile:' + chosen.length + ':' + o.format); state.compiled = o; return { path: folder.path + '/_export/' + o.title + '.' + o.format }; },
+      addChaptersToCanvas: async (file, paths) => { calls.push('canvas:' + paths.length); return paths.length; },
       readDescs: async () => state.descs,
       byChapterNumber: (items) => items,
       countWords: (text) => (String(text).replace(/^---\n[\s\S]*?\n---\n?/, '').match(/\S+/g) || []).length,
@@ -75,6 +81,7 @@ function fakeHost(over = {}) {
     },
     workspace: {
       currentFile: () => null,
+      showInFolder: (path) => { calls.push('showInFolder:' + path); },
       canOpenExternal: () => !!state.canOpenExternal,
       openExternal: async (path) => { calls.push('openExternal:' + path); },
       openOrFocus: (f) => { calls.push('openOrFocus:' + f.path); },
