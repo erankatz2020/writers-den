@@ -160,6 +160,12 @@ measure @ app.js:11
 - [ ] Manuscript, "References" (academic project or Zotero): Insert citation, Reference style, Reload the sources.
 - [ ] "+ Pane" chip: lists the open notes, ticks the ones in the Den; with fewer than two shows the grey hint.
 
+## Reference library (new)
+
+- [ ] Manuscript, References menu (academic project or Zotero), "Show library...": every source listed (A to Z by author), search by author, year, title or key; the count line says how many match.
+- [ ] Click a source: its details (authors, year, published in, type, pages, DOI, link, citation key); Back to the list; Insert puts [@key] in the text where you last clicked and closes the window. In Preview there is no Insert.
+- [ ] With no sources at all it says so and points to Settings, Citations.
+
 Write the date, version and anything that failed at the bottom of each run:
 
 | Date   | Version          | Result      | Notes |

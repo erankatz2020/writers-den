@@ -235,3 +235,38 @@ test('source picker: after picking one, the other sources stay in the list (the 
   spec.choose(spec.suggestions('')[0]);
   assert.ok(h.calls.includes('cite.insert:lee2019,:bracket:|'));
 });
+
+test('library window: lists every source, search narrows, a click shows the details with Insert and Back', () => {
+  const h = host(); const got = [];
+  D.libraryDialog(h, (it) => got.push(it.key));
+  const { el } = h.state.dialog;
+  assert.equal(h.state.dialogTitle, 'Reference library');
+  assert.match(el.textAll(), /3 sources/);
+  assert.equal(el.byClass('wr-cite-lib-row').length, 3);
+  const q = el.byClass('wr-ms-q')[0];
+  q.value = 'smith 2021'; q.dispatchEvent({ type: 'input' });
+  assert.equal(el.byClass('wr-cite-lib-row').length, 1);
+  assert.match(el.byClass('wr-ms-sub')[0].text, /1 of 3 sources/);
+  q.value = 'zzz'; q.dispatchEvent({ type: 'input' });
+  assert.match(el.textAll(), /No match/);
+  q.value = ''; q.dispatchEvent({ type: 'input' });
+  el.byClass('wr-cite-lib-row')[0].click();            // the list is sorted by author: Lee first
+  assert.match(el.textAll(), /Quiet harbors/);
+  assert.match(el.textAll(), /Citation key.*@lee2019|@lee2019/);
+  btn(el, 'Back to the list').click();
+  assert.equal(el.byClass('wr-cite-lib-row').length, 3);
+  el.byClass('wr-cite-lib-row')[0].click();
+  btn(el, 'Insert').click();
+  assert.deepEqual(got, ['lee2019']);
+  assert.equal(h.state.dialog.closed(), 1);
+});
+
+test('library window: without an insert target there is no Insert button; an empty library says so', () => {
+  const h = host();
+  D.libraryDialog(h, null);
+  h.state.dialog.el.byClass('wr-cite-lib-row')[0].click();
+  assert.equal(btn(h.state.dialog.el, 'Insert'), undefined);
+  const h2 = fakeHost(); h2.state.cite = [];
+  D.libraryDialog(h2, null);
+  assert.match(h2.state.dialog.el.textAll(), /No sources yet/);
+});
