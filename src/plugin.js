@@ -4,10 +4,11 @@
 // Plain JavaScript on purpose: no build step, no dependencies. Obsidian supplies the modules below.
 const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Modal, FuzzySuggestModal, SuggestModal, requestUrl, sanitizeHTMLToDom, TFile, normalizePath, setIcon, editorInfoField, addIcon, AbstractInputSuggest, MarkdownRenderer, Component, editorLivePreviewField } = require('obsidian');
 const { Menu } = require('../packages/core/src/ui/menu');
+const { countWords } = require('../packages/core/src/logic/words');
 const { EditorView, Decoration, ViewPlugin, WidgetType } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
 // Plain logic that works without Obsidian lives in packages/core/src/logic/ (bundled into main.js by esbuild).
-const { CH_DIR_PROP, chDefaultName, chDirName, chMovePlan, chNumber, chSortByNumber, chRenumber } = require('../packages/core/src/logic/chapters');
+const { CH_DIR_PROP, chDefaultName, chNumber } = require('../packages/core/src/logic/chapters');
 const { parseLog, parseLogFiles, serializeLog } = require('../packages/core/src/logic/log');
 const { fmtN } = require('../packages/core/src/logic/format');
 const { WritingLogUI } = require('../packages/core/src/ui/writing-log');
@@ -2134,91 +2135,23 @@ module.exports = class WritersDen extends Plugin {
     return null;
   }
   // A project's chapters folder (see CH_DIR_PROP), or null when its chapters sit at the top of the project folder.
-  chaptersFolder(proj) {
-    if (!proj || !proj.children) return null;
-    const v = this.app.vault, base = proj.path && proj.path !== '/' ? proj.path + '/' : '';
-    const marker = v.getAbstractFileByPath(normalizePath(base + '_project.md'));
-    const fm = marker ? ((this.app.metadataCache.getFileCache(marker) || {}).frontmatter || null) : null;
-    const isDir = (n) => { const f = v.getAbstractFileByPath(normalizePath(base + n)); return !!(f && f.children); };
-    const name = chDirName(fm, isDir);
-    return name && isDir(name) ? v.getAbstractFileByPath(normalizePath(base + name)) : null;
-  }
+  chaptersFolder(proj) { return this.host.pf.chaptersFolder(proj); }
   // Where a project's chapters are: its chapters folder, else the project folder itself.
-  chapterHome(proj) { return this.chaptersFolder(proj) || proj; }
+  chapterHome(proj) { return this.host.pf.chapterHome(proj); }
   // Where a new chapter goes. Makes the chapters folder again if the project names one that is missing.
-  async newChapterFolder(proj) {
-    const cf = this.chaptersFolder(proj);
-    if (cf || !proj || !proj.children) return cf || proj;
-    const marker = this.app.vault.getAbstractFileByPath(normalizePath(proj.path + '/_project.md'));
-    const fm = marker ? ((this.app.metadataCache.getFileCache(marker) || {}).frontmatter || null) : null;
-    const name = chDirName(fm, () => false);
-    if (!name) return proj;
-    const path = normalizePath(proj.path + '/' + name);
-    try { await this.app.vault.createFolder(path); } catch { /* made meanwhile */ }
-    const f = this.app.vault.getAbstractFileByPath(path);
-    return f && f.children ? f : proj;
-  }
+  async newChapterFolder(proj) { return this.host.pf.newChapterFolder(proj); }
   // Notes at the top of an older project that look like chapters, in the Shelf's order, each ticked or not (see chMovePlan).
-  chapterMoveCandidates(proj) {
-    if (!proj || !proj.children) return [];
-    const mc = this.app.metadataCache, linked = new Set();
-    const note = (link, from) => { const d = mc.getFirstLinkpathDest(link, from); if (d) linked.add(d.path); };
-    for (const ol of this.findOutlines(proj)) { const c = mc.getFileCache(ol); for (const l of (c && c.links) || []) note(l.link, ol.path); }
-    for (const ms of this.findManuscripts(proj)) { const c = mc.getFileCache(ms); for (const l of (c && c.links) || []) note(l.link, ms.path); }
-    const files = proj.children.filter((f) => !f.children && f.extension === 'md').map((f) => {
-      const fm = (mc.getFileCache(f) || {}).frontmatter || {};
-      return { name: f.name, type: fm.type ? String(fm.type) : '', linked: linked.has(f.path) || fm.chapter != null };
-    });
-    files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
-    return chMovePlan(files, linked.size > 0 || files.some((f) => f.linked));
-  }
+  chapterMoveCandidates(proj) { return this.host.pf.chapterMoveCandidates(proj); }
   // Move the named notes from the top of the project into its chapters folder (made if needed), keep their order,
   // and note the folder in _project.md. Obsidian's rename updates every link. Returns { moved, skipped }.
-  async moveChaptersToFolder(proj, dirName, names) {
-    const v = this.app.vault, base = proj.path && proj.path !== '/' ? proj.path + '/' : '';
-    const target = normalizePath(base + dirName);
-    if (!v.getAbstractFileByPath(target)) await v.createFolder(target);
-    const order = (await this.folderOrder(proj)).map((e) => e.name).filter((n) => names.includes(n));
-    for (const n of names) if (!order.includes(n)) order.push(n);
-    const moved = [], skipped = [];
-    for (const n of order) {
-      const f = v.getAbstractFileByPath(normalizePath(base + n));
-      if (!(f instanceof TFile)) continue;
-      const to = normalizePath(target + '/' + n);
-      if (v.getAbstractFileByPath(to)) { skipped.push(f.basename); continue; }
-      await this.app.fileManager.renameFile(f, to);
-      moved.push(n);
-    }
-    // the chapters folder keeps their order, and takes their first place in the project's own order
-    const cur = (await this.folderOrder(v.getAbstractFileByPath(target))).map((e) => e.name);
-    const inside = moved.concat(cur.filter((n) => !moved.includes(n)));
-    await this.writeOrderFile(target, inside);
-    const top = (await this.folderOrder(proj)).map((e) => e.name).filter((n) => n !== dirName);
-    top.unshift(dirName);
-    await this.writeOrderFile(proj.path, top);
-    const marker = v.getAbstractFileByPath(normalizePath(base + '_project.md'));
-    if (marker instanceof TFile) await this.app.fileManager.processFrontMatter(marker, (fm) => { fm[CH_DIR_PROP] = dirName; });
-    return { moved: moved.length, skipped };
-  }
+  async moveChaptersToFolder(proj, dirName, names) { return this.host.pf.moveChaptersToFolder(proj, dirName, names); }
   // A note's `chapter` number (null for folders, other files and notes without one).
-  chapterNum(f) { return f && !f.children && f.extension === 'md' ? chNumber((this.app.metadataCache.getFileCache(f) || {}).frontmatter) : null; }
+  chapterNum(f) { return this.host.pf.chapterNum(f); }
   // Vault items already in the Shelf's order, with numbered chapters put in number order (see chSortByNumber).
-  byChapterNumber(items) { return chSortByNumber(items.map((f) => ({ f, num: this.chapterNum(f) }))).map((e) => e.f); }
+  byChapterNumber(items) { return this.host.pf.byChapterNumber(items); }
   // After a drag in a folder: the dragged chapters take the numbers of the places they moved to.
-  async renumberFromOrder(folder, names) {
-    const dir = folder.path && folder.path !== '/' ? folder.path + '/' : '';
-    const files = names.map((n) => this.app.vault.getAbstractFileByPath(dir + n)).filter((f) => f instanceof TFile);
-    const byName = new Map(files.map((f) => [f.name, f]));
-    for (const c of chRenumber(files.map((f) => ({ name: f.name, num: this.chapterNum(f) })))) {
-      await this.app.fileManager.processFrontMatter(byName.get(c.name), (fm) => { fm.chapter = c.to; });
-    }
-  }
-  async writeOrderFile(folderPath, names) {
-    const dir = folderPath && folderPath !== '/' ? folderPath + '/' : '';
-    const text = '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + names.map((n) => '- ' + n).join('\n') + '\n';
-    const of = this.app.vault.getAbstractFileByPath(dir + '_order.md');
-    if (of instanceof TFile) await this.app.vault.process(of, () => text); else await this.app.vault.create(dir + '_order.md', text);
-  }
+  async renumberFromOrder(folder, names) { return this.host.pf.renumberFromOrder(folder, names); }
+  async writeOrderFile(folderPath, names) { return this.host.pf.writeOrderFile(folderPath, names); }
   // Which note or project the Shelf, Notepad and project views follow. A Corkboard or Organizer tab counts if it was the last thing you switched to.
   contextFile() {
     const pl = this.projectLeaf;
@@ -2654,24 +2587,9 @@ module.exports = class WritersDen extends Plugin {
   }
   refreshLogViews() { for (const t of [LG_VIEW, HI_VIEW]) for (const l of this.app.workspace.getLeavesOfType(t)) if (l.view && l.view.ui) l.view.ui.draw(); }
   // ---- outline owns the chapter order ----
-  findOutlines(folder) {
-    const out = [];
-    const walk = (fo) => { for (const c of fo.children) { if (c.children) { if (!c.name.startsWith('.')) walk(c); } else if (c.extension === 'md') { const fm = (this.app.metadataCache.getFileCache(c) || {}).frontmatter; if (fm && fm.type === 'outline') out.push(c); } } };
-    walk(folder);
-    return out;
-  }
+  findOutlines(folder) { return this.host.pf.findOutlines(folder); }
   // The folder's order as the Shelf sees it: _order.md first, anything unlisted after.
-  async folderOrder(folder) {
-    const vf = (c) => !c.name.startsWith('_') && !c.name.startsWith('.') && (c.children || c.extension === 'md' || c.extension === 'canvas');
-    const dir = folder.path && folder.path !== '/' ? folder.path + '/' : '';
-    const of = this.app.vault.getAbstractFileByPath(dir + '_order.md');
-    let order = [];
-    if (of instanceof TFile) order = (await this.app.vault.read(of)).split('\n').map((l) => /^ *- (.+)$/.exec(l)).filter(Boolean).map((m) => ({ name: m[1].trim() }));
-    const idx = new Map(order.map((e, i) => [e.name, i]));
-    const pos = (f) => (idx.has(f.name) ? idx.get(f.name) : 1e9);
-    const items = folder.children.filter(vf).sort((a, b) => pos(a) - pos(b) || (a.children ? 0 : 1) - (b.children ? 0 : 1) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
-    return items.map((f) => ({ name: f.name }));
-  }
+  async folderOrder(folder) { return this.host.pf.folderOrder(folder); }
   // Put the chapters the outline links to into the outline's order. Everything else keeps its place.
   // Chapter number = position in the outline, written to each linked chapter's frontmatter as `chapter`.
   async syncChapterNumbers(file) {
@@ -2693,30 +2611,7 @@ module.exports = class WritersDen extends Plugin {
       await this.app.fileManager.processFrontMatter(f, (fm) => { fm.chapter = num; });
     }
   }
-  async syncOutlineOrder(file, force) {
-    if (!file || !file.parent || (!force && !this.settings.outlineOwnsOrder)) return false;
-    const model = parseOutline(await this.app.vault.read(file));
-    const home = this.chaptersFolder(this.projectFolder(file)) || file.parent;
-    const names = [];
-    for (const a of model.acts) for (const ch of a.chapters) {
-      if (!ch.link) continue;
-      const d = this.app.metadataCache.getFirstLinkpathDest(ch.link.target, file.path);
-      if (d && d !== file && d.parent === home && d.extension === 'md' && !names.includes(d.name)) names.push(d.name);
-    }
-    if (names.length < 2) return false;
-    const cur = await this.folderOrder(home);
-    const have = new Set(cur.map((e) => e.name));
-    const fill = names.filter((n) => have.has(n)), set = new Set(fill);
-    const next = cur.map((e) => ({ name: e.name }));
-    let k = 0;
-    next.forEach((e, i) => { if (set.has(e.name)) next[i] = { name: fill[k++] }; });
-    if (JSON.stringify(next) === JSON.stringify(cur)) return false;
-    const dir = home.path && home.path !== '/' ? home.path + '/' : '';
-    const text = '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + next.map((e) => '- ' + e.name).join('\n') + '\n';
-    const of = this.app.vault.getAbstractFileByPath(dir + '_order.md');
-    if (of instanceof TFile) await this.app.vault.process(of, () => text); else await this.app.vault.create(dir + '_order.md', text);
-    return true;
-  }
+  async syncOutlineOrder(file, force) { return this.host.pf.syncOutlineOrder(file, force); }
   async createOutline(folder) {
     const home = this.chapterHome(folder);
     const order = await this.folderOrder(home);
@@ -2798,12 +2693,7 @@ module.exports = class WritersDen extends Plugin {
     await l.setViewState({ type: HM_VIEW, active: true, state: { project: path } });
     ws.revealLeaf(l);
   }
-  findManuscripts(folder) {
-    const out = [];
-    const walk = (fo) => { for (const c of fo.children) { if (c.children) { if (!c.name.startsWith('.')) walk(c); } else if (c.extension === 'md') { const fm = (this.app.metadataCache.getFileCache(c) || {}).frontmatter; if (fm && fm.type === 'manuscript') out.push(c); } } };
-    if (folder && folder.children) walk(folder);
-    return out.sort((a, b) => b.stat.mtime - a.stat.mtime);
-  }
+  findManuscripts(folder) { return this.host.pf.findManuscripts(folder); }
   async goProjects(leaf) {
     const ws = this.app.workspace;
     const ex = ws.getLeavesOfType(HM_VIEW)[0];
@@ -4145,11 +4035,7 @@ module.exports = class WritersDen extends Plugin {
   }
 
   // ---- writing sessions: a timer and a word-count goal ----
-  countWords(text) {
-    const t = String(text).replace(/^---\n[\s\S]*?\n---\n?/, '');
-    const m = t.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu);
-    return m ? m.length : 0;
-  }
+  countWords(text) { return countWords(text); }
   today() { return new Date().toLocaleDateString('en-CA'); }
   initSessions() {
     this.ss = { words: 0, last: new Map(), goalHit: false, timer: { running: false, startedAt: 0, elapsed: 0, duration: (this.settings.timerMinutes || 0) * 60000 } };
@@ -4322,19 +4208,7 @@ module.exports = class WritersDen extends Plugin {
     }
     return out;
   }
-  async exCollect(folder) {
-    folder = this.chapterHome(folder);
-    const order = await this.folderOrder(folder), out = [], okType = new Set(['', 'chapter', 'scene']);
-    for (const e of order) {
-      const f = folder.children.find((x) => x.name === e.name);
-      if (!(f instanceof TFile) || f.extension !== 'md') continue;
-      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {};
-      if (!okType.has(String(fm.type || '').toLowerCase())) continue;
-      const text = await this.app.vault.cachedRead(f);
-      out.push({ file: f, name: f.basename, words: this.countWords(exStrip(text)), flag: String(fm.flag || '').toLowerCase() });
-    }
-    return out;
-  }
+  async exCollect(folder) { return this.host.pf.exCollect(folder); }
   async openCompile(folder, only) {
     if (!folder) {
       folder = this.projectFolder(this.contextFile());

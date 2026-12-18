@@ -36,6 +36,7 @@
  * @property {HostTimeline} timeline
  * @property {HostWiki} wiki
  * @property {HostShelf} shelf
+ * @property {HostProjectFiles} pf   A project's files: its chapters folder, the Shelf's order, chapter numbers (packages/core/src/ui/project.js).
  * @property {HostReplace} replace
  * @property {HostCite} cite
  * @property {(path:string) => string} backLabel         The words on a "back to the project" button for a project folder path.
@@ -183,6 +184,8 @@
  * @property {() => Promise<any>} openFromActive   Open the source picker for the editor the writer is in.
  * @property {(pf:(FileRef|null)) => string} styleFor   The reference style of a project (or the default).
  * @property {(pf:(FileRef|null), id:string) => Promise<any>} setStyle   Change that style.
+ *
+ * @typedef {object} HostProjectFiles   A project's files, in the core: chaptersFolder, chapterHome, newChapterFolder, chapterMoveCandidates, moveChaptersToFolder, chapterNum, byChapterNumber, renumberFromOrder, folderOrder, writeOrderFile, findOutlines, findManuscripts, syncOutlineOrder, exCollect, countWords.
  *
  * @typedef {object} HostReplace   Replace in project, which lives in the core (packages/core/src/ui/replace.js) and works through the rest of the host.
  * @property {() => (object|null)} opts   What the window starts with: what the writer chose last time.
