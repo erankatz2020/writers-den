@@ -121,6 +121,13 @@ measure @ app.js:11
 - [ ] Spelling check: a typo in the short word of a full name is caught ("Erab Flotzi" for "Eran Flotzi", "David boggo" for "David bogo"); a different first letter is not.
 - [ ] "Check wiki spellings in the project": each name with its near spellings; "Change the book to…" opens Replace; "Rename the entry to…" renames and checks again.
 
+## Citation dialogs (phase 4, part 4)
+
+- [ ] Insert citation (command): the first time in a project it asks for the reference style (the box for a style ID shows only for "Another style…"), then the picker.
+- [ ] The picker: recent sources first; typing filters; picking makes a bubble and keeps the window open; click a bubble to add a page; Backspace on an empty search removes the last; the Insert row, Enter on an empty search, and Shift+Enter (the other form, Smith (2020)).
+- [ ] Click a formatted citation in the text: Edit citation: a page box each, remove a source, Add a source…, Show as text, Delete citation, Done.
+- [ ] Reference style from the command, the project page's menu and Settings, Citations (the default style).
+
 Write the date, version and anything that failed at the bottom of each run:
 
 | Date   | Version          | Result      | Notes |

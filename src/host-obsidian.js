@@ -29,6 +29,7 @@ function createHost(plugin) {
       folderSuggest: (input) => plugin.attachFolderSuggest(input),
       dialog: (spec) => plugin.openDialog(spec),
       pick: (spec) => plugin.openPicker(spec),
+      suggest: (spec) => plugin.openSuggest(spec),
       pickNote: (onChoose, onDone) => plugin.pickNote(onChoose, onDone),
       editText: (title, quote, value, okText, onSubmit) => plugin.editText(title, quote, value, okText, onSubmit),
       askName: (title, value, onSubmit, allowEmpty) => plugin.askName(title, value, onSubmit, allowEmpty),
@@ -219,6 +220,18 @@ function createHost(plugin) {
       namesOf: (file) => plugin.wikiNamesOf(file),
       applyPlan: (plan) => plugin.wikiApplyPlan(plan),
       undoPlan: (done) => plugin.wikiUndoPlan(done),
+    },
+
+    // Citations: the sources, and putting a citation in the text.
+    cite: {
+      all: () => plugin.citeAll(),
+      keyOf: (it) => plugin.citeKeyOf(it),
+      item: (key) => plugin.citeItem(key),
+      source: () => plugin.citeSrc(),
+      insert: (target, list, narrative, locs) => plugin.insertCite(target, list, narrative, locs),
+      openFromActive: () => { const ae = app.workspace.activeEditor; return plugin.openCite((ae && ae.editor) || null); },
+      styleFor: (pf) => plugin.citeStyleFor(pf),
+      setStyle: (pf, id) => plugin.setCiteStyle(pf, id),
     },
 
     // Replace in project: the window itself is still the plugin's; the wiki dialogs open it and ask its spelling check.

@@ -20,6 +20,7 @@ const { TimelineUI } = require('../packages/core/src/ui/timeline');
 const { WikiUI } = require('../packages/core/src/ui/wiki');
 const { ShelfUI } = require('../packages/core/src/ui/shelf');
 const { MS_FM, MS_LINK, TYPE_ICONS } = require('../packages/core/src/logic/shelf');
+const { citeDialog, citeEditDialog, citeStyleDialog } = require('../packages/core/src/ui/dialogs-cite');
 const { wikiCategoryDialog, wikiMentionsDialog, renameMentionsDialog, wikiSpellingDialog } = require('../packages/core/src/ui/dialogs-wiki');
 const { newFileDialog, newProjectDialog, compileDialog, chapterMoveDialog, canvasChaptersDialog } = require('../packages/core/src/ui/dialogs-project');
 const { KINDS, ACADEMIC_TEMPLATES } = require('../packages/core/src/logic/project');
@@ -29,7 +30,7 @@ const { trimEnd, makeChapter, parseOutline, serializeOutline } = require('../pac
 const { createHost } = require('./host-obsidian');
 const { exEpub, exBlocksHtml, exBook, exDocx, exFnCtx, exFootnotes, exHtmlDoc, exInline, exIsRtl, exMarkdown, exNotes, exNotesHtml, exPlain, exStrip } = require('../packages/core/src/logic/export');
 const { REF_EXTS, refFormat, refParse, refPlain } = require('../packages/core/src/logic/refs');
-const { CITE_STYLES, citeBibMd, citeCluster, citeCslOf, citeFallbackBib, citeIsNoteStyle, citeJoin, citeLocParts, citeLocator, citeMakeKey, citeMatches, citeNotePage, citeParse, citeRebuild, citeRefTitle, citeReplaceText, citeScan, citeShort, citeText, zotCompact } = require('../packages/core/src/logic/cite');
+const { CITE_STYLES, citeBibMd, citeCluster, citeCslOf, citeFallbackBib, citeIsNoteStyle, citeJoin, citeLocParts, citeLocator, citeMakeKey, citeMatches, citeNotePage, citeParse, citeRefTitle, citeReplaceText, citeScan, citeShort, citeText, zotCompact } = require('../packages/core/src/logic/cite');
 const { wikiMatches, wikiRegexes, WK_CAT_PROP, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkKey, wkOptions, wkPlan, wkTemplateCats, wkTemplateText, wkYamlValue } = require('../packages/core/src/logic/wiki');
 const { TL_FILE, TL_RES, tlAddEvent, tlChapterLinks, tlColorOf, tlForgetPath, tlParse, tlRemapPath, tlSerialize } = require('../packages/core/src/logic/timeline');
 const { rpApply, rpCaseMatters, rpFind, rpNear, rpNearList, rpNearOk, rpRegex, rpRenamed, rpRestore, rpSnippet, rpWikiHits, rpWikiNameProblem, rpWikiTarget } = require('../packages/core/src/logic/replace');
@@ -121,6 +122,26 @@ class CoreDialog extends Modal {
   }
   onClose() { this.contentEl.empty(); if (this.spec.onClose) this.spec.onClose(); }
 }
+// A search window the core drives: it supplies the suggestions, how each looks, what picking does, and a few keys.
+class CoreSuggest extends SuggestModal {
+  constructor(app, spec) {
+    super(app); this.spec = spec;
+    this.setPlaceholder(spec.placeholder || '');
+    if (spec.instructions) this.setInstructions(spec.instructions);
+    for (const k of spec.keys || []) this.scope.register(k.modifiers, k.key, (e) => { k.run(); e.preventDefault(); return false; });
+    if (spec.mount) spec.mount({
+      close: () => this.close(),
+      inputEl: this.inputEl,
+      selected: () => { const ch = this.chooser; return ch && ch.values ? ch.values[ch.selectedItem] : null; },
+      reset: () => { this.inputEl.value = ''; this.inputEl.dispatchEvent(new Event('input')); this.inputEl.focus(); },
+      addAbove: (cls) => { const el = createDiv({ cls }); this.inputEl.parentElement.before(el); return el; },
+    });
+  }
+  getSuggestions(q) { return this.spec.suggestions(q); }
+  renderSuggestion(it, el) { this.spec.render(it, el); }
+  selectSuggestion(it) { this.spec.choose(it); }
+  onChooseSuggestion() { /* picking is handled in selectSuggestion */ }
+}
 class CorePicker extends FuzzySuggestModal {
   constructor(app, spec) { super(app); this.spec = spec; this.setPlaceholder(spec.placeholder || ''); }
   getItems() { return this.spec.items(); }
@@ -206,199 +227,11 @@ class CiteWidget extends WidgetType {
   ignoreEvent() { return true; }
 }
 // Edit one citation: a page for each source, remove a source, add one, or delete the citation.
-class CiteEditModal extends Modal {
-  constructor(app, plugin, view, from, to, narrative) {
-    super(app);
-    this.plugin = plugin; this.view = view; this.from = from; this.to = to; this.narrative = narrative;
-    this.orig = view.state.doc.sliceString(from, to);
-    this.parts = narrative ? [{ prefix: '', suppress: false, key: this.orig.slice(1), loc: '' }] : citeParse(this.orig.slice(1, -1));
-  }
-  onOpen() {
-    this.titleEl.setText('Edit citation');
-    this.modalEl.addClass('wr-cite-edit');
-    this.draw();
-  }
-  draw() {
-    const c = this.contentEl; c.empty();
-    for (const p of this.parts) {
-      const it = this.plugin.citeItem(p.key);
-      const row = c.createDiv({ cls: 'wr-cite-edit-row' });
-      const info = row.createDiv({ cls: 'wr-cite-edit-info' });
-      info.createDiv({ cls: 'wr-cite-sug-who', text: it ? citeShort(it) : '@' + p.key + ' (source not found)' }).setAttribute('dir', 'auto');
-      if (it && it.t) info.createDiv({ cls: 'wr-cite-sug-t', text: it.t }).setAttribute('dir', 'auto');
-      if (!this.narrative) {
-        const page = row.createEl('input', { cls: 'wr-cite-edit-page', attr: { type: 'text', placeholder: 'page' } });
-        page.value = p.loc;
-        page.addEventListener('input', () => { p.loc = page.value; });
-        page.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.save(); } });
-      }
-      const x = row.createEl('button', { cls: 'clickable-icon', attr: { 'aria-label': 'Remove this source' } }); setIcon(x, 'x');
-      x.addEventListener('click', () => { this.parts = this.parts.filter((q) => q !== p); this.draw(); });
-    }
-    if (!this.parts.length) c.createDiv({ cls: 'wr-cite-sug-pub', text: 'No sources left: Done deletes the citation.' });
-    const bar = c.createDiv({ cls: 'modal-button-container' });
-    if (!this.narrative) bar.createEl('button', { text: 'Add a source…' }).addEventListener('click', () => this.addSource());
-    bar.createEl('button', { text: 'Show as text' }).addEventListener('click', () => { this.close(); this.caret(this.from + 1); });
-    bar.createEl('button', { cls: 'mod-warning', text: 'Delete citation' }).addEventListener('click', () => { this.parts = []; this.save(); });
-    bar.createEl('button', { cls: 'mod-cta', text: 'Done' }).addEventListener('click', () => this.save());
-  }
-  text() {
-    if (!this.parts.length) return '';
-    if (this.narrative) return '@' + this.parts[0].key;
-    return citeRebuild(this.parts.map((p) => Object.assign({}, p, { loc: /^\s*[\d–-]+\s*$/.test(p.loc) ? citeLocator(p.loc) : p.loc.trim() })));
-  }
-  // Write the change, if the citation is still where it was.
-  apply() {
-    const v = this.view, now = v.state.doc.sliceString(this.from, this.to);
-    if (now !== this.orig) { new Notice('The text changed meanwhile, so the citation was not updated.'); return false; }
-    let from = this.from, to = this.to, insert = this.text();
-    if (!insert) { const doc = v.state.doc; if (doc.sliceString(from - 1, from) === ' ' && /^[\s.,;:!?)]?$/.test(doc.sliceString(to, to + 1))) from--; }
-    v.dispatch({ changes: { from, to, insert } });
-    this.to = from + insert.length; this.from = from; this.orig = insert;
-    return true;
-  }
-  caret(pos) { try { this.view.dispatch({ selection: { anchor: pos } }); this.view.focus(); } catch { /* ignore */ } }
-  save() { const ok = this.apply(); this.close(); if (ok) this.caret(this.to); }
-  addSource() {
-    if (!this.apply() || !this.parts.length) { this.close(); return; }
-    this.close();
-    this.caret(this.to - 1);
-    const ed = this.plugin.app.workspace.activeEditor && this.plugin.app.workspace.activeEditor.editor;
-    void this.plugin.openCite(ed || null);
-  }
-}
 // Which reference style a project uses (kept in its _project.md as citation-style).
-class CiteStyleModal extends Modal {
-  constructor(app, plugin, projectFile, onDone) { super(app); this.plugin = plugin; this.pf = projectFile; this.onDone = onDone; }
-  onOpen() {
-    const c = this.contentEl, cur = this.plugin.citeStyleFor(this.pf);
-    this.titleEl.setText(this.pf ? 'Reference style for ' + (this.pf.parent ? this.pf.parent.name : 'this project') : 'Default reference style');
-    c.createEl('p', { cls: 'setting-item-description', text: 'How citations and the reference list look: in your notes, in the Preview and when you export. You can change it any time (command: “Citations: reference style for this project”).' });
-    const known = CITE_STYLES.some(([id]) => id === cur);
-    let choice = known ? cur : 'other', other = known ? '' : cur;
-    const otherSet = new Setting(c).setName('Style ID').setDesc('Any style from zotero.org/styles: the last part of its link, e.g. american-political-science-association.')
-      .addText((t) => t.setPlaceholder('style-id').setValue(other).onChange((v) => { other = v.trim(); }));
-    new Setting(c).setName('Style').addDropdown((d) => {
-      for (const [id, name] of CITE_STYLES) d.addOption(id, name);
-      d.addOption('other', 'Another style…');
-      d.setValue(choice).onChange((v) => { choice = v; otherSet.settingEl.toggle(v === 'other'); });
-    });
-    c.appendChild(otherSet.settingEl);
-    otherSet.settingEl.toggle(choice === 'other');
-    new Setting(c).addButton((b) => b.setCta().setButtonText('Use this style').onClick(async () => {
-      const id = choice === 'other' ? other : choice;
-      if (!id) { new Notice('Type a style ID, or pick a style from the list.'); return; }
-      await this.plugin.setCiteStyle(this.pf, id);
-      this.close();
-      if (this.onDone) this.onDone();
-    }));
-  }
-}
 
 // The citation picker, modelled on Zotero's own in Word: type an author, a year or words from a title; Enter (or a
 // click) turns the source into a bubble and clears the search for the next one; Enter on an empty search inserts
 // them all as one citation, [@a; @b]. Click a bubble to add a page. Shift+Enter: author in the sentence, Smith (2020).
-const CITE_GO = { go: true };
-class CiteModal extends SuggestModal {
-  constructor(app, plugin, target, narrative) {
-    super(app);
-    this.plugin = plugin; this.target = target; this.narrative = narrative;
-    this.picked = [];   // [{ it, loc }]
-    this.limit = 60;
-    this.setPlaceholder('Search your sources: author, year or title…');
-    this.setInstructions([
-      { command: '↵ / click', purpose: 'add the source' },
-      { command: '↵ on an empty search', purpose: 'insert' },
-      { command: 'click a bubble', purpose: 'add a page' },
-      { command: 'shift ↵', purpose: narrative ? 'insert as (Smith, 2020)' : 'insert as Smith (2020)' },
-      { command: 'esc', purpose: 'close' },
-    ]);
-    this.scope.register(['Shift'], 'Enter', (e) => {
-      const ch = this.chooser, sel = ch && ch.values ? ch.values[ch.selectedItem] : null;
-      if (sel && sel !== CITE_GO && !this.has(sel)) this.picked.push({ it: sel, loc: '' });
-      this.finish(!this.narrative);
-      e.preventDefault(); return false;
-    });
-    this.basketEl = createDiv({ cls: 'wr-cite-basket is-empty' });
-    this.inputEl.parentElement.before(this.basketEl);
-    this.inputEl.addEventListener('keydown', (e) => {
-      if (e.key === 'Backspace' && !this.inputEl.value && this.picked.length) { this.picked.pop(); this.drawBasket(); this.again(); }
-    });
-  }
-  has(it) { return this.picked.some((p) => p.it === it); }
-  finish(narrative) {
-    if (!this.picked.length) return;
-    const list = this.picked.slice();
-    this.close();
-    void this.plugin.insertCite(this.target, list.map((p) => p.it), narrative, list.map((p) => p.loc));
-  }
-  drawBasket() {
-    const el = this.basketEl;
-    el.empty();
-    el.toggleClass('is-empty', !this.picked.length);
-    for (const p of this.picked) {
-      const c = el.createSpan({ cls: 'wr-cite-chip', attr: { 'aria-label': 'Click to add a page' } });
-      const label = c.createSpan({ cls: 'wr-cite-chip-t', text: citeShort(p.it) + (p.loc ? ', ' + citeLocator(p.loc) : '') }); label.setAttribute('dir', 'auto');
-      label.addEventListener('click', () => {
-        label.empty();
-        const inp = label.createEl('input', { cls: 'wr-cite-chip-in', attr: { type: 'text', placeholder: 'page, e.g. 12 or 12-15' } });
-        inp.value = p.loc;
-        const done = (keep) => { if (keep) p.loc = inp.value.trim(); this.drawBasket(); this.inputEl.focus(); };
-        inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); done(true); } else if (e.key === 'Escape') { e.preventDefault(); done(false); } });
-        inp.addEventListener('blur', () => done(true));
-        inp.focus();
-      });
-      const x = c.createSpan({ cls: 'wr-cite-chip-x', attr: { 'aria-label': 'Remove' } }); setIcon(x, 'x');
-      x.addEventListener('click', () => { this.picked = this.picked.filter((q) => q !== p); this.drawBasket(); this.again(); });
-    }
-  }
-  again() { this.inputEl.value = ''; this.inputEl.dispatchEvent(new Event('input')); this.inputEl.focus(); }
-  // Picking a source keeps the window open: it becomes a bubble above the search box.
-  selectSuggestion(it) {
-    if (it === CITE_GO) { this.finish(this.narrative); return; }
-    if (this.has(it)) this.picked = this.picked.filter((p) => p.it !== it); else this.picked.push({ it, loc: '' });
-    this.drawBasket();
-    this.again();
-  }
-  hay(it) { return it._h || (it._h = [(it.a || []).map((a) => a.l + ' ' + (a.f || '')).join(' '), it.y, it.t, it.pub, this.plugin.citeKeyOf(it)].join(' ').toLowerCase()); }
-  getSuggestions(q) {
-    const items = this.plugin.citeAll(), words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length) {
-      if (this.picked && this.picked.length) return [CITE_GO];
-      const rec = this.plugin.settings.cite.recent || [], byId = new Map(items.map((x) => [x.lib + ':' + x.k, x]));
-      const first = rec.map((id) => byId.get(id)).filter(Boolean);
-      const seen = new Set(first);
-      return first.concat(items.filter((x) => !seen.has(x)).slice(0, this.limit - first.length));
-    }
-    const out = [];
-    for (const it of items) {
-      const h = this.hay(it);
-      if (!words.every((w) => h.includes(w))) continue;
-      const lead = ((it.a && it.a[0] && it.a[0].l) || '').toLowerCase();
-      out.push({ it, s: (lead.startsWith(words[0]) ? 2 : 0) + (String(it.y) === words[words.length - 1] ? 1 : 0) });
-      if (out.length > 2000) break;
-    }
-    return out.sort((a, b) => b.s - a.s).slice(0, this.limit).map((x) => x.it);
-  }
-  renderSuggestion(it, el) {
-    if (it === CITE_GO) {
-      el.addClass('wr-cite-go');
-      el.setText(this.picked.length === 1 ? 'Insert the citation' : 'Insert ' + this.picked.length + ' sources as one citation');
-      el.createSpan({ cls: 'wr-cite-sug-key', text: '  ↵  or search for another source' });
-      return;
-    }
-    el.addClass('wr-cite-sug');
-    const on = this.has(it);
-    if (on) el.addClass('is-picked');
-    const top = el.createDiv({ cls: 'wr-cite-sug-top' });
-    top.createSpan({ cls: 'wr-cite-sug-who', text: (on ? '✓ ' : '') + citeShort(it) }).setAttribute('dir', 'auto');
-    const key = this.plugin.citeKeyOf(it);
-    top.createSpan({ cls: 'wr-cite-sug-key', text: (key ? '@' + key : 'no key yet') + (this.plugin.citeSrc() === 'both' ? (it.lib === 'file' ? ' · file' : ' · Zotero') : '') });
-    el.createDiv({ cls: 'wr-cite-sug-t', text: it.t || '(no title)' }).setAttribute('dir', 'auto');
-    if (it.pub) el.createDiv({ cls: 'wr-cite-sug-pub', text: it.pub }).setAttribute('dir', 'auto');
-  }
-  onChooseSuggestion() { /* picking is handled in selectSuggestion */ }
-}
 
 // The Compile window: pick chapters, format and options, then write the file to <project>/_export/.
 
@@ -1393,7 +1226,7 @@ class ManuscriptView extends ItemView {
       this.btn(bar, 'quote', 'References', 'Citations: insert one, reference style (' + sname + '), reload the sources', (e) => {
         const mn = new Menu();
         if (!this.preview) mn.addItem((it) => it.setTitle('Insert citation…').setIcon('quote').onClick(() => this.plugin.openCite()));
-        mn.addItem((it) => it.setTitle('Reference style: ' + sname + '…').setIcon('library').onClick(() => new CiteStyleModal(this.app, this.plugin, pfile, () => window.setTimeout(() => this.render(), 300)).open()));
+        mn.addItem((it) => it.setTitle('Reference style: ' + sname + '…').setIcon('library').onClick(() => citeStyleDialog(this.plugin.host, pfile, () => window.setTimeout(() => this.render(), 300))));
         mn.addItem((it) => it.setTitle('Reload the sources').setIcon('refresh-cw').onClick(async () => {
           await this.plugin.citeReload();
           if (this.preview) this.render();
@@ -2961,6 +2794,7 @@ module.exports = class WritersDen extends Plugin {
   attachFolderSuggest(input) { if (FolderSuggest) new FolderSuggest(this.app, input); }
   openDialog(spec) { new CoreDialog(this.app, spec).open(); }
   openPicker(spec) { new CorePicker(this.app, spec).open(); }
+  openSuggest(spec) { new CoreSuggest(this.app, spec).open(); }
   askName(title, value, onSubmit, allowEmpty) { askName(this.host, title, value, onSubmit, allowEmpty); }
   askWikiCategories(projectPath, done) { wikiCategoryDialog(this.host, projectPath, done); }
   askFolder(onPick) { askFolder(this.host, onPick); }
@@ -3843,10 +3677,10 @@ module.exports = class WritersDen extends Plugin {
     const file = msv && msv.file ? msv.file : this.app.workspace.getActiveFile(), pf = this.citeProjectFile(file);
     const fm = pf ? (this.app.metadataCache.getFileCache(pf) || {}).frontmatter : null;
     if (pf && !(fm && fm['citation-style'])) {
-      new CiteStyleModal(this.app, this, pf, () => new CiteModal(this.app, this, target, !!narrative).open()).open();
+      citeStyleDialog(this.host, pf, () => citeDialog(this.host, target, !!narrative));
       return;
     }
-    new CiteModal(this.app, this, target, !!narrative).open();
+    citeDialog(this.host, target, !!narrative);
   }
   // Put [@key] (or @key) at the cursor. Inside an existing [@a] it becomes [@a; @key].
   async insertCite(target, list, narrative, locs) {
@@ -4221,7 +4055,12 @@ module.exports = class WritersDen extends Plugin {
     const line = view.state.doc.lineAt(pos);
     const c = citeMatches(line.text).find((x) => pos >= line.from + x.from && pos <= line.from + x.to);
     if (!c) return;
-    new CiteEditModal(this.app, this, view, line.from + c.from, line.from + c.to, !c.bracket).open();
+    const ed = {
+      slice: (a, b) => view.state.doc.sliceString(a, b),
+      change: (from, to, insert) => view.dispatch({ changes: { from, to, insert } }),
+      caret: (pos) => { try { view.dispatch({ selection: { anchor: pos } }); view.focus(); } catch { /* ignore */ } },
+    };
+    citeEditDialog(this.host, ed, line.from + c.from, line.from + c.to, !c.bracket);
   }
   // ---- reference style: per project (citation-style in _project.md), else the default in settings ----
   citeProjectFile(file) {
@@ -4242,7 +4081,7 @@ module.exports = class WritersDen extends Plugin {
   }
   citeAskStyle(file) {
     const pf = this.citeProjectFile(file);
-    new CiteStyleModal(this.app, this, pf, null).open();
+    citeStyleDialog(this.host, pf, null);
   }
   // ---- hover card for a citation ----
   initCiteHover() {
@@ -5818,7 +5657,7 @@ class WritersDenSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Show citations formatted').setDesc('In Live Preview, [@katz2026] shows as (Katz et al., 2026) in the project’s reference style; click it to change the page, add or remove a source, or delete it (or press Show as text there to see the tag). Source mode and the Manuscript page always show the tags.')
       .addToggle((t) => t.setValue(s.cite.formatted !== false).onChange(async (v) => { s.cite.formatted = v; await p.saveSettings(); p.refreshCite(); }));
     new Setting(containerEl).setName('Default reference style').setDesc('Each project picks its own style the first time you cite in it (kept as citation-style in its _project.md; command “Citations: reference style for this project”). This one is for notes outside projects. Now: ' + ((CITE_STYLES.find((x) => x[0] === s.cite.style) || [])[1] || s.cite.style) + '.')
-      .addButton((b) => b.setButtonText('Change').onClick(() => new CiteStyleModal(this.app, p, null, () => this.display()).open()));
+      .addButton((b) => b.setButtonText('Change').onClick(() => citeStyleDialog(p.host, null, () => this.display())));
     { const g = new Setting(containerEl).setName('Panes').setDesc('The Notepad and Shelf, and the edges they slide in from.').setHeading(); g.settingEl.addClass('wr-set-group'); }
     new Setting(containerEl).setName('Notepad and Shelf').setHeading();
     new Setting(containerEl).setName('Slide the shelf in from its edge').setDesc('Rest the mouse on the edge chosen below to slide the Shelf in, in any mode. Command: "Shelf: slide in/out".')
