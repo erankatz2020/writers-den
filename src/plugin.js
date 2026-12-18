@@ -8,7 +8,7 @@ const { countWords } = require('../packages/core/src/logic/words');
 const { EditorView, Decoration, ViewPlugin, WidgetType } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
 // Plain logic that works without Obsidian lives in packages/core/src/logic/ (bundled into main.js by esbuild).
-const { CH_DIR_PROP, chDefaultName, chNumber } = require('../packages/core/src/logic/chapters');
+const { chNumber } = require('../packages/core/src/logic/chapters');
 const { parseLog, parseLogFiles, serializeLog } = require('../packages/core/src/logic/log');
 const { fmtN } = require('../packages/core/src/logic/format');
 const { WritingLogUI } = require('../packages/core/src/ui/writing-log');
@@ -26,7 +26,7 @@ const { deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDi
 const { citeDialog, citeEditDialog, citeStyleDialog, libraryDialog } = require('../packages/core/src/ui/dialogs-cite');
 const { wikiCategoryDialog, wikiMentionsDialog, wikiSpellingDialog } = require('../packages/core/src/ui/dialogs-wiki');
 const { newFileDialog, newProjectDialog, compileDialog, chapterMoveDialog, canvasChaptersDialog } = require('../packages/core/src/ui/dialogs-project');
-const { KINDS, ACADEMIC_TEMPLATES } = require('../packages/core/src/logic/project');
+const { KINDS } = require('../packages/core/src/logic/project');
 const { askName, editText, askKind, askDeleteEvent, pickNote, askFolder, pickChapterFile } = require('../packages/core/src/ui/dialogs');
 const { DESK_RAIL } = require('../packages/core/src/logic/desk');
 const { trimEnd, makeChapter, parseOutline, serializeOutline } = require('../packages/core/src/logic/outline');
@@ -34,8 +34,8 @@ const { createHost } = require('./host-obsidian');
 const { exEpub, exBlocksHtml, exBook, exDocx, exFnCtx, exFootnotes, exHtmlDoc, exInline, exIsRtl, exMarkdown, exNotes, exNotesHtml, exPlain, exStrip } = require('../packages/core/src/logic/export');
 const { REF_EXTS, refFormat, refParse, refPlain } = require('../packages/core/src/logic/refs');
 const { CITE_STYLES, citeBibMd, citeCluster, citeCslOf, citeFallbackBib, citeIsNoteStyle, citeJoin, citeLocParts, citeLocator, citeMakeKey, citeMatches, citeNotePage, citeParse, citeRefTitle, citeReplaceText, citeScan, citeShort, citeText, zotCompact } = require('../packages/core/src/logic/cite');
-const { wikiMatches, wikiRegexes, WK_CAT_PROP, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkKey, wkOptions, wkPlan, wkTemplateCats, wkTemplateText, wkYamlValue } = require('../packages/core/src/logic/wiki');
-const { TL_FILE, TL_RES, tlAddEvent, tlChapterLinks, tlColorOf, tlForgetPath, tlParse, tlRemapPath, tlSerialize } = require('../packages/core/src/logic/timeline');
+const { wikiMatches, wikiRegexes, WK_CAT_PROP, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkKey, wkOptions, wkPlan, wkTemplateCats, wkYamlValue } = require('../packages/core/src/logic/wiki');
+const { TL_FILE, TL_RES, tlChapterLinks, tlColorOf, tlForgetPath, tlParse, tlRemapPath, tlSerialize } = require('../packages/core/src/logic/timeline');
 
 const DEFAULTS = {
   bubble: true,                   // selection bubble (comment, task, notepad, link, highlight)
@@ -2227,28 +2227,7 @@ module.exports = class WritersDen extends Plugin {
   // Links a wiki event note to the project's timeline: sets the date of its event, or (no event yet) adds one named
   // after the note and writes its timeline-id into the note. o: { date (undefined leaves it), end (the same; null removes it), summary, id (the
   // timeline-id when the cache may not have it yet) }. Returns the event id, or '' when the timeline can't be changed.
-  async wikiLinkEvent(f, o) {
-    const pf = this.projectFolder(f);
-    if (!pf) return '';
-    const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
-    let id = o.id || (fm && fm['timeline-id'] != null ? String(fm['timeline-id']) : ''), made = false;
-    const ok = await this.tlEdit(pf.path, (d) => {
-      const ev = id && d.events.find((e) => e.id === id);
-      if (ev) {
-        let ch = false;
-        if (o.date !== undefined && JSON.stringify(ev.date) !== JSON.stringify(o.date)) { ev.date = o.date; ch = true; }
-        if (o.end !== undefined && JSON.stringify(ev.end || null) !== JSON.stringify(o.end)) { if (o.end) ev.end = o.end; else delete ev.end; ch = true; }
-        return ch;
-      }
-      const nev = tlAddEvent(d, { title: f.basename, date: o.date === undefined ? null : o.date });
-      if (o.end) nev.end = o.end;
-      nev.summary = o.summary || ''; nev.note = f.path; id = nev.id; made = true;
-      return true;
-    }, true);
-    if (!ok) { new Notice('“' + f.basename + '” could not be added to the timeline: its _timeline.json can’t be changed right now.'); return ''; }
-    if (made) await this.app.fileManager.processFrontMatter(f, (x) => { x['timeline-id'] = id; });
-    return id;
-  }
+  wikiLinkEvent(f, o) { return this.host.pc.wikiLinkEvent(f, o); }
   tlOnRename(f, oldPath) {
     const proj = this.tlProjectOf(f.path);
     if (proj) this.tlEdit(proj, (d) => tlRemapPath(d, oldPath, f.path, f instanceof TFile)).catch((e) => console.error('Writer’s Den timeline rename', e));
@@ -2389,81 +2368,14 @@ module.exports = class WritersDen extends Plugin {
     const p = this.notepadPath();
     if (p !== this._spPath) { this._spPath = p; this.reloadNotepadViews(true); }
   }
-  async createProject(o) {
-    const v = this.app.vault;
-    const base = normalizePath((o.location || '').trim() || '/').replace(/^\/+|\/+$/g, '');
-    const folder = base ? base + '/' + o.name : o.name;
-    if (v.getAbstractFileByPath(folder)) { new Notice('"' + folder + '" already exists. Pick another name or location.'); return false; }
-    let dir = '';
-    for (const part of folder.split('/')) { dir = dir ? dir + '/' + part : part; if (!v.getAbstractFileByPath(dir)) await v.createFolder(dir); }
-    const he = o.lang === 'he';
-    const word = he ? 'פרק' : 'Chapter';
-    const actNames = he ? ['מערכה ראשונה', 'מערכה שנייה', 'מערכה שלישית'] : ['Act One', 'Act Two', 'Act Three'];
-    const n = o.structure === 'blank' ? 0 : Math.max(0, Math.min(60, o.count || 0));
-    const chap = (i) => word + ' ' + i;
-    // Outline: planned chapters as ## [[links]]; only the first becomes a file now.
-    const link = (i) => '## [[' + chap(i) + ']]';
-    let body;
-    if (o.structure === 'acts' && n >= 3) {
-      const c1 = Math.max(1, Math.round(n / 4)), c2 = Math.max(1, Math.min(Math.round(n / 2), n - c1 - 1)), c3 = n - c1 - c2;
-      const spans = [[1, c1], [c1 + 1, c1 + c2], [c1 + c2 + 1, c1 + c2 + c3]];
-      body = spans.map(([a, b], k) => '# ' + actNames[k] + '\n\n' + Array.from({ length: b - a + 1 }, (_, j) => link(a + j)).join('\n\n')).join('\n\n');
-    } else body = Array.from({ length: n }, (_, i) => link(i + 1)).join('\n\n');
-    const today = new Date().toISOString().slice(0, 10);
-    if (o.kind === 'academic') return this.createAcademicProject(o, folder, base, today);
-    const pfm = ['type: project', 'title: "' + o.name.replace(/"/g, '\\"') + '"', 'language: ' + (o.lang === 'auto' ? 'auto' : o.lang), 'direction: ' + (he ? 'rtl' : o.lang === 'auto' ? 'auto' : 'ltr')];
-    if (o.target) pfm.push('target: ' + o.target);
-    pfm.push('created: ' + today);
-    const chDir = chDefaultName('book', o.lang);
-    pfm.push(CH_DIR_PROP + ': ' + wkYamlValue(chDir));
-    await v.create(folder + '/_project.md', '---\n' + pfm.join('\n') + '\n---\n\nThis file marks the folder as a project. Its notepad is _notepad.md. The chapters are in the ' + chDir + ' folder.\n');
-    await v.createFolder(folder + '/' + chDir);
-    await v.create(folder + '/Outline.md', '---\ntype: outline\n---\n\n' + body + '\n');
-    const cfm = ['flag: draft'];
-    if (o.target) cfm.push('target: ' + Math.max(100, Math.round(o.target / Math.max(1, n) / 100) * 100));
-    if (he) cfm.push('cssclasses:\n  - wr-rtl');
-    const first = o.chapter1 ? await v.create(folder + '/' + chDir + '/' + chap(1) + '.md', '---\n' + cfm.join('\n') + '\n---\n') : null;
-    if (first) await v.create(folder + '/' + chDir + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n- ' + chap(1) + '.md\n');
-    const order = [chDir, 'Outline.md'];
-    const ex = o.extras || {};
-    if (ex.wiki) { await v.createFolder(folder + '/Wiki'); await v.create(folder + '/Wiki/Main character.md', '---\ntype: wiki\nwiki-category: character\n---\n\n' + this.wikiTemplate('character')); }
-    await v.create(folder + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + order.map((x) => '- ' + x).join('\n') + '\n');
-    if (first) { const fl = this.app.workspace.getLeaf(false); await fl.openFile(first); if (o.den !== false) this.addToDen(fl); } else { await this.openHome(folder); }
-    this.checkNotepadContext();
-    new Notice('Project "' + o.name + '" created in ' + (base || 'the vault root') + '.');
-    return true;
-  }
-  // An academic project: one file per section (e.g. Abstract, Introduction, Method, Results, Discussion), an outline and a
-  // manuscript that list them, and the reference style in _project.md. The reference list is made when you export.
-  async createAcademicProject(o, folder, base, today) {
-    const v = this.app.vault, he = o.lang === 'he';
-    const t = ACADEMIC_TEMPLATES[o.template] || ACADEMIC_TEMPLATES.paper;
-    const names = he ? t.he : t.en;
-    const pfm = ['type: project', 'kind: academic', 'title: "' + o.name.replace(/"/g, '\\"') + '"', 'language: ' + (o.lang === 'auto' ? 'auto' : o.lang), 'direction: ' + (he ? 'rtl' : o.lang === 'auto' ? 'auto' : 'ltr'), 'citation-style: ' + o.style];
-    if (o.target) pfm.push('target: ' + o.target);
-    pfm.push('created: ' + today);
-    const chDir = chDefaultName('academic', o.lang);
-    pfm.push(CH_DIR_PROP + ': ' + wkYamlValue(chDir));
-    await v.createFolder(folder + '/' + chDir);
-    await v.create(folder + '/_project.md', '---\n' + pfm.join('\n') + '\n---\n\nThis file marks the folder as a project. Its notepad is _notepad.md. The sections are in the ' + chDir + ' folder. The reference list is made from your citations when you export.\n');
-    const hints = he ? t.heHints : t.enHints;
-    await v.create(folder + '/Outline.md', '---\ntype: outline\n---\n\n' + names.map((n) => '## [[' + n + ']]').join('\n\n') + '\n');
-    for (const [i, n] of names.entries()) {
-      const fm = ['flag: draft'];
-      if (hints[i]) fm.push('description: "' + hints[i].replace(/"/g, '\\"') + '"');
-      if (o.target && t.share && t.share[i]) fm.push('target: ' + Math.max(100, Math.round(o.target * t.share[i] / 10000) * 100));
-      if (he) fm.push('cssclasses:\n  - wr-rtl');
-      await v.create(folder + '/' + chDir + '/' + n + '.md', '---\n' + fm.join('\n') + '\n---\n');
-    }
-    const msName = he ? 'כתב היד' : 'Manuscript';
-    const ms = await v.create(folder + '/' + msName + '.md', '---\ntype: manuscript\n---\n\n' + names.map((n) => '- [[' + n + ']]').join('\n') + '\n');
-    await v.create(folder + '/' + chDir + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + names.map((n) => '- ' + n + '.md').join('\n') + '\n');
-    const order = [chDir, 'Outline.md', msName + '.md'];
-    await v.create(folder + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + order.map((x) => '- ' + x).join('\n') + '\n');
-    if (o.chapter1) await this.openManuscript(ms); else await this.openHome(folder);
-    this.checkNotepadContext();
-    new Notice('Project "' + o.name + '" created in ' + (base || 'the vault root') + '. Reference style: ' + ((CITE_STYLES.find((x) => x[0] === o.style) || [])[1] || o.style) + '.');
-    return true;
+  // Opens what createProject made: the first chapter in a pane (and the Den), or the project's Home; an academic project opens its manuscript.
+  createProject(o) {
+    return this.host.pc.createProject(o, async (r) => {
+      if (r.kind === 'academic') { if (r.o.chapter1) await this.openManuscript(r.ms); else await this.openHome(r.folder); }
+      else if (r.first) { const fl = this.app.workspace.getLeaf(false); await fl.openFile(r.first); if (r.o.den !== false) this.addToDen(fl); }
+      else await this.openHome(r.folder);
+      this.checkNotepadContext();
+    });
   }
   async makeProject() {
     const f = this.contextFile();
@@ -2740,7 +2652,7 @@ module.exports = class WritersDen extends Plugin {
     return this.wikiEntryList(projectPath).filter((x) => x.key === cat).map((x) => ({ name: x.file.basename, path: x.file.path })).sort((a, b) => a.name.localeCompare(b.name));
   }
   // The text a new wiki note of this category starts with: the template set in the settings for it, or nothing.
-  wikiTemplate(cat) { return wkTemplateText((this.settings.wiki.templates || {})[wkKey(cat || '')]); }
+  wikiTemplate(cat) { return this.host.pc.wikiTemplate(cat); }
   wikiExtraCats(projectPath) { return ((this.settings.wiki.cats || {})[projectPath] || []).slice(); }   // categories the writer made that no entry uses yet
   async wikiAddCat(projectPath, key) { const w = this.settings.wiki; w.cats = w.cats || {}; const l = w.cats[projectPath] = w.cats[projectPath] || []; if (!l.includes(key)) l.push(key); await this.saveSettings(); }
   async wikiDropCat(projectPath, key) { const w = this.settings.wiki; if (w.cats && w.cats[projectPath]) { w.cats[projectPath] = w.cats[projectPath].filter((k) => k !== key); await this.saveSettings(); } }

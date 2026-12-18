@@ -4,6 +4,7 @@
 // Phase 3 of the shared core split: this grows one screen at a time.
 const { addFilesToFolder } = require('../packages/core/src/ui/add-files');
 const { createProjectFiles } = require('../packages/core/src/ui/project');
+const { createProjectCreate } = require('../packages/core/src/ui/project-create');
 const { createReplace } = require('../packages/core/src/ui/replace');
 const { pdfToMarkdown } = require('../packages/core/src/logic/import');
 const { Component, MarkdownRenderer, MarkdownView, Menu, Notice, TFile, getAllTags, loadPdfJs, normalizePath, setIcon } = require('obsidian');
@@ -271,6 +272,7 @@ function createHost(plugin) {
   // Replace in project lives in the core; it works through the rest of this host.
   host.replace = createReplace(host);
   host.pf = createProjectFiles(host);
+  host.pc = createProjectCreate(host);
   return host;
 }
 
