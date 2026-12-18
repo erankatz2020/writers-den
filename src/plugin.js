@@ -20,6 +20,7 @@ const { TimelineUI } = require('../packages/core/src/ui/timeline');
 const { WikiUI } = require('../packages/core/src/ui/wiki');
 const { ShelfUI } = require('../packages/core/src/ui/shelf');
 const { MS_FM, MS_LINK, TYPE_ICONS } = require('../packages/core/src/logic/shelf');
+const { wikiCategoryDialog, wikiMentionsDialog, renameMentionsDialog, wikiSpellingDialog } = require('../packages/core/src/ui/dialogs-wiki');
 const { newFileDialog, newProjectDialog, compileDialog, chapterMoveDialog, canvasChaptersDialog } = require('../packages/core/src/ui/dialogs-project');
 const { KINDS, ACADEMIC_TEMPLATES } = require('../packages/core/src/logic/project');
 const { askName, editText, askKind, askDeleteEvent, pickNote, askFolder, pickChapterFile } = require('../packages/core/src/ui/dialogs');
@@ -29,7 +30,7 @@ const { createHost } = require('./host-obsidian');
 const { exEpub, exBlocksHtml, exBook, exDocx, exFnCtx, exFootnotes, exHtmlDoc, exInline, exIsRtl, exMarkdown, exNotes, exNotesHtml, exPlain, exStrip } = require('../packages/core/src/logic/export');
 const { REF_EXTS, refFormat, refParse, refPlain } = require('../packages/core/src/logic/refs');
 const { CITE_STYLES, citeBibMd, citeCluster, citeCslOf, citeFallbackBib, citeIsNoteStyle, citeJoin, citeLocParts, citeLocator, citeMakeKey, citeMatches, citeNotePage, citeParse, citeRebuild, citeRefTitle, citeReplaceText, citeScan, citeShort, citeText, zotCompact } = require('../packages/core/src/logic/cite');
-const { wikiMatches, wikiRegexes, WK_CAT_PROP, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkGroups, wkKey, wkOptions, wkPlan, wkTemplateCats, wkTemplateText, wkYamlValue } = require('../packages/core/src/logic/wiki');
+const { wikiMatches, wikiRegexes, WK_CAT_PROP, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkKey, wkOptions, wkPlan, wkTemplateCats, wkTemplateText, wkYamlValue } = require('../packages/core/src/logic/wiki');
 const { TL_FILE, TL_RES, tlAddEvent, tlChapterLinks, tlColorOf, tlForgetPath, tlParse, tlRemapPath, tlSerialize } = require('../packages/core/src/logic/timeline');
 const { rpApply, rpCaseMatters, rpFind, rpNear, rpNearList, rpNearOk, rpRegex, rpRenamed, rpRestore, rpSnippet, rpWikiHits, rpWikiNameProblem, rpWikiTarget } = require('../packages/core/src/logic/replace');
 
@@ -774,37 +775,6 @@ class HomeView extends ItemView {
 // outline or a manuscript links to ticked. Files are moved with Obsidian's own rename, so links to them keep working;
 // nothing is deleted, and moving them back by hand is all it takes to undo.
 // "Set wiki categories from folders": writes wiki-category into the entries of an older wiki whose only category is the folder they sit in.
-class WikiCategoryModal extends Modal {
-  constructor(plugin, projectPath, done) { super(plugin.app); this.plugin = plugin; this.projectPath = projectPath; this.done = done; }
-  onOpen() {
-    const c = this.contentEl, plan = this.plugin.wikiMigrationPlan(this.projectPath);
-    c.createEl('h3', { text: 'Set wiki categories from folders' });
-    if (!plan.length) { c.createDiv({ cls: 'wr-hm-sub', text: 'Nothing to do: every wiki entry either has a category already or is not in a category folder.' }); return; }
-    c.createDiv({ cls: 'wr-hm-sub', text: plan.length + (plan.length === 1 ? ' entry sits' : ' entries sit') + ' in a folder that works as its category, but ' + (plan.length === 1 ? 'has' : 'have') + ' no wiki-category property yet. This writes the category into each note’s properties. The notes stay where they are, and nothing else in them changes.' });
-    const box = c.createDiv({ cls: 'wr-wk-plan' });
-    for (const g of wkGroups(plan.map((x) => ({ key: x.key, name: x.file.basename })))) {
-      box.createDiv({ cls: 'wr-wk-plan-h', text: g.label + ' (' + g.items.length + ')' });
-      box.createDiv({ cls: 'wr-hm-sub', text: g.items.map((x) => x.name).join(', ') }).setAttribute('dir', 'auto');
-    }
-    const row = c.createDiv({ cls: 'wr-np-modal-row' });
-    row.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
-    const go = row.createEl('button', { text: 'Set categories', cls: 'mod-cta' });
-    go.addEventListener('click', async () => {
-      go.disabled = true;
-      try {
-        const done = await this.plugin.wikiApplyPlan(plan);
-        this.close();
-        const frag = activeDocument.createDocumentFragment(), nb = frag.createDiv({ cls: 'wr-rp-notice' });
-        nb.createDiv({ text: 'Set the category of ' + done.length + (done.length === 1 ? ' wiki entry.' : ' wiki entries.') });
-        let note = null;
-        if (done.length) nb.createEl('button', { text: 'Undo' }).addEventListener('click', async (e) => { e.stopPropagation(); if (note) note.hide(); const n = await this.plugin.wikiUndoPlan(done); new Notice('Undone: ' + n + (n === 1 ? ' entry' : ' entries') + ' back as before.'); if (this.done) this.done(); });
-        note = new Notice(frag, 20000);
-        if (this.done) this.done();
-      } catch (e) { console.error(e); new Notice('Could not set the categories: ' + (e && e.message ? e.message : e)); go.disabled = false; }
-    });
-  }
-  onClose() { this.contentEl.empty(); }
-}
 
 
 // The Wiki tab: the screen is WikiUI (packages/core/src/ui/wiki.js); this view keeps the tab's state and the
@@ -1735,110 +1705,10 @@ function proseStats(text, ps) {
 // appear in your chapters. Cmd/Ctrl+click opens the wiki page. Hebrew names also match with the
 // one- or two-letter prefixes (ו ה ב כ ל מ ש), so "למרה" finds "מרה". Nothing is written into the note.
 // ---------------------------------------------------------------------------------------------
-class WikiMentions extends Modal {
-  constructor(app, plugin, file) { super(app); this.plugin = plugin; this.file = file; }
-  async onOpen() {
-    const c = this.contentEl, p = this.plugin;
-    c.createEl('h3', { text: 'Where "' + this.file.basename + '" appears' });
-    const names = p.wikiNamesOf(this.file);
-    c.createEl('p', { cls: 'wr-np-hint', text: 'Searching for: ' + names.join(', ') });
-    const list = c.createDiv({ cls: 'wr-wk-list' });
-    list.createDiv({ cls: 'wr-og-empty', text: 'Looking…' });
-    const regs = wikiRegexes(names), proj = p.projectFolder(this.file);
-    const files = this.app.vault.getMarkdownFiles().filter((f) => f !== this.file && !f.name.startsWith('_') && (!proj || f.path.startsWith(proj.path + '/')));
-    const found = [];
-    for (const f of files) {
-      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
-      if (fm && ['wiki', 'outline', 'cards'].includes(fm.type)) continue;
-      const t = (await this.app.vault.cachedRead(f)).replace(/^---\n[\s\S]*?\n---\n?/, '');
-      let n = 0, snip = '';
-      for (const line of t.split('\n')) for (const [a, b] of wikiMatches(line, regs)) { n++; if (!snip) snip = line.slice(Math.max(0, a - 40), b + 40).trim(); }
-      if (n) found.push({ f, n, snip });
-    }
-    found.sort((a, b) => b.n - a.n);
-    list.empty();
-    if (!found.length) list.createDiv({ cls: 'wr-og-empty', text: 'No mentions in this project yet.' });
-    for (const x of found) {
-      const row = list.createDiv({ cls: 'wr-wk-row' });
-      row.createDiv({ cls: 'wr-wk-t', text: x.f.basename + ' · ' + x.n + (x.n === 1 ? ' mention' : ' mentions') });
-      row.createDiv({ cls: 'wr-wk-s', text: '…' + x.snip + '…', attr: { dir: 'auto' } });
-      row.addEventListener('click', () => { this.close(); this.app.workspace.getLeaf('tab').openFile(x.f); });
-    }
-  }
-  onClose() { this.contentEl.empty(); }
-}
 
 // "Update 3 mentions of “Anna” in the book?", asked after a wiki entry is renamed. Yes opens Replace in project, filled in.
-class RenameMentionsModal extends Modal {
-  // ask: { folder, find, replace, matchCase, n, files }, from rpRenameCheck.
-  constructor(plugin, ask) { super(plugin.app); this.plugin = plugin; this.ask = ask; }
-  onOpen() {
-    const a = this.ask, c = this.contentEl;
-    const near = a.near || [], nn = near.reduce((s, x) => s + x.n, 0);
-    this.titleEl.setText(a.n ? 'Update ' + a.n + (a.n === 1 ? ' mention' : ' mentions') + ' of “' + a.find + '” in the book?' : 'Update close spellings of “' + a.find + '” in the book?');
-    c.createEl('p', { text: 'You renamed the wiki entry “' + a.find + '” to “' + a.replace + '”. Links to it already follow the new name, but ' + (a.n
-      ? 'the old name still appears as plain text ' + (a.n === 1 ? 'once' : a.n + ' times') + ' in ' + a.files + (a.files === 1 ? ' note' : ' notes') + ' of ' + a.folder.name + '.'
-      : 'the old name does not appear as it is in ' + a.folder.name + '.'), attr: { dir: 'auto' } });
-    if (nn) {
-      const p = c.createEl('p', { attr: { dir: 'auto' } });
-      p.appendText((a.n ? 'Also found ' : 'It found ') + nn + (nn === 1 ? ' close spelling' : ' close spellings') + ', perhaps typos: ');
-      near.forEach((x, i) => { if (i) p.appendText(', '); p.createEl('strong', { text: x.text }); p.appendText(' (' + x.n + ')'); });
-      p.appendText('. They are in the preview too; untick any that should stay.');
-    }
-    c.createEl('p', { cls: 'wr-np-hint', text: 'You will see every mention before anything changes, and can undo afterwards.' +
-      (a.matchCase ? ' “' + a.find.toLowerCase() + '” in lower case is left alone (Match case is on).' : '') });
-    const foot = c.createDiv({ cls: 'modal-button-container' });
-    foot.createEl('button', { text: 'No' }).addEventListener('click', () => this.close());
-    const yes = foot.createEl('button', { text: 'Yes, show me', cls: 'mod-cta' });
-    yes.addEventListener('click', () => {
-      this.close();
-      new ReplaceModal(this.plugin, a.folder, { find: a.find, also: (a.near || []).map((x) => x.text), replace: a.replace, wholeWord: true, matchCase: a.matchCase, wiki: false, noWiki: true }).open();
-    });
-    window.setTimeout(() => yes.focus(), 0);
-  }
-  onClose() { this.contentEl.empty(); }
-}
 
 // "Check wiki spellings": wiki entries whose name (or alias) the book spells a little differently, with a way to fix either side.
-class WikiSpellingModal extends Modal {
-  constructor(plugin, folder) { super(plugin.app); this.plugin = plugin; this.folder = folder; }
-  async onOpen() {
-    this.titleEl.setText('Wiki spellings in ' + this.folder.name);
-    this.contentEl.addClass('wr-ex');
-    await this.draw();
-  }
-  async draw() {
-    const c = this.contentEl; c.empty();
-    const wait = c.createDiv({ cls: 'wr-og-empty', text: 'Checking…' });
-    const rows = await this.plugin.rpSpellCheck(this.folder);
-    wait.remove();
-    if (!rows.length) { c.createDiv({ cls: 'wr-og-empty', text: 'Every wiki name is spelled the same way in the book (or does not appear in it).' }); return; }
-    c.createDiv({ cls: 'wr-np-hint', text: 'Names of wiki entries (and their aliases) that the book also spells a little differently. Check each one: some may be different words.' });
-    const list = c.createDiv({ cls: 'wr-ex-list' });
-    for (const r of rows) {
-      const box = list.createDiv({ cls: 'wr-ex-item wr-sp-item' });
-      const t = box.createDiv({ attr: { dir: 'auto' } });
-      t.createEl('strong', { text: r.name });
-      t.appendText((r.kind === 'alias' ? ' (alias of “' + r.file.basename + '”)' : ' (wiki entry)') + ': ' + (r.exact ? r.exact + ' as written, ' : 'not in the book as written, ') + 'but also ');
-      r.near.forEach((x, i) => { if (i) t.appendText(', '); t.createEl('em', { text: x.text }); t.appendText(' (' + x.n + ')'); });
-      const btns = box.createDiv({ cls: 'wr-sp-btns' });
-      btns.createEl('button', { text: 'Change the book to “' + r.name + '”' }).addEventListener('click', () => {
-        this.close();
-        new ReplaceModal(this.plugin, this.folder, { find: r.near[0].text, also: r.near.slice(1).map((x) => x.text), replace: r.name, wholeWord: true, matchCase: false, wiki: false, noWiki: true }).open();
-      });
-      const best = r.near[0].text;
-      if (r.kind === 'name' && !this.plugin.rpWikiProblem({ file: r.file, kind: 'name' }, best)) {
-        btns.createEl('button', { text: 'Rename the entry to “' + best + '”' }).addEventListener('click', async () => {
-          this.plugin.rpOwnRename(normalizePath(r.file.parent.path + '/' + best + '.md'));
-          await this.app.fileManager.renameFile(r.file, normalizePath(r.file.parent.path + '/' + best + '.md'));
-          new Notice('Renamed the wiki entry to “' + best + '”. Links to it follow.');
-          await this.draw();
-        });
-      }
-    }
-  }
-  onClose() { this.contentEl.empty(); }
-}
 
 class ReplaceModal extends Modal {
   // init: { find, replace, wholeWord, matchCase, wiki } to start with something filled in. noWiki: true leaves out "Also rename the wiki entry"
@@ -2153,7 +2023,7 @@ module.exports = class WritersDen extends Plugin {
     this.addCommand({ id: 'research-split', name: 'Research note: split / own tab', callback: () => { this.settings.researchSplit = !this.settings.researchSplit; this.saveSettings(); this.notepadUIs().forEach((u) => u.render()); } });
     this.addCommand({ id: 'pin-pane', name: 'Add this tab to the Den', callback: () => { const l = this.app.workspace.getMostRecentLeaf && this.app.workspace.getMostRecentLeaf(); if (l && this.noteLeaves().includes(l)) this.addToDen(l); else new Notice('Click into a note first.'); } });
     this.addCommand({ id: 'replace-in-project', name: 'Replace in project (find and replace in every chapter)', callback: () => this.openReplace() });
-    this.addCommand({ id: 'wiki-spellings', name: 'Check wiki spellings in the project (names the book spells differently)', callback: () => { const folder = this.projectFolder(this.contextFile()); if (folder) new WikiSpellingModal(this, folder).open(); else new Notice('Open a note inside a project first.'); } });
+    this.addCommand({ id: 'wiki-spellings', name: 'Check wiki spellings in the project (names the book spells differently)', callback: () => { const folder = this.projectFolder(this.contextFile()); if (folder) wikiSpellingDialog(this.host, folder); else new Notice('Open a note inside a project first.'); } });
     this.addCommand({ id: 'replace-undo', name: 'Undo the last replace in project', callback: () => this.rpUndoNow() });
     this.addCommand({ id: 'compile-export', name: 'Compile / export the project (Word, PDF, ePub, Markdown, text)', callback: () => this.openCompile() });
     this.addCommand({ id: 'toggle-focus', name: 'Focus view on/off (paper in the middle, rest dimmed)', callback: () => this.toggleFocus() });
@@ -3092,7 +2962,7 @@ module.exports = class WritersDen extends Plugin {
   openDialog(spec) { new CoreDialog(this.app, spec).open(); }
   openPicker(spec) { new CorePicker(this.app, spec).open(); }
   askName(title, value, onSubmit, allowEmpty) { askName(this.host, title, value, onSubmit, allowEmpty); }
-  askWikiCategories(projectPath, done) { new WikiCategoryModal(this, projectPath, done).open(); }
+  askWikiCategories(projectPath, done) { wikiCategoryDialog(this.host, projectPath, done); }
   askFolder(onPick) { askFolder(this.host, onPick); }
   askNewFile(folder, onCreate, opts) { newFileDialog(this.host, folder, onCreate, undefined, false, opts); }
   askNewProject() { newProjectDialog(this.host); }
@@ -3499,7 +3369,7 @@ module.exports = class WritersDen extends Plugin {
   async wikiCategoriesFromFolders() {
     const pf = this.projectFolder(this.contextFile()), path = pf ? pf.path : (this.allProjects()[0] || {}).path || null;
     if (!path) { new Notice('Open a note inside a project first.'); return; }
-    new WikiCategoryModal(this, path, () => { for (const l of this.app.workspace.getLeavesOfType(WK_VIEW)) if (l.view instanceof WikiView) l.view.draw(); }).open();
+    wikiCategoryDialog(this.host, path, () => { for (const l of this.app.workspace.getLeavesOfType(WK_VIEW)) if (l.view instanceof WikiView) l.view.draw(); }).open();
   }
   async openHome(projectPath) {
     const ws = this.app.workspace;
@@ -3789,7 +3659,7 @@ module.exports = class WritersDen extends Plugin {
       const f = this.app.workspace.getActiveFile();
       const fm = f ? (this.app.metadataCache.getFileCache(f) || {}).frontmatter : null;
       if (!f || !fm || fm.type !== 'wiki') { new Notice('Open a wiki page (a note with type: wiki) first.'); return; }
-      new WikiMentions(this.app, this, f).open();
+      wikiMentionsDialog(this.host, f);
     } });
   }
   // ---- citations (Zotero): pick a source, insert [@key], colour the tags, show a card on hover ----
@@ -4830,6 +4700,7 @@ module.exports = class WritersDen extends Plugin {
     return out;
   }
   // ---- Replace in project ----
+  openReplaceIn(folder, init) { new ReplaceModal(this, folder, init).open(); }
   openReplace(init) {
     const folder = this.projectFolder(this.contextFile());
     if (!folder) { new Notice('Open a note inside a project first.'); return; }
@@ -5007,7 +4878,7 @@ module.exports = class WritersDen extends Plugin {
     if (!rpRenamed(origin, path)) return;
     const timer = window.setTimeout(() => {
       this.rpPending.delete(path);
-      this.rpRenameCheck(f, origin, path).then((ask) => { if (ask) new RenameMentionsModal(this, ask).open(); })
+      this.rpRenameCheck(f, origin, path).then((ask) => { if (ask) renameMentionsDialog(this.host, ask); })
         .catch((e) => console.error('Writer\u2019s Den rename mentions', e));
     }, 800);
     this.rpPending.set(path, { origin, timer });

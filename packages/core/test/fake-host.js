@@ -24,7 +24,7 @@ function fakeHost(over = {}) {
       notice: (text, ms) => { calls.push('notice:' + (typeof text === 'string' ? text : '[fragment]')); const n = { hide() { calls.push('notice.hide'); }, text, ms }; state.lastNotice = n; return n; },
       // The core's own dialogs run for real against a fake element; the test reads state.dialog and clicks in it.
       folderSuggest: (input) => { calls.push('folderSuggest'); },
-      dialog: (spec) => { calls.push('dialog'); const el = new FakeEl(); let closed = 0; const ctl = { close() { closed++; calls.push('dialog.close'); }, setTitle() {}, modalEl: new FakeEl() }; spec.build(el, ctl); state.dialog = { el, ctl, spec, closed: () => closed }; },
+      dialog: (spec) => { calls.push('dialog'); const el = new FakeEl(); let closed = 0; const ctl = { close() { closed++; calls.push('dialog.close'); }, setTitle(x) { state.dialogTitle = x; }, modalEl: new FakeEl() }; state.dialogTitle = spec.title || ''; spec.build(el, ctl); state.dialog = { el, ctl, spec, closed: () => closed }; },
       pick: (spec) => { calls.push('pick:' + spec.placeholder); state.pick = { spec, items: spec.items(), texts: spec.items().map(spec.text) }; },
       pickNote: (onChoose, onDone) => { calls.push('pickNote'); state.picker = { onChoose, onDone }; },
       pickChapterFile: (folder, taken, onChoose) => { calls.push('pickChapterFile'); state.chapterPicker = { folder, taken, onChoose }; },
@@ -58,6 +58,7 @@ function fakeHost(over = {}) {
       link: (f, sourcePath) => '[[' + f.basename + ']]',
       onChange: (fn) => { calls.push('onChange'); state.changed = fn; },
       pdfToMarkdown: async () => 'pdf text',
+      normalizePath: (p) => p.replace(/\/+/g, '/').replace(/^\//, ''),
       markdown: () => { const out = []; const walk = (n) => { for (const c of n.children || []) { if (c.children) walk(c); else if (c.extension === 'md') out.push(c); } }; walk(state.vault.root); return out; },
       all: () => { const out = [state.vault.root]; const walk = (n) => { for (const c of n.children || []) { out.push(c); if (c.children) walk(c); } }; walk(state.vault.root); return out; },
       resolvedLinks: () => state.resolvedLinks || {},
@@ -67,6 +68,7 @@ function fakeHost(over = {}) {
       addDropped: async (files, dest) => { calls.push('addDropped:' + files.map((x) => x.name).join(',') + ':' + dest); },
     },
     project: {
+      folderOf: () => state.projectFolder || null,
       create: async (o) => { calls.push('project.create:' + o.name); state.created = o; return true; },
       chapterMoveCandidates: (folder) => state.moveCandidates || [],
       moveChaptersToFolder: async (folder, dir, names) => { calls.push('moveChapters:' + dir + ':' + names.join(',')); return { moved: names.length, skipped: [] }; },
@@ -120,7 +122,15 @@ function fakeHost(over = {}) {
       addNameAliasesAll: async (pp) => { calls.push('addNameAliasesAll'); },
       linkEvent: async (f, patch) => { calls.push('linkEvent:' + f.path + ':' + JSON.stringify(patch)); },
       eventOf: async () => state.eventOf || null,
-      namesOf: (f) => [f.basename],
+      namesOf: (f) => state.names ? state.names(f) : [f.basename],
+      applyPlan: async (plan) => { calls.push('applyPlan:' + plan.length); return plan.map((x) => ({ path: x.file.path, key: x.key })); },
+      undoPlan: async (done) => { calls.push('undoPlan:' + done.length); return done.length; },
+    },
+    replace: {
+      open: (folder, init) => { calls.push('replace.open:' + init.find + '>' + init.replace); state.replaceInit = init; },
+      spellCheck: async () => state.spellRows || [],
+      wikiProblem: () => state.wikiProblem || '',
+      ownRename: (path) => { calls.push('ownRename:' + path); },
     },
     timeline: {
       path: (folder) => (folder.path && folder.path !== '/' ? folder.path + '/' : '') + '_timeline.json',

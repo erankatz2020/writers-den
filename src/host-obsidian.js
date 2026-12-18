@@ -4,7 +4,7 @@
 // Phase 3 of the shared core split: this grows one screen at a time.
 const { addFilesToFolder } = require('../packages/core/src/ui/add-files');
 const { pdfToMarkdown } = require('../packages/core/src/logic/import');
-const { Component, MarkdownRenderer, MarkdownView, Menu, Notice, TFile, getAllTags, loadPdfJs, setIcon } = require('obsidian');
+const { Component, MarkdownRenderer, MarkdownView, Menu, Notice, TFile, getAllTags, loadPdfJs, normalizePath, setIcon } = require('obsidian');
 
 /** @param {any} plugin The Writer's Den plugin. @returns {import('../packages/core/src/host').Host} */
 function createHost(plugin) {
@@ -86,6 +86,7 @@ function createHost(plugin) {
       createFolder: (path) => app.vault.createFolder(path),
       trash: (file) => app.fileManager.trashFile(file),
       markdown: () => app.vault.getMarkdownFiles(),
+      normalizePath: (path) => normalizePath(path),
       all: () => app.vault.getAllLoadedFiles(),
       readBinary: (file) => app.vault.readBinary(file),
       copy: (file, path) => app.vault.copy(file, path),
@@ -108,6 +109,7 @@ function createHost(plugin) {
 
     // Things about the writer's project that the plugin class still answers.
     project: {
+      folderOf: (file) => plugin.projectFolder(file),
       create: (o) => plugin.createProject(o),
       chapterMoveCandidates: (folder) => plugin.chapterMoveCandidates(folder),
       moveChaptersToFolder: (folder, dir, names) => plugin.moveChaptersToFolder(folder, dir, names),
@@ -215,6 +217,16 @@ function createHost(plugin) {
       linkEvent: (file, patch) => plugin.wikiLinkEvent(file, patch),
       eventOf: (file) => plugin.wikiEventOf(file),
       namesOf: (file) => plugin.wikiNamesOf(file),
+      applyPlan: (plan) => plugin.wikiApplyPlan(plan),
+      undoPlan: (done) => plugin.wikiUndoPlan(done),
+    },
+
+    // Replace in project: the window itself is still the plugin's; the wiki dialogs open it and ask its spelling check.
+    replace: {
+      open: (folder, init) => plugin.openReplaceIn(folder, init),
+      spellCheck: (folder) => plugin.rpSpellCheck(folder),
+      wikiProblem: (hit, name) => plugin.rpWikiProblem(hit, name),
+      ownRename: (path) => plugin.rpOwnRename(path),
     },
 
     // The project's outline note and what it drives (chapter order and numbers).
