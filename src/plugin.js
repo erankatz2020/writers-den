@@ -8,6 +8,7 @@ const { wikiMarks } = require('../packages/core/src/editor/wiki-marks');
 const { proseMarks, proseStats } = require('../packages/core/src/editor/prose');
 const { citeMarks } = require('../packages/core/src/editor/cite-marks');
 const { commentMarks, passageRegex } = require('../packages/core/src/editor/comment-marks');
+const { shouldCenter, hemKeyLocked, hemInputLocked } = require('../packages/core/src/editor/writing-modes');
 const { countWords } = require('../packages/core/src/logic/words');
 const { EditorView, Decoration, ViewPlugin, WidgetType } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
@@ -1479,13 +1480,13 @@ module.exports = class WritersDen extends Plugin {
     this.initProseTip();
     this.registerEditorExtension(this.wikiExtension());
     this.registerEditorExtension(EditorView.updateListener.of((update) => {
-      if (!plugin.active || !plugin.settings.typewriter) return;
-      if (!(update.docChanged || update.selectionSet)) return;
-      if (!update.view.hasFocus) return;
       const host = update.view.dom.closest('.workspace-leaf-content');
-      if (!host || !host.classList.contains('wr-tw')) return;
-      // A mouse click should not yank the page; typing and arrow keys should.
-      if (update.transactions.some((t) => t.isUserEvent('select.pointer'))) return;
+      if (!shouldCenter({
+        active: plugin.active, typewriter: plugin.settings.typewriter, changed: update.docChanged, moved: update.selectionSet,
+        hasFocus: update.view.hasFocus, paneTw: !!(host && host.classList.contains('wr-tw')),
+        // A mouse click should not yank the page; typing and arrow keys should.
+        pointer: update.transactions.some((t) => t.isUserEvent('select.pointer')),
+      })) return;
       const head = update.state.selection.main.head;
       const view = update.view;
       window.requestAnimationFrame(() => {
@@ -1529,12 +1530,7 @@ module.exports = class WritersDen extends Plugin {
       paste: (e, view) => plugin.hemBlock(view, e, plugin.settings.hem.paste),
       cut: (e, view) => plugin.hemBlock(view, e, plugin.settings.hem.cut),
       beforeinput: (e, view) => {
-        const t = e.inputType || '';
-        const h = plugin.settings.hem;
-        const bad = (h.backspace && t.startsWith('delete') && t !== 'deleteByCut')
-          || (h.cut && t === 'deleteByCut')
-          || (h.undo && (t === 'historyUndo' || t === 'historyRedo'))
-          || (h.paste && t === 'insertFromPaste');
+        const bad = hemInputLocked(e.inputType, plugin.settings.hem);
         return plugin.hemBlock(view, e, bad);
       },
     })));
@@ -1898,17 +1894,7 @@ module.exports = class WritersDen extends Plugin {
 
   hemKey(e, view) {
     if (!this.hemApplies(view)) return false;
-    const h = this.settings.hem, k = e.key, mod = e.metaKey || e.ctrlKey, ctrlOnly = e.ctrlKey && !e.metaKey;
-    const lk = (k || '').toLowerCase();
-    let locked = false;
-    if (h.backspace && (k === 'Backspace' || k === 'Delete' || (ctrlOnly && (lk === 'h' || lk === 'd' || lk === 'k')))) locked = true;
-    else if (h.undo && mod && (lk === 'z' || lk === 'y')) locked = true;
-    else if (h.cut && mod && lk === 'x') locked = true;
-    else if (h.paste && mod && lk === 'v') locked = true;
-    else if (h.selectAll && mod && lk === 'a' && !ctrlOnly) locked = true;
-    else if (h.nav && (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(k)
-      || (ctrlOnly && ['a', 'e', 'b', 'f', 'n', 'p'].includes(lk)))) locked = true;
-    if (!locked) return false;
+    if (!hemKeyLocked(e, this.settings.hem)) return false;
     e.preventDefault();
     this.hemFlashPane(view);
     return true;
