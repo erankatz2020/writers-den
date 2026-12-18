@@ -17,7 +17,7 @@ function commentMarks(text, list, path) {
   for (const c of list) {
     if (c.path !== path || c.kind === 'done') continue;
     const re = passageRegex(c.passage), m = re ? re.exec(text) : null;
-    if (m && m[0].length) out.push({ from: m.index, to: m.index + m[0].length, cls: 'wr-cm-hl wr-cm-hl-' + c.kind, tip: (c.kind === 'comment' ? '💬 ' : '☑ ') + (c.text || '') });
+    if (m && m[0].length) out.push({ from: m.index, to: m.index + m[0].length, cls: 'wr-cm-hl wr-cm-hl-' + c.kind, tip: (c.kind === 'comment' ? 'Comment' : 'Task') + '\n' + (c.text || '') });
   }
   return out;
 }

@@ -22,8 +22,8 @@ test('only this note\'s open comments and tasks are marked, each with its text a
     { path: 'a.md', kind: 'comment', passage: 'no longer there', text: 'gone' },
   ];
   assert.deepEqual(commentMarks(text, list, 'a.md').map((m) => [text.slice(m.from, m.to), m.cls, m.tip]), [
-    ['old house', 'wr-cm-hl wr-cm-hl-comment', '💬 Describe it'],
-    ['She left', 'wr-cm-hl wr-cm-hl-task', '☑ Why?'],
+    ['old house', 'wr-cm-hl wr-cm-hl-comment', 'Comment\nDescribe it'],
+    ['She left', 'wr-cm-hl wr-cm-hl-task', 'Task\nWhy?'],
   ]);
   assert.deepEqual(commentMarks(text, [], 'a.md'), []);
 });

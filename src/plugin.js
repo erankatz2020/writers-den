@@ -2850,11 +2850,11 @@ module.exports = class WritersDen extends Plugin {
     const hide = () => { window.clearTimeout(timer); forEl = null; if (card) { card.remove(); card = null; } };
     const show = (el) => {
       hide(); forEl = el;
-      const text = el.getAttribute('data-wr-tip') || '', cut = text.indexOf('. ');
-      const kind = (/\bwr-pr-(\w+)/.exec(el.className) || [])[1] || '';
+      const text = el.getAttribute('data-wr-tip') || '', nl = text.indexOf('\n'), cut = nl >= 0 ? nl : text.indexOf('. '), gap = nl >= 0 ? 1 : 2;
+      const kind = (/\bwr-(?:pr|cm-hl)-(\w+)/.exec(el.className) || [])[1] || '';
       card = activeDocument.body.createDiv({ cls: 'wr-pr-tip is-' + kind });
       card.createDiv({ cls: 'wr-pr-tip-head', text: cut > 0 ? text.slice(0, cut) : text });
-      if (cut > 0) card.createDiv({ cls: 'wr-pr-tip-why', text: text.slice(cut + 2) });
+      if (cut > 0) card.createDiv({ cls: 'wr-pr-tip-why', text: text.slice(cut + gap) });
       const r = el.getBoundingClientRect(), cw = card.offsetWidth, ch = card.offsetHeight;
       let top = r.bottom + 8;
       if (top + ch > window.innerHeight - 8) top = Math.max(8, r.top - ch - 8);
@@ -3656,7 +3656,7 @@ module.exports = class WritersDen extends Plugin {
         if (!file) return Decoration.none;
         const marks = commentMarks(view.state.doc.toString(), plugin.cmList, file.path);
         if (!marks.length) return Decoration.none;
-        const out = marks.map((m) => Decoration.mark({ class: m.cls, attributes: { title: m.tip } }).range(m.from, m.to));
+        const out = marks.map((m) => Decoration.mark({ class: m.cls, attributes: { 'data-wr-tip': m.tip } }).range(m.from, m.to));
         return Decoration.set(out, true);
       }
     }, { decorations: (v) => v.decorations });
