@@ -1135,7 +1135,7 @@ class ManuscriptView extends ItemView {
       sw.addEventListener('change', async () => { this.filePath = sw.value; await this.load(); this.app.workspace.requestSaveLayout(); });
       bar.createDiv({ cls: 'wr-cs-sp' });
     } else bar.createDiv({ cls: 'wr-cs-title', text: this.file.basename });
-    this.btn(bar, 'book-plus', 'New manuscript', 'Create another manuscript in this project', () => newFileDialog(this.plugin.host, pfold, async (o) => { const f = await this.plugin.createKindFile(pfold, o); if (f) await this.plugin.openManuscript(f); }, 'manuscript', true));
+    this.btn(bar, 'book-plus', 'New manuscript', 'Create another manuscript in this project', () => newFileDialog(this.plugin.host, pfold, async (o) => { const f = await this.plugin.createKindFile(pfold, o); if (!f) return; await this.plugin.openManuscript(f); const v = this.plugin.app.workspace.getLeavesOfType(MS_VIEW).map((l) => l.view).find((w) => w && w.filePath === f.path); if (v && v.candidates().length) v.addExisting(); }, 'manuscript', true));
     this.btn(bar, 'list', '', 'Show or hide the outline', () => { this.showOutline = !this.showOutline; this.render(); });
     this.btn(bar, 'file-plus', '', 'Add existing file', () => this.addExisting());
     this.btn(bar, 'plus', 'New file', 'Create a new file in this manuscript', () => this.addNew());
@@ -4154,9 +4154,15 @@ module.exports = class WritersDen extends Plugin {
     const v = this.app.workspace.getActiveViewOfType(MarkdownView);
     if (v && v.file && v.editor && !this.ss.last.has(v.file.path)) this.ss.last.set(v.file.path, this.countWords(v.editor.getValue()));
   }
+  // Words count (session, daily goal, writing log) only in real chapters: not wiki entries, the notepad, outlines and other helper notes.
+  countsAsWriting(f) {
+    if (f.extension !== 'md' || f.name.startsWith('_')) return false;
+    const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter, t = fm && fm.type ? String(fm.type) : '';
+    return ['', 'chapter', 'scene'].includes(t);
+  }
   onWords(ed, info) {
     const f = info && info.file;
-    if (!f || !this.projectFolder(f)) return;   // only notes inside a Writer’s Den project are counted or logged
+    if (!f || !this.projectFolder(f) || !this.countsAsWriting(f)) return;   // only chapters inside a Writer’s Den project are counted or logged
     this._ew = { ed, f };
     window.clearTimeout(this._wt);
     this._wt = window.setTimeout(() => {
@@ -5117,7 +5123,7 @@ class WritersDenSettings extends PluginSettingTab {
       .addToggle((t) => t.setValue(s.hemFlash).onChange(async (v) => { s.hemFlash = v; await p.saveSettings(); }));
 
     new Setting(containerEl).setName('Prose check').setHeading();
-    new Setting(containerEl).setName('What the colors mean').addButton((b) => b.setButtonText('Show legend').onClick(() => proseLegendDialog(this.host)));
+    new Setting(containerEl).setName('What the colors mean').addButton((b) => b.setButtonText('Show legend').onClick(() => proseLegendDialog(p.host)));
     new Setting(containerEl).setName('Highlight prose problems').setDesc('Like the Hemingway app. English gets all checks; Hebrew gets long sentences and doubled words. Nothing is written into the note.')
       .addToggle((t) => t.setValue(s.prose.on).onChange(async (v) => { s.prose.on = v; await p.saveSettings(); p.refreshProse(); }));
     const proseToggle = (key, name) => new Setting(containerEl).setName(name).addToggle((t) => t.setValue(s.prose[key]).onChange(async (v) => { s.prose[key] = v; await p.saveSettings(); p.refreshProse(); }));
