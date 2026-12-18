@@ -20,7 +20,7 @@ const { TimelineUI } = require('../packages/core/src/ui/timeline');
 const { WikiUI } = require('../packages/core/src/ui/wiki');
 const { ShelfUI } = require('../packages/core/src/ui/shelf');
 const { MS_FM, MS_LINK, TYPE_ICONS } = require('../packages/core/src/logic/shelf');
-const { msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog } = require('../packages/core/src/ui/dialogs-misc');
+const { manuscriptSourceDialog, msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog } = require('../packages/core/src/ui/dialogs-misc');
 const { citeDialog, citeEditDialog, citeStyleDialog } = require('../packages/core/src/ui/dialogs-cite');
 const { wikiCategoryDialog, wikiMentionsDialog, wikiSpellingDialog } = require('../packages/core/src/ui/dialogs-wiki');
 const { newFileDialog, newProjectDialog, compileDialog, chapterMoveDialog, canvasChaptersDialog } = require('../packages/core/src/ui/dialogs-project');
@@ -1040,7 +1040,9 @@ class ManuscriptView extends ItemView {
     if (redraw) await this.load();
   }
   // The project's outline (the source of truth for chapter order), or null.
-  outlineFile() { const folder = this.plugin.projectFolder(this.file) || this.file.parent; return this.plugin.findOutlines(folder)[0] || null; }
+  // A manuscript marked `chapters: picked` has its own list; any other follows the project's outline when there is one.
+  picksOwn() { return !!(this.model && this.model.pre.some((l) => /^chapters:\s*picked\s*$/.test(l))); }
+  outlineFile() { if (this.picksOwn()) return null; const folder = this.plugin.projectFolder(this.file) || this.file.parent; return this.plugin.findOutlines(folder)[0] || null; }
   // Chapter names the outline lists, in outline order.
   outlineNames(ol, text) {
     const names = [];
@@ -1083,7 +1085,7 @@ class ManuscriptView extends ItemView {
   candidates() {
     const folder = this.plugin.projectFolder(this.file) || this.file.parent, out = [], have = new Set(this.chs.filter((c) => c.file).map((c) => c.file.path));
     const skip = new Set(['wiki', 'outline', 'cards', 'manuscript', 'order', 'project']);
-    const walk = (fo) => { for (const c of fo.children) { if (c.children) { if (!c.name.startsWith('.')) walk(c); } else if (c.extension === 'md' && !c.name.startsWith('_') && !have.has(c.path)) { const fm = (this.app.metadataCache.getFileCache(c) || {}).frontmatter; if (!(fm && skip.has(fm.type))) out.push(c); } } };
+    const walk = (fo) => { for (const c of fo.children) { if (c.children) { if (!c.name.startsWith('.')) walk(c); } else if (c.extension === 'md' && c !== this.file && !c.name.startsWith('_') && !have.has(c.path)) { const fm = (this.app.metadataCache.getFileCache(c) || {}).frontmatter; if (!(fm && skip.has(fm.type))) out.push(c); } } };
     walk(folder); return out;
   }
   addExisting() { msAddDialog(this.plugin.host, this.candidates(), async (fs) => { for (const f of fs) this.model.items.push(this.linkFor(f)); await this.commit(true); }); }
@@ -1135,7 +1137,16 @@ class ManuscriptView extends ItemView {
       sw.addEventListener('change', async () => { this.filePath = sw.value; await this.load(); this.app.workspace.requestSaveLayout(); });
       bar.createDiv({ cls: 'wr-cs-sp' });
     } else bar.createDiv({ cls: 'wr-cs-title', text: this.file.basename });
-    this.btn(bar, 'book-plus', 'New manuscript', 'Create another manuscript in this project', () => newFileDialog(this.plugin.host, pfold, async (o) => { const f = await this.plugin.createKindFile(pfold, o); if (f) await this.plugin.openManuscript(f); }, 'manuscript', true));
+    this.btn(bar, 'book-plus', 'New manuscript', 'Create another manuscript in this project', () => newFileDialog(this.plugin.host, pfold, async (o) => {
+      // In a project with an outline, ask: follow the outline (the usual way) or pick just some chapters.
+      const hasOutline = this.plugin.findOutlines(pfold).length > 0;
+      const pick = hasOutline ? await new Promise((res) => manuscriptSourceDialog(this.plugin.host, res)) : true;
+      if (hasOutline && pick) o = { ...o, fm: [...(o.fm || []), 'chapters: picked'] };
+      const f = await this.plugin.createKindFile(pfold, o); if (!f) return;
+      await this.plugin.openManuscript(f);
+      if (!pick) return;
+      const v = this.plugin.app.workspace.getLeavesOfType(MS_VIEW).map((l) => l.view).find((w) => w && w.filePath === f.path); if (v && v.candidates().length) v.addExisting();
+    }, 'manuscript', true));
     this.btn(bar, 'list', '', 'Show or hide the outline', () => { this.showOutline = !this.showOutline; this.render(); });
     this.btn(bar, 'file-plus', '', 'Add existing file', () => this.addExisting());
     this.btn(bar, 'plus', 'New file', 'Create a new file in this manuscript', () => this.addNew());
@@ -4154,9 +4165,15 @@ module.exports = class WritersDen extends Plugin {
     const v = this.app.workspace.getActiveViewOfType(MarkdownView);
     if (v && v.file && v.editor && !this.ss.last.has(v.file.path)) this.ss.last.set(v.file.path, this.countWords(v.editor.getValue()));
   }
+  // Words count (session, daily goal, writing log) only in real chapters: not wiki entries, the notepad, outlines and other helper notes.
+  countsAsWriting(f) {
+    if (f.extension !== 'md' || f.name.startsWith('_')) return false;
+    const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter, t = fm && fm.type ? String(fm.type) : '';
+    return ['', 'chapter', 'scene'].includes(t);
+  }
   onWords(ed, info) {
     const f = info && info.file;
-    if (!f || !this.projectFolder(f)) return;   // only notes inside a Writer’s Den project are counted or logged
+    if (!f || !this.projectFolder(f) || !this.countsAsWriting(f)) return;   // only chapters inside a Writer’s Den project are counted or logged
     this._ew = { ed, f };
     window.clearTimeout(this._wt);
     this._wt = window.setTimeout(() => {
@@ -5117,7 +5134,7 @@ class WritersDenSettings extends PluginSettingTab {
       .addToggle((t) => t.setValue(s.hemFlash).onChange(async (v) => { s.hemFlash = v; await p.saveSettings(); }));
 
     new Setting(containerEl).setName('Prose check').setHeading();
-    new Setting(containerEl).setName('What the colors mean').addButton((b) => b.setButtonText('Show legend').onClick(() => proseLegendDialog(this.host)));
+    new Setting(containerEl).setName('What the colors mean').addButton((b) => b.setButtonText('Show legend').onClick(() => proseLegendDialog(p.host)));
     new Setting(containerEl).setName('Highlight prose problems').setDesc('Like the Hemingway app. English gets all checks; Hebrew gets long sentences and doubled words. Nothing is written into the note.')
       .addToggle((t) => t.setValue(s.prose.on).onChange(async (v) => { s.prose.on = v; await p.saveSettings(); p.refreshProse(); }));
     const proseToggle = (key, name) => new Setting(containerEl).setName(name).addToggle((t) => t.setValue(s.prose[key]).onChange(async (v) => { s.prose[key] = v; await p.saveSettings(); p.refreshProse(); }));

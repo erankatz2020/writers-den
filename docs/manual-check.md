@@ -145,6 +145,13 @@ measure @ app.js:11
 - [ ] "Prose check: what the colors mean" (command, settings button, right-click on the status chip): six rows.
 - [ ] "Writing log: show" opens it in a window; "Pin to sidebar" and "History tab" close it and go there.
 
+## After testing part 6
+
+- [ ] Settings, Prose check, "Show legend" opens the colour list.
+- [ ] A manuscript in a project WITH an outline: "New manuscript" asks "Which chapters go in?"; Follow the outline = every outline chapter as before; Pick chapters = its own list (Add existing files opens), and outline changes no longer move it.
+- [ ] A manuscript in a project without an outline: "New manuscript", give it a name, then pick the files that go in.
+- [ ] Typing in a wiki entry, the notepad or another helper note does not change today's words, the goal or the writing log; typing in a chapter does.
+
 Write the date, version and anything that failed at the bottom of each run:
 
 | Date   | Version          | Result      | Notes |

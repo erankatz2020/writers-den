@@ -4,6 +4,34 @@
 // (phase 4 of the shared core split): each asks the Host for its window (host.ui.dialog). Nothing looks or works differently.
 const { WritingLogUI } = require('./writing-log');
 
+// "Cmd+Enter" on a Mac, "Ctrl+Enter" elsewhere: the key that sends a comment box.
+function sendKey(el) {
+  const w = el.ownerDocument && el.ownerDocument.defaultView, nav = w && w.navigator;
+  return /Mac|iPhone|iPad/i.test((nav && (nav.platform || nav.userAgent)) || '') ? 'Cmd+Enter' : 'Ctrl+Enter';
+}
+
+// A new manuscript in a project with an outline: follow the outline (the usual way) or pick just some chapters.
+// done(true) = pick chapters, done(false) = follow the outline. Closing the window follows the outline.
+function manuscriptSourceDialog(host, done) {
+  let answered = false;
+  const answer = (v) => { if (!answered) { answered = true; done(v); } };
+  host.ui.dialog({
+    title: 'Which chapters go in?',
+    onClose() { answer(false); },
+    build(c, ctl) {
+      c.createDiv({ cls: 'wr-ms-sub', text: 'This project has an outline.' });
+      const mk = (title, desc, cta, v) => {
+        const row = c.createDiv({ cls: 'wr-ms-prow' });
+        const tx = row.createDiv(); tx.createDiv({ text: title, cls: 'wr-ms-pn' }); tx.createDiv({ text: desc, cls: 'wr-ms-pf' });
+        const b = row.createEl('button', { text: cta, cls: v ? '' : 'mod-cta' });
+        b.addEventListener('click', () => { answer(v); ctl.close(); });
+      };
+      mk('Follow the outline', 'Every chapter in the outline, in its order. Changes in the outline show here.', 'Follow the outline', false);
+      mk('Pick chapters', 'Choose just some chapters. This manuscript keeps its own list and order.', 'Pick chapters', true);
+    },
+  });
+}
+
 // Pick files to add to a manuscript. files: the notes that can be added; onDone gets the ones picked.
 function msAddDialog(host, files, onDone) {
   host.ui.dialog({
@@ -54,7 +82,7 @@ function msCommentDialog(host, quote, onDone) {
       const ta = c.createEl('textarea', { cls: 'wr-ms-cm-new', attr: { rows: '7', placeholder: 'Write your comment…', dir: 'auto' } });
       const foot = c.createDiv({ cls: 'modal-button-container' });
       foot.createEl('button', { text: 'Cancel' }).addEventListener('click', () => ctl.close());
-      const ok = foot.createEl('button', { text: 'Comment', cls: 'mod-cta' });
+      const ok = foot.createEl('button', { text: 'Comment (' + sendKey(c) + ')', cls: 'mod-cta' });
       const go = () => { const v = ta.value; ctl.close(); onDone(v); };
       ok.addEventListener('click', go);
       ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } });
@@ -72,8 +100,8 @@ function commentDialog(host, text, onSubmit) {
       quote.setAttribute('dir', 'auto');
       const ta = c.createEl('textarea', { cls: 'wr-np-edit-area', attr: { rows: '3', placeholder: 'Comment (optional): why you are keeping this', dir: 'auto' } });
       const row = c.createDiv({ cls: 'wr-np-modal-row' });
-      row.createEl('span', { cls: 'wr-np-hint', text: 'Cmd+Enter to send, Esc to cancel' });
-      const btn = row.createEl('button', { text: 'Send', cls: 'mod-cta' });
+      row.createEl('span', { cls: 'wr-np-hint', text: sendKey(c) + ' to send, Esc to cancel' });
+      const btn = row.createEl('button', { text: 'Send (' + sendKey(c) + ')', cls: 'mod-cta' });
       const submit = () => { const v = ta.value.replace(/\s+$/, ''); ctl.close(); onSubmit(v); };
       btn.addEventListener('click', submit);
       ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); } });
@@ -115,4 +143,4 @@ function writingLogDialog(host) {
   });
 }
 
-module.exports = { msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog };
+module.exports = { manuscriptSourceDialog, msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog };

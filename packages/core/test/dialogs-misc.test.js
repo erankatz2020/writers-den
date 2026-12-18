@@ -61,7 +61,7 @@ test('Add comment: shortens a long quote, sends the text on the button and on Cm
   assert.equal(el.byClass('wr-ms-cm-q')[0].text, 'x'.repeat(140) + '…');
   const ta = el.byClass('wr-ms-cm-new')[0];
   ta.value = 'nice';
-  btn(el, 'Comment').click();
+  btn(el, 'Comment (Ctrl+Enter)').click();
   assert.deepEqual(got, ['nice']);
   const h2 = fakeHost(); const g2 = [];
   D.msCommentDialog(h2, 'short', (v) => g2.push(v));
@@ -80,9 +80,9 @@ test('Send to Notepad: shows the text (shortened when long); Send gives the comm
   const { el } = h.state.dialog;
   assert.equal(el.all().find((e) => e.tag === 'h3').text, 'Send to Notepad');
   assert.equal(el.byClass('wr-np-modal-quote')[0].text, 'y'.repeat(300) + '…');
-  assert.match(el.byClass('wr-np-hint')[0].text, /Cmd\+Enter to send/);
+  assert.match(el.byClass('wr-np-hint')[0].text, /^(Cmd|Ctrl)\+Enter to send/);
   const ta = el.byClass('wr-np-edit-area')[0]; ta.value = 'because  \n';
-  btn(el, 'Send').click();
+  btn(el, 'Send (Ctrl+Enter)').click();
   assert.deepEqual(got, ['because']);
   assert.equal(h.state.dialog.closed(), 1);
   const h2 = fakeHost(); const g2 = [];
@@ -114,4 +114,21 @@ test('Writing log window: draws the log, and its pin and History buttons close i
   D.writingLogDialog(h); await tick(); await tick();
   btn(h.state.dialog.el, 'History tab').click();
   assert.ok(h.calls.includes('openHistory'));
+});
+
+test('Which chapters go in: the two buttons answer; closing the window follows the outline; it answers once', () => {
+  let h = fakeHost(); const got = [];
+  D.manuscriptSourceDialog(h, (v) => got.push(v));
+  assert.equal(h.state.dialogTitle, 'Which chapters go in?');
+  btn(h.state.dialog.el, 'Pick chapters').click();
+  assert.deepEqual(got, [true]);
+  assert.equal(h.state.dialog.closed(), 1);
+  h = fakeHost(); const g2 = [];
+  D.manuscriptSourceDialog(h, (v) => g2.push(v));
+  btn(h.state.dialog.el, 'Follow the outline').click();
+  assert.deepEqual(g2, [false]);
+  h = fakeHost(); const g3 = [];
+  D.manuscriptSourceDialog(h, (v) => g3.push(v));
+  h.state.dialog.spec.onClose(); h.state.dialog.spec.onClose();
+  assert.deepEqual(g3, [false]);
 });
