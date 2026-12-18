@@ -2844,7 +2844,7 @@ module.exports = class WritersDen extends Plugin {
         const ps = plugin.settings.prose;
         if (!ps || !ps.on) return Decoration.none;
         const out = proseMarks(view.state.doc, view.visibleRanges, ps);
-        return Decoration.set(out.map((r) => Decoration.mark({ class: r.cls }).range(r.from, r.to)), true);
+        return Decoration.set(out.map((r) => Decoration.mark({ class: r.cls, attributes: { title: r.tip } }).range(r.from, r.to)), true);
       }
     }, { decorations: (v) => v.decorations });
   }
