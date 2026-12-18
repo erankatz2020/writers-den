@@ -7,6 +7,7 @@ const { Menu } = require('../packages/core/src/ui/menu');
 const { wikiMarks } = require('../packages/core/src/editor/wiki-marks');
 const { proseMarks, proseStats } = require('../packages/core/src/editor/prose');
 const { citeMarks } = require('../packages/core/src/editor/cite-marks');
+const { commentMarks, passageRegex } = require('../packages/core/src/editor/comment-marks');
 const { countWords } = require('../packages/core/src/logic/words');
 const { EditorView, Decoration, ViewPlugin, WidgetType } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
@@ -659,13 +660,6 @@ class WritingLogView extends ItemView {
 // calendar, words added and deleted). It reads the same writing-log files as the log pane.
 // ---------------------------------------------------------------------------------------------
 const HI_VIEW = 'writing-den-history';
-// Comments live in the notepad file; the text only gets a highlight, found again by its words.
-function passageRegex(p) {
-  const w = String(p).trim().split(/\s+/).filter(Boolean);
-  if (!w.length) return null;
-  try { return new RegExp(w.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'u'); } catch { return null; }
-}
-
 class HistoryView extends ItemView {
   constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.ui = null; }
   getViewType() { return HI_VIEW; }
@@ -3660,14 +3654,9 @@ module.exports = class WritersDen extends Plugin {
         this.v = plugin.cmVer;
         const file = fileOf(view);
         if (!file) return Decoration.none;
-        const mine = plugin.cmList.filter((c) => c.path === file.path && c.kind !== 'done');
-        if (!mine.length) return Decoration.none;
-        const text = view.state.doc.toString(), out = [];
-        for (const c of mine) {
-          const re = passageRegex(c.passage);
-          const m = re ? re.exec(text) : null;
-          if (m && m[0].length) out.push(Decoration.mark({ class: 'wr-cm-hl wr-cm-hl-' + c.kind, attributes: { title: (c.kind === 'comment' ? '💬 ' : '☑ ') + (c.text || '') } }).range(m.index, m.index + m[0].length));
-        }
+        const marks = commentMarks(view.state.doc.toString(), plugin.cmList, file.path);
+        if (!marks.length) return Decoration.none;
+        const out = marks.map((m) => Decoration.mark({ class: m.cls, attributes: { title: m.tip } }).range(m.from, m.to));
         return Decoration.set(out, true);
       }
     }, { decorations: (v) => v.decorations });
