@@ -1319,3 +1319,6 @@ button.wr-tl-palsw.is-theme { background: var(--interactive-accent) !important; 
 .wr-cite-lib .wr-cite-lib-row:hover { background: var(--background-modifier-hover); }
 .wr-cite-lib .wr-cite-lib-d { margin: 10px 0 14px; }
 .wr-cite-lib .wr-cite-lib-k { color: var(--text-muted); }
+
+/* the notice after deleting a project: the message and an Undo button side by side */
+.wr-undo-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

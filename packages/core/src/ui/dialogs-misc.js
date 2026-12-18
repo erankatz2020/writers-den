@@ -47,6 +47,23 @@ function deleteManuscriptDialog(host, name, onDelete) {
   });
 }
 
+// Delete a whole project: the folder goes to the trash. counts: { notes, folders } of what is inside (shown, so it is no surprise).
+function deleteProjectDialog(host, name, counts, onDelete) {
+  host.ui.dialog({
+    title: 'Delete this project?',
+    build(c, ctl) {
+      c.createDiv({ cls: 'wr-ms-sub', text: '“' + name + '” and everything in it will be moved to the trash.' });
+      const n = counts.notes, w = counts.wiki;
+      c.createDiv({ cls: 'wr-og-empty is-warn', text: 'That is ' + n + (n === 1 ? ' note' : ' notes') + (w ? ' (' + w + ' of them in the wiki)' : '') + ', with the outline, manuscripts, timeline and notepad. It is the whole folder, not only the chapters.' });
+      c.createDiv({ cls: 'wr-ms-sub', text: 'You can get it back from the trash while it is still there (Obsidian’s “Deleted files” setting decides where it goes).' });
+      const foot = c.createDiv({ cls: 'modal-button-container' });
+      const cancel = foot.createEl('button', { text: 'Cancel', cls: 'mod-cta' }); cancel.addEventListener('click', () => ctl.close());
+      const ok = foot.createEl('button', { text: 'Delete project', cls: 'mod-warning' });
+      ok.addEventListener('click', () => { ctl.close(); onDelete(); });
+    },
+  });
+}
+
 // Pick files to add to a manuscript. files: the notes that can be added; onDone gets the ones picked.
 function msAddDialog(host, files, onDone) {
   host.ui.dialog({
@@ -158,4 +175,4 @@ function writingLogDialog(host) {
   });
 }
 
-module.exports = { deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog };
+module.exports = { deleteProjectDialog, deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog };

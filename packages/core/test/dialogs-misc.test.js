@@ -146,3 +146,19 @@ test('Delete manuscript: names it, says the chapters stay, deletes only on the r
   btn(h.state.dialog.el, 'Delete manuscript').click();
   assert.equal(n, 1); assert.equal(h.state.dialog.closed(), 1);
 });
+
+test('Delete project: names it and what is in it, Cancel does nothing, the red button deletes', () => {
+  let h = fakeHost(); let n = 0;
+  D.deleteProjectDialog(h, 'Heist', { notes: 12, wiki: 5 }, () => n++);
+  assert.equal(h.state.dialogTitle, 'Delete this project?');
+  const txt = h.state.dialog.el.textAll();
+  assert.match(txt, /“Heist” and everything in it will be moved to the trash/);
+  assert.match(txt, /12 notes \(5 of them in the wiki\)/);
+  btn(h.state.dialog.el, 'Cancel').click();
+  assert.equal(n, 0); assert.equal(h.state.dialog.closed(), 1);
+  h = fakeHost();
+  D.deleteProjectDialog(h, 'Heist', { notes: 1, wiki: 0 }, () => n++);
+  assert.match(h.state.dialog.el.textAll(), /1 note,/);
+  btn(h.state.dialog.el, 'Delete project').click();
+  assert.equal(n, 1); assert.equal(h.state.dialog.closed(), 1);
+});
