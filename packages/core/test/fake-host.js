@@ -25,6 +25,13 @@ function fakeHost(over = {}) {
       // The core's own dialogs run for real against a fake element; the test reads state.dialog and clicks in it.
       folderSuggest: (input) => { calls.push('folderSuggest'); },
       dialog: (spec) => { calls.push('dialog'); const el = new FakeEl(); let closed = 0; const ctl = { close() { closed++; calls.push('dialog.close'); }, setTitle(x) { state.dialogTitle = x; }, modalEl: new FakeEl() }; state.dialogTitle = spec.title || ''; spec.build(el, ctl); state.dialog = { el, ctl, spec, closed: () => closed }; },
+      suggest: (spec) => {
+        calls.push('suggest');
+        const inputEl = new FakeEl(), above = [];
+        const ctl = { close() { calls.push('suggest.close'); state.suggest.closed = true; }, inputEl, selected: () => state.suggestSelected || null, reset() { calls.push('suggest.reset'); inputEl.value = ''; }, addAbove: (cls) => { const e = new FakeEl('div', { cls }); above.push(e); return e; } };
+        state.suggest = { spec, ctl, above, closed: false };
+        if (spec.mount) spec.mount(ctl);
+      },
       pick: (spec) => { calls.push('pick:' + spec.placeholder); state.pick = { spec, items: spec.items(), texts: spec.items().map(spec.text) }; },
       pickNote: (onChoose, onDone) => { calls.push('pickNote'); state.picker = { onChoose, onDone }; },
       pickChapterFile: (folder, taken, onChoose) => { calls.push('pickChapterFile'); state.chapterPicker = { folder, taken, onChoose }; },
@@ -125,6 +132,16 @@ function fakeHost(over = {}) {
       namesOf: (f) => state.names ? state.names(f) : [f.basename],
       applyPlan: async (plan) => { calls.push('applyPlan:' + plan.length); return plan.map((x) => ({ path: x.file.path, key: x.key })); },
       undoPlan: async (done) => { calls.push('undoPlan:' + done.length); return done.length; },
+    },
+    cite: {
+      all: () => state.cite || [],
+      keyOf: (it) => it.key || '',
+      item: (key) => (state.cite || []).find((x) => x.key === key) || null,
+      source: () => state.citeSource || 'zotero',
+      insert: async (target, list, narrative, locs) => { calls.push('cite.insert:' + list.map((x) => x.key).join(',') + ':' + (narrative ? 'narrative' : 'bracket') + ':' + locs.join('|')); state.inserted = { target, list, narrative, locs }; },
+      openFromActive: async () => { calls.push('cite.openFromActive'); },
+      styleFor: () => state.citeStyle || 'apa',
+      setStyle: async (pf, id) => { calls.push('cite.setStyle:' + (pf ? pf.path : 'default') + ':' + id); },
     },
     replace: {
       open: (folder, init) => { calls.push('replace.open:' + init.find + '>' + init.replace); state.replaceInit = init; },

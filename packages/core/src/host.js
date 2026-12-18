@@ -35,6 +35,8 @@
  * @property {HostTimeline} timeline
  * @property {HostWiki} wiki
  * @property {HostShelf} shelf
+ * @property {HostReplace} replace
+ * @property {HostCite} cite
  * @property {(path:string) => string} backLabel         The words on a "back to the project" button for a project folder path.
  * @property {(el:HTMLElement, path:string) => (void|Promise<void>)} goProject   Take the tab that holds el back to that project's screen.
  */
@@ -57,6 +59,7 @@
  * @property {(input:HTMLInputElement) => void} folderSuggest   Make a text box suggest the vault's folders as you type.
  * @property {(spec:{title?:string, cls?:string, build:(el:HTMLElement, ctl:{close:()=>void, setTitle:(t:string)=>void, modalEl:HTMLElement})=>void, onClose?:()=>void}) => void} dialog   Open a window; the core fills el. cls is a class for the window itself.
  * @property {(spec:{placeholder:string, items:()=>any[], text:(item:any)=>string, onChoose:(item:any)=>void, onDone?:()=>void}) => void} pick   Open a search list over items.
+ * @property {(spec:object) => void} suggest   Open a search window the core drives: spec has placeholder, instructions, keys ({modifiers, key, run}), mount(ctl), suggestions(q), render(item, el) and choose(item). ctl has close(), inputEl, selected(), reset() and addAbove(cls).
  * @property {(onChoose:(f:FileRef)=>void, onDone?:()=>void) => void} pickNote   Search the notes and pick one.
  * @property {(title:string, quote:string, value:string, okText:string, onSubmit:(v:string)=>void) => void} editText   A small box to edit some text.
  * @property {(title:string, value:string, onSubmit:(v:string)=>void, allowEmpty?:boolean) => void} askName   A small box that asks for a name.
@@ -169,6 +172,16 @@
  * @property {(file:FileRef) => string[]} namesOf   The entry's name and aliases.
  * @property {(plan:any[]) => Promise<any[]>} applyPlan   Write the planned categories into the entries; resolves with what undo needs.
  * @property {(done:any[]) => Promise<number>} undoPlan   Take those categories out again; resolves with how many entries went back.
+ *
+ * @typedef {object} HostCite   Citations: the library of sources, and putting a citation in the text.
+ * @property {() => any[]} all   Every source the writer can cite.
+ * @property {(it:any) => string} keyOf   The citation key of a source ('' if it has none yet).
+ * @property {(key:string) => (any|null)} item   The source with this key.
+ * @property {() => string} source   Where the sources come from: 'zotero', 'file' or 'both'.
+ * @property {(target:any, list:any[], narrative:boolean, locs:string[]) => Promise<any>} insert   Put a citation of these sources in the text.
+ * @property {() => Promise<any>} openFromActive   Open the source picker for the editor the writer is in.
+ * @property {(pf:(FileRef|null)) => string} styleFor   The reference style of a project (or the default).
+ * @property {(pf:(FileRef|null), id:string) => Promise<any>} setStyle   Change that style.
  *
  * @typedef {object} HostReplace   Replace in project, as far as the wiki dialogs need it.
  * @property {(folder:FileRef, init:any) => void} open   Open Replace in project with the boxes filled in.
