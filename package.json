@@ -1,7 +1,7 @@
 {
   "name": "writing-den",
   "private": true,
-  "description": "Dev tooling only: the plugin has no runtime dependencies. npm run build bundles src/plugin.js into main.js with esbuild and copies src/plugin.css to styles.css.",
+  "description": "Dev tooling only: the plugin has no runtime dependencies. npm run build bundles src/plugin.js into main.js with esbuild and joins packages/core/styles/*.css into styles.css.",
   "license": "AGPL-3.0-only",
   "workspaces": [
     "packages/*"

@@ -1,0 +1,137 @@
+/* Writer’s Den: everything is scoped to .wr-on (a pane the plugin targets), so other panes and the rest of Obsidian keep your theme. */
+/* `:not(#wr-weight)` matches every element (no element has that id). It only adds weight, so a rule that must win over Obsidian's or a theme's styles does so without !important. */
+
+.wr-on .view-content { position: relative; }
+
+/* The focus band: two bars that cover everything above and below the band. */
+/* The focus band: two bars covering everything above and below the band, fading softly at the band's edge. */
+.wr-mask {
+  position: absolute;
+  left: 0; right: 0;
+  pointer-events: none;
+  z-index: 6;
+  opacity: var(--wr-dim, 0.9);
+}
+.wr-mask-top {
+  top: 0;
+  background: linear-gradient(to bottom, var(--wr-cover, var(--background-primary)) 0, var(--wr-cover, var(--background-primary)) calc(100% - 56px), transparent 100%);
+}
+.wr-mask-bottom {
+  bottom: 0;
+  background: linear-gradient(to top, var(--wr-cover, var(--background-primary)) 0, var(--wr-cover, var(--background-primary)) calc(100% - 56px), transparent 100%);
+}
+.wr-noframe .wr-mask, .wr-noframe .wr-grip-v { display: none; }
+
+/* Mouse grips (like Word-Smith's): a line with a row of arrows at the band's top and bottom edge, and a strip at each side of the text column. */
+.wr-grip { position: absolute; z-index: 7; touch-action: none; --wr-grip-color: var(--text-muted); }
+.wr-grip-v { height: 30px; cursor: ns-resize; }
+.wr-grip-v::after { content: ''; position: absolute; left: 0; right: 0; height: 2px; background: var(--wr-grip-color); opacity: 0.85; }
+.wr-grip-top::after { bottom: 0; }
+.wr-grip-bottom::after { top: 0; }
+.wr-arrows { position: absolute; left: 0; right: 0; display: flex; justify-content: space-around; color: var(--wr-grip-color); font-size: 13px; line-height: 1; opacity: 0.85; pointer-events: none; }
+.wr-grip-top .wr-arrows { top: 5px; }
+.wr-grip-bottom .wr-arrows { bottom: 5px; }
+.wr-grip-h { width: 10px; cursor: ew-resize; background: var(--background-modifier-border); opacity: 0.55; border-radius: 3px; }
+.wr-grip-h::after { content: ''; position: absolute; top: 50%; left: 3px; height: 48px; width: 3px; margin-top: -24px; border-radius: 2px; background: var(--wr-grip-color); opacity: 0.8; }
+.wr-grip:hover, .wr-grip.is-dragging { --wr-grip-color: var(--text-accent); }
+.wr-grip-h:hover, .wr-grip-h.is-dragging { opacity: 1; }
+.wr-grips-off .wr-grip { display: none; }
+/* Band off: no handles on screen. The side strips only show when the mouse is on them. */
+.wr-noframe .wr-grip-h { opacity: 0; transition: opacity 0.15s ease; }
+.wr-noframe .wr-grip-h:hover, .wr-noframe .wr-grip-h.is-dragging { opacity: 1; }
+.wr-grips-hover .wr-grip { opacity: 0; transition: opacity 0.15s ease; }
+.wr-grips-hover .wr-grip:hover, .wr-grips-hover .wr-grip.is-dragging { opacity: 1; }
+
+/* Status bar chips (in Obsidian's own status bar). */
+.wr-status { display: inline-flex; gap: 10px; align-items: center; }
+.wr-chip { cursor: pointer; opacity: 0.45; white-space: nowrap; }
+.wr-chip:hover { opacity: 0.85; }
+.wr-chip.is-on { opacity: 1; color: var(--text-accent); }
+
+/* Typewriter scrolling: room above and below so the first and last lines can reach the middle. */
+.wr-tw .cm-content:not(#wr-weight) { padding-bottom: var(--wr-pad, 40vh); }
+.wr-tw.wr-tw-top .cm-content:not(#wr-weight) { padding-top: var(--wr-pad, 40vh); }
+
+/* Den looks. Variables are set on the pane only, so the rest of Obsidian is untouched. */
+.wr-on.wr-paper-lamplight,
+.wr-on.wr-paper-lamplight :is(.view-content, .markdown-source-view, .markdown-preview-view, .markdown-reading-view, .cm-editor, .cm-scroller, .cm-content, .inline-title) {
+  --background-primary: #2a1f18; --background-secondary: #211812; --background-modifier-border: #3a2d24;
+  --caret-color: #e8a34a; --text-selection: rgba(232, 163, 74, 0.28);
+  --text-normal: #ecdcc4; --text-muted: #b9a68c; --text-faint: #8a7a64;
+  --h1-color: #f3e3c8; --h2-color: #f3e3c8; --h3-color: #f3e3c8; --h4-color: #f3e3c8; --h5-color: #f3e3c8; --h6-color: #f3e3c8; --inline-title-color: #f3e3c8;
+}
+.wr-on.wr-paper-parchment,
+.wr-on.wr-paper-parchment :is(.view-content, .markdown-source-view, .markdown-preview-view, .markdown-reading-view, .cm-editor, .cm-scroller, .cm-content, .inline-title) {
+  --background-primary: #f8f1e1; --background-secondary: #efe5d0; --background-modifier-border: #d6c8ab;
+  --caret-color: #9a4f1c; --text-selection: rgba(255, 200, 40, 0.35);
+  --text-normal: #2b2118; --text-muted: #6b5a48; --text-faint: #9a8a74;
+  --h1-color: #2b2118; --h2-color: #2b2118; --h3-color: #2b2118; --h4-color: #2b2118; --h5-color: #2b2118; --h6-color: #2b2118; --inline-title-color: #2b2118;
+}
+.wr-on.wr-paper-library,
+.wr-on.wr-paper-library :is(.view-content, .markdown-source-view, .markdown-preview-view, .markdown-reading-view, .cm-editor, .cm-scroller, .cm-content, .inline-title) {
+  --background-primary: #182a22; --background-secondary: #13221c; --background-modifier-border: #25392f;
+  --caret-color: #c9a14a; --text-selection: rgba(201, 161, 74, 0.28);
+  --text-normal: #d9e6d6; --text-muted: #9fb3a2; --text-faint: #6f8577;
+  --h1-color: #e6efe2; --h2-color: #e6efe2; --h3-color: #e6efe2; --h4-color: #e6efe2; --h5-color: #e6efe2; --h6-color: #e6efe2; --inline-title-color: #e6efe2;
+}
+.wr-on[class*="wr-paper-"] .cm-editor,
+.wr-on[class*="wr-paper-"] .cm-scroller,
+.wr-on[class*="wr-paper-"] .view-content,
+.wr-on[class*="wr-paper-"] .markdown-preview-view {
+  background: var(--background-primary);
+}
+/* Properties (frontmatter) take their colors from the look too; Obsidian resolves these once at the top level, so they must be re-set here. */
+.wr-on[class*="wr-paper-"], .wr-on[class*="wr-paper-"] :is(.metadata-container, .markdown-source-view, .markdown-preview-view) {
+  --metadata-label-text-color: var(--text-muted); --metadata-label-text-color-hover: var(--text-normal);
+  --metadata-input-text-color: var(--text-normal); --metadata-property-background-color-hover: rgba(127, 127, 127, 0.12);
+  --metadata-divider-color: var(--background-modifier-border); --collapse-icon-color: var(--text-faint); --icon-color: var(--text-muted);
+}
+.wr-on[class*="wr-paper-"] .metadata-properties-heading, .wr-on[class*="wr-paper-"] .metadata-add-button { color: var(--text-muted); }
+.wr-on[class*="wr-paper-"] .metadata-property-key, .wr-on[class*="wr-paper-"] .metadata-property-icon { color: var(--text-muted); }
+.wr-on[class*="wr-paper-"] .metadata-input-longtext, .wr-on[class*="wr-paper-"] .metadata-input, .wr-on[class*="wr-paper-"] .metadata-property-value { color: var(--text-normal); }
+/* The look decides the ink: body text stays readable whatever the app theme or light/dark mode says. */
+.wr-on[class*="wr-paper-"] .cm-content, .wr-on[class*="wr-paper-"] .cm-line, .wr-on[class*="wr-paper-"] .markdown-preview-view { color: var(--text-normal); }
+.wr-on[class*="wr-paper-"] .inline-title { color: var(--inline-title-color); }
+.wr-on[class*="wr-paper-"] .cm-cursor:not(#wr-weight) { border-left-color: var(--caret-color); }
+/* The note title, the top bar and headings follow the paper look too (a theme can set them to its own colors). */
+.wr-on[class*="wr-paper-"] {
+  --icon-color: var(--text-muted);
+  --icon-color-hover: var(--text-normal);
+}
+.wr-on[class*="wr-paper-"] .view-header { background: var(--background-primary); border-bottom-color: var(--background-modifier-border); }
+.wr-on[class*="wr-paper-"] .view-header-title,
+.wr-on[class*="wr-paper-"] .view-header-breadcrumb { color: var(--text-muted); }
+.wr-on[class*="wr-paper-"] .view-header-title-parent .view-header-breadcrumb-separator { color: var(--text-faint); }
+
+/* The Den bar: the writing chips, docked at the bottom of each writing pane. */
+.wr-denbar { display: flex; gap: 14px; align-items: center; flex: none; height: 28px; padding: 0 14px; font-size: var(--font-ui-smaller); background: var(--background-secondary); border-top: 1px solid var(--background-modifier-border); color: var(--text-muted); overflow-x: auto; }
+
+/* Zen: hide the window chrome. Window-level, so it applies to the whole window. */
+body.wr-zen .workspace-ribbon:not(#wr-weight), body.wr-zen .status-bar:not(#wr-weight), body.wr-zen .workspace-tab-header-container:not(#wr-weight) { display: none; }
+body.wr-zen .wr-on .view-header { display: none; }
+
+/* Page look: the text column is a sheet, slightly lighter than the darker ground around it (no outline), with roomy margins. */
+.wr-on.wr-page {
+  --wr-ground: color-mix(in srgb, var(--background-primary) 72%, black);
+  --wr-cover: var(--wr-ground);
+}
+.wr-on.wr-page .cm-editor:not(#wr-weight), .wr-on.wr-page .cm-scroller:not(#wr-weight), .wr-on.wr-page .view-content:not(#wr-weight) { background: var(--wr-ground); }
+.wr-on.wr-page .cm-content { background: var(--background-primary); box-shadow: 0 0 36px rgba(0, 0, 0, 0.28); box-sizing: border-box; }
+.wr-on.wr-page .cm-content:not(#wr-weight) { padding-left: clamp(28px, 7%, 76px); padding-right: clamp(28px, 7%, 76px); }
+/* Reading view gets the same sheet, so page settings apply in both modes (reading stays read-only).
+   The pane is the ground; the centred column (the sizer) is the sheet. */
+.wr-on.wr-page .markdown-preview-view:not(#wr-weight) { background: var(--wr-ground); }
+.wr-on.wr-page .markdown-preview-sizer { background: var(--background-primary); box-shadow: 0 0 36px rgba(0, 0, 0, 0.28); box-sizing: border-box; }
+.wr-on.wr-page .markdown-preview-sizer:not(#wr-weight) { padding-left: clamp(28px, 7%, 76px); padding-right: clamp(28px, 7%, 76px); }
+.wr-on.wr-just .cm-line { text-align: justify; }
+
+/* Hemingway: a brief flash when a locked key is pressed. */
+.wr-on.wr-flash .view-content::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 9;
+  box-shadow: inset 0 0 0 4px var(--text-accent);
+}
+
+/* Tab icon: marks the panes where Writer’s Den is on. */
+.wr-tab-icon { display: flex; align-items: center; color: var(--text-accent); margin-right: 2px; }
+.wr-tab-icon svg { width: 14px; height: 14px; }
+

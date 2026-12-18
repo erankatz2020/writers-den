@@ -18,11 +18,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Bundles src/plugin.js into main.js with esbuild and copies src/plugin.css to styles.css.
-      # The build checks main.js still leaves obsidian and @codemirror/* out; cmp and git diff
-      # prove styles.css is an exact copy and nothing tracked changed.
+      # Bundles src/plugin.js into main.js with esbuild and joins packages/core/styles/*.css into styles.css.
+      # The build checks main.js still leaves obsidian and @codemirror/* out; git diff
+      # proves the committed styles.css is what the build makes and nothing tracked changed.
       - run: npm run build
-      - run: cmp styles.css src/plugin.css && git diff --exit-code
+      - run: git diff --exit-code
       # Obsidian's own rules; errors fail the check, warnings are listed.
       - run: npm run lint
       # Automatic tests of the citation and reference code (test/*.test.js).

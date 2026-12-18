@@ -1,0 +1,29 @@
+/* corkboard */
+.wr-cb-crumbs { display: flex; align-items: center; gap: 6px; color: var(--text-muted); }
+.wr-cb-crumb { cursor: pointer; }
+.wr-cb-crumb:hover { color: var(--text-normal); }
+.wr-cb-crumb.is-last { color: var(--text-normal); font-weight: 600; cursor: default; }
+.wr-cb-zoom { width: 110px; margin-inline-start: auto; }
+.wr-cb-zoom + .wr-og-q { margin-inline-start: 8px; }
+.wr-cb-wrap { border: 0; padding: 4px; }
+.wr-cb-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cb-w, 240px), 1fr)); gap: 14px; align-items: start; }
+.wr-cb-card { background: var(--background-primary); border: 1px solid var(--background-modifier-border); border-top: 4px solid var(--background-modifier-border-hover); border-radius: 6px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,.12); cursor: default; display: flex; flex-direction: column; gap: 6px; min-height: 120px; position: relative; }
+.wr-cb-card:hover { box-shadow: 0 3px 8px rgba(0,0,0,.18); }
+.wr-cb-card.is-folder { background: var(--background-secondary); }
+.wr-cb-card.is-selected { outline: 2px solid var(--interactive-accent); }
+.wr-cb-card.is-dragging { opacity: 0.4; }
+.wr-cb-card.is-drop-before { box-shadow: -6px 0 0 var(--interactive-accent); }
+.wr-cb-card.is-drop-after { box-shadow: 6px 0 0 var(--interactive-accent); }
+.wr-cb-top { display: flex; align-items: center; gap: 6px; }
+.wr-cb-title { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
+.wr-cb-flag { cursor: pointer; }
+.wr-cb-card:hover .wr-cb-flag.is-empty { opacity: 0.35; }
+.wr-cb-desc { flex: 1; color: var(--text-normal); font-size: 0.92em; line-height: 1.4; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; unicode-bidi: plaintext; }
+.wr-cb-desc.is-empty { color: var(--text-faint); font-style: italic; }
+.wr-cb-edit { width: 100%; min-height: 110px; resize: vertical; }
+.wr-cb-foot { display: flex; align-items: center; justify-content: space-between; color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.wr-cb-tg { padding: 0 6px; border-radius: 8px; font-variant-numeric: tabular-nums; }
+.wr-cb-tg.is-low { background: color-mix(in srgb, var(--color-pink, #ec4899) 35%, transparent); }
+.wr-cb-tg.is-mid { background: color-mix(in srgb, var(--color-orange) 35%, transparent); }
+.wr-cb-tg.is-high { background: color-mix(in srgb, var(--color-green) 35%, transparent); }
+
