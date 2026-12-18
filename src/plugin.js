@@ -2597,6 +2597,8 @@ module.exports = class WritersDen extends Plugin {
     this.addCommand({ id: 'make-project', name: 'Make this note\'s folder a project (own notepad)', callback: () => this.makeProject() });
     this.registerEvent(this.app.workspace.on('editor-menu', (menu, editor) => {
       const t = editor.getSelection();
+      if (t && t.trim()) menu.addItem((it) => it.setTitle('Comment on this').setIcon('message-square').onClick(() => this.addCommentTo(editor, 'comment')));
+      if (t && t.trim()) menu.addItem((it) => it.setTitle('Add a task about this').setIcon('list-checks').onClick(() => this.addCommentTo(editor, 'task')));
       if (t && t.trim()) menu.addItem((it) => it.setTitle('Send to Notepad').setIcon('clipboard-list').onClick(() => this.sendToNotepad(t)));
     }));
     this.registerEvent(this.app.vault.on('modify', (f) => { if (f.path === this.notepadPath()) this.reloadNotepadViews(); }));
