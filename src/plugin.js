@@ -20,6 +20,7 @@ const { TimelineUI } = require('../packages/core/src/ui/timeline');
 const { WikiUI } = require('../packages/core/src/ui/wiki');
 const { ShelfUI } = require('../packages/core/src/ui/shelf');
 const { MS_FM, MS_LINK, TYPE_ICONS } = require('../packages/core/src/logic/shelf');
+const { msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog } = require('../packages/core/src/ui/dialogs-misc');
 const { citeDialog, citeEditDialog, citeStyleDialog } = require('../packages/core/src/ui/dialogs-cite');
 const { wikiCategoryDialog, wikiMentionsDialog, wikiSpellingDialog } = require('../packages/core/src/ui/dialogs-wiki');
 const { newFileDialog, newProjectDialog, compileDialog, chapterMoveDialog, canvasChaptersDialog } = require('../packages/core/src/ui/dialogs-project');
@@ -147,24 +148,6 @@ class CorePicker extends FuzzySuggestModal {
   getItemText(f) { return this.spec.text(f); }
   onChooseItem(f) { this.spec.onChoose(f); }
   onClose() { super.onClose(); if (this.spec.onDone) window.setTimeout(() => this.spec.onDone(), 0); }
-}
-class CommentModal extends Modal {
-  constructor(app, text, onSubmit) { super(app); this.text = text; this.onSubmit = onSubmit; }
-  onOpen() {
-    const c = this.contentEl;
-    c.createEl('h3', { text: 'Send to Notepad' });
-    const quote = c.createDiv({ cls: 'wr-np-modal-quote', text: this.text.length > 300 ? this.text.slice(0, 300) + '…' : this.text });
-    quote.setAttribute('dir', 'auto');
-    this.ta = c.createEl('textarea', { cls: 'wr-np-edit-area', attr: { rows: '3', placeholder: 'Comment (optional): why you are keeping this', dir: 'auto' } });
-    const row = c.createDiv({ cls: 'wr-np-modal-row' });
-    row.createEl('span', { cls: 'wr-np-hint', text: 'Cmd+Enter to send, Esc to cancel' });
-    const btn = row.createEl('button', { text: 'Send', cls: 'mod-cta' });
-    btn.addEventListener('click', () => this.submit());
-    this.ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); this.submit(); } });
-    window.setTimeout(() => this.ta.focus(), 0);
-  }
-  submit() { const c = this.ta.value.replace(/\s+$/, ''); this.close(); this.onSubmit(c); }
-  onClose() { this.contentEl.empty(); }
 }
 
 // Asks for a new kind of relationship: its name, and whether it is drawn as a broken line.
@@ -653,17 +636,6 @@ class ShelfView extends ItemView {
 const LG_VIEW = 'writing-den-log';
 
 
-class WritingLogModal extends Modal {
-  constructor(app, plugin) { super(app); this.plugin = plugin; }
-  onOpen() {
-    this.modalEl.addClass('wr-log-modal');
-    this.ui = new WritingLogUI(this.plugin.host, this.contentEl);
-    this.ui.onPin = () => { this.close(); this.plugin.toggleLogSidebar(true); };
-    this.ui.onHistory = () => { this.close(); this.plugin.openHistory(); };
-    this.ui.draw();
-  }
-  onClose() { this.ui = null; this.contentEl.empty(); }
-}
 class WritingLogView extends ItemView {
   constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.ui = null; }
   getViewType() { return LG_VIEW; }
@@ -1006,56 +978,6 @@ function serializeManuscript(m) {
   if (m.extra.length) blocks.push(m.extra.join('\n'));
   return blocks.join('\n\n') + '\n';
 }
-class MsAddModal extends Modal {
-  constructor(app, files, onDone) { super(app); this.files = files; this.onDone = onDone; this.picked = new Set(); }
-  onOpen() {
-    const c = this.contentEl; c.empty(); this.titleEl.setText('Add existing files');
-    c.createDiv({ cls: 'wr-ms-sub', text: 'Adding to this manuscript' });
-    const q = c.createEl('input', { type: 'text', placeholder: 'Search files to add…', cls: 'wr-ms-q' });
-    const saRow = c.createEl('label', { cls: 'wr-ms-prow' });
-    const sab = saRow.createEl('input', { type: 'checkbox' });
-    saRow.createDiv({ text: 'Select all', cls: 'wr-ms-pn' });
-    const list = c.createDiv({ cls: 'wr-ms-pick' });
-    const foot = c.createDiv({ cls: 'modal-button-container' });
-    const cancel = foot.createEl('button', { text: 'Cancel' }); cancel.addEventListener('click', () => this.close());
-    const ok = foot.createEl('button', { text: 'Add files', cls: 'mod-cta' });
-    ok.addEventListener('click', () => { const out = this.files.filter((f) => this.picked.has(f.path)); this.close(); if (out.length) this.onDone(out); });
-    const setOkLabel = () => ok.setText(this.picked.size ? 'Add ' + this.picked.size + ' file' + (this.picked.size > 1 ? 's' : '') : 'Add files');
-    sab.addEventListener('change', () => {
-      const t = q.value.trim().toLowerCase();
-      for (const f of this.files.filter((x) => !t || x.basename.toLowerCase().includes(t))) { if (sab.checked) this.picked.add(f.path); else this.picked.delete(f.path); }
-      setOkLabel(); draw();
-    });
-    const draw = () => {
-      list.empty(); const t = q.value.trim().toLowerCase();
-      const shown = this.files.filter((f) => !t || f.basename.toLowerCase().includes(t));
-      sab.checked = shown.length > 0 && shown.every((f) => this.picked.has(f.path));
-      if (!shown.length) list.createDiv({ cls: 'wr-og-empty', text: this.files.length ? 'No match' : 'No other files in this project.' });
-      for (const f of shown) {
-        const row = list.createEl('label', { cls: 'wr-ms-prow' });
-        const cb = row.createEl('input', { type: 'checkbox' }); cb.checked = this.picked.has(f.path);
-        cb.addEventListener('change', () => { if (cb.checked) this.picked.add(f.path); else this.picked.delete(f.path); ok.setText(this.picked.size ? 'Add ' + this.picked.size + ' file' + (this.picked.size > 1 ? 's' : '') : 'Add files'); });
-        const tx = row.createDiv(); tx.createDiv({ text: f.basename, cls: 'wr-ms-pn' }); tx.createDiv({ text: f.parent ? f.parent.name : '', cls: 'wr-ms-pf' });
-      }
-    };
-    q.addEventListener('input', draw); draw(); q.focus();
-  }
-}
-class MsCommentModal extends Modal {
-  constructor(app, quote, onDone) { super(app); this.quote = quote; this.onDone = onDone; }
-  onOpen() {
-    const c = this.contentEl; c.empty(); this.titleEl.setText('Add comment');
-    c.createDiv({ cls: 'wr-ms-cm-q', text: this.quote.length > 140 ? this.quote.slice(0, 140) + '…' : this.quote });
-    const ta = c.createEl('textarea', { cls: 'wr-ms-cm-new', attr: { rows: '7', placeholder: 'Write your comment…', dir: 'auto' } });
-    const foot = c.createDiv({ cls: 'modal-button-container' });
-    foot.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
-    const ok = foot.createEl('button', { text: 'Comment', cls: 'mod-cta' });
-    const go = () => { const v = ta.value; this.close(); this.onDone(v); };
-    ok.addEventListener('click', go);
-    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } });
-    window.setTimeout(() => ta.focus(), 30);
-  }
-}
 class ManuscriptView extends ItemView {
   constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.filePath = null; this.file = null; this.model = null; this.last = ''; this.chs = []; this.showOutline = true; this.showComments = false; }
   getViewType() { return MS_VIEW; }
@@ -1164,7 +1086,7 @@ class ManuscriptView extends ItemView {
     const walk = (fo) => { for (const c of fo.children) { if (c.children) { if (!c.name.startsWith('.')) walk(c); } else if (c.extension === 'md' && !c.name.startsWith('_') && !have.has(c.path)) { const fm = (this.app.metadataCache.getFileCache(c) || {}).frontmatter; if (!(fm && skip.has(fm.type))) out.push(c); } } };
     walk(folder); return out;
   }
-  addExisting() { new MsAddModal(this.app, this.candidates(), async (fs) => { for (const f of fs) this.model.items.push(this.linkFor(f)); await this.commit(true); }).open(); }
+  addExisting() { msAddDialog(this.plugin.host, this.candidates(), async (fs) => { for (const f of fs) this.model.items.push(this.linkFor(f)); await this.commit(true); }); }
   async addNew() {
     const proj = this.plugin.projectFolder(this.file), folder = proj ? await this.plugin.newChapterFolder(proj) : this.file.parent;
     newFileDialog(this.plugin.host, folder, async (o) => { const f = await this.plugin.createKindFile(folder, o); if (f) { this.model.items.push(this.linkFor(f)); await this.commit(true); } }, 'text', true);
@@ -1394,11 +1316,11 @@ class ManuscriptView extends ItemView {
       mk('sticky-note', 'Notepad', () => { const sel = ta.value.slice(a, b); this.hideTip(); this.plugin.sendToNotepad(sel); });
       mk('message-square', 'Comment', () => {
         const sel = ta.value.slice(a, b); this.hideTip();
-        new MsCommentModal(this.app, sel, (v) => {
+        msCommentDialog(this.plugin.host, sel, (v) => {
           const text = v.replace(/%%/g, '').replace(/\n+/g, ' ').trim(); if (!text) return;
           ch.body = ta.value.slice(0, a) + '==' + sel.replace(/==/g, '') + '==%%💬 ' + text + '%%' + ta.value.slice(b);
           ta.value = ch.body; this.saveChapter(ch).then(() => { this.showComments = true; this.render(); });
-        }).open();
+        });
       });
     }, 0);
   }
@@ -1456,24 +1378,6 @@ const PR_IRREG = 'done|made|seen|given|taken|written|known|shown|found|held|told
 const PR_PASSIVE = new RegExp('\\b(?:am|is|are|was|were|be|been|being)\\s+(?:\\w+ly\\s+)?(?:\\w+ed|' + PR_IRREG + ')\\b', 'gi');
 const PR_DUP = /(?<![\p{L}])([\p{L}]{2,})(\s+)\1(?![\p{L}])/giu;
 
-class ProseLegend extends Modal {
-  onOpen() {
-    const c = this.contentEl;
-    c.createEl('h3', { text: 'Prose check: what the colors mean' });
-    const g = c.createDiv({ cls: 'wr-pr-legend' });
-    const rows = [
-      ['wr-pr-long', 'Long sentence', 'Yellow background: 20 or more words. Consider splitting it.'],
-      ['wr-pr-vlong', 'Very long sentence', 'Red background: 30 or more words. Hard to follow.'],
-      ['wr-pr-adv', 'Adverb', 'Blue: a word ending in -ly (English). Often a stronger verb does the job.'],
-      ['wr-pr-pas', 'Passive voice', 'Green: "was written", "is done" (English). Active is usually livelier.'],
-      ['wr-pr-fill', 'Filler word', 'Gray with a dotted underline: really, very, quite, just... (English).'],
-      ['wr-pr-dup', 'Doubled word', 'Purple wavy underline: the same word twice in a row, like "the the" (any language).'],
-    ];
-    for (const [cls, name, desc] of rows) { g.createSpan({ cls: 'wr-pr-sw ' + cls, text: name }); g.createSpan({ text: desc }); }
-    c.createEl('p', { cls: 'wr-np-hint', text: 'Colors can overlap, for example an adverb inside a long sentence. A red wavy line is Obsidian\'s spellchecker; the purple wavy line is a doubled word. Hebrew gets only long sentences and doubled words. Nothing is saved into your notes.' });
-  }
-  onClose() { this.contentEl.empty(); }
-}
 
 function proseSentences(text) {
   const out = []; let start = 0;
@@ -1778,7 +1682,7 @@ module.exports = class WritersDen extends Plugin {
     this.initWiki();
     this.initCite();
     this.initComments();
-    this.addCommand({ id: 'prose-legend', name: 'Prose check: what the colors mean', callback: () => new ProseLegend(this.app).open() });
+    this.addCommand({ id: 'prose-legend', name: 'Prose check: what the colors mean', callback: () => proseLegendDialog(this.host) });
     this.addCommand({ id: 'prose-toggle', name: 'Prose check: on/off', callback: () => this.toggleProse() });
     this.registerEvent(this.app.workspace.on('editor-change', () => this.scheduleProseStats()));
     this.registerEvent(this.app.workspace.on('active-leaf-change', () => this.scheduleProseStats(300)));
@@ -2639,7 +2543,7 @@ module.exports = class WritersDen extends Plugin {
     new Notice('Sent to Notepad (' + this.notepadLabel() + ')');
   }
   sendToNotepad(text) {
-    if (this.settings.askComment) new CommentModal(this.app, text, (c) => this.notepadAddNote(text, c)).open();
+    if (this.settings.askComment) commentDialog(this.host, text, (c) => this.notepadAddNote(text, c));
     else this.notepadAddNote(text, '');
   }
   researchKey() { const pf = this.projectFolder(this.contextFile()); return pf ? pf.path : ''; }
@@ -3160,7 +3064,7 @@ module.exports = class WritersDen extends Plugin {
     if (first) this.settings.prose.seen = true;
     await this.saveSettings();
     this.refreshProse();
-    if (first) new ProseLegend(this.app).open();
+    if (first) proseLegendDialog(this.host);
   }
   scheduleProseStats(ms) {
     window.clearTimeout(this._prT);
@@ -4241,7 +4145,7 @@ module.exports = class WritersDen extends Plugin {
     this.addCommand({ id: 'organizer-open', name: 'Organizer: open in a tab', callback: () => this.openOrganizer() });
     this.addCommand({ id: 'session-history', name: 'Writing history: open in a tab', callback: () => this.openHistory() });
     this.addCommand({ id: 'session-log-sidebar', name: 'Writing log: show/hide in the sidebar', callback: () => this.toggleLogSidebar() });
-    this.addCommand({ id: 'session-log', name: 'Writing log: show', callback: () => new WritingLogModal(this.app, this).open() });
+    this.addCommand({ id: 'session-log', name: 'Writing log: show', callback: () => writingLogDialog(this.host) });
     this.addCommand({ id: 'session-panel', name: 'Writing session: show/hide panel', callback: () => this.toggleSessionPanel() });
     this.addCommand({ id: 'session-startpause', name: 'Writing session: start/pause timer', callback: () => { this.timerToggle(); } });
     this.addCommand({ id: 'session-reset', name: 'Writing session: new session (reset timer and words)', callback: () => this.newSession() });
@@ -4542,7 +4446,7 @@ module.exports = class WritersDen extends Plugin {
     const ns = el.createEl('button', { text: 'New session', cls: 'wr-sess-new' });
     ns.addEventListener('click', () => this.newSession());
     const lg = el.createEl('button', { text: 'Writing log', cls: 'wr-sess-new' });
-    lg.addEventListener('click', () => { this.closeSessionPanel(); new WritingLogModal(this.app, this).open(); });
+    lg.addEventListener('click', () => { this.closeSessionPanel(); writingLogDialog(this.host); });
 
     this.sp = { el, time, start, words, fill, pb, custom };
     this._spOut = (e) => { if (this.sp && !el.contains(e.target) && !(this.sessionEl && this.sessionEl.contains(e.target))) this.closeSessionPanel(); };
@@ -4918,7 +4822,7 @@ module.exports = class WritersDen extends Plugin {
       sep();
       chip('Hemingway', this.hemingway, 'Hemingway on/off', () => this.toggleHemingway());
       if (s.cite.on && this.zot && this.zot.loaded) chip('Cite', false, 'Insert a citation at the cursor', () => this.openCite(view.editor));
-      chip(this.proseChipText(), s.prose.on, 'Prose check on/off (right-click: what the colors mean)', () => this.toggleProse()).addEventListener('contextmenu', (e) => { e.preventDefault(); new ProseLegend(this.app).open(); });
+      chip(this.proseChipText(), s.prose.on, 'Prose check on/off (right-click: what the colors mean)', () => this.toggleProse()).addEventListener('contextmenu', (e) => { e.preventDefault(); proseLegendDialog(this.host); });
     }
     if (on) {
       sep();
@@ -5213,7 +5117,7 @@ class WritersDenSettings extends PluginSettingTab {
       .addToggle((t) => t.setValue(s.hemFlash).onChange(async (v) => { s.hemFlash = v; await p.saveSettings(); }));
 
     new Setting(containerEl).setName('Prose check').setHeading();
-    new Setting(containerEl).setName('What the colors mean').addButton((b) => b.setButtonText('Show legend').onClick(() => new ProseLegend(this.app).open()));
+    new Setting(containerEl).setName('What the colors mean').addButton((b) => b.setButtonText('Show legend').onClick(() => proseLegendDialog(this.host)));
     new Setting(containerEl).setName('Highlight prose problems').setDesc('Like the Hemingway app. English gets all checks; Hebrew gets long sentences and doubled words. Nothing is written into the note.')
       .addToggle((t) => t.setValue(s.prose.on).onChange(async (v) => { s.prose.on = v; await p.saveSettings(); p.refreshProse(); }));
     const proseToggle = (key, name) => new Setting(containerEl).setName(name).addToggle((t) => t.setValue(s.prose[key]).onChange(async (v) => { s.prose[key] = v; await p.saveSettings(); p.refreshProse(); }));

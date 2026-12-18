@@ -19,6 +19,7 @@ function createHost(plugin) {
     allProjects: () => plugin.allProjects(),
     logSources: () => plugin.logSources(),
     openHistory: () => plugin.openHistory(),
+    openLogSidebar: () => plugin.toggleLogSidebar(true),
     backLabel: (path) => plugin.backLabel(path),
     goProject: (el, path) => plugin.goProject(plugin.leafOf(el), path),
 

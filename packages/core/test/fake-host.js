@@ -16,6 +16,7 @@ function fakeHost(over = {}) {
     currentProjectPath: () => null,
     allProjects: () => [],
     logSources: async () => [],
+    openLogSidebar: () => { calls.push('openLogSidebar'); },
     openHistory: () => { calls.push('openHistory'); },
     backLabel: (path) => (path && path !== 'all' ? path.split('/').pop() : 'Writing Projects'),
     goProject: (el, path) => { calls.push('goProject:' + path); },

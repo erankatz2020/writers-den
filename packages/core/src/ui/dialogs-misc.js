@@ -1,0 +1,118 @@
+'use strict';
+// The last small dialogs, built in the core: "Add existing files" (to a manuscript), "Add comment" (on text in a manuscript),
+// "Send to Notepad" (the comment box), the prose check legend, and the Writing log window. Moved out of src/plugin.js
+// (phase 4 of the shared core split): each asks the Host for its window (host.ui.dialog). Nothing looks or works differently.
+const { WritingLogUI } = require('./writing-log');
+
+// Pick files to add to a manuscript. files: the notes that can be added; onDone gets the ones picked.
+function msAddDialog(host, files, onDone) {
+  host.ui.dialog({
+    title: 'Add existing files',
+    build(c, ctl) {
+      const picked = new Set();
+      c.empty();
+      c.createDiv({ cls: 'wr-ms-sub', text: 'Adding to this manuscript' });
+      const q = c.createEl('input', { cls: 'wr-ms-q', attr: { type: 'text', placeholder: 'Search files to add…' } });
+      const saRow = c.createEl('label', { cls: 'wr-ms-prow' });
+      const sab = saRow.createEl('input', { attr: { type: 'checkbox' } });
+      saRow.createDiv({ text: 'Select all', cls: 'wr-ms-pn' });
+      const list = c.createDiv({ cls: 'wr-ms-pick' });
+      const foot = c.createDiv({ cls: 'modal-button-container' });
+      const cancel = foot.createEl('button', { text: 'Cancel' }); cancel.addEventListener('click', () => ctl.close());
+      const ok = foot.createEl('button', { text: 'Add files', cls: 'mod-cta' });
+      ok.addEventListener('click', () => { const out = files.filter((f) => picked.has(f.path)); ctl.close(); if (out.length) onDone(out); });
+      const setOkLabel = () => ok.setText(picked.size ? 'Add ' + picked.size + ' file' + (picked.size > 1 ? 's' : '') : 'Add files');
+      const draw = () => {
+        list.empty(); const t = q.value.trim().toLowerCase();
+        const shown = files.filter((f) => !t || f.basename.toLowerCase().includes(t));
+        sab.checked = shown.length > 0 && shown.every((f) => picked.has(f.path));
+        if (!shown.length) list.createDiv({ cls: 'wr-og-empty', text: files.length ? 'No match' : 'No other files in this project.' });
+        for (const f of shown) {
+          const row = list.createEl('label', { cls: 'wr-ms-prow' });
+          const cb = row.createEl('input', { attr: { type: 'checkbox' } }); cb.checked = picked.has(f.path);
+          cb.addEventListener('change', () => { if (cb.checked) picked.add(f.path); else picked.delete(f.path); setOkLabel(); });
+          const tx = row.createDiv(); tx.createDiv({ text: f.basename, cls: 'wr-ms-pn' }); tx.createDiv({ text: f.parent ? f.parent.name : '', cls: 'wr-ms-pf' });
+        }
+      };
+      sab.addEventListener('change', () => {
+        const t = q.value.trim().toLowerCase();
+        for (const f of files.filter((x) => !t || x.basename.toLowerCase().includes(t))) { if (sab.checked) picked.add(f.path); else picked.delete(f.path); }
+        setOkLabel(); draw();
+      });
+      q.addEventListener('input', draw); draw(); q.focus();
+    },
+  });
+}
+
+// Write a comment on a quote in a manuscript. onDone gets the comment text.
+function msCommentDialog(host, quote, onDone) {
+  host.ui.dialog({
+    title: 'Add comment',
+    build(c, ctl) {
+      c.empty();
+      c.createDiv({ cls: 'wr-ms-cm-q', text: quote.length > 140 ? quote.slice(0, 140) + '…' : quote });
+      const ta = c.createEl('textarea', { cls: 'wr-ms-cm-new', attr: { rows: '7', placeholder: 'Write your comment…', dir: 'auto' } });
+      const foot = c.createDiv({ cls: 'modal-button-container' });
+      foot.createEl('button', { text: 'Cancel' }).addEventListener('click', () => ctl.close());
+      const ok = foot.createEl('button', { text: 'Comment', cls: 'mod-cta' });
+      const go = () => { const v = ta.value; ctl.close(); onDone(v); };
+      ok.addEventListener('click', go);
+      ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } });
+      c.ownerDocument.defaultView.setTimeout(() => ta.focus(), 30);
+    },
+  });
+}
+
+// "Send to Notepad": the text being kept, and an optional comment about why. onSubmit gets the comment.
+function commentDialog(host, text, onSubmit) {
+  host.ui.dialog({
+    build(c, ctl) {
+      c.createEl('h3', { text: 'Send to Notepad' });
+      const quote = c.createDiv({ cls: 'wr-np-modal-quote', text: text.length > 300 ? text.slice(0, 300) + '…' : text });
+      quote.setAttribute('dir', 'auto');
+      const ta = c.createEl('textarea', { cls: 'wr-np-edit-area', attr: { rows: '3', placeholder: 'Comment (optional): why you are keeping this', dir: 'auto' } });
+      const row = c.createDiv({ cls: 'wr-np-modal-row' });
+      row.createEl('span', { cls: 'wr-np-hint', text: 'Cmd+Enter to send, Esc to cancel' });
+      const btn = row.createEl('button', { text: 'Send', cls: 'mod-cta' });
+      const submit = () => { const v = ta.value.replace(/\s+$/, ''); ctl.close(); onSubmit(v); };
+      btn.addEventListener('click', submit);
+      ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); } });
+      c.ownerDocument.defaultView.setTimeout(() => ta.focus(), 0);
+    },
+  });
+}
+
+// What the prose check colors mean.
+function proseLegendDialog(host) {
+  host.ui.dialog({
+    build(c) {
+      c.createEl('h3', { text: 'Prose check: what the colors mean' });
+      const g = c.createDiv({ cls: 'wr-pr-legend' });
+      const rows = [
+        ['wr-pr-long', 'Long sentence', 'Yellow background: 20 or more words. Consider splitting it.'],
+        ['wr-pr-vlong', 'Very long sentence', 'Red background: 30 or more words. Hard to follow.'],
+        ['wr-pr-adv', 'Adverb', 'Blue: a word ending in -ly (English). Often a stronger verb does the job.'],
+        ['wr-pr-pas', 'Passive voice', 'Green: "was written", "is done" (English). Active is usually livelier.'],
+        ['wr-pr-fill', 'Filler word', 'Gray with a dotted underline: really, very, quite, just... (English).'],
+        ['wr-pr-dup', 'Doubled word', 'Purple wavy underline: the same word twice in a row, like "the the" (any language).'],
+      ];
+      for (const [cls, name, desc] of rows) { g.createSpan({ cls: 'wr-pr-sw ' + cls, text: name }); g.createSpan({ text: desc }); }
+      c.createEl('p', { cls: 'wr-np-hint', text: 'Colors can overlap, for example an adverb inside a long sentence. A red wavy line is Obsidian\'s spellchecker; the purple wavy line is a doubled word. Hebrew gets only long sentences and doubled words. Nothing is saved into your notes.' });
+    },
+  });
+}
+
+// The Writing log in a window (the same screen as the tab and the sidebar), with buttons to pin it or open the History tab.
+function writingLogDialog(host) {
+  host.ui.dialog({
+    cls: 'wr-log-modal',
+    build(c, ctl) {
+      const ui = new WritingLogUI(host, c);
+      ui.onPin = () => { ctl.close(); host.openLogSidebar(); };
+      ui.onHistory = () => { ctl.close(); host.openHistory(); };
+      ui.draw();
+    },
+  });
+}
+
+module.exports = { msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog };
