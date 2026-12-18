@@ -5,6 +5,7 @@
 const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Modal, FuzzySuggestModal, SuggestModal, requestUrl, sanitizeHTMLToDom, TFile, normalizePath, setIcon, editorInfoField, addIcon, AbstractInputSuggest, MarkdownRenderer, Component, editorLivePreviewField } = require('obsidian');
 const { Menu } = require('../packages/core/src/ui/menu');
 const { wikiMarks } = require('../packages/core/src/editor/wiki-marks');
+const { proseMarks, proseStats } = require('../packages/core/src/editor/prose');
 const { countWords } = require('../packages/core/src/logic/words');
 const { EditorView, Decoration, ViewPlugin, WidgetType } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
@@ -1391,77 +1392,6 @@ class OutlineView extends ItemView {
     await this.ui.draw();
   }
   async onClose() { window.clearTimeout(this._t); this.ui = null; }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Prose check (Hemingway-app style, not the Hemingway lock mode): highlights long sentences, and in
-// English also adverbs, passive voice and weak filler words. Doubled words work in any language.
-// Hebrew gets long-sentence and doubled-word checks only. Nothing is written into the note.
-// ---------------------------------------------------------------------------------------------
-const PR_WORD = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
-const PR_ABBR = /^(dr|mr|mrs|ms|prof|st|vs|etc|e\.g|i\.e|no|fig|cf|approx)\.?$/i;
-const PR_NOT_ADV = new Set(['only', 'family', 'early', 'likely', 'lovely', 'friendly', 'silly', 'ugly', 'holy', 'reply', 'supply', 'apply', 'july', 'italy', 'belly', 'jelly', 'bully', 'fly', 'ally', 'rally', 'lily', 'assembly', 'anomaly', 'monopoly', 'ably', 'lonely', 'lively', 'deadly', 'daily', 'weekly', 'monthly', 'yearly', 'curly', 'chilly', 'jolly', 'wily', 'oily', 'sly', 'rely', 'imply', 'multiply', 'comply', 'butterfly', 'dragonfly', 'bubbly', 'melancholy', 'folly', 'ply', 'underlying', 'hilly', 'surly', 'grisly', 'gnarly', 'smelly', 'scaly', 'prickly']);
-const PR_FILLER = new Set(['just', 'really', 'very', 'quite', 'rather', 'actually', 'basically', 'literally', 'somewhat', 'perhaps', 'maybe', 'simply', 'definitely', 'totally', 'certainly', 'probably', 'merely', 'practically', 'virtually', 'seemed', 'seems', 'seem']);
-const PR_IRREG = 'done|made|seen|given|taken|written|known|shown|found|held|told|kept|left|lost|set|put|built|sent|thought|brought|bought|caught|taught|begun|chosen|broken|spoken|stolen|driven|eaten|fallen|forgotten|gotten|hidden|ridden|risen|sung|swum|thrown|worn|won|heard|felt|read|said|paid|sold|understood|become|come|run|hit|cut|shut|torn|drawn|grown|flown|blown';
-const PR_PASSIVE = new RegExp('\\b(?:am|is|are|was|were|be|been|being)\\s+(?:\\w+ly\\s+)?(?:\\w+ed|' + PR_IRREG + ')\\b', 'gi');
-const PR_DUP = /(?<![\p{L}])([\p{L}]{2,})(\s+)\1(?![\p{L}])/giu;
-
-
-function proseSentences(text) {
-  const out = []; let start = 0;
-  const re = /[.!?…]+["'”’)\]]*(?=\s|$)/g; let m;
-  while ((m = re.exec(text))) {
-    const end = m.index + m[0].length;
-    const tok = (/(\S+)$/.exec(text.slice(start, m.index)) || [])[1] || '';
-    if (m[0][0] === '.' && m[0].length === 1 && PR_ABBR.test(tok + '.')) continue;
-    const nx = text.slice(end).trimStart()[0];
-    if (m[0][0] === '.' && nx && /[a-z]/.test(nx)) continue;
-    out.push([start, end]); start = end;
-  }
-  if (text.slice(start).trim()) out.push([start, text.length]);
-  return out;
-}
-function proseLine(text, off, ps, out) {
-  const t = text.trimStart();
-  if (!t || /^(#|```|\||>|---|===)/.test(t)) return;
-  for (const [a, b] of proseSentences(text)) {
-    const s = text.slice(a, b), lead = s.length - s.trimStart().length, body = s.trim();
-    if (!body) continue;
-    const from = off + a + lead, words = (body.match(PR_WORD) || []).length;
-    if (ps.long) { if (words >= ps.vlong) out.push({ from, to: from + body.length, cls: 'wr-pr-vlong' }); else if (words >= ps.longN) out.push({ from, to: from + body.length, cls: 'wr-pr-long' }); }
-    let m;
-    if (ps.dup) { PR_DUP.lastIndex = 0; while ((m = PR_DUP.exec(body))) out.push({ from: from + m.index, to: from + m.index + m[0].length, cls: 'wr-pr-dup' }); }
-    if (/[֐-׿]/.test(body)) continue;
-    if (ps.adv) { const re = /\b([a-z]+ly)\b/gi; while ((m = re.exec(body))) if (!PR_NOT_ADV.has(m[1].toLowerCase()) && m[1].length > 4) out.push({ from: from + m.index, to: from + m.index + m[0].length, cls: 'wr-pr-adv' }); }
-    if (ps.pas) { PR_PASSIVE.lastIndex = 0; while ((m = PR_PASSIVE.exec(body))) out.push({ from: from + m.index, to: from + m.index + m[0].length, cls: 'wr-pr-pas' }); }
-    if (ps.fill) { const re = /\b[a-z]+\b/gi; while ((m = re.exec(body))) if (PR_FILLER.has(m[0].toLowerCase())) out.push({ from: from + m.index, to: from + m.index + m[0].length, cls: 'wr-pr-fill' }); }
-  }
-}
-function syllables(w) {
-  w = w.toLowerCase().replace(/[^a-z]/g, '');
-  if (!w) return 0;
-  if (w.length <= 3) return 1;
-  w = w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '').replace(/^y/, '');
-  const m = w.match(/[aeiouy]{1,2}/g);
-  return Math.max(1, m ? m.length : 1);
-}
-// Reading grade (Flesch-Kincaid) for English text; for Hebrew only the average sentence length.
-function proseStats(text, ps) {
-  const body = String(text).replace(/^---\n[\s\S]*?\n---\n?/, '').replace(/```[\s\S]*?```/g, ' ').replace(/\[\[([^\]|]*\|)?([^\]]*)\]\]/g, '$2').replace(/[*_`>#]/g, '');
-  let sents = 0, words = 0, syl = 0, long = 0, latin = 0, heb = 0;
-  for (const line of body.split('\n')) {
-    if (!line.trim() || /^\s*\|/.test(line)) continue;
-    for (const [a, b] of proseSentences(line)) {
-      const ws = line.slice(a, b).match(PR_WORD) || [];
-      if (!ws.length) continue;
-      sents++; words += ws.length; if (ws.length >= ps.longN) long++;
-      for (const w of ws) { if (/[֐-׿]/.test(w)) heb++; else if (/^[a-z'’-]+$/i.test(w)) { latin++; syl += syllables(w); } }
-    }
-  }
-  if (!sents) return null;
-  const avg = words / sents;
-  const grade = latin > heb && latin ? Math.max(0, 0.39 * avg + 11.8 * (syl / latin) - 15.59) : null;
-  return { sents, words, long, avg, grade };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2913,18 +2843,8 @@ module.exports = class WritersDen extends Plugin {
         this.v = plugin.proseVersion;
         const ps = plugin.settings.prose;
         if (!ps || !ps.on) return Decoration.none;
-        const doc = view.state.doc, out = [];
-        let fmEnd = 0;
-        if (doc.line(1).text === '---') for (let i = 2; i <= Math.min(doc.lines, 80); i++) if (doc.line(i).text === '---') { fmEnd = i; break; }
-        for (const { from, to } of view.visibleRanges) {
-          let pos = from;
-          while (pos <= to) {
-            const line = doc.lineAt(pos);
-            if (line.number > fmEnd && line.length) proseLine(line.text, line.from, ps, out);
-            pos = line.to + 1;
-          }
-        }
-        return Decoration.set(out.filter((r) => r.to > r.from).map((r) => Decoration.mark({ class: r.cls }).range(r.from, r.to)), true);
+        const out = proseMarks(view.state.doc, view.visibleRanges, ps);
+        return Decoration.set(out.map((r) => Decoration.mark({ class: r.cls }).range(r.from, r.to)), true);
       }
     }, { decorations: (v) => v.decorations });
   }
