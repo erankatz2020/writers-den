@@ -115,3 +115,20 @@ test('Writing log window: draws the log, and its pin and History buttons close i
   btn(h.state.dialog.el, 'History tab').click();
   assert.ok(h.calls.includes('openHistory'));
 });
+
+test('Which chapters go in: the two buttons answer; closing the window follows the outline; it answers once', () => {
+  let h = fakeHost(); const got = [];
+  D.manuscriptSourceDialog(h, (v) => got.push(v));
+  assert.equal(h.state.dialogTitle, 'Which chapters go in?');
+  btn(h.state.dialog.el, 'Pick chapters').click();
+  assert.deepEqual(got, [true]);
+  assert.equal(h.state.dialog.closed(), 1);
+  h = fakeHost(); const g2 = [];
+  D.manuscriptSourceDialog(h, (v) => g2.push(v));
+  btn(h.state.dialog.el, 'Follow the outline').click();
+  assert.deepEqual(g2, [false]);
+  h = fakeHost(); const g3 = [];
+  D.manuscriptSourceDialog(h, (v) => g3.push(v));
+  h.state.dialog.spec.onClose(); h.state.dialog.spec.onClose();
+  assert.deepEqual(g3, [false]);
+});

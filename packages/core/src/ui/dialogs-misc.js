@@ -10,6 +10,28 @@ function sendKey(el) {
   return /Mac|iPhone|iPad/i.test((nav && (nav.platform || nav.userAgent)) || '') ? 'Cmd+Enter' : 'Ctrl+Enter';
 }
 
+// A new manuscript in a project with an outline: follow the outline (the usual way) or pick just some chapters.
+// done(true) = pick chapters, done(false) = follow the outline. Closing the window follows the outline.
+function manuscriptSourceDialog(host, done) {
+  let answered = false;
+  const answer = (v) => { if (!answered) { answered = true; done(v); } };
+  host.ui.dialog({
+    title: 'Which chapters go in?',
+    onClose() { answer(false); },
+    build(c, ctl) {
+      c.createDiv({ cls: 'wr-ms-sub', text: 'This project has an outline.' });
+      const mk = (title, desc, cta, v) => {
+        const row = c.createDiv({ cls: 'wr-ms-prow' });
+        const tx = row.createDiv(); tx.createDiv({ text: title, cls: 'wr-ms-pn' }); tx.createDiv({ text: desc, cls: 'wr-ms-pf' });
+        const b = row.createEl('button', { text: cta, cls: v ? '' : 'mod-cta' });
+        b.addEventListener('click', () => { answer(v); ctl.close(); });
+      };
+      mk('Follow the outline', 'Every chapter in the outline, in its order. Changes in the outline show here.', 'Follow the outline', false);
+      mk('Pick chapters', 'Choose just some chapters. This manuscript keeps its own list and order.', 'Pick chapters', true);
+    },
+  });
+}
+
 // Pick files to add to a manuscript. files: the notes that can be added; onDone gets the ones picked.
 function msAddDialog(host, files, onDone) {
   host.ui.dialog({
@@ -121,4 +143,4 @@ function writingLogDialog(host) {
   });
 }
 
-module.exports = { msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog };
+module.exports = { manuscriptSourceDialog, msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog };
