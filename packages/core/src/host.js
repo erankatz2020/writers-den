@@ -36,6 +36,7 @@
  * @property {HostTimeline} timeline
  * @property {HostWiki} wiki
  * @property {HostShelf} shelf
+ * @property {HostCiteBook} cb   Citations for a whole book (packages/core/src/ui/cite-book.js).
  * @property {HostProjectCreate} pc   Making a new project, the template for a new wiki note, and linking a wiki event to the timeline (packages/core/src/ui/project-create.js).
  * @property {HostProjectFiles} pf   A project's files: its chapters folder, the Shelf's order, chapter numbers (packages/core/src/ui/project.js).
  * @property {HostReplace} replace
@@ -178,6 +179,11 @@
  *
  * @typedef {object} HostCite   Citations: the library of sources, and putting a citation in the text.
  * @property {() => any[]} all   Every source the writer can cite.
+ * @property {() => boolean} loaded   Whether Zotero's items have been read.
+ * @property {() => boolean} usesZotero   Whether Zotero is one of the sources.
+ * @property {(full?:boolean) => Promise<any>} sync   Read Zotero again.
+ * @property {(path:string) => Promise<any>} zotGet   A request to Zotero's local API.
+ * @property {() => Iterable<string>} keys   Every source key known.
  * @property {(it:any) => string} keyOf   The citation key of a source ('' if it has none yet).
  * @property {(key:string) => (any|null)} item   The source with this key.
  * @property {() => string} source   Where the sources come from: 'zotero', 'file' or 'both'.
@@ -185,6 +191,8 @@
  * @property {() => Promise<any>} openFromActive   Open the source picker for the editor the writer is in.
  * @property {(pf:(FileRef|null)) => string} styleFor   The reference style of a project (or the default).
  * @property {(pf:(FileRef|null), id:string) => Promise<any>} setStyle   Change that style.
+ *
+ * @typedef {object} HostCiteBook   citeBook(texts, style, opt), citeBookNote(cb), citeSuggest(key, max), citeSourcesName().
  *
  * @typedef {object} HostProjectCreate   wikiTemplate(cat), wikiLinkEvent(file, patch), createProject(options, open): open({kind, o, folder, first|ms}) shows the new project.
  *

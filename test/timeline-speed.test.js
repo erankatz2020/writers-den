@@ -3,7 +3,7 @@
 // placing every date (many of them relative), the scales and ticks, packing the cards into lanes, and the track positions.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { CORE: L } = require('./load-plugin');   // the core modules; no plugin needed
+const { CORE: L } = require('./core');   // the core modules; no plugin needed
 
 function big(n, nChars) {
   const events = [], chars = [];

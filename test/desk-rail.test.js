@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { CORE: W } = require('./load-plugin');   // the core modules; no plugin needed
+const { CORE: W } = require('./core');   // the core modules; no plugin needed
 
 test('the project page rail runs Outline, Organizer, Wiki, Timeline, Corkboard, Manuscript', () => {
   assert.deepEqual(W.DESK_RAIL.map((r) => r[2]), ['Outline', 'Organizer', 'Wiki', 'Timeline', 'Corkboard', 'Manuscript']);

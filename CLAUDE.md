@@ -43,8 +43,7 @@ import (Word and RTF to markdown, the PDF text layout guess).
 Phase 2 is done: all plain logic is in packages/core/src/logic/. What it left in src/plugin.js on purpose: exEpub and
 pdfToMarkdown (they need window.crypto and Obsidian's pdf.js, so they wait for the Host contract in phase 3), plus
 the views, dialogs, editor extensions and the plugin class (phases 3 to 5).
-Tests that need only the core load it with CORE from test/load-plugin.js; the rest still build the plugin with the
-stand-in loader (they use the plugin class or desk-rail). The loader goes when those move in phase 3.
+The older tests in test/ get the core with CORE from test/core.js (plus fixture() and fakeCites(), a stand-in citation service). The stand-in plugin loader is gone (loader cleanup, part 3): citeBook, citeBookNote, citeSuggest and citeSourcesName are in ui/cite-book.js (createCiteBook(host), the Host's `cb`). New tests go in packages/core/test with fake-host.js.
 The core is linted: no obsidian, electron, fs or path under packages/core/src (eslint.config.mjs).
 Phase 3 started, one screen per pull request. Done: the Writing log, Writing history, Notepad, Organizer, Corkboard, Outline, Timeline, Wiki and Shelf screens (packages/core/src/ui/writing-log.js, history.js, notepad.js, organizer.js, corkboard.js, outline.js, timeline.js, wiki.js and shelf.js, taking (host, el); timeline-widgets.js holds the date boxes and the relationship-kind dropdown the Wiki shares),
 the Host contract (packages/core/src/host.js, with src/host-obsidian.js and packages/core/test/fake-host.js beside it) and the log file maths

@@ -2,8 +2,7 @@
 // Events that last a while: an optional end date (a year, a month or a day) after the start.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPlugin } = require('./load-plugin');
-const L = loadPlugin();
+const { CORE: L } = require('./core');
 
 const ev = (id, date, end, extra) => Object.assign({ id, title: id, date, end, characters: [], arcs: [], location: null, summary: '', note: null, chapter: null }, extra || {});
 const one = (e) => new L.TlResolver([e]).resolve(e.id);

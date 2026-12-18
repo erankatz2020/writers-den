@@ -2,7 +2,7 @@
 // Finding [@key] citations in the text and reading their parts (prefix, page, "-" to hide the author).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { citeMatches, citeParse, citeRebuild, citeLocator, citeLocParts, citeScan, citeReplaceText, citeMakeKey, citeShort, citeText } = require('./load-plugin').CORE;
+const { citeMatches, citeParse, citeRebuild, citeLocator, citeLocParts, citeScan, citeReplaceText, citeMakeKey, citeShort, citeText } = require('./core').CORE;
 
 const keysOf = (line) => citeMatches(line).map((c) => [c.bracket, c.keys.map((k) => k.key)]);
 

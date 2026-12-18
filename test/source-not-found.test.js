@@ -2,11 +2,10 @@
 // When a citation's key matches no source: the close keys offered ("did you mean…?") and the export message.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPlugin, fakePlugin, fixture } = require('./load-plugin');
-const L = loadPlugin();
+const { CORE: L, fakeCites, fixture } = require('./core');
 
 const items = L.refParse('library.bib', fixture('sample-library.bib')).concat(L.refParse('library.ris', fixture('sample-library.ris')));
-const plugin = fakePlugin(L.WritersDen, items);
+const plugin = fakeCites(items);
 const suggest = (key, max) => plugin.citeSuggest(key, max);
 
 test('a small spelling mistake finds the right key', () => {
@@ -26,15 +25,15 @@ test('nothing close: no suggestion', () => {
 });
 
 test('closest first, and no more than asked for', () => {
-  const p = fakePlugin(L.WritersDen, ['katz2020', 'katz2020a', 'katz2020b', 'katz2021', 'katz2019'].map((ck) => ({ ck, a: [], y: '' })));
+  const p = fakeCites(['katz2020', 'katz2020a', 'katz2020b', 'katz2021', 'katz2019'].map((ck) => ({ ck, a: [], y: '' })));
   assert.deepEqual(p.citeSuggest('katz2020c'), ['katz2020', 'katz2020a', 'katz2020b']);
   assert.deepEqual(p.citeSuggest('katz2020c', 1), ['katz2020']);
 });
 
 test('says where it looked for sources', () => {
-  assert.equal(fakePlugin(L.WritersDen, [], { source: 'file', file: 'Refs/library.bib' }).citeSourcesName(), 'your reference file (library.bib)');
-  assert.equal(fakePlugin(L.WritersDen, [], { source: 'zotero' }).citeSourcesName(), 'your Zotero library');
-  assert.equal(fakePlugin(L.WritersDen, [], { source: 'both', file: '' }).citeSourcesName(), 'your Zotero library or your reference file');
+  assert.equal(fakeCites([], { source: 'file', file: 'Refs/library.bib' }).citeSourcesName(), 'your reference file (library.bib)');
+  assert.equal(fakeCites([], { source: 'zotero' }).citeSourcesName(), 'your Zotero library');
+  assert.equal(fakeCites([], { source: 'both', file: '' }).citeSourcesName(), 'your Zotero library or your reference file');
 });
 
 test('the export message lists missing keys with a likely match', () => {

@@ -3,8 +3,7 @@
 // and footnote styles (Chicago notes), where a citation becomes a footnote.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPlugin, fakePlugin, fixture } = require('./load-plugin');
-const L = loadPlugin();
+const { CORE: L, fakeCites, fixture } = require('./core');
 const { refFormat, refFamily, refPlain, citeCluster, citeJoin, citeNotePage, citeIsNoteStyle, citeRefTitle, citeFallbackBib, citeBibMd, exFootnotes, FN_RE } = L;
 
 const items = L.refParse('library.bib', fixture('sample-library.bib')).concat(L.refParse('library.ris', fixture('sample-library.ris')));
@@ -119,7 +118,7 @@ test('markdown footnotes become note markers', () => {
 });
 
 // ---- a whole book, the way export and the Manuscript Preview do it ----
-const plugin = fakePlugin(L.WritersDen, items);
+const plugin = fakeCites(items);
 
 test('book in APA: citations in the text and a sorted reference list', async () => {
   const cb = await plugin.citeBook(['Love lasts [see @smith2020, p. 12; @bowlby1969]. @lee2015 says so. Typo [@smth2020].'], 'apa');

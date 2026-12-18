@@ -2,7 +2,7 @@
 // Timeline phase 4: colors, character tracks and arc beats.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { CORE: L, fixture } = require('./load-plugin');   // the core modules; no plugin needed
+const { CORE: L, fixture } = require('./core');   // the core modules; no plugin needed
 
 const data = () => L.tlParse(fixture('timeline-sample.json')).data;
 const placed = (d) => L.tlResolveAll(d.events).placed;

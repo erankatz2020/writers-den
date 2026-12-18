@@ -2,8 +2,7 @@
 // Wiki event entries: the optional Day, Month and Year boxes, and linking a new event note to the timeline.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPlugin } = require('./load-plugin');
-const L = loadPlugin();
+const { CORE: L } = require('./core');
 
 test('the boxes give a date at the precision that was filled in', () => {
   assert.equal(L.tlDateFromParts({}), null);
