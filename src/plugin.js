@@ -22,7 +22,7 @@ const { TimelineUI } = require('../packages/core/src/ui/timeline');
 const { WikiUI } = require('../packages/core/src/ui/wiki');
 const { ShelfUI } = require('../packages/core/src/ui/shelf');
 const { MS_FM, MS_LINK, TYPE_ICONS } = require('../packages/core/src/logic/shelf');
-const { deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog } = require('../packages/core/src/ui/dialogs-misc');
+const { deleteProjectDialog, deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog } = require('../packages/core/src/ui/dialogs-misc');
 const { citeDialog, citeEditDialog, citeStyleDialog, libraryDialog } = require('../packages/core/src/ui/dialogs-cite');
 const { wikiCategoryDialog, wikiMentionsDialog, wikiSpellingDialog } = require('../packages/core/src/ui/dialogs-wiki');
 const { newFileDialog, newProjectDialog, compileDialog, chapterMoveDialog, canvasChaptersDialog } = require('../packages/core/src/ui/dialogs-project');
@@ -375,6 +375,7 @@ class HomeView extends ItemView {
         const n = pr.chs.length;
         r.createSpan({ cls: 'wr-hm-sub wr-hp-meta', text: n + (n === 1 ? ' chapter' : ' chapters') + (pr.last ? ' · ' + this.when(pr.last) : '') });
         r.addEventListener('click', () => this.projectTo(pr.path));
+        r.addEventListener('contextmenu', (e) => { e.preventDefault(); const m = new Menu(p.host); m.addItem((i) => i.setTitle('Delete project…').setIcon('trash-2').onClick(() => p.askDeleteProject(pr.path))); m.showAtMouseEvent(e); });
         r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.projectTo(pr.path); } });
       }
       if (!vis.length) list.createDiv({ cls: 'wr-hm-sub wr-bs-none', text: 'No project matches that.' });
@@ -478,6 +479,8 @@ class HomeView extends ItemView {
     const top = c.createDiv({ cls: 'wr-hm-top' });
     this.btn(top, 'chevron-left', '', 'Back to Writing Projects', () => this.projectTo(null));
     const crumb = top.createEl('h2'); const cl = crumb.createSpan({ cls: 'wr-hm-crumb is-link', text: 'Writing Projects / ' }); cl.addEventListener('click', () => this.projectTo(null)); crumb.createSpan({ text: name }).setAttribute('dir', 'auto');
+    top.createDiv({ cls: 'wr-bs-spacer' });
+    this.btn(top, 'trash-2', '', 'Delete this project (moves the whole folder to the trash)', () => p.askDeleteProject(path));
     const desk = c.createDiv({ cls: 'wr-dk' });
     const chapters = await this.orderedChapters(folder);
     const latest = chapters.slice().sort((x, y) => y.stat.mtime - x.stat.mtime)[0];
@@ -2376,6 +2379,31 @@ module.exports = class WritersDen extends Plugin {
       else await this.openHome(r.folder);
       this.checkNotepadContext();
     });
+  }
+  // Delete a project: the whole folder to the trash, after asking. Refuses the vault root and any folder that is not a project.
+  askDeleteProject(path) {
+    const v = this.app.vault, folder = v.getAbstractFileByPath(path);
+    if (!folder || !folder.children || !path || path === '/' || !(v.getAbstractFileByPath(normalizePath(path + '/_project.md')) instanceof TFile)) { new Notice('That is not a project folder, so it was not deleted.'); return; }
+    const notes = v.getMarkdownFiles().filter((f) => f.path.startsWith(path + '/'));
+    const wiki = notes.filter((f) => { const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter; return fm && fm.type === 'wiki'; }).length;
+    deleteProjectDialog(this.host, folder.name, { notes: notes.length, wiki }, () => this.deleteProject(path));
+  }
+  async deleteProject(path) {
+    const v = this.app.vault, folder = v.getAbstractFileByPath(path);
+    if (!folder || !folder.children || !path || path === '/' || !(v.getAbstractFileByPath(normalizePath(path + '/_project.md')) instanceof TFile)) return;
+    const inside = (s) => typeof s === 'string' && (s === path || s.startsWith(path + '/'));
+    // close what is open on this project: notes in it, and views (wiki, timeline, manuscripts…) whose state names it
+    const gone = [];
+    this.app.workspace.iterateAllLeaves((l) => {
+      const view = l.view;
+      if (!view || view.getViewType() === HM_VIEW) return;
+      const st = (l.getViewState() || {}).state || {};
+      if ((view.file && inside(view.file.path)) || Object.values(st).some(inside)) gone.push(l);
+    });
+    gone.forEach((l) => l.detach());
+    await this.app.fileManager.trashFile(folder);
+    this.checkNotepadContext();
+    new Notice('Project "' + folder.name + '" moved to the trash.');
   }
   async makeProject() {
     const f = this.contextFile();
