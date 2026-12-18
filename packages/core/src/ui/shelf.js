@@ -592,11 +592,11 @@ class ShelfUI {
     if (clip && clip.paths.length) m.addItem((i) => i.setTitle('Paste').setIcon('clipboard-paste').onClick(() => this.paste(f.children ? f : folder)));
     if (files.length) m.addItem((i) => i.setTitle('Duplicate').setIcon('files').onClick(() => this.duplicate(files)));
     m.addSeparator();
-    if (!many) m.addItem((i) => i.setTitle('Rename').setIcon('pencil').onClick(() => this.host.ui.askName('Rename', f.children ? f.name : f.basename, async (v) => {
+    if (!many) m.addItem((i) => i.setTitle('Rename').setIcon('pencil').onClick(() => { this.leaveSlideIn(); this.host.ui.askName('Rename', f.children ? f.name : f.basename, async (v) => {
       const np = (f.parent && f.parent.path !== '/' ? f.parent.path + '/' : '') + v + (f.children ? '' : '.' + f.extension);
       if (this.host.files.get(np)) { this.host.ui.notice('That name is taken.'); return; }
       await this.host.files.move(f, np);
-    })));
+    }); }));
     if (noteFiles.length) m.addItem((i) => i.setTitle(many ? 'Add tags…' : 'Tags…').setIcon('tag').onClick(() => this.editTags(noteFiles)));
     if (!many && f.extension === 'md') m.addItem((i) => i.setTitle('Description…').setIcon('text').onClick(() => this.editDesc(f)));
     if (!many && f.children) m.addItem((i) => {
@@ -608,7 +608,7 @@ class ShelfUI {
         sub.addItem((si) => si.setTitle('No color').onClick(() => this.setColor(f, null)));
       } else i.onClick(() => { const cur = (this.host.settings.get().shelfColors || {})[f.path]; const idx = SH_COLORS.findIndex((x) => x[1] === cur); this.setColor(f, idx + 1 >= SH_COLORS.length ? null : SH_COLORS[idx + 1][1]); });
     });
-    m.addItem((i) => i.setTitle('Move to folder…').setIcon('folder-input').onClick(() => this.host.ui.askFolder(async (dest) => { for (const x of targets) await this.moveInto(x, dest.path === '/' ? '' : dest.path); })));
+    m.addItem((i) => i.setTitle('Move to folder…').setIcon('folder-input').onClick(() => { this.leaveSlideIn(); this.host.ui.askFolder(async (dest) => { for (const x of targets) await this.moveInto(x, dest.path === '/' ? '' : dest.path); }); }));
     m.addSeparator();
     m.addItem((i) => i.setTitle(many ? 'Delete ' + targets.length + ' items' : 'Delete').setIcon('trash-2').onClick(async () => { await this.deleteFiles(targets, this.show === 'trash'); this.sel.clear(); }));
     m.showAtMouseEvent(e);
@@ -626,8 +626,11 @@ class ShelfUI {
     const on = value === undefined ? !files.every((x) => this.isFav(x)) : value;
     for (const f of files) await this.host.files.processFrontMatter(f, (fm) => { if (on) fm.favorite = true; else delete fm.favorite; });
   }
+  // The slide-in closes before a dialog opens, so the dialog is not hidden behind it.
+  leaveSlideIn() { if (this.onPicked) this.onPicked(); }
   editDesc(f) {
     if (f.extension !== 'md') return;
+    this.leaveSlideIn();
     this.host.ui.askName('Description', this.descOf(f), async (v) => {
       await this.host.files.processFrontMatter(f, (fm) => { if (v) fm.description = v; else delete fm.description; });
     }, true);
@@ -638,6 +641,7 @@ class ShelfUI {
     const many = files.length > 1;
     const norm = (t) => Array.isArray(t) ? t.map((x) => String(x).replace(/^#/, '')) : typeof t === 'string' ? t.split(/[,\s]+/).filter(Boolean).map((x) => x.replace(/^#/, '')) : [];
     const cur = many ? '' : norm(this.fmOf(files[0]).tags).join(', ');
+    this.leaveSlideIn();
     this.host.ui.askName(many ? 'Add tags to ' + files.length + ' files (comma separated)' : 'Tags (comma separated)', cur, async (v) => {
       const list = v.split(/[,\s]+/).map((x) => x.replace(/^#/, '').trim()).filter(Boolean);
       for (const f of files) await this.host.files.processFrontMatter(f, (fm) => {

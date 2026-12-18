@@ -235,6 +235,7 @@ class OrganizerUI {
         } else if (md) {
           const fl = String(fm.flag || '').toLowerCase();
           c.addClass('is-click');
+          c.setAttribute('aria-label', 'Set a flag: Draft, Revise or Done');
           const ic = c.createSpan({ cls: 'wr-og-flag' }); this.host.ui.icon(ic, 'flag');
           if (FLAGS[fl]) { this.paintFlag(ic, fl); c.createSpan({ text: FLAGS[fl].label }); } else ic.addClass('is-empty');
           c.addEventListener('click', (e) => { e.stopPropagation(); if (!this.sel.has(f.path)) { this.sel.clear(); this.sel.add(f.path); this.anchor = f.path; this.paintSel(); } this.flagMenu(e, n); });

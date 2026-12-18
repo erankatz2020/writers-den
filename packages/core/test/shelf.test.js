@@ -161,3 +161,13 @@ test('Make an editable note from a kept Word file keeps the original', async () 
   assert.ok(host.state.vault.get('Book/Paper.md'));
   assert.ok(host.state.vault.get('Book/Paper.pdf'));
 });
+
+test('in the slide-in, Rename, Move to folder, Description and Tags close the drawer first so the box is not hidden behind it', async () => {
+  const { host, el, ui } = await open();
+  let closed = 0; ui.onPicked = () => { closed++; };
+  const run = (title) => { fire(tile(el, 'Book/Ch2.md'), 'contextmenu'); host.state.menu.find((i) => i.title === title).onClick(); };
+  run('Rename'); assert.equal(closed, 1); assert.ok(host.calls.includes('askName:Rename'));
+  run('Move to folder…'); assert.equal(closed, 2); assert.ok(host.calls.includes('askFolder'));
+  run('Description…'); assert.equal(closed, 3); assert.ok(host.calls.includes('askName:Description'));
+  run('Tags…'); assert.equal(closed, 4);
+});
