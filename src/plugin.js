@@ -1481,6 +1481,7 @@ module.exports = class WritersDen extends Plugin {
     // eslint-disable-next-line @typescript-eslint/no-this-alias -- CodeMirror view classes need the plugin
     const plugin = this;
     this.registerEditorExtension(this.proseExtension());
+    this.initProseTip();
     this.registerEditorExtension(this.wikiExtension());
     this.registerEditorExtension(EditorView.updateListener.of((update) => {
       if (!plugin.active || !plugin.settings.typewriter) return;
@@ -2844,9 +2845,36 @@ module.exports = class WritersDen extends Plugin {
         const ps = plugin.settings.prose;
         if (!ps || !ps.on) return Decoration.none;
         const out = proseMarks(view.state.doc, view.visibleRanges, ps);
-        return Decoration.set(out.map((r) => Decoration.mark({ class: r.cls, attributes: { title: r.tip } }).range(r.from, r.to)), true);
+        return Decoration.set(out.map((r) => Decoration.mark({ class: r.cls, attributes: { 'data-wr-tip': r.tip } }).range(r.from, r.to)), true);
       }
     }, { decorations: (v) => v.decorations });
+  }
+  // The reason a prose-check mark is there, in a card of our own (the browser's own tooltip is small and cannot be styled).
+  initProseTip() {
+    let card = null, forEl = null, timer = null;
+    const hide = () => { window.clearTimeout(timer); forEl = null; if (card) { card.remove(); card = null; } };
+    const show = (el) => {
+      hide(); forEl = el;
+      const text = el.getAttribute('data-wr-tip') || '', cut = text.indexOf('. ');
+      const kind = (/\bwr-pr-(\w+)/.exec(el.className) || [])[1] || '';
+      card = activeDocument.body.createDiv({ cls: 'wr-pr-tip is-' + kind });
+      card.createDiv({ cls: 'wr-pr-tip-head', text: cut > 0 ? text.slice(0, cut) : text });
+      if (cut > 0) card.createDiv({ cls: 'wr-pr-tip-why', text: text.slice(cut + 2) });
+      const r = el.getBoundingClientRect(), cw = card.offsetWidth, ch = card.offsetHeight;
+      let top = r.bottom + 8;
+      if (top + ch > window.innerHeight - 8) top = Math.max(8, r.top - ch - 8);
+      card.style.left = Math.max(8, Math.min(r.left, window.innerWidth - cw - 8)) + 'px'; card.style.top = top + 'px';
+    };
+    this.registerDomEvent(activeDocument, 'mouseover', (e) => {
+      const t = e.target, el = t && t.closest ? t.closest('[data-wr-tip]') : null;
+      if (!el) { window.clearTimeout(timer); if (card) hide(); return; }
+      if (el === forEl) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => show(el), 300);
+    });
+    this.registerDomEvent(activeDocument, 'keydown', hide);
+    this.registerDomEvent(activeDocument, 'scroll', hide, true);
+    this.register(hide);
   }
   refreshProse() {
     this.proseVersion = (this.proseVersion || 0) + 1;
