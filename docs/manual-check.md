@@ -125,6 +125,7 @@ measure @ app.js:11
 
 - [ ] Insert citation (command): the first time in a project it asks for the reference style (the box for a style ID shows only for "Another style…"), then the picker.
 - [ ] The picker: recent sources first; typing filters; picking makes a bubble and keeps the window open; click a bubble to add a page; Backspace on an empty search removes the last; the Insert row, Enter on an empty search, and Shift+Enter (the other form, Smith (2020)).
+- [ ] After picking one source, the other sources stay in the list below the Insert row (the picked one has a tick) so you can pick more; picking a ticked one takes it back out.
 - [ ] Click a formatted citation in the text: Edit citation: a page box each, remove a source, Add a source…, Show as text, Delete citation, Done.
 - [ ] Reference style from the command, the project page's menu and Settings, Citations (the default style).
 
