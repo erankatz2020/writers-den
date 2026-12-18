@@ -137,6 +137,14 @@ measure @ app.js:11
 - [ ] Replace: the window closes, the message has Undo; "Undo the last replace in project" (command) does the same.
 - [ ] Rename a wiki entry whose old name is in the chapters: the question, Yes opens this window filled in; replacing and undoing it does not ask again.
 
+## The last small dialogs (phase 4, part 6)
+
+- [ ] Manuscript, "Add existing files": search, Select all, tick some; the button says "Add 2 files"; Add puts them in the manuscript.
+- [ ] Manuscript, select text, Comment: the window shows the quote; Cmd+Enter or Comment adds it; Cancel does not.
+- [ ] Select text in a note, "Send to Notepad": the window shows the text; Cmd+Enter sends; Esc cancels.
+- [ ] "Prose check: what the colors mean" (command, settings button, right-click on the status chip): six rows.
+- [ ] "Writing log: show" opens it in a window; "Pin to sidebar" and "History tab" close it and go there.
+
 Write the date, version and anything that failed at the bottom of each run:
 
 | Date   | Version          | Result      | Notes |
