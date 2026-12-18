@@ -2,9 +2,8 @@
 // Replace in project: finding the text (whole word, match case, Hebrew prefixes), the preview, replacing, and undo.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPlugin, obsidian } = require('./load-plugin');
-const L = loadPlugin();
-const R = require('../packages/core/src/logic/replace');   // the search, preview and undo pieces
+const { createReplace } = require('../src/ui/replace');
+const R = require('../src/logic/replace');   // the search, preview and undo pieces
 
 const find = (text, word, opt) => R.rpFind(text, R.rpRegex(word, opt)).map((m) => m.text);
 const replace = (text, word, by, opt) => R.rpApply(text, R.rpFind(text, R.rpRegex(word, opt)), by);
@@ -72,19 +71,21 @@ function fmOf(text) {
 }
 function project(files) {
   const store = new Map(Object.entries(files));
-  const mk = (path) => Object.assign(new obsidian.TFile(), { path, name: path.split('/').pop(), basename: path.split('/').pop().replace(/\.md$/, ''), parent: { path: path.slice(0, path.lastIndexOf('/')) } });
+  const mk = (path) => ({ path, name: path.split('/').pop(), basename: path.split('/').pop().replace(/\.md$/, ''), extension: 'md', parent: { path: path.slice(0, path.lastIndexOf('/')) } });
   const fileOf = new Map([...store.keys()].map((p) => [p, mk(p)]));
-  const app = {
-    vault: {
-      getMarkdownFiles: () => [...fileOf.values()],
-      getAbstractFileByPath: (p) => (store.has(p) ? fileOf.get(p) : null),
+  const host = {
+    ui: { notice: () => ({ hide() {} }), dialog: () => {} },
+    project: { folderOf: () => null },
+    workspace: { currentFile: () => null },
+    files: {
+      markdown: () => [...fileOf.values()],
+      get: (p) => (store.has(p) ? fileOf.get(p) : null),
+      frontmatter: (f) => fmOf(store.get(f.path)),
       read: async (f) => store.get(f.path),
       process: async (f, fn) => { const out = fn(store.get(f.path)); store.set(f.path, out); return out; },
-    },
-    metadataCache: { getFileCache: (f) => { const fm = fmOf(store.get(f.path)); return fm ? { frontmatter: fm } : {}; } },
-    fileManager: {
+      normalizePath: (p) => p.replace(/\/+/g, '/').replace(/^\//, ''),
       // Like Obsidian: move the note, and update [[links]] to it in every note.
-      renameFile: async (f, to) => {
+      move: async (f, to) => {
         const old = f.basename, nb = to.split('/').pop().replace(/\.md$/, '');
         store.set(to, store.get(f.path)); store.delete(f.path); fileOf.delete(f.path);
         Object.assign(f, { path: to, basename: nb, parent: { path: to.slice(0, to.lastIndexOf('/')) } }); fileOf.set(to, f);
@@ -97,9 +98,9 @@ function project(files) {
       },
     },
   };
-  const p = Object.create(L.WritersDen.prototype);
-  p.app = app;
-  return { p, store, folder: { path: 'Book', name: 'Book' }, file: (path) => fileOf.get(path) };
+  const p = createReplace(host);
+  host.replace = p;
+  return { p, host, store, folder: { path: 'Book', name: 'Book' }, file: (path) => fileOf.get(path) };
 }
 const BOOK = {
   'Book/_project.md': 'Anna',
@@ -115,45 +116,45 @@ const BOOK = {
 test('looks in the chapters of this project only (wiki and outline only when asked)', async () => {
   const { p, folder } = project(BOOK);
   const paths = (plan) => plan.map((it) => it.file.path + ':' + it.matches.length);
-  assert.deepEqual(paths(await p.rpScan(folder, 'Anna', WW)), ['Book/One.md:1', 'Book/Part 2/Three.md:2']);
-  assert.deepEqual(paths(await p.rpScan(folder, 'Anna', { wholeWord: true, wiki: true })), ['Book/One.md:1', 'Book/Outline.md:1', 'Book/Part 2/Three.md:2', 'Book/Wiki/Anna.md:1']);
-  assert.deepEqual(await p.rpScan(folder, '', WW), []);
+  assert.deepEqual(paths(await p.scan(folder, 'Anna', WW)), ['Book/One.md:1', 'Book/Part 2/Three.md:2']);
+  assert.deepEqual(paths(await p.scan(folder, 'Anna', { wholeWord: true, wiki: true })), ['Book/One.md:1', 'Book/Outline.md:1', 'Book/Part 2/Three.md:2', 'Book/Wiki/Anna.md:1']);
+  assert.deepEqual(await p.scan(folder, '', WW), []);
 });
 
 test('replace, then undo puts every note back', async () => {
   const { p, store, folder } = project(BOOK);
-  const plan = await p.rpScan(folder, 'Anna', WW);
-  const { rec, skipped } = await p.rpReplace(plan, 'Lena', 'Anna');
+  const plan = await p.scan(folder, 'Anna', WW);
+  const { rec, skipped } = await p.replace(plan, 'Lena', 'Anna');
   assert.deepEqual(skipped, []);
   assert.equal(rec.n, 3);
   assert.equal(store.get('Book/One.md'), 'Lena woke. Hannah slept.');
   assert.equal(store.get('Book/Part 2/Three.md'), 'Lena’s turn. Lena again.');
-  assert.equal(p.rpLast, rec);
-  const res = await p.rpUndo(rec);
+  assert.equal(p.last(), rec);
+  const res = await p.undo(rec);
   assert.deepEqual(res, { restored: ['Book/One.md', 'Book/Part 2/Three.md'], kept: [] });
   assert.equal(store.get('Book/One.md'), BOOK['Book/One.md']);
   assert.equal(store.get('Book/Part 2/Three.md'), BOOK['Book/Part 2/Three.md']);
-  assert.equal(p.rpLast, null);
+  assert.equal(p.last(), null);
 });
 
 test('a note edited after the preview is not replaced; a note edited after the replace is not undone', async () => {
   const { p, store, folder } = project(BOOK);
-  const plan = await p.rpScan(folder, 'Anna', WW);
+  const plan = await p.scan(folder, 'Anna', WW);
   store.set('Book/One.md', 'Anna woke early. Hannah slept.');
-  const { rec, skipped } = await p.rpReplace(plan, 'Lena', 'Anna');
+  const { rec, skipped } = await p.replace(plan, 'Lena', 'Anna');
   assert.deepEqual(skipped, ['Book/One.md']);
   assert.equal(store.get('Book/One.md'), 'Anna woke early. Hannah slept.');
   store.set('Book/Part 2/Three.md', store.get('Book/Part 2/Three.md') + ' New line.');
-  const res = await p.rpUndo(rec);
+  const res = await p.undo(rec);
   assert.deepEqual(res, { restored: [], kept: ['Book/Part 2/Three.md'] });
   assert.equal(store.get('Book/Part 2/Three.md'), 'Lena’s turn. Lena again. New line.');
 });
 
 test('only the ticked matches of a file are replaced', async () => {
   const { p, store, folder } = project(BOOK);
-  const plan = await p.rpScan(folder, 'Anna', WW);
+  const plan = await p.scan(folder, 'Anna', WW);
   const picked = plan.filter((it) => it.file.path === 'Book/Part 2/Three.md').map((it) => ({ ...it, matches: it.matches.slice(1) }));
-  await p.rpReplace(picked, 'Lena', 'Anna');
+  await p.replace(picked, 'Lena', 'Anna');
   assert.equal(store.get('Book/Part 2/Three.md'), 'Anna’s turn. Lena again.');
   assert.equal(store.get('Book/One.md'), BOOK['Book/One.md']);
 });
@@ -179,39 +180,39 @@ const WIKI_BOOK = {
 
 test('renames the wiki entry too, links follow, and undo puts it all back', async () => {
   const { p, store, folder } = project(WIKI_BOOK);
-  const hits = p.rpWikiFind(folder, 'Anna', false);
+  const hits = p.wikiFind(folder, 'Anna', false);
   assert.deepEqual(hits.map((h) => h.kind + ':' + h.file.path), ['name:Book/Wiki/Anna.md']);
-  assert.equal(p.rpWikiProblem(hits[0], 'Lena'), '');
-  assert.match(p.rpWikiProblem(hits[0], 'Bob'), /already there/);
-  const plan = await p.rpScan(folder, 'Anna', WW);
-  const { rec } = await p.rpReplace(plan, 'Lena', 'Anna', hits);
+  assert.equal(p.wikiProblem(hits[0], 'Lena'), '');
+  assert.match(p.wikiProblem(hits[0], 'Bob'), /already there/);
+  const plan = await p.scan(folder, 'Anna', WW);
+  const { rec } = await p.replace(plan, 'Lena', 'Anna', hits);
   assert.equal(store.get('Book/One.md'), 'Lena met [[Lena]]. Annie laughed.');
   assert.equal(store.get('Book/Two.md'), 'See [[Lena]] later.');
   assert.ok(store.has('Book/Wiki/Lena.md') && !store.has('Book/Wiki/Anna.md'));
   assert.deepEqual(rec.renames, [{ from: 'Book/Wiki/Anna.md', to: 'Book/Wiki/Lena.md' }]);
-  const res = await p.rpUndo(rec);
+  const res = await p.undo(rec);
   assert.deepEqual(res.kept, []);
   assert.deepEqual([...store.entries()].sort(), Object.entries(WIKI_BOOK).sort());
 });
 
 test('changes a matching alias in the wiki entry, and undo puts it back', async () => {
   const { p, store, folder } = project(WIKI_BOOK);
-  const hits = p.rpWikiFind(folder, 'Annie', true);
+  const hits = p.wikiFind(folder, 'Annie', true);
   assert.deepEqual(hits.map((h) => h.kind + ':' + h.alias), ['alias:Annie']);
-  const plan = await p.rpScan(folder, 'Annie', WW);
-  const { rec } = await p.rpReplace(plan, 'Lenny', 'Annie', hits);
+  const plan = await p.scan(folder, 'Annie', WW);
+  const { rec } = await p.replace(plan, 'Lenny', 'Annie', hits);
   assert.equal(store.get('Book/One.md'), 'Anna met [[Anna]]. Lenny laughed.');
   assert.equal(store.get('Book/Wiki/Anna.md'), '---\ntype: wiki\naliases: [Lenny, Ann]\n---\nAnna is the hero.');
-  await p.rpUndo(rec);
+  await p.undo(rec);
   assert.deepEqual([...store.entries()].sort(), Object.entries(WIKI_BOOK).sort());
 });
 
 test('the wiki entry can be renamed even with no mentions in the text', async () => {
   const { p, store, folder } = project({ 'Book/_project.md': '', 'Book/Wiki/Zed.md': '---\ntype: wiki\n---\nZed.' });
-  const { rec } = await p.rpReplace([], 'Zara', 'Zed', p.rpWikiFind(folder, 'Zed'));
+  const { rec } = await p.replace([], 'Zara', 'Zed', p.wikiFind(folder, 'Zed'));
   assert.ok(store.has('Book/Wiki/Zara.md'));
-  assert.equal(p.rpLast, rec);
-  await p.rpUndo(rec);
+  assert.equal(p.last(), rec);
+  await p.undo(rec);
   assert.ok(store.has('Book/Wiki/Zed.md') && !store.has('Book/Wiki/Zara.md'));
 });
 
@@ -232,12 +233,12 @@ test('renaming a surname: the entry is renamed and the alias changed, links foll
     'Book/Wiki/Ebenezer Scrooge.md': '---\ntype: wiki\naliases: [Scrooge]\n---\nA miser.',
   };
   const { p, store, folder } = project(files);
-  const hits = p.rpWikiFind(folder, 'Scrooge', false);
+  const hits = p.wikiFind(folder, 'Scrooge', false);
   assert.deepEqual(hits.map((h) => h.kind), ['name', 'alias']);
-  const { rec } = await p.rpReplace(await p.rpScan(folder, 'Scrooge', WW), 'Marley', 'Scrooge', hits);
+  const { rec } = await p.replace(await p.scan(folder, 'Scrooge', WW), 'Marley', 'Scrooge', hits);
   assert.equal(store.get('Book/One.md'), 'Marley sat. [[Ebenezer Marley]] was cold.');
   assert.equal(store.get('Book/Wiki/Ebenezer Marley.md'), '---\ntype: wiki\naliases: [Marley]\n---\nA miser.');
-  await p.rpUndo(rec);
+  await p.undo(rec);
   assert.deepEqual([...store.entries()].sort(), Object.entries(files).sort());
 });
 
@@ -259,8 +260,8 @@ test('match case is turned on when the name is also an everyday word in the book
 // The project after Obsidian renamed the entry (and updated [[links]]), as the rename check sees it.
 function renamed(files, from, to) {
   const t = project(files), f = t.file(from);
-  return t.p.app.fileManager.renameFile(f, to).then(() => {
-    t.p.projectFolder = (x) => (x.path.startsWith('Book/') ? t.folder : null);
+  return t.host.files.move(f, to).then(() => {
+    t.host.project.folderOf = (x) => (x.path.startsWith('Book/') ? t.folder : null);
     return { ...t, f };
   });
 }
@@ -277,7 +278,7 @@ const ROSE_BOOK = {
 
 test('after renaming a wiki entry: counts the old name in the book, whole word, match case for an everyday word', async () => {
   const { p, f } = await renamed(ROSE_BOOK, 'Book/Wiki/Rose.md', 'Book/Wiki/Lily.md');
-  const ask = await p.rpRenameCheck(f, 'Book/Wiki/Rose.md');
+  const ask = await p.renameCheck(f, 'Book/Wiki/Rose.md');
   assert.equal(ask.find, 'Rose'); assert.equal(ask.replace, 'Lily');
   assert.equal(ask.matchCase, true);   // "a rose" stays
   assert.equal(ask.n, 3);              // One.md (Rose, not [[Rose]], not Rosie), Two.md (Rose’s), Notes.md
@@ -286,32 +287,32 @@ test('after renaming a wiki entry: counts the old name in the book, whole word, 
 
 test('after renaming: the preview and undo it opens change only the mentions of the old name', async () => {
   const { p, store, f } = await renamed(ROSE_BOOK, 'Book/Wiki/Rose.md', 'Book/Wiki/Lily.md');
-  const ask = await p.rpRenameCheck(f, 'Book/Wiki/Rose.md');
-  const plan = await p.rpScan(ask.folder, ask.find, { wholeWord: true, matchCase: ask.matchCase });
-  const { rec } = await p.rpReplace(plan, ask.replace, ask.find);
+  const ask = await p.renameCheck(f, 'Book/Wiki/Rose.md');
+  const plan = await p.scan(ask.folder, ask.find, { wholeWord: true, matchCase: ask.matchCase });
+  const { rec } = await p.replace(plan, ask.replace, ask.find);
   assert.equal(store.get('Book/One.md'), 'Lily picked a rose. [[Lily]] smiled. Rosie waved.');
   assert.equal(store.get('Book/Two.md'), 'Lily’s garden.');
-  await p.rpUndo(rec);
+  await p.undo(rec);
   assert.equal(store.get('Book/One.md'), 'Rose picked a rose. [[Lily]] smiled. Rosie waved.');
 });
 
 test('after renaming: no question when there is nothing to ask', async () => {
   // Moved to another category only.
   let t = await renamed(ROSE_BOOK, 'Book/Wiki/Rose.md', 'Book/Wiki/Places/Rose.md');
-  assert.equal(await t.p.rpRenameCheck(t.f, 'Book/Wiki/Rose.md'), null);
+  assert.equal(await t.p.renameCheck(t.f, 'Book/Wiki/Rose.md'), null);
   // Not a wiki entry.
   t = await renamed(ROSE_BOOK, 'Book/Notes.md', 'Book/Ideas.md');
-  assert.equal(await t.p.rpRenameCheck(t.f, 'Book/Notes.md'), null);
+  assert.equal(await t.p.renameCheck(t.f, 'Book/Notes.md'), null);
   // A wiki entry outside any book.
   t = await renamed(ROSE_BOOK, 'Loose/Wiki/Tom.md', 'Loose/Wiki/Tim.md');
-  assert.equal(await t.p.rpRenameCheck(t.f, 'Loose/Wiki/Tom.md'), null);
+  assert.equal(await t.p.renameCheck(t.f, 'Loose/Wiki/Tom.md'), null);
   // No mentions of the old name.
   t = await renamed(ROSE_BOOK, 'Book/Wiki/Places/Garden.md', 'Book/Wiki/Places/Orchard.md');
-  assert.equal(await t.p.rpRenameCheck(t.f, 'Book/Wiki/Places/Garden.md'), null);
+  assert.equal(await t.p.renameCheck(t.f, 'Book/Wiki/Places/Garden.md'), null);
   // Renamed again before the question came up.
   t = await renamed(ROSE_BOOK, 'Book/Wiki/Rose.md', 'Book/Wiki/Lily.md');
-  await t.p.app.fileManager.renameFile(t.f, 'Book/Wiki/Iris.md');
-  assert.equal(await t.p.rpRenameCheck(t.f, 'Book/Wiki/Rose.md', 'Book/Wiki/Lily.md'), null);
+  await t.host.files.move(t.f, 'Book/Wiki/Iris.md');
+  assert.equal(await t.p.renameCheck(t.f, 'Book/Wiki/Rose.md', 'Book/Wiki/Lily.md'), null);
 });
 
 test('a rename made by Replace in project (or its undo) does not ask again', async () => {
@@ -319,20 +320,20 @@ test('a rename made by Replace in project (or its undo) does not ask again', asy
   const waits = [];
   global.window = { setTimeout: (fn) => { waits.push(fn); return waits.length; }, clearTimeout: (n) => { waits[n - 1] = null; } };
   try {
-    const { rec } = await p.rpReplace(await p.rpScan(folder, 'Anna', WW), 'Lena', 'Anna', p.rpWikiFind(folder, 'Anna'));
+    const { rec } = await p.replace(await p.scan(folder, 'Anna', WW), 'Lena', 'Anna', p.wikiFind(folder, 'Anna'));
     const f = Object.assign(file('Book/Wiki/Lena.md'), { extension: 'md' });
-    p.rpOnRename(f, 'Book/Wiki/Anna.md');
+    p.onRename(f, 'Book/Wiki/Anna.md');
     assert.equal(waits.length, 0);
-    await p.rpUndo(rec);
-    p.rpOnRename(Object.assign(file('Book/Wiki/Anna.md'), { extension: 'md' }), 'Book/Wiki/Lena.md');
+    await p.undo(rec);
+    p.onRename(Object.assign(file('Book/Wiki/Anna.md'), { extension: 'md' }), 'Book/Wiki/Lena.md');
     assert.equal(waits.length, 0);
     // A rename made by the writer does ask (after a moment): Lena (as it was before the undo) to Anna, here.
-    p.rpOnRename(f, 'Book/Wiki/Lena.md');
+    p.onRename(f, 'Book/Wiki/Lena.md');
     assert.equal(waits.length, 1);
     // Renamed twice in a row: one question, about the first name.
     const asked = [];
-    p.rpRenameCheck = async (x, from, to) => { asked.push(from + ' > ' + to); return null; };
-    p.rpOnRename(Object.assign(f, { path: 'Book/Wiki/Iris.md', basename: 'Iris' }), 'Book/Wiki/Anna.md');
+    p.renameCheck = async (x, from, to) => { asked.push(from + ' > ' + to); return null; };
+    p.onRename(Object.assign(f, { path: 'Book/Wiki/Iris.md', basename: 'Iris' }), 'Book/Wiki/Anna.md');
     waits.filter(Boolean).forEach((fn) => fn());
     assert.deepEqual(asked, ['Book/Wiki/Lena.md > Book/Wiki/Iris.md']);
   } finally { delete global.window; }
@@ -346,7 +347,7 @@ test('after renaming a two-word entry with a list of aliases (the Demo Vault cas
     'Book/Wiki/Ebenezer Scrooge.md': '---\ntype: wiki\naliases:\n  - Scrooge\n---\nA miser.',
   };
   const { p, f } = await renamed(files, 'Book/Wiki/Ebenezer Scrooge.md', 'Book/Wiki/Ebinezer Scrooge.md');
-  const ask = await p.rpRenameCheck(f, 'Book/Wiki/Ebenezer Scrooge.md', 'Book/Wiki/Ebinezer Scrooge.md');
+  const ask = await p.renameCheck(f, 'Book/Wiki/Ebenezer Scrooge.md', 'Book/Wiki/Ebinezer Scrooge.md');
   assert.deepEqual({ find: ask.find, replace: ask.replace, matchCase: ask.matchCase, n: ask.n, files: ask.files },
     { find: 'Ebenezer Scrooge', replace: 'Ebinezer Scrooge', matchCase: false, n: 2, files: 2 });
 });
@@ -404,30 +405,30 @@ const CAROL = {
 test('after renaming with no exact mentions: offers the close spellings of the old name, but never the new name', async () => {
   // "Ebinezer Scrooge" renamed to "Ebenezar Scrooge": the book's "Ebenezer Scrooge" is a close spelling of the old name.
   let t = await renamed(CAROL, 'Book/Wiki/Ebinezer Scrooge.md', 'Book/Wiki/Ebenezar Scrooge.md');
-  let ask = await t.p.rpRenameCheck(t.f, 'Book/Wiki/Ebinezer Scrooge.md', 'Book/Wiki/Ebenezar Scrooge.md');
+  let ask = await t.p.renameCheck(t.f, 'Book/Wiki/Ebinezer Scrooge.md', 'Book/Wiki/Ebenezar Scrooge.md');
   assert.equal(ask.n, 0);
   assert.deepEqual(ask.near, [{ text: 'Ebenezer Scrooge', n: 3 }]);
   // The preview it opens finds them, and replacing them works with undo.
-  const plan = await t.p.rpScan(ask.folder, ask.find, { wholeWord: true, also: ask.near.map((x) => x.text) });
+  const plan = await t.p.scan(ask.folder, ask.find, { wholeWord: true, also: ask.near.map((x) => x.text) });
   assert.equal(plan.reduce((s, it) => s + it.matches.length, 0), 3);
-  const { rec } = await t.p.rpReplace(plan, ask.replace, ask.find);
+  const { rec } = await t.p.replace(plan, ask.replace, ask.find);
   assert.equal(t.store.get('Book/01.md'), 'Mr. Ebenezar Scrooge sat. Ebenezar Scrooge rose. Jacob Marley was dead.');
-  await t.p.rpUndo(rec);
+  await t.p.undo(rec);
   assert.equal(t.store.get('Book/01.md'), CAROL['Book/01.md']);
   // Fixing the typo the other way ("Ebinezer" to the book's "Ebenezer"): nothing to ask.
   t = await renamed(CAROL, 'Book/Wiki/Ebinezer Scrooge.md', 'Book/Wiki/Ebenezer Scrooge.md');
-  assert.equal(await t.p.rpRenameCheck(t.f, 'Book/Wiki/Ebinezer Scrooge.md', 'Book/Wiki/Ebenezer Scrooge.md'), null);
+  assert.equal(await t.p.renameCheck(t.f, 'Book/Wiki/Ebinezer Scrooge.md', 'Book/Wiki/Ebenezer Scrooge.md'), null);
 });
 
 test('also-spellings in one scan: overlapping matches are counted once', async () => {
   const { p, folder } = project({ 'Book/_project.md': '', 'Book/One.md': 'Ebenezer Scrooge and Ebinezer Scrooge.' });
-  const plan = await p.rpScan(folder, 'Ebinezer Scrooge', { wholeWord: true, also: ['Ebenezer Scrooge', 'Ebinezer Scrooge'] });
+  const plan = await p.scan(folder, 'Ebinezer Scrooge', { wholeWord: true, also: ['Ebenezer Scrooge', 'Ebinezer Scrooge'] });
   assert.deepEqual(plan[0].matches.map((m) => m.text), ['Ebenezer Scrooge', 'Ebinezer Scrooge']);
 });
 
 test('Check wiki spellings: lists names the book spells differently, never another entry\'s name', async () => {
   const { p, folder } = project(CAROL);
-  const rows = await p.rpSpellCheck(folder);
+  const rows = await p.spellCheck(folder);
   assert.deepEqual(rows.map((r) => [r.name, r.kind, r.exact, r.near.map((x) => x.text + ':' + x.n).join(', ')]), [
     ['Ebinezer Scrooge', 'name', 0, 'Ebenezer Scrooge:3'],
     ['Jacob Marley', 'name', 1, 'Jacob Marly:1'],

@@ -21,7 +21,7 @@ const { WikiUI } = require('../packages/core/src/ui/wiki');
 const { ShelfUI } = require('../packages/core/src/ui/shelf');
 const { MS_FM, MS_LINK, TYPE_ICONS } = require('../packages/core/src/logic/shelf');
 const { citeDialog, citeEditDialog, citeStyleDialog } = require('../packages/core/src/ui/dialogs-cite');
-const { wikiCategoryDialog, wikiMentionsDialog, renameMentionsDialog, wikiSpellingDialog } = require('../packages/core/src/ui/dialogs-wiki');
+const { wikiCategoryDialog, wikiMentionsDialog, wikiSpellingDialog } = require('../packages/core/src/ui/dialogs-wiki');
 const { newFileDialog, newProjectDialog, compileDialog, chapterMoveDialog, canvasChaptersDialog } = require('../packages/core/src/ui/dialogs-project');
 const { KINDS, ACADEMIC_TEMPLATES } = require('../packages/core/src/logic/project');
 const { askName, editText, askKind, askDeleteEvent, pickNote, askFolder, pickChapterFile } = require('../packages/core/src/ui/dialogs');
@@ -33,7 +33,6 @@ const { REF_EXTS, refFormat, refParse, refPlain } = require('../packages/core/sr
 const { CITE_STYLES, citeBibMd, citeCluster, citeCslOf, citeFallbackBib, citeIsNoteStyle, citeJoin, citeLocParts, citeLocator, citeMakeKey, citeMatches, citeNotePage, citeParse, citeRefTitle, citeReplaceText, citeScan, citeShort, citeText, zotCompact } = require('../packages/core/src/logic/cite');
 const { wikiMatches, wikiRegexes, WK_CAT_PROP, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkKey, wkOptions, wkPlan, wkTemplateCats, wkTemplateText, wkYamlValue } = require('../packages/core/src/logic/wiki');
 const { TL_FILE, TL_RES, tlAddEvent, tlChapterLinks, tlColorOf, tlForgetPath, tlParse, tlRemapPath, tlSerialize } = require('../packages/core/src/logic/timeline');
-const { rpApply, rpCaseMatters, rpFind, rpNear, rpNearList, rpNearOk, rpRegex, rpRenamed, rpRestore, rpSnippet, rpWikiHits, rpWikiNameProblem, rpWikiTarget } = require('../packages/core/src/logic/replace');
 
 const DEFAULTS = {
   bubble: true,                   // selection bubble (comment, task, notepad, link, highlight)
@@ -1543,140 +1542,6 @@ function proseStats(text, ps) {
 
 // "Check wiki spellings": wiki entries whose name (or alias) the book spells a little differently, with a way to fix either side.
 
-class ReplaceModal extends Modal {
-  // init: { find, replace, wholeWord, matchCase, wiki } to start with something filled in. noWiki: true leaves out "Also rename the wiki entry"
-  // (used after a wiki entry was renamed, when the entry already has its new name). also: other spellings to replace too
-  // (close spellings, "Ebenezer" for "Ebinezer"), as long as Find is not changed.
-  constructor(plugin, folder, init) {
-    super(plugin.app);
-    this.plugin = plugin; this.folder = folder;
-    this.o = Object.assign({ find: '', replace: '', wholeWord: true, matchCase: false, wiki: false }, plugin.rpOpts || {}, init || {});
-    this.plan = []; this.expanded = new Set(); this.run = 0; this._t = null;
-    this.alsoFor = this.o.find; this.also = (this.o.also || []).filter((x) => x && x !== this.o.find);
-  }
-  // The other spellings, while Find is still what they were given for.
-  extra() { return this.o.find === this.alsoFor ? this.also : []; }
-  onOpen() {
-    const c = this.contentEl, o = this.o;
-    this.titleEl.setText('Replace in ' + this.folder.name);
-    c.addClass('wr-ex'); c.addClass('wr-rp');
-    const field = (label, key, ph) => {
-      const r = c.createDiv({ cls: 'wr-ex-row' }); r.createSpan({ cls: 'wr-ex-lab', text: label });
-      const i = r.createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto', placeholder: ph } }); i.value = o[key];
-      i.addEventListener('input', () => { o[key] = i.value; if (key === 'find') this.later(); else this.drawList(); });
-      i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); this.go(); } });
-      return i;
-    };
-    const fi = field('Find', 'find', 'Old text');
-    field('Replace', 'replace', 'New text (leave empty to delete)');
-    const chk = (label, key) => {
-      const l = c.createEl('label', { cls: 'wr-ex-chk' });
-      const i = l.createEl('input', { attr: { type: 'checkbox' } }); i.checked = !!o[key];
-      l.createSpan({ text: label });
-      i.addEventListener('change', () => { o[key] = i.checked; this.remember(); this.scan(); });
-    };
-    chk('Whole word only (“Anna” also finds “Anna’s”, but not “Hannah”)', 'wholeWord');
-    chk('Match case', 'matchCase');
-    chk('Include wiki entries, outlines and cards', 'wiki');
-    const head = c.createDiv({ cls: 'wr-ex-head' });
-    this.count = head.createSpan({ cls: 'wr-ex-count' });
-    const all = head.createEl('button', { text: 'All' }), none = head.createEl('button', { text: 'None' });
-    all.addEventListener('click', () => { this.plan.forEach((it) => it.matches.forEach((m) => { m.on = true; })); this.drawList(); });
-    none.addEventListener('click', () => { this.plan.forEach((it) => it.matches.forEach((m) => { m.on = false; })); this.drawList(); });
-    this.list = c.createDiv({ cls: 'wr-ex-list wr-rp-list' });
-    this.wikiBox = c.createDiv({ cls: 'wr-rp-wiki' });
-    this.alsoBox = c.createDiv({ cls: 'wr-np-hint' });
-    c.createDiv({ cls: 'wr-np-hint', text: 'Properties at the top of a note, [[links]] and `code` are left as they are. You can undo the whole replace afterwards.' });
-    const foot = c.createDiv({ cls: 'wr-ex-foot' });
-    this.status = foot.createSpan({ cls: 'wr-ex-status' });
-    foot.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
-    this.btn = foot.createEl('button', { text: 'Replace', cls: 'mod-cta' });
-    this.btn.addEventListener('click', () => this.go());
-    this.scan();
-    window.setTimeout(() => { fi.focus(); fi.select(); }, 0);
-  }
-  remember() { this.plugin.rpOpts = { wholeWord: this.o.wholeWord, matchCase: this.o.matchCase, wiki: this.o.wiki }; }
-  later() { window.clearTimeout(this._t); this._t = window.setTimeout(() => this.scan(), 250); }
-  async scan() {
-    const run = ++this.run;
-    const plan = await this.plugin.rpScan(this.folder, this.o.find, Object.assign({}, this.o, { also: this.extra() }));
-    if (this.alsoBox) this.alsoBox.setText(this.extra().length ? 'Also finds the close spellings ' + this.extra().map((x) => '“' + x + '”').join(', ') + '.' : '');
-    if (run !== this.run) return;
-    for (const it of plan) for (const m of it.matches) m.on = true;
-    const hits = this.o.noWiki ? [] : this.plugin.rpWikiFind(this.folder, this.o.find, this.o.matchCase), was = new Map((this.wiki || []).map((h) => [h.file.path + '|' + (h.alias || ''), h.on]));
-    for (const h of hits) { const k = h.file.path + '|' + (h.alias || ''); h.on = was.has(k) ? was.get(k) : true; }
-    this.wiki = hits;
-    this.plan = plan; this.expanded = new Set(plan.length <= 3 ? plan.map((it) => it.file.path) : []);
-    this.drawList();
-  }
-  chosen() { return this.plan.map((it) => ({ file: it.file, text: it.text, matches: it.matches.filter((m) => m.on) })).filter((it) => it.matches.length); }
-  drawList() {
-    const l = this.list; if (!l) return;
-    l.empty();
-    const total = this.plan.reduce((n, it) => n + it.matches.length, 0), picked = this.chosen(), np = picked.reduce((n, it) => n + it.matches.length, 0);
-    if (!this.o.find.trim()) l.createDiv({ cls: 'wr-og-empty', text: 'Type the text to find.' });
-    else if (!this.plan.length) l.createDiv({ cls: 'wr-og-empty', text: 'Not found in this project.' });
-    for (const it of this.plan) {
-      const on = it.matches.filter((m) => m.on).length, shown = this.expanded.has(it.file.path);
-      const row = l.createDiv({ cls: 'wr-ex-item wr-rp-file' });
-      const tw = row.createSpan({ cls: 'wr-rp-tw' }); setIcon(tw, shown ? 'chevron-down' : 'chevron-right');
-      const i = row.createEl('input', { attr: { type: 'checkbox', 'aria-label': 'Replace in ' + it.file.basename } });
-      i.checked = on > 0; i.indeterminate = on > 0 && on < it.matches.length;
-      i.addEventListener('click', (e) => e.stopPropagation());
-      i.addEventListener('change', () => { it.matches.forEach((m) => { m.on = i.checked; }); this.drawList(); });
-      row.createSpan({ cls: 'wr-ex-name', text: it.file.path.slice(this.folder.path.length + 1).replace(/\.md$/, ''), attr: { dir: 'auto' } });
-      row.createSpan({ cls: 'wr-ex-words', text: (on === it.matches.length ? '' : on + ' of ') + it.matches.length + (it.matches.length === 1 ? ' match' : ' matches') });
-      row.addEventListener('click', () => { if (shown) this.expanded.delete(it.file.path); else this.expanded.add(it.file.path); this.drawList(); });
-      if (!shown) continue;
-      for (const m of it.matches) {
-        const r = l.createEl('label', { cls: 'wr-ex-item wr-rp-hit' + (m.on ? '' : ' is-off') });
-        const ci = r.createEl('input', { attr: { type: 'checkbox' } }); ci.checked = m.on;
-        ci.addEventListener('change', () => { m.on = ci.checked; this.drawList(); });
-        const sn = rpSnippet(it.text, m), t = r.createSpan({ cls: 'wr-rp-snip', attr: { dir: 'auto' } });
-        t.createSpan({ text: sn.before });
-        t.createEl('del', { text: m.text });
-        if (m.on && this.o.replace) t.createEl('ins', { text: this.o.replace });
-        t.createSpan({ text: sn.after });
-      }
-    }
-    this.count.setText(total ? np + ' of ' + total + (total === 1 ? ' match' : ' matches') + ' in ' + picked.length + (picked.length === 1 ? ' file' : ' files') : '');
-    const same = this.o.find === this.o.replace, nw = this.drawWiki();
-    this.btn.disabled = (!np && !nw) || same;
-    this.btn.setText(np ? 'Replace ' + np : nw ? 'Rename' : 'Replace');
-    this.status.setText(same && (np || nw) ? 'The new text is the same as the old.' : '');
-  }
-  // "Also rename the wiki entry", one line per entry whose name or alias is the Find text. Returns how many are ticked and possible.
-  drawWiki() {
-    const box = this.wikiBox; if (!box) return 0;
-    box.empty();
-    let n = 0;
-    for (const h of this.wiki || []) {
-      const why = this.plugin.rpWikiProblem(h, this.o.replace), ok = !why && this.o.find.trim() !== this.o.replace.trim();
-      const l = box.createEl('label', { cls: 'wr-ex-chk' + (ok ? '' : ' is-off') });
-      const i = l.createEl('input', { attr: { type: 'checkbox' } }); i.checked = ok && h.on; i.disabled = !ok;
-      i.addEventListener('change', () => { h.on = i.checked; this.drawList(); });
-      const to = this.o.replace.trim();
-      l.createSpan({ text: h.kind === 'name'
-        ? 'Also rename the wiki entry “' + h.file.basename + '”' + (ok ? ' to “' + rpWikiTarget(h, to) + '” (links to it follow)' : '')
-        : 'Also change the alias “' + h.alias + '”' + (ok ? ' to “' + to + '”' : '') + ' in the wiki entry “' + h.file.basename + '”' });
-      if (why) l.createSpan({ cls: 'wr-np-hint', text: '(' + why + ')' });
-      if (ok && h.on) n++;
-    }
-    return n;
-  }
-  chosenWiki() { return (this.wiki || []).filter((h) => h.on && !this.plugin.rpWikiProblem(h, this.o.replace)); }
-  async go() {
-    const picked = this.chosen(), wiki = this.o.find.trim() === this.o.replace.trim() ? [] : this.chosenWiki();
-    if ((!picked.length && !wiki.length) || this.o.find === this.o.replace || this.btn.disabled) return;
-    this.btn.disabled = true; this.status.setText('Replacing…');
-    try {
-      const res = await this.plugin.rpReplace(picked, this.o.replace, this.o.find, wiki);
-      this.close();
-      this.plugin.rpNotice(res);
-    } catch (e) { console.error(e); this.status.setText('Failed: ' + (e && e.message ? e.message : e)); this.btn.disabled = false; }
-  }
-  onClose() { window.clearTimeout(this._t); this.run++; this.contentEl.empty(); }
-}
 
 
 
@@ -1855,9 +1720,9 @@ module.exports = class WritersDen extends Plugin {
     this.addCommand({ id: 'research-set', name: 'Use the current note as the research note', callback: () => { const f = this.app.workspace.getActiveFile(); if (f) this.setResearch(f); else new Notice('Open a note first.'); } });
     this.addCommand({ id: 'research-split', name: 'Research note: split / own tab', callback: () => { this.settings.researchSplit = !this.settings.researchSplit; this.saveSettings(); this.notepadUIs().forEach((u) => u.render()); } });
     this.addCommand({ id: 'pin-pane', name: 'Add this tab to the Den', callback: () => { const l = this.app.workspace.getMostRecentLeaf && this.app.workspace.getMostRecentLeaf(); if (l && this.noteLeaves().includes(l)) this.addToDen(l); else new Notice('Click into a note first.'); } });
-    this.addCommand({ id: 'replace-in-project', name: 'Replace in project (find and replace in every chapter)', callback: () => this.openReplace() });
+    this.addCommand({ id: 'replace-in-project', name: 'Replace in project (find and replace in every chapter)', callback: () => this.host.replace.openFromContext() });
     this.addCommand({ id: 'wiki-spellings', name: 'Check wiki spellings in the project (names the book spells differently)', callback: () => { const folder = this.projectFolder(this.contextFile()); if (folder) wikiSpellingDialog(this.host, folder); else new Notice('Open a note inside a project first.'); } });
-    this.addCommand({ id: 'replace-undo', name: 'Undo the last replace in project', callback: () => this.rpUndoNow() });
+    this.addCommand({ id: 'replace-undo', name: 'Undo the last replace in project', callback: () => this.host.replace.undoNow() });
     this.addCommand({ id: 'compile-export', name: 'Compile / export the project (Word, PDF, ePub, Markdown, text)', callback: () => this.openCompile() });
     this.addCommand({ id: 'toggle-focus', name: 'Focus view on/off (paper in the middle, rest dimmed)', callback: () => this.toggleFocus() });
     this.addCommand({ id: 'toggle-zen', name: 'Zen on/off (hide window chrome)', callback: () => this.toggleZen() });
@@ -1875,7 +1740,7 @@ module.exports = class WritersDen extends Plugin {
     this.registerEvent(this.app.vault.on('delete', (f) => this.tlOnDelete(f)));
     this.registerEvent(this.app.vault.on('rename', (f, oldPath) => this.wikiOnRename(f, oldPath)));
     this.app.workspace.onLayoutReady(() => this.tlScanLinks().catch((e) => console.error('Writer’s Den timeline links', e)));
-    this.registerEvent(this.app.vault.on('rename', (f, oldPath) => this.rpOnRename(f, oldPath)));
+    this.registerEvent(this.app.vault.on('rename', (f, oldPath) => this.host.replace.onRename(f, oldPath)));
     this.registerEvent(this.app.vault.on('rename', (f, oldPath) => { if (f instanceof TFile && f.extension !== 'md' && !f.name.startsWith('_')) this.followDescFile(oldPath, f).catch((e) => console.error('Writer\u2019s Den description move', e)); }));
     this.registerView(NP_VIEW, (leaf) => new NotepadView(leaf, this));
     this.registerView(LG_VIEW, (leaf) => new WritingLogView(leaf, this));
@@ -4537,211 +4402,6 @@ module.exports = class WritersDen extends Plugin {
       out.push({ file: f, name: f.basename, words: this.countWords(exStrip(text)), flag: String(fm.flag || '').toLowerCase() });
     }
     return out;
-  }
-  // ---- Replace in project ----
-  openReplaceIn(folder, init) { new ReplaceModal(this, folder, init).open(); }
-  openReplace(init) {
-    const folder = this.projectFolder(this.contextFile());
-    if (!folder) { new Notice('Open a note inside a project first.'); return; }
-    new ReplaceModal(this, folder, init).open();
-  }
-  // The notes a replace looks in: every note in the project, in subfolders too, except files and folders whose names start with _
-  // (the project's own files and exports) and manuscripts (lists of links). Wiki entries, outlines and cards only when asked.
-  rpFiles(folder, opt) {
-    const p = folder.path + '/', extra = new Set(['wiki', 'outline', 'cards']);
-    return this.app.vault.getMarkdownFiles().filter((f) => {
-      if (!f.path.startsWith(p) || f.path.slice(p.length).split('/').some((x) => x.startsWith('_') || x.startsWith('.'))) return false;
-      const t = String(((this.app.metadataCache.getFileCache(f) || {}).frontmatter || {}).type || '').toLowerCase();
-      if (t === 'manuscript') return false;
-      return extra.has(t) ? !!(opt && opt.wiki) : true;
-    }).sort((a, b) => a.path.localeCompare(b.path));
-  }
-  // What a replace would change: [{ file, text, matches }] for each note with at least one match. Nothing is written.
-  // opt.also: other spellings to find too (each one the same way as find); a match that overlaps an earlier one is left out.
-  async rpScan(folder, find, opt) {
-    const re = rpRegex(find, opt), out = [];
-    if (!re) return out;
-    const res = [re, ...((opt && opt.also) || []).map((x) => rpRegex(x, opt)).filter(Boolean)];
-    for (const f of this.rpFiles(folder, opt)) {
-      const text = await this.app.vault.read(f);
-      let matches = rpFind(text, re);
-      if (res.length > 1) {
-        const all = res.flatMap((r) => rpFind(text, r)).sort((x, y) => x.from - y.from || y.to - x.to);
-        matches = []; for (const mt of all) if (!matches.length || mt.from >= matches[matches.length - 1].to) matches.push(mt);
-      }
-      if (matches.length) out.push({ file: f, text, matches });
-    }
-    return out;
-  }
-  // For "Check wiki spellings": every wiki name or alias that the book (chapters only) also spells a little differently.
-  // [{ file, name, kind: 'name' | 'alias', exact, near: [{ text, n }] }]. Other entries' names are never counted as a close spelling.
-  async rpSpellCheck(folder) {
-    const entries = this.rpWikiEntries(folder), texts = [];
-    for (const f of this.rpFiles(folder, {})) texts.push(await this.app.vault.read(f));
-    const every = entries.flatMap((e) => [e.file.basename, ...e.aliases]), out = [];
-    for (const e of entries) {
-      for (const [kind, name] of [['name', e.file.basename], ...e.aliases.map((a) => ['alias', a])]) {
-        if (!rpNearOk(name)) continue;
-        const counts = new Map(); texts.forEach((t) => rpNear(t, name, counts));
-        const near = rpNearList(counts, every);
-        if (!near.length) continue;
-        const re = rpRegex(name, { wholeWord: true });
-        out.push({ file: e.file, name, kind, exact: texts.reduce((s, t) => s + rpFind(t, re).length, 0), near });
-      }
-    }
-    return out;
-  }
-  // Close spellings of a name in the book (chapters only): [{ text, n }], leaving out the spellings in without.
-  async rpNearScan(folder, name, without) {
-    const counts = new Map();
-    if (!rpNearOk(name)) return [];
-    for (const f of this.rpFiles(folder, {})) rpNear(await this.app.vault.read(f), name, counts);
-    return rpNearList(counts, [name, ...(without || [])]);
-  }
-  // The project's wiki entries whose file name or alias is the text being replaced.
-  // The project's wiki entries: [{ file, aliases }].
-  rpWikiEntries(folder) {
-    const p = folder.path + '/', entries = [];
-    for (const f of this.app.vault.getMarkdownFiles()) {
-      if (!f.path.startsWith(p) || f.name.startsWith('_')) continue;
-      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
-      if (!fm || fm.type !== 'wiki') continue;
-      let al = fm.aliases || fm.alias || [];
-      if (typeof al === 'string') al = al.split(',');
-      entries.push({ file: f, aliases: al.map((x) => String(x).trim()).filter(Boolean) });
-    }
-    return entries;
-  }
-  rpWikiFind(folder, find, matchCase) {
-    return rpWikiHits(this.rpWikiEntries(folder), find, matchCase);
-  }
-  // Why this wiki entry cannot be renamed to the new text ('' if it can).
-  rpWikiProblem(hit, replacement) {
-    const why = rpWikiNameProblem(replacement);
-    if (why || hit.kind !== 'name') return why;
-    const name = rpWikiTarget(hit, replacement);
-    if (!name) return 'the new name would be empty';
-    const ex = this.app.vault.getAbstractFileByPath(normalizePath(hit.file.parent.path + '/' + name + '.md'));
-    return ex && ex !== hit.file ? 'a note called “' + name + '” is already there' : '';
-  }
-  // Replace the given matches ([{ file, text, matches }], as from rpScan). A note changed since the scan is left alone and listed in skipped.
-  // wiki (optional): entries from rpWikiFind to rename too. A name is changed with Obsidian's own rename, so [[links]] to it follow; an alias is changed in the entry's properties.
-  // Returns { rec, skipped }; rec is what rpUndo needs, and is also kept as the last replace for the undo command.
-  async rpReplace(plan, replacement, find, wiki) {
-    const changes = [], skipped = [], renames = [], aliases = [];
-    for (const it of plan) {
-      if (!it.matches.length) continue;
-      let after = null;
-      await this.app.vault.process(it.file, (cur) => { if (cur !== it.text) return cur; after = rpApply(cur, it.matches, replacement); return after; });
-      if (after === null) skipped.push(it.file.path);
-      else changes.push({ path: it.file.path, before: it.text, after, n: it.matches.length });
-    }
-    const to = String(replacement).trim();
-    // Aliases first: the change to the entry's text is undone like any other.
-    for (const h of (wiki || []).filter((x) => x.kind === 'alias')) {
-      const before = await this.app.vault.read(h.file);
-      await this.app.fileManager.processFrontMatter(h.file, (fm) => {
-        const key = fm.aliases !== undefined ? 'aliases' : 'alias';
-        const list = typeof fm[key] === 'string' ? fm[key].split(',').map((x) => x.trim()) : (fm[key] || []).slice();
-        fm[key] = list.map((a) => (String(a).trim() === h.alias ? to : a));
-      });
-      const after = await this.app.vault.read(h.file), ch = changes.find((c) => c.path === h.file.path);
-      if (ch) ch.after = after; else changes.push({ path: h.file.path, before, after, n: 0 });
-      aliases.push({ entry: h.file.basename, from: h.alias, to });
-    }
-    for (const h of (wiki || []).filter((x) => x.kind === 'name')) {
-      if (this.rpWikiProblem(h, replacement)) continue;
-      const from = h.file.path, dest = normalizePath(h.file.parent.path + '/' + rpWikiTarget(h, replacement) + '.md');
-      if (dest === from) continue;
-      this.rpOwnRename(dest);
-      await this.app.fileManager.renameFile(h.file, dest);
-      renames.push({ from, to: dest });
-      for (const c of changes) if (c.path === from) c.path = dest;
-    }
-    // Renaming updates [[links]] in other notes, so what "after" looks like is read again.
-    if (renames.length) for (const c of changes) { const f = this.app.vault.getAbstractFileByPath(c.path); if (f instanceof TFile) c.after = await this.app.vault.read(f); }
-    const rec = { find: find || '', replacement, changes, renames, aliases, n: changes.reduce((s, c) => s + c.n, 0) };
-    if (changes.length || renames.length) this.rpLast = rec;
-    return { rec, skipped };
-  }
-  // Put every note a replace changed back as it was, then give renamed wiki entries their old names back (their [[links]] follow).
-  // A note edited since then is left as it is and listed in kept.
-  async rpUndo(rec) {
-    const restored = [], kept = [];
-    for (const ch of rec.changes) {
-      const f = this.app.vault.getAbstractFileByPath(ch.path);
-      let ok = false;
-      if (f instanceof TFile) await this.app.vault.process(f, (cur) => { const b = rpRestore(cur, ch); if (b === null) return cur; ok = true; return b; });
-      (ok ? restored : kept).push(ch.path);
-    }
-    for (const r of (rec.renames || []).slice().reverse()) {
-      const f = this.app.vault.getAbstractFileByPath(r.to);
-      if (f instanceof TFile && !this.app.vault.getAbstractFileByPath(r.from)) { this.rpOwnRename(r.from); await this.app.fileManager.renameFile(f, r.from); }
-      else kept.push(r.to);
-    }
-    if (this.rpLast === rec) this.rpLast = null;
-    return { restored, kept };
-  }
-  rpNotice(res) {
-    const { rec, skipped } = res, files = rec.changes.filter((c) => c.n).length, any = rec.changes.length || (rec.renames || []).length;
-    const frag = activeDocument.createDocumentFragment(), box = frag.createDiv({ cls: 'wr-rp-notice' });
-    box.createDiv({ text: files ? 'Replaced ' + rec.n + (rec.n === 1 ? ' match' : ' matches') + ' in ' + files + (files === 1 ? ' note.' : ' notes.') : any ? '' : 'Nothing was replaced.' });
-    for (const r of rec.renames || []) box.createDiv({ text: 'Renamed the wiki entry “' + r.from.split('/').pop().replace(/\.md$/, '') + '” to “' + r.to.split('/').pop().replace(/\.md$/, '') + '”.' });
-    for (const a of rec.aliases || []) box.createDiv({ text: 'Changed the alias “' + a.from + '” to “' + a.to + '” in “' + a.entry + '”.' });
-    if (skipped.length) box.createDiv({ text: 'Not changed, because they were edited after the preview: ' + skipped.map((p) => p.split('/').pop().replace(/\.md$/, '')).join(', ') + '.' });
-    let note = null;
-    if (any) box.createEl('button', { text: 'Undo' }).addEventListener('click', (e) => { e.stopPropagation(); if (note) note.hide(); this.rpUndoNow(rec); });
-    note = new Notice(frag, any ? 20000 : 8000);
-  }
-  async rpUndoNow(rec) {
-    rec = rec || this.rpLast;
-    if (!rec) { new Notice('There is no replace to undo.'); return; }
-    const { restored, kept } = await this.rpUndo(rec);
-    let msg = 'Undone: ' + restored.length + (restored.length === 1 ? ' note' : ' notes') + ' put back as they were.';
-    const rn = (rec.renames || []).filter((r) => !kept.includes(r.to)).length;
-    if (rn) msg += rn === 1 ? ' The wiki entry has its old name again.' : ' The wiki entries have their old names again.';
-    if (kept.length) msg += ' Left as they are, because they were edited after the replace: ' + kept.map((p) => p.split('/').pop().replace(/\.md$/, '')).join(', ') + '.';
-    new Notice(msg, kept.length ? 15000 : 6000);
-  }
-  // ---- After a wiki entry is renamed: offer to update the mentions of its old name in the book ----
-  // Replace in project renames entries itself (and undo renames them back); those renames are noted here so they do not ask again.
-  rpOwnRename(path) { if (!this.rpOwn) this.rpOwn = new Set(); this.rpOwn.add(path); }
-  // Any rename in Obsidian (the Wiki view, the file list, a note's title). Waits a moment, so Obsidian has finished updating [[links]].
-  // Renamed twice in that moment ("Rose" to "Lily" to "Iris"): one question, about the first name.
-  rpOnRename(f, oldPath) {
-    if (!(f instanceof TFile) || f.extension !== 'md') return;
-    if (this.rpOwn && this.rpOwn.delete(f.path)) return;
-    if (!this.rpPending) this.rpPending = new Map();
-    const prev = this.rpPending.get(oldPath), origin = prev ? prev.origin : oldPath, path = f.path;
-    if (prev) { window.clearTimeout(prev.timer); this.rpPending.delete(oldPath); }
-    if (!rpRenamed(origin, path)) return;
-    const timer = window.setTimeout(() => {
-      this.rpPending.delete(path);
-      this.rpRenameCheck(f, origin, path).then((ask) => { if (ask) renameMentionsDialog(this.host, ask); })
-        .catch((e) => console.error('Writer\u2019s Den rename mentions', e));
-    }, 800);
-    this.rpPending.set(path, { origin, timer });
-  }
-  // What to ask after a rename: { folder, find, replace, matchCase, n, files, near }, or null when there is nothing to ask:
-  // not a wiki entry, only moved to another folder, not inside a project, renamed again since, or the old name is not in the book,
-  // not even in a close spelling (near: [{ text, n }], see rpNear).
-  // Only the old file name is looked for (whole word); mentions by an alias stay as they are. Match case is on when the
-  // name also appears in lower case in the book ("Rose" the person and "a rose").
-  // path: where the rename put the note; if it has moved again since, there is nothing to ask (the later rename asks).
-  async rpRenameCheck(f, oldPath, path) {
-    const names = rpRenamed(oldPath, f.path);
-    if (!names || (path && f.path !== path) || this.app.vault.getAbstractFileByPath(f.path) !== f) return null;
-    const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
-    if (!fm || fm.type !== 'wiki') return null;
-    const folder = this.projectFolder(f);
-    if (!folder) return null;
-    const loose = await this.rpScan(folder, names.from, { wholeWord: true });
-    const matchCase = rpCaseMatters(names.from, loose.flatMap((it) => it.matches.map((m) => m.text)));
-    const plan = matchCase ? await this.rpScan(folder, names.from, { wholeWord: true, matchCase: true }) : loose;
-    const n = plan.reduce((s, it) => s + it.matches.length, 0);
-    // Close spellings of the old name ("Ebenezer" when the entry was "Ebinezer"), but not the new name itself.
-    const near = await this.rpNearScan(folder, names.from, [names.to]);
-    return n || near.length ? { folder, find: names.from, replace: names.to, matchCase, n, files: plan.length, near } : null;
   }
   async openCompile(folder, only) {
     if (!folder) {

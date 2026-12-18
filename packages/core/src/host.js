@@ -183,37 +183,26 @@
  * @property {(pf:(FileRef|null)) => string} styleFor   The reference style of a project (or the default).
  * @property {(pf:(FileRef|null), id:string) => Promise<any>} setStyle   Change that style.
  *
- * @typedef {object} HostReplace   Replace in project, as far as the wiki dialogs need it.
- * @property {(folder:FileRef, init:any) => void} open   Open Replace in project with the boxes filled in.
+ * @typedef {object} HostReplace   Replace in project, which lives in the core (packages/core/src/ui/replace.js) and works through the rest of the host.
+ * @property {() => (object|null)} opts   What the window starts with: what the writer chose last time.
+ * @property {(o:object) => void} setOpts   Remember that choice.
+ * @property {() => (object|null)} last   The last replace, for the undo command.
+ * @property {(folder:FileRef, init?:object) => void} open   Open the window for a project, with the boxes filled in if init is given.
+ * @property {(init?:object) => void} openFromContext   The command: open it for the project the open note is in.
+ * @property {(folder:FileRef, opt?:object) => FileRef[]} files   The notes a replace looks in.
+ * @property {(folder:FileRef, find:string, opt?:object) => Promise<any[]>} scan   What a replace would change; nothing is written.
  * @property {(folder:FileRef) => Promise<any[]>} spellCheck   Wiki names the book also spells a little differently.
+ * @property {(folder:FileRef, name:string, without?:string[]) => Promise<any[]>} nearScan   Close spellings of a name in the book.
+ * @property {(folder:FileRef) => any[]} wikiEntries   The project's wiki entries and their aliases.
+ * @property {(folder:FileRef, find:string, matchCase?:boolean) => any[]} wikiFind   The entries whose name or alias is the text.
  * @property {(hit:any, name:string) => string} wikiProblem   Why an entry cannot take this name (empty if it can).
- * @property {(path:string) => void} ownRename   Tell the plugin the next rename is its own, so it does not ask about it.
- *
- * @typedef {object} HostShelf   What the Shelf needs from the plugin: its clipboard, the file being dragged, and the screens it opens.
- * @property {() => ({mode:string, paths:string[]}|null)} clip   The copied or cut files.
- * @property {(clip:({mode:string, paths:string[]}|null)) => void} setClip   Remember copied or cut files.
- * @property {(path:(string|null)) => void} setDragFile   Remember which file is being dragged (so the editor can take a drop).
- * @property {(fileOrLike:object) => (FileRef|null)} projectFolder   The project a file or folder belongs to.
- * @property {(projectPath:string) => any[]} wikiCatOptions   Categories a new wiki entry can have.
- * @property {(folder:FileRef, o:object) => Promise<(FileRef|null)>} createKindFile   Make a file of a kind (chapter, outline, wiki entry...).
- * @property {(path:string) => ({project:string, id:string}|null)} tlLink   The timeline event a note is linked to.
- * @property {(file:FileRef) => any} openOutline   Open an outline note in the Outline.
- * @property {(file:FileRef) => any} openCardstack   Open a cards note in the Cards screen.
- * @property {(file:FileRef) => any} openManuscript   Open a manuscript note in the Manuscript.
- * @property {(folder:(FileRef|null)) => any} openCompile   Open the Compile / export screen.
- *
- * @typedef {object} HostNotepad
- * @property {() => Promise<string>} read
- * @property {(fn:(model:any)=>void) => Promise<void>} update
- * @property {() => Promise<FileRef>} file
- * @property {() => string} label
- * @property {() => (FileRef|null)} researchFile
- * @property {(f:FileRef) => void} setResearch
- * @property {(comment:any) => (void|Promise<void>)} jumpToPassage
- * @property {(text:string) => void} insertIntoNote
- * @property {() => ({ui:any, pinned:boolean}|null)} overlay    The Zen slide-in panel, if it is open.
- * @property {() => void} renderAll                              Redraw every open Notepad.
- * @property {() => Object<string, number>} scrollMemory         Where the research note was scrolled to, per note.
+ * @property {(plan:any[], replacement:string, find?:string, wiki?:any[]) => Promise<{rec:any, skipped:string[]}>} replace   Replace the ticked matches (and rename entries).
+ * @property {(rec:any) => Promise<{restored:string[], kept:string[]}>} undo   Put a replace back.
+ * @property {(res:any) => void} notice   The message after a replace, with its Undo.
+ * @property {(rec?:any) => Promise<void>} undoNow   The undo command.
+ * @property {(path:string) => void} ownRename   Tell it the next rename is its own, so it does not ask about it.
+ * @property {(file:any, oldPath:string) => void} onRename   A note was renamed: maybe ask about the mentions of its old name.
+ * @property {(file:any, oldPath:string, path?:string) => Promise<any>} renameCheck   What to ask after a rename, or null.
  */
 
 module.exports = {};

@@ -3,6 +3,7 @@
 // It wraps the plugin object, so the core screens never touch the plugin class or Obsidian directly.
 // Phase 3 of the shared core split: this grows one screen at a time.
 const { addFilesToFolder } = require('../packages/core/src/ui/add-files');
+const { createReplace } = require('../packages/core/src/ui/replace');
 const { pdfToMarkdown } = require('../packages/core/src/logic/import');
 const { Component, MarkdownRenderer, MarkdownView, Menu, Notice, TFile, getAllTags, loadPdfJs, normalizePath, setIcon } = require('obsidian');
 
@@ -234,14 +235,6 @@ function createHost(plugin) {
       setStyle: (pf, id) => plugin.setCiteStyle(pf, id),
     },
 
-    // Replace in project: the window itself is still the plugin's; the wiki dialogs open it and ask its spelling check.
-    replace: {
-      open: (folder, init) => plugin.openReplaceIn(folder, init),
-      spellCheck: (folder) => plugin.rpSpellCheck(folder),
-      wikiProblem: (hit, name) => plugin.rpWikiProblem(hit, name),
-      ownRename: (path) => plugin.rpOwnRename(path),
-    },
-
     // The project's outline note and what it drives (chapter order and numbers).
     outline: {
       find: (folder) => plugin.findOutlines(folder),
@@ -270,6 +263,8 @@ function createHost(plugin) {
       scrollMemory: () => { if (!plugin.rsScroll) plugin.rsScroll = {}; return plugin.rsScroll; },
     },
   };
+  // Replace in project lives in the core; it works through the rest of this host.
+  host.replace = createReplace(host);
   return host;
 }
 

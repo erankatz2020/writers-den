@@ -129,6 +129,14 @@ measure @ app.js:11
 - [ ] Click a formatted citation in the text: Edit citation: a page box each, remove a source, Add a source…, Show as text, Delete citation, Done.
 - [ ] Reference style from the command, the project page's menu and Settings, Citations (the default style).
 
+## Replace in project (phase 4, part 5)
+
+- [ ] Command "Replace in project": type Find and Replace; the preview lists each note with its matches (struck old text, new text after it); untick single matches or whole notes; All and None; the button says how many ("Replace 3").
+- [ ] Whole word, Match case, Include wiki entries: change the count; the choice is kept for next time.
+- [ ] A wiki entry named like Find: "Also rename the wiki entry…" (links follow); a taken name shows the reason.
+- [ ] Replace: the window closes, the message has Undo; "Undo the last replace in project" (command) does the same.
+- [ ] Rename a wiki entry whose old name is in the chapters: the question, Yes opens this window filled in; replacing and undoing it does not ask again.
+
 Write the date, version and anything that failed at the bottom of each run:
 
 | Date   | Version          | Result      | Notes |
