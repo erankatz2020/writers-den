@@ -117,6 +117,8 @@ measure @ app.js:11
 - [ ] Set wiki categories from folders (the wiki's banner and its command): the plan by category, Set categories writes them, the notice's Undo takes them back, and the Wiki tab refreshes.
 - [ ] "Wiki: where does this page appear?" on a wiki page: the notes that name it or an alias, sorted by count; clicking one opens it.
 - [ ] Rename a wiki entry whose name is in the chapters: the "Update N mentions?" question; Yes opens Replace in project filled in; No closes.
+- [ ] In the Wiki tab, an entry has a "Where it appears" button (and the right-click menu has "Where does it appear?"): the same list as the command.
+- [ ] Spelling check: a typo in the short word of a full name is caught ("Erab Flotzi" for "Eran Flotzi", "David boggo" for "David bogo"); a different first letter is not.
 - [ ] "Check wiki spellings in the project": each name with its near spellings; "Change the book to…" opens Replace; "Rename the entry to…" renames and checks again.
 
 Write the date, version and anything that failed at the bottom of each run:

@@ -368,6 +368,18 @@ test('finds close spellings of a name: same words, a small typo each, case alone
   assert.deepEqual(near(t, 'Ebinezer Scrooge'), [{ text: 'Ebenezer Scroge', n: 1 }, { text: 'Ebenezer Scrooge', n: 1 }]);
 });
 
+test('a full name shares its typos between its words, so a short word can have one', () => {
+  assert.deepEqual(near('Erab Flotzi came.', 'Eran Flotzi'), [{ text: 'Erab Flotzi', n: 1 }]);
+  assert.deepEqual(near('David boggo drank.', 'David bogo'), [{ text: 'David boggo', n: 1 }]);
+  assert.deepEqual(near('Davib Bogo drank.', 'David Bogo'), [{ text: 'Davib Bogo', n: 1 }]);
+  assert.deepEqual(near('Eran Flotxi came.', 'Eran Flotzi'), [{ text: 'Eran Flotxi', n: 1 }]);
+  assert.deepEqual(near('Iran Flotzi came.', 'Eran Flotzi'), []);            // another first letter is another name
+  assert.deepEqual(near('Erab Flotxi came.', 'Eran Flotzi'), [{ text: 'Erab Flotxi', n: 1 }]);   // two typos in a name of ten letters
+  assert.deepEqual(near('Jo Bloggs.', 'Jo Bloggz'), [{ text: 'Jo Bloggs', n: 1 }]);
+  assert.deepEqual(near('Ja Bloggs.', 'Jo Bloggz'), []);                       // a word under 4 letters must match exactly
+  assert.deepEqual(near('Erab Flotxo came.', 'Eran Flotzi'), []);             // three typos is too many
+});
+
 test('close spellings stay careful: short names, other first letters, lower-case words, links and properties', () => {
   assert.deepEqual(near('Tom met Tim.', 'Tom'), []);                       // too short to check
   assert.deepEqual(near('Marley and Harley.', 'Marley'), []);              // a different first letter is another name

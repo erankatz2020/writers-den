@@ -7,6 +7,7 @@ const { TL_START, tlAddPhase, tlBase, tlCharOfNote, tlCharRels, tlColorOf, tlEmp
 const { WK_CAT_PROP, WK_RESERVED, wkCategoryOf, wkGroups, wkIsBuiltin, wkKey, wkLabel, wkOptions } = require('../logic/wiki');
 const { wikiMatches, wikiRegexes } = require('../logic/wiki');
 const { Menu } = require('./menu');
+const { wikiMentionsDialog } = require('./dialogs-wiki');
 const { tlDateBoxes, tlKindSelect } = require('./timeline-widgets');
 
 // A note, not a folder (a folder has children).
@@ -183,6 +184,7 @@ class WikiUI {
     e.preventDefault();
     const m = new Menu(this.host);
     m.addItem((i) => i.setTitle('Open in editor').setIcon('file-text').onClick(() => this.openNote(f)));
+    m.addItem((i) => i.setTitle('Where does it appear?').setIcon('search').onClick(() => wikiMentionsDialog(this.host, f)));
     m.addItem((i) => i.setTitle('Delete').setIcon('trash').onClick(async () => { await this.host.files.trash(f); if (this.sel === f.path) this.sel = null; this.draw(); }));
     m.showAtMouseEvent(e);
   }
@@ -242,6 +244,9 @@ class WikiUI {
     const open = head.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': 'Open this note in the editor' } });
     this.host.ui.icon(open.createSpan({ cls: 'wr-hm-btn-icon' }), 'external-link'); open.createSpan({ text: 'Open in editor' });
     open.addEventListener('click', () => this.openNote(f));
+    const where = head.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': 'Find where this entry\'s name appears in the book' } });
+    this.host.ui.icon(where.createSpan({ cls: 'wr-hm-btn-icon' }), 'search'); where.createSpan({ text: 'Where it appears' });
+    where.addEventListener('click', () => wikiMentionsDialog(this.host, f));
     const cr = m.createDiv({ cls: 'wr-wk-catrow' });
     cr.createSpan({ cls: 'wr-wk-lab', text: 'Category' });
     const cur = this.catOf(f), cs = cr.createEl('select', { cls: 'wr-wk-catsel', attr: { 'aria-label': 'Category' } });

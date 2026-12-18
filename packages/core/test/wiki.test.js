@@ -85,7 +85,7 @@ test('the entry menu deletes through the host and clears the selection', async (
   const { el, host, ui } = await open();
   ui.sel = 'Book/Wiki/Loose.md';
   fire(rowOf(el, 'Loose'), 'contextmenu');
-  assert.deepEqual(host.state.menu.filter((i) => i.title).map((i) => i.title), ['Open in editor', 'Delete']);
+  assert.deepEqual(host.state.menu.filter((i) => i.title).map((i) => i.title), ['Open in editor', 'Where does it appear?', 'Delete']);
   await host.state.menu.find((i) => i.title === 'Delete').onClick();
   assert.ok(host.calls.includes('trash:Book/Wiki/Loose.md'));
   assert.equal(ui.sel, null);
@@ -164,4 +164,16 @@ test('a character entry shows its relationships from the timeline, and adding on
   await tick(); await tick(); await tick();
   assert.ok(el.byClass('wr-wk-rel').length === 1);
   assert.ok(el.byClass('wr-wk-rel-graph').length === 1);
+});
+
+test('"Where it appears" in the entry opens the mentions window, from the button and from the menu', async () => {
+  const { el, host, ui } = await open();
+  ui.sel = 'Book/Wiki/Mara.md'; await ui.draw();
+  const b = el.all().find((e) => e.tag === 'button' && e.textAll().includes('Where it appears'));
+  assert.ok(b, 'the button is there');
+  b.click(); await tick();
+  assert.match(host.state.dialog.el.textAll(), /Where "Mara" appears/);
+  fire(rowOf(el, 'Loose'), 'contextmenu');
+  host.state.menu.find((i) => i.title === 'Where does it appear?').onClick();
+  assert.match(host.state.dialog.el.textAll(), /Where "Loose" appears/);
 });

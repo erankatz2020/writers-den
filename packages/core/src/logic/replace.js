@@ -123,16 +123,17 @@ function rpTol(w) { const n = [...w].length; return n < 5 ? 0 : n < 10 ? 1 : 2; 
 // Whether a name is long enough to look for close spellings of (5 letters or more, ignoring spaces).
 function rpNearOk(name) { return [...String(name || '').replace(/[^\p{L}\p{N}]/gu, '')].length >= 5; }
 // Close spellings of a name in a note's text, added to counts (a Map of spelling -> how many). Careful, to avoid false alarms:
-// the same number of words, each the same or a small typo away (see rpTol), with the same first letter (capital if the name's is),
+// the same number of words, the same or a small typo away (see rpTol; a name of several words shares one allowance of typos between its words,
+// and a word under 4 letters must match exactly), each with the same first letter (capital if the name's is),
 // at least one word different, and case alone does not count. A word that only adds or drops letters at the end does not count. Properties, [[links]] and `code` are skipped.
 function rpNear(text, name, counts) {
   const want = String(name || '').trim().split(/\s+/).filter(Boolean), out = counts || new Map();
   if (!want.length || !rpNearOk(name)) return out;
   const low = want.map((w) => w.toLowerCase()), skips = rpSkips(text), toks = [], re = /[\p{L}\p{N}]+/gu; let m;
   while ((m = re.exec(text))) { const a = m.index, b = a + m[0].length; if (!skips.some(([x, y]) => a < y && b > x)) toks.push({ a, b, w: m[0] }); }
-  const k = want.length;
+  const k = want.length, budget = rpTol(want.join(''));   // for one word this is the word's own allowance
   for (let i = 0; i + k <= toks.length; i++) {
-    let ok = true, diff = false;
+    let ok = true, diff = false, used = 0;
     for (let j = 0; j < k && ok; j++) {
       const t = toks[i + j], w = t.w, wl = w.toLowerCase();
       if (j && !/^[^\S\n]+$/.test(text.slice(toks[i + j - 1].b, t.a))) { ok = false; break; }
@@ -140,7 +141,10 @@ function rpNear(text, name, counts) {
       const f0 = [...want[j]][0], g0 = [...w][0];
       if (f0.toLowerCase() !== g0.toLowerCase() || (f0 !== f0.toLowerCase() && g0 === g0.toLowerCase())) { ok = false; break; }
       // One word the start of the other is another form or word ("Fezziwigs", "Bell" for "Belle"), not a typo.
-      if (wl.startsWith(low[j]) || low[j].startsWith(wl) || rpDist(wl, low[j], rpTol(want[j])) > rpTol(want[j])) ok = false; else diff = true;
+      const left = [...want[j]].length < 4 ? 0 : budget - used;
+      if (wl.startsWith(low[j]) || low[j].startsWith(wl)) { ok = false; break; }
+      const d = rpDist(wl, low[j], left);
+      if (d > left) ok = false; else { diff = true; used += d; }
     }
     if (!ok || !diff) continue;
     const sp = text.slice(toks[i].a, toks[i + k - 1].b).replace(/\s+/g, ' ');
