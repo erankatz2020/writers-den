@@ -132,3 +132,17 @@ test('Which chapters go in: the two buttons answer; closing the window follows t
   h.state.dialog.spec.onClose(); h.state.dialog.spec.onClose();
   assert.deepEqual(g3, [false]);
 });
+
+test('Delete manuscript: names it, says the chapters stay, deletes only on the red button', () => {
+  let h = fakeHost(); let n = 0;
+  D.deleteManuscriptDialog(h, 'Draft', () => n++);
+  assert.equal(h.state.dialogTitle, 'Delete this manuscript?');
+  assert.match(h.state.dialog.el.textAll(), /“Draft” will be moved to the trash/);
+  assert.match(h.state.dialog.el.textAll(), /chapters are not deleted/);
+  btn(h.state.dialog.el, 'Cancel').click();
+  assert.equal(n, 0); assert.equal(h.state.dialog.closed(), 1);
+  h = fakeHost();
+  D.deleteManuscriptDialog(h, 'Draft', () => n++);
+  btn(h.state.dialog.el, 'Delete manuscript').click();
+  assert.equal(n, 1); assert.equal(h.state.dialog.closed(), 1);
+});

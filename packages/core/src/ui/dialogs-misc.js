@@ -32,6 +32,21 @@ function manuscriptSourceDialog(host, done) {
   });
 }
 
+// Ask before deleting a manuscript. It only holds the list of chapters, so the chapters stay. onDelete runs after "Delete".
+function deleteManuscriptDialog(host, name, onDelete) {
+  host.ui.dialog({
+    title: 'Delete this manuscript?',
+    build(c, ctl) {
+      c.createDiv({ cls: 'wr-ms-sub', text: '“' + name + '” will be moved to the trash.' });
+      c.createDiv({ cls: 'wr-og-empty is-warn', text: 'Your chapters are not deleted: a manuscript only holds the list and order of its chapters.' });
+      const foot = c.createDiv({ cls: 'modal-button-container' });
+      foot.createEl('button', { text: 'Cancel' }).addEventListener('click', () => ctl.close());
+      const ok = foot.createEl('button', { text: 'Delete manuscript', cls: 'mod-warning' });
+      ok.addEventListener('click', () => { ctl.close(); onDelete(); });
+    },
+  });
+}
+
 // Pick files to add to a manuscript. files: the notes that can be added; onDone gets the ones picked.
 function msAddDialog(host, files, onDone) {
   host.ui.dialog({
@@ -143,4 +158,4 @@ function writingLogDialog(host) {
   });
 }
 
-module.exports = { manuscriptSourceDialog, msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog };
+module.exports = { deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog };
