@@ -2401,9 +2401,34 @@ module.exports = class WritersDen extends Plugin {
       if ((view.file && inside(view.file.path)) || Object.values(st).some(inside)) gone.push(l);
     });
     gone.forEach((l) => l.detach());
+    // Keep a copy in memory for a minute, so Undo can put it back exactly (a trashed folder can't be restored from here).
+    const keep = [];
+    const walk = async (fo) => {
+      keep.push({ path: fo.path, folder: true });
+      for (const c of fo.children.slice()) {
+        if (c.children) await walk(c);
+        else if (c instanceof TFile) { try { keep.push({ path: c.path, data: await v.readBinary(c) }); } catch { /* unreadable: left out */ } }
+      }
+    };
+    await walk(folder);
+    const name = folder.name;
     await this.app.fileManager.trashFile(folder);
     this.checkNotepadContext();
-    new Notice('Project "' + folder.name + '" moved to the trash.');
+    const frag = activeDocument.createDocumentFragment();
+    const row = createDiv({ cls: 'wr-undo-note' });
+    row.createSpan({ text: 'Project “' + name + '” moved to the trash. ' });
+    const undo = row.createEl('button', { cls: 'mod-cta', text: 'Undo' });
+    frag.appendChild(row);
+    const n = new Notice(frag, 60000);
+    undo.addEventListener('click', async () => {
+      n.hide();
+      if (v.getAbstractFileByPath(path)) { new Notice('A folder named “' + path + '” exists now, so the project was not brought back.'); return; }
+      for (const e of keep) {
+        if (e.folder) { if (!v.getAbstractFileByPath(e.path)) await v.createFolder(e.path); } else await v.createBinary(e.path, e.data);
+      }
+      new Notice('Project “' + name + '” is back.');
+      await this.openHome(path);
+    });
   }
   async makeProject() {
     const f = this.contextFile();
