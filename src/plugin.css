@@ -1312,3 +1312,10 @@ button.wr-tl-palsw.is-theme { background: var(--interactive-accent) !important; 
 .wr-tl-vline .wr-tl-mk.is-range { height: 40px; }
 .wr-tl-rangebar { position: absolute; height: 6px; border-radius: 3px; background: var(--tl-v, var(--interactive-accent)); opacity: .8; }
 .wr-tl-pillbar { position: absolute; height: 3px; border-radius: 2px; background: var(--tl-v, var(--interactive-accent)); opacity: .7; }
+
+/* Reference library window */
+.wr-cite-lib .wr-cite-lib-list { max-height: 55vh; overflow-y: auto; }
+.wr-cite-lib .wr-cite-lib-row { cursor: pointer; border-radius: 6px; padding: 6px 8px; }
+.wr-cite-lib .wr-cite-lib-row:hover { background: var(--background-modifier-hover); }
+.wr-cite-lib .wr-cite-lib-d { margin: 10px 0 14px; }
+.wr-cite-lib .wr-cite-lib-k { color: var(--text-muted); }

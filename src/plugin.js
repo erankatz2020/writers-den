@@ -22,7 +22,7 @@ const { WikiUI } = require('../packages/core/src/ui/wiki');
 const { ShelfUI } = require('../packages/core/src/ui/shelf');
 const { MS_FM, MS_LINK, TYPE_ICONS } = require('../packages/core/src/logic/shelf');
 const { deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog } = require('../packages/core/src/ui/dialogs-misc');
-const { citeDialog, citeEditDialog, citeStyleDialog } = require('../packages/core/src/ui/dialogs-cite');
+const { citeDialog, citeEditDialog, citeStyleDialog, libraryDialog } = require('../packages/core/src/ui/dialogs-cite');
 const { wikiCategoryDialog, wikiMentionsDialog, wikiSpellingDialog } = require('../packages/core/src/ui/dialogs-wiki');
 const { newFileDialog, newProjectDialog, compileDialog, chapterMoveDialog, canvasChaptersDialog } = require('../packages/core/src/ui/dialogs-project');
 const { KINDS, ACADEMIC_TEMPLATES } = require('../packages/core/src/logic/project');
@@ -1161,6 +1161,15 @@ class ManuscriptView extends ItemView {
         const mn = new Menu(this.plugin.host);
         if (!this.preview) mn.addItem((it) => it.setTitle('Insert citation…').setIcon('quote').onClick(() => this.plugin.openCite()));
         mn.addItem((it) => it.setTitle('Reference style: ' + sname + '…').setIcon('library').onClick(() => citeStyleDialog(this.plugin.host, pfile, () => window.setTimeout(() => this.render(), 300))));
+        mn.addItem((it) => it.setTitle('Show library…').setIcon('library-big').onClick(async () => {
+          if (!this.plugin.citeAll().length) await this.plugin.citeReload(true);
+          if (!this.plugin.citeAll().length) { new Notice('No sources yet. Choose your reference file in Settings, Citations, or connect Zotero.'); return; }
+          libraryDialog(this.plugin.host, this.preview ? null : (src) => {
+            const target = this.plugin.citeTarget(null);
+            if (!target) { new Notice('Click in the text first, where the citation should go.'); return; }
+            void this.plugin.insertCite(target, [src], false, ['']);
+          });
+        }));
         mn.addItem((it) => it.setTitle('Reload the sources').setIcon('refresh-cw').onClick(async () => {
           await this.plugin.citeReload();
           if (this.preview) this.render();

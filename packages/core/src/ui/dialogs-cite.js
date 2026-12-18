@@ -213,4 +213,62 @@ function citeStyleDialog(host, pf, onDone) {
   });
 }
 
-module.exports = { citeDialog, citeEditDialog, citeStyleDialog };
+// "Show library": every source the writer can cite, with a search box. Click a source to see its details (and, when
+// onInsert is given, an Insert button that puts it in the text as a citation).
+const LIB_SHOW = 200;
+function libraryDialog(host, onInsert) {
+  host.ui.dialog({
+    title: 'Reference library',
+    cls: 'wr-cite-lib',
+    build(c, ctl) {
+      const items = host.cite.all().slice().sort((a, b) => citeShort(a).localeCompare(citeShort(b)));
+      const hay = (it) => it._h || (it._h = [(it.a || []).map((a) => a.l + ' ' + (a.f || '')).join(' '), it.y, it.t, it.pub, host.cite.keyOf(it)].join(' ').toLowerCase());
+      let q = null, list = null, count = null;
+      const root = c.createDiv();
+      const names = (it) => (it.a || []).map((a) => (a.l || '') + (a.f ? ', ' + a.f : '')).join('; ');
+      const list0 = () => {
+        root.empty();
+        q = root.createEl('input', { cls: 'wr-ms-q', attr: { type: 'text', placeholder: 'Search the library: author, year, title or key…' } });
+        count = root.createDiv({ cls: 'wr-ms-sub' });
+        list = root.createDiv({ cls: 'wr-ms-pick wr-cite-lib-list' });
+        q.addEventListener('input', draw);
+        draw(); q.focus();
+      };
+      const draw = () => {
+        list.empty();
+        const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+        const hits = items.filter((it) => words.every((w) => hay(it).includes(w)));
+        count.setText(hits.length === items.length ? items.length + ' sources' : hits.length + ' of ' + items.length + ' sources' + (hits.length > LIB_SHOW ? ' (showing the first ' + LIB_SHOW + ')' : ''));
+        if (!hits.length) list.createDiv({ cls: 'wr-og-empty', text: items.length ? 'No match' : 'No sources yet.' });
+        for (const it of hits.slice(0, LIB_SHOW)) {
+          const row = list.createDiv({ cls: 'wr-cite-sug wr-cite-lib-row' });
+          const top = row.createDiv({ cls: 'wr-cite-sug-top' });
+          top.createSpan({ cls: 'wr-cite-sug-who', text: citeShort(it) }).setAttribute('dir', 'auto');
+          const key = host.cite.keyOf(it);
+          top.createSpan({ cls: 'wr-cite-sug-key', text: key ? '@' + key : 'no key yet' });
+          row.createDiv({ cls: 'wr-cite-sug-t', text: it.t || '(no title)' }).setAttribute('dir', 'auto');
+          if (it.pub) row.createDiv({ cls: 'wr-cite-sug-pub', text: it.pub }).setAttribute('dir', 'auto');
+          row.addEventListener('click', () => detail(it));
+        }
+      };
+      const detail = (it) => {
+        root.empty();
+        const x = it.x || {}, key = host.cite.keyOf(it);
+        root.createEl('h3', { text: it.t || '(no title)' }).setAttribute('dir', 'auto');
+        const rows = [
+          ['Authors', names(it)], ['Year', it.y], ['Published in', it.pub], ['Type', it.ty],
+          ['Volume', x.vol], ['Issue', x.no], ['Pages', x.pp], ['Publisher', [x.publisher, x.place].filter(Boolean).join(', ')],
+          ['DOI', x.doi], ['Link', x.url], ['Citation key', key ? '@' + key : 'no key yet'],
+        ];
+        const g = root.createDiv({ cls: 'wr-pr-legend wr-cite-lib-d' });
+        for (const [k, v] of rows) { if (!v) continue; g.createSpan({ cls: 'wr-cite-lib-k', text: k }); g.createSpan({ text: String(v) }).setAttribute('dir', 'auto'); }
+        const foot = root.createDiv({ cls: 'modal-button-container' });
+        foot.createEl('button', { text: 'Back to the list' }).addEventListener('click', list0);
+        if (onInsert) foot.createEl('button', { text: 'Insert', cls: 'mod-cta' }).addEventListener('click', () => { ctl.close(); onInsert(it); });
+      };
+      list0();
+    },
+  });
+}
+
+module.exports = { citeDialog, citeEditDialog, citeStyleDialog, libraryDialog };
