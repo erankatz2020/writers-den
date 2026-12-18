@@ -3056,7 +3056,7 @@ module.exports = class WritersDen extends Plugin {
       try { await MarkdownRenderer.render(this.app, body.slice(0, 1500), box, f.path, this._whComp); } catch { box.setText(body.slice(0, 600)); }
       if (this._whCard !== card) return;
     }
-    card.createDiv({ cls: 'wr-wiki-card-foot', text: 'Cmd/Ctrl+click the name to open' });
+    card.createDiv({ cls: 'wr-wiki-card-foot', text: 'Cmd/Ctrl+click the name to open in the Wiki' });
     const r = el.getBoundingClientRect(), cw = Math.min(card.offsetWidth || 380, window.innerWidth - 16), ch = card.offsetHeight;
     let left = Math.max(8, Math.min(r.left, window.innerWidth - cw - 8));
     let top = r.bottom + 6;
@@ -3097,7 +3097,9 @@ module.exports = class WritersDen extends Plugin {
         const f = plugin.app.vault.getAbstractFileByPath(el.getAttribute('data-wiki'));
         if (!(f instanceof TFile)) return false;
         e.preventDefault();
-        plugin.app.workspace.getLeaf('tab').openFile(f);
+        // the entry in the project's Wiki view (not the note's file in a tab)
+        const pf = plugin.projectFolder(f);
+        if (pf) plugin.openWiki(pf.path, f.path); else plugin.openWikiNote(f);
         return true;
       },
     });
