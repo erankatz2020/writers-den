@@ -47,6 +47,24 @@ function deleteManuscriptDialog(host, name, onDelete) {
   });
 }
 
+// Delete notes: names them, says what links to them, and where they go. info: { names, used (what links to them), inProject,
+// extra (the label of a second red button, or none) }. onDelete(withExtra) runs on a red button. Cancel is the default.
+function deleteNotesDialog(host, info, onDelete) {
+  const one = info.names.length === 1;
+  host.ui.dialog({
+    title: one ? 'Delete this note?' : 'Delete ' + info.names.length + ' notes?',
+    build(c, ctl) {
+      c.createDiv({ cls: 'wr-ms-sub', text: one ? '“' + info.names[0] + '”' : info.names.slice(0, 6).map((n) => '“' + n + '”').join(', ') + (info.names.length > 6 ? ' and ' + (info.names.length - 6) + ' more' : '') });
+      if (info.used.length) c.createDiv({ cls: 'wr-og-empty is-warn', text: (one ? 'It is' : 'They are') + ' linked from ' + info.used.join(', ') + '. The link stays there; it will point at nothing until you bring the note back.' });
+      c.createDiv({ cls: 'wr-ms-sub', text: info.inProject ? 'It goes to the project’s trash. You can undo for a minute, and Shelf > Show > Trash restores it later.' : 'It goes to Obsidian’s trash.' });
+      const foot = c.createDiv({ cls: 'modal-button-container' });
+      foot.createEl('button', { text: 'Cancel', cls: 'mod-cta' }).addEventListener('click', () => ctl.close());
+      foot.createEl('button', { text: one ? 'Delete note' : 'Delete notes', cls: 'mod-warning' }).addEventListener('click', () => { ctl.close(); onDelete(false); });
+      if (info.extra) foot.createEl('button', { text: info.extra, cls: 'mod-warning' }).addEventListener('click', () => { ctl.close(); onDelete(true); });
+    },
+  });
+}
+
 // Delete a whole project: the folder goes to the trash. counts: { notes, folders } of what is inside (shown, so it is no surprise).
 function deleteProjectDialog(host, name, counts, onDelete) {
   host.ui.dialog({
@@ -175,4 +193,4 @@ function writingLogDialog(host) {
   });
 }
 
-module.exports = { deleteProjectDialog, deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog };
+module.exports = { deleteNotesDialog, deleteProjectDialog, deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog };

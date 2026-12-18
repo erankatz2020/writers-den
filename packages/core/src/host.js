@@ -38,6 +38,7 @@
  * @property {HostShelf} shelf
  * @property {HostCiteBook} cb   Citations for a whole book (packages/core/src/ui/cite-book.js).
  * @property {HostProjectCreate} pc   Making a new project, the template for a new wiki note, and linking a wiki event to the timeline (packages/core/src/ui/project-create.js).
+ * @property {HostNoteTrash} nt   Deleting notes with a question, the project's trash and an Undo (packages/core/src/ui/note-trash.js).
  * @property {HostProjectFiles} pf   A project's files: its chapters folder, the Shelf's order, chapter numbers (packages/core/src/ui/project.js).
  * @property {HostReplace} replace
  * @property {HostCite} cite
@@ -195,6 +196,8 @@
  * @typedef {object} HostCiteBook   citeBook(texts, style, opt), citeBookNote(cb), citeSuggest(key, max), citeSourcesName().
  *
  * @typedef {object} HostProjectCreate   wikiTemplate(cat), wikiLinkEvent(file, patch), createProject(options, open): open({kind, o, folder, first|ms}) shows the new project.
+ *
+ * @typedef {object} HostNoteTrash   askDelete(files, opts), usedBy(project, files), toTrash(project, files), putBack(project, moved).
  *
  * @typedef {object} HostProjectFiles   A project's files, in the core: chaptersFolder, chapterHome, newChapterFolder, chapterMoveCandidates, moveChaptersToFolder, chapterNum, byChapterNumber, renumberFromOrder, folderOrder, writeOrderFile, findOutlines, findManuscripts, syncOutlineOrder, exCollect, countWords.
  *

@@ -175,7 +175,7 @@ test('double-clicking a description edits it: in the note for a written chapter,
 test('the chapter menu and the act menu are built through the host', async () => {
   const { host, el } = await open();
   fire(rowOf(el, 'Ch1'), 'contextmenu');
-  assert.deepEqual(host.state.menu.filter((i) => i.title).map((i) => i.title), ['Open', 'Open in new tab', 'No flag', 'Flag: Draft', 'Flag: Revise', 'Flag: Done', 'Add detail', 'Move up', 'Move down', 'Remove from outline']);
+  assert.deepEqual(host.state.menu.filter((i) => i.title).map((i) => i.title), ['Open', 'Open in new tab', 'No flag', 'Flag: Draft', 'Flag: Revise', 'Flag: Done', 'Add detail', 'Move up', 'Move down', 'Remove from outline', 'Delete chapter file…']);
   host.state.menu.find((i) => i.title === 'Remove from outline').onClick();
   await tick(); await tick(); await tick();
   assert.deepEqual(titles(el.contentEl || el), titles(el));

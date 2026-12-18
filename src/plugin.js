@@ -532,7 +532,8 @@ class HomeView extends ItemView {
       r.createSpan({ cls: 'wr-np-words', text: (wc.get(f.path) || 0).toLocaleString() });
       r.addEventListener('click', () => show(f));
       r.addEventListener('dblclick', () => this.openFile(f));
-      r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(f); } });
+      r.addEventListener('contextmenu', (e) => { e.preventDefault(); const m = new Menu(p.host); m.addItem((i) => i.setTitle('Open').setIcon('file-text').onClick(() => this.openFile(f))); m.addSeparator(); m.addItem((i) => i.setTitle('Delete…').setIcon('trash-2').onClick(() => p.host.nt.askDelete([f]))); m.showAtMouseEvent(e); });
+      r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(f); } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); p.host.nt.askDelete([f]); } });
     });
     const nc = lp.createEl('button', { cls: 'wr-np-new', text: '+ New chapter' });
     nc.addEventListener('click', () => this.createKind('text', folder, path));

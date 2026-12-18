@@ -4,6 +4,7 @@
 // Phase 3 of the shared core split: this grows one screen at a time.
 const { addFilesToFolder } = require('../packages/core/src/ui/add-files');
 const { createProjectFiles } = require('../packages/core/src/ui/project');
+const { createNoteTrash } = require('../packages/core/src/ui/note-trash');
 const { createCiteBook } = require('../packages/core/src/ui/cite-book');
 const { createProjectCreate } = require('../packages/core/src/ui/project-create');
 const { createReplace } = require('../packages/core/src/ui/replace');
@@ -278,6 +279,7 @@ function createHost(plugin) {
   // Replace in project lives in the core; it works through the rest of this host.
   host.replace = createReplace(host);
   host.pf = createProjectFiles(host);
+  host.nt = createNoteTrash(host);
   host.pc = createProjectCreate(host);
   host.cb = createCiteBook(host);
   return host;
