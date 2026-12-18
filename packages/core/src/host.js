@@ -71,9 +71,9 @@
  * @property {() => void} askNewProject   The New project box.
  * @property {(onSubmit:(name:string, dashed:boolean)=>void) => void} askKind   A box that asks for a new kind of relationship: its name, and whether it is drawn dashed.
  * @property {(title:string, noteName:string, done:(choice:string)=>void) => void} askDeleteEvent   Ask whether to delete an event only, or its wiki note too (done gets 'event' or 'both'; closing it chooses nothing).
- * @property {(e:MouseEvent, items:MenuItemSpec[]) => void} menu   Show a context menu at the mouse.
+ * @property {(e:MouseEvent|{x:number,y:number}, items:MenuItemSpec[]) => void} menu   Show a context menu at the mouse, or at a place {x, y} when there is no mouse.
  *
- * @typedef {{separator:true} | {title:string, icon?:string, checked?:boolean, onClick?:()=>void, iconColor?:string, iconFill?:boolean}} MenuItemSpec
+ * @typedef {{separator:true} | {title:string, icon?:string, checked?:boolean, disabled?:boolean, onClick?:()=>void, iconColor?:string, iconFill?:boolean}} MenuItemSpec
  *
  * @typedef {object} HostRender
  * @property {() => {markdown:(md:string, el:HTMLElement, sourcePath:string)=>(void|Promise<void>), dispose:()=>void}} session   Render markdown like reading view.

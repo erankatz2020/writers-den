@@ -6,6 +6,7 @@ class MenuItem {
   constructor() { this.spec = {}; }
   setTitle(t) { this.spec.title = t; return this; }
   setIcon(i) { this.spec.icon = i; return this; }
+  setDisabled(d) { this.spec.disabled = !!d; return this; }
   setChecked(c) { this.spec.checked = !!c; return this; }
   onClick(fn) { this.spec.onClick = fn; return this; }
   // Colour the item's icon; 'fill' also fills the icon's shape (used for flags).
@@ -17,6 +18,8 @@ class Menu {
   addItem(cb) { const it = new MenuItem(); cb(it); this.items.push(it.spec); return this; }
   addSeparator() { this.items.push({ separator: true }); return this; }
   showAtMouseEvent(e) { this.host.ui.menu(e, this.items); }
+  // Where there is no mouse (a key press): at a place on the screen, {x, y}.
+  showAtPosition(pos) { this.host.ui.menu(pos, this.items); }
 }
 
 module.exports = { Menu, MenuItem };

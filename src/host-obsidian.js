@@ -51,6 +51,7 @@ function createHost(plugin) {
             i.setTitle(it.title);
             if (it.icon) i.setIcon(it.icon);
             if ('checked' in it) i.setChecked(it.checked);
+            if (it.disabled) i.setDisabled(true);
             if (it.onClick) i.onClick(it.onClick);
             if (it.iconColor && i.dom) {
               const ic = i.dom.querySelector('.menu-item-icon');
@@ -58,7 +59,7 @@ function createHost(plugin) {
             }
           });
         }
-        m.showAtMouseEvent(e);
+        if (e instanceof MouseEvent) m.showAtMouseEvent(e); else m.showAtPosition(e || { x: 100, y: 100 });
       },
     },
 

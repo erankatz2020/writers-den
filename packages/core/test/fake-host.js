@@ -43,7 +43,7 @@ function fakeHost(over = {}) {
       askKind: (onSubmit) => { calls.push('askKind'); state.kindAsker = { onSubmit }; },
       askDeleteEvent: (title, noteName, done) => { calls.push('askDeleteEvent:' + title + ':' + noteName); state.deleteAsker = { title, noteName, done }; },
       askName: (title, value, onSubmit, allowEmpty) => { calls.push('askName:' + title); state.asker = { title, value, onSubmit, allowEmpty }; },
-      menu: (e, items) => { calls.push('menu'); state.menu = items; },
+      menu: (e, items) => { calls.push('menu'); state.menu = items; state.menuAt = e; },
       editText: (title, quote, value, okText, onSubmit) => { calls.push('editText:' + title); state.editor = { title, quote, value, okText, onSubmit }; },
     },
     render: {
