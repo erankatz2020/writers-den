@@ -391,10 +391,17 @@ class OrganizerUI {
         const files = this.targets(n);
         for (const [k, l] of [['', 'No flag'], ['draft', 'Flag: Draft'], ['revise', 'Flag: Revise'], ['done', 'Flag: Done']]) m.addItem((i) => i.setTitle(l).setIcon('flag').onClick(() => this.setFlag(files, k)));
       }
+      m.addSeparator();
+      m.addItem((i) => i.setTitle('Delete…').setIcon('trash-2').onClick(() => this.deleteSelected(n)));
     } else m.addItem((i) => i.setTitle(this.collapsed.has(f.path) ? 'Expand' : 'Collapse').setIcon('chevrons-up-down').onClick(() => { if (this.collapsed.has(f.path)) this.collapsed.delete(f.path); else this.collapsed.add(f.path); this.renderRows(); }));
     m.showAtMouseEvent(e);
   }
 
+  // Delete the selected notes (or the one the menu was opened on): asks first; they go to the project's trash.
+  deleteSelected(n) {
+    const files = (n ? this.targets(n) : [...this.sel].map((p) => this.host.files.get(p)).filter((f) => f && !f.children));
+    if (files.length) this.host.nt.askDelete(files);
+  }
   // ---- changing properties, with undo ----
   async applyChanges(changes, which) {
     for (const c of changes) {
@@ -466,6 +473,7 @@ class OrganizerUI {
         else return;
         this.renderRows();
       } else if (e.key === 'Enter' && this.cursor !== undefined && this.rows[this.cursor]) { e.preventDefault(); const n = this.rows[this.cursor].n; if (!n.isFolder) this.open(n.f, mod); }
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && !mod && this.sel.size) { e.preventDefault(); this.deleteSelected(null); }
       else if (e.key === 'Escape') { this.sel.clear(); this.paintSel(); }
     });
   }

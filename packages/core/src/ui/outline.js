@@ -380,6 +380,10 @@ class OutlineUI {
     m.addItem((i) => i.setTitle('Move up').setIcon('arrow-up').onClick(() => { if (ci > 0) this.moveChapter({ a: ai, c: ci }, ai, ci - 1); else if (ai > 0) this.moveChapter({ a: ai, c: ci }, ai - 1, this.model.acts[ai - 1].chapters.length); }));
     m.addItem((i) => i.setTitle('Move down').setIcon('arrow-down').onClick(() => { const n = this.model.acts[ai].chapters.length; if (ci < n - 1) this.moveChapter({ a: ai, c: ci }, ai, ci + 2); else if (ai < this.model.acts.length - 1) this.moveChapter({ a: ai, c: ci }, ai + 1, 0); }));
     m.addItem((i) => i.setTitle('Remove from outline').setIcon('trash').onClick(() => this.mutate((mm) => { mm.acts[ai].chapters.splice(ci, 1); })));
+    if (ch.file) m.addItem((i) => i.setTitle('Delete chapter file…').setIcon('trash-2').onClick(() => this.host.nt.askDelete([ch.file], {
+      extra: { label: 'Delete note and remove from outline' },
+      after: (_deleted, alsoHeading) => { if (alsoHeading) this.mutate((mm) => { const a = mm.acts[ai]; if (a && a.chapters[ci]) a.chapters.splice(ci, 1); }); },
+    })));
     m.showAtMouseEvent(e);
   }
   actMenu(e, ai) {

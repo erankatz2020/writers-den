@@ -222,6 +222,8 @@ class CorkboardUI extends OrganizerUI {
         const files = this.targets(n);
         for (const [k, l] of [['', 'No flag'], ['draft', 'Flag: Draft'], ['revise', 'Flag: Revise'], ['done', 'Flag: Done']]) m.addItem((i) => i.setTitle(l).setIcon('flag').onClick(() => this.setFlag(files, k)));
       }
+      m.addSeparator();
+      m.addItem((i) => i.setTitle('Delete…').setIcon('trash-2').onClick(() => this.deleteSelected(n)));
     }
     m.showAtMouseEvent(e);
   }

@@ -127,7 +127,7 @@ test('the card menu is built through the host, with the flags', async () => {
   const card = cardFor(el, 'Book/Ch1.md');
   for (const fn of card.listeners.contextmenu) fn({ preventDefault() {} });
   assert.ok(host.calls.includes('menu'));
-  assert.deepEqual(host.state.menu.filter((i) => i.title).map((i) => i.title), ['Open', 'Open in new tab', 'No flag', 'Flag: Draft', 'Flag: Revise', 'Flag: Done']);
+  assert.deepEqual(host.state.menu.filter((i) => i.title).map((i) => i.title), ['Open', 'Open in new tab', 'No flag', 'Flag: Draft', 'Flag: Revise', 'Flag: Done', 'Delete…']);
   host.state.menu[1].onClick();
   await tick();
   assert.ok(host.calls.includes('openInEditor:Book/Ch1.md:true'));
