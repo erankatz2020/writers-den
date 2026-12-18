@@ -176,6 +176,21 @@ function fakeHost(over = {}) {
       newChapterFolder: async (folder) => folder,
       histories: () => state.olHist || (state.olHist = new Map()),
     },
+    home: {
+      setContext: (marker) => { calls.push('home.setContext:' + (marker ? marker.path : 'null')); },
+      openOutline: () => { calls.push('home.openOutline'); },
+      openOrganizer: () => { calls.push('home.openOrganizer'); },
+      openCorkboard: () => { calls.push('home.openCorkboard'); },
+      openWiki: (pp, sel) => { calls.push('home.openWiki:' + pp + ':' + (sel || '')); },
+      askDeleteProject: (path) => { calls.push('home.askDeleteProject:' + path); },
+      flushLog: async () => { calls.push('home.flushLog'); },
+    },
+    pf: {
+      findManuscripts: (folder) => folder.children.filter((c) => !c.children && state.vault.frontmatter(c) && state.vault.frontmatter(c).type === 'manuscript'),
+    },
+    nt: {
+      askDelete: (files) => { calls.push('nt.askDelete:' + files.map((f) => f.path).join(',')); },
+    },
     notepad: {
       read: async () => state.notepadText,
       update: async (fn) => { const m = parseNotepad(state.notepadText); fn(m); state.notepadText = serializeNotepad(m); },

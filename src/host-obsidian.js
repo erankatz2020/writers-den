@@ -213,6 +213,17 @@ function createHost(plugin) {
       openCompile: (folder) => plugin.openCompile(folder),
     },
 
+    // The Writing Projects screen: the other screens it opens, and a few things it asks the plugin to do.
+    home: {
+      setContext: (marker) => { plugin.ctxFile = marker; plugin.checkNotepadContext(); plugin.followShelf(); },
+      openOutline: () => plugin.openOutline(),
+      openOrganizer: () => plugin.openOrganizer(),
+      openCorkboard: () => plugin.openCorkboard(),
+      openWiki: (projectPath, sel) => plugin.openWiki(projectPath, sel),
+      askDeleteProject: (path) => plugin.askDeleteProject(path),
+      flushLog: () => plugin.flushLog(),
+    },
+
     // A project's wiki (its story bible): categories, name hints, aliases, and linking an entry to a timeline event.
     wiki: {
       extraCats: (projectPath) => plugin.wikiExtraCats(projectPath),

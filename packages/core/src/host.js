@@ -40,6 +40,7 @@
  * @property {HostProjectCreate} pc   Making a new project, the template for a new wiki note, and linking a wiki event to the timeline (packages/core/src/ui/project-create.js).
  * @property {HostNoteTrash} nt   Deleting notes with a question, the project's trash and an Undo (packages/core/src/ui/note-trash.js).
  * @property {HostProjectFiles} pf   A project's files: its chapters folder, the Shelf's order, chapter numbers (packages/core/src/ui/project.js).
+ * @property {HostHome} home   What the Writing Projects screen needs from the plugin (packages/core/src/ui/home.js).
  * @property {HostReplace} replace
  * @property {HostCite} cite
  * @property {(path:string) => string} backLabel         The words on a "back to the project" button for a project folder path.
@@ -132,6 +133,15 @@
  * @property {(file:FileRef, newTab?:boolean) => Promise<void>} openInEditor   Open a note in an editor, reusing an open one unless a new tab is wanted.
  * @property {(link:string, sourcePath:string, newTab?:boolean) => (void|Promise<void>)} openLink   Open a [[link]] as written in sourcePath.
  * @property {(e:DragEvent) => (FileRef|null)} noteFromDrag      Which note is being dragged, if any.
+ *
+ * @typedef {object} HostHome   The Writing Projects screen: the other screens it opens, and a few things it asks the plugin to do.
+ * @property {(marker:(FileRef|null)) => void} setContext   The project the screen shows is now the one the Notepad and the Shelf follow (marker: its _project.md).
+ * @property {() => any} openOutline   Open the project's Outline tab.
+ * @property {() => any} openOrganizer   Open the project's Organizer tab.
+ * @property {() => any} openCorkboard   Open the project's Corkboard tab.
+ * @property {(projectPath:string, sel?:string) => any} openWiki   Open the project's Wiki tab (with an entry selected if given).
+ * @property {(projectPath:string) => void} askDeleteProject   Ask whether to delete a project (with an Undo afterwards).
+ * @property {() => Promise<any>} flushLog   Write the writing log of the open session to its file now.
  *
  * @typedef {object} HostSettings
  * @property {() => any} get    The live settings object.
