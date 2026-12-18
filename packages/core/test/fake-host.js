@@ -176,6 +176,9 @@ function fakeHost(over = {}) {
       newChapterFolder: async (folder) => folder,
       histories: () => state.olHist || (state.olHist = new Map()),
     },
+    cards: {
+      histories: () => state.csHist || (state.csHist = new Map()),
+    },
     home: {
       setContext: (marker) => { calls.push('home.setContext:' + (marker ? marker.path : 'null')); },
       openOutline: () => { calls.push('home.openOutline'); },
