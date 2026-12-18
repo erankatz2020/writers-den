@@ -5,6 +5,7 @@
 const { addFilesToFolder } = require('../packages/core/src/ui/add-files');
 const { createProjectFiles } = require('../packages/core/src/ui/project');
 const { createNoteTrash } = require('../packages/core/src/ui/note-trash');
+const { createCiteBook } = require('../packages/core/src/ui/cite-book');
 const { createProjectCreate } = require('../packages/core/src/ui/project-create');
 const { createReplace } = require('../packages/core/src/ui/replace');
 const { pdfToMarkdown } = require('../packages/core/src/logic/import');
@@ -233,6 +234,11 @@ function createHost(plugin) {
     // Citations: the sources, and putting a citation in the text.
     cite: {
       all: () => plugin.citeAll(),
+      loaded: () => plugin.zot.loaded,
+      usesZotero: () => plugin.citeUsesZotero(),
+      sync: (full) => plugin.zotSync(full),
+      zotGet: (path) => plugin.zotGet(path),
+      keys: () => plugin.zot.byKey.keys(),
       keyOf: (it) => plugin.citeKeyOf(it),
       item: (key) => plugin.citeItem(key),
       source: () => plugin.citeSrc(),
@@ -275,6 +281,7 @@ function createHost(plugin) {
   host.pf = createProjectFiles(host);
   host.nt = createNoteTrash(host);
   host.pc = createProjectCreate(host);
+  host.cb = createCiteBook(host);
   return host;
 }
 

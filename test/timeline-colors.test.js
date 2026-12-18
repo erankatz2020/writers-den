@@ -2,7 +2,7 @@
 // Timeline phase 5: event colors, the calendar, wiki underline colors.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { CORE: L, fixture } = require('./load-plugin');   // the core modules; no plugin needed
+const { CORE: L, fixture } = require('./core');   // the core modules; no plugin needed
 const data = () => L.tlParse(fixture('timeline-sample.json')).data;
 const placed = (d) => L.tlResolveAll(d.events).placed;
 const ev = (d, id) => d.events.find((e) => e.id === id);

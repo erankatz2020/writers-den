@@ -2,7 +2,7 @@
 // Wiki suggestions: names in the text that have no entry.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { CORE: L } = require('./load-plugin');   // the core modules; no plugin needed
+const { CORE: L } = require('./core');   // the core modules; no plugin needed
 const names = (texts, known, o) => L.wkFindNames(texts, known || [], o).map((x) => x.name);
 
 const CH1 = 'The rain fell on the city. Mira walked to the bank. "Where is Avi?" asked Dana Roth. Dana Roth had no answer. Then Avi came, and Mira smiled. She told Avi about the plan. Avi laughed.';
