@@ -112,6 +112,13 @@ measure @ app.js:11
 - [ ] Move chapters into a folder (on a project page and the command): a bad folder name is refused; the ticked notes move.
 - [ ] Add to this canvas: ones already on the canvas are greyed; Add missing and Add selected.
 
+## Wiki dialogs (phase 4, part 3)
+
+- [ ] Set wiki categories from folders (the wiki's banner and its command): the plan by category, Set categories writes them, the notice's Undo takes them back, and the Wiki tab refreshes.
+- [ ] "Wiki: where does this page appear?" on a wiki page: the notes that name it or an alias, sorted by count; clicking one opens it.
+- [ ] Rename a wiki entry whose name is in the chapters: the "Update N mentions?" question; Yes opens Replace in project filled in; No closes.
+- [ ] "Check wiki spellings in the project": each name with its near spellings; "Change the book to…" opens Replace; "Rename the entry to…" renames and checks again.
+
 Write the date, version and anything that failed at the bottom of each run:
 
 | Date   | Version          | Result      | Notes |

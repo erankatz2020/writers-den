@@ -107,6 +107,7 @@
  * @property {(o:any) => Promise<boolean>} create   Make a new project from what the New Project box collected.
  * @property {(folder:FileRef) => {name:string, tick:boolean}[]} chapterMoveCandidates   The notes at the top of a project that could move into a chapters folder.
  * @property {(folder:FileRef, dir:string, names:string[]) => Promise<{moved:number, skipped:string[]}>} moveChaptersToFolder   Move those notes into a folder of that name.
+ * @property {(file:FileRef) => (FileRef|null)} folderOf   The project a note belongs to.
  * @property {(folder:FileRef, chosen:any[], o:any) => Promise<{path:string, note?:string}>} compile   Build the book file; resolves with where it was written.
  * @property {(file:FileRef, paths:string[]) => Promise<number>} addChaptersToCanvas   Put these notes on a canvas; resolves with how many were added.
  * @property {(file:FileRef, text:string) => Promise<void>} writeDescFile   Keep a description for a file that has no properties (a PDF, an image).
@@ -166,6 +167,14 @@
  * @property {(file:FileRef, patch:object) => Promise<any>} linkEvent   Put an entry on the timeline as an event, or change its date.
  * @property {(file:FileRef) => Promise<any>} eventOf   The timeline event an entry is linked to, or null.
  * @property {(file:FileRef) => string[]} namesOf   The entry's name and aliases.
+ * @property {(plan:any[]) => Promise<any[]>} applyPlan   Write the planned categories into the entries; resolves with what undo needs.
+ * @property {(done:any[]) => Promise<number>} undoPlan   Take those categories out again; resolves with how many entries went back.
+ *
+ * @typedef {object} HostReplace   Replace in project, as far as the wiki dialogs need it.
+ * @property {(folder:FileRef, init:any) => void} open   Open Replace in project with the boxes filled in.
+ * @property {(folder:FileRef) => Promise<any[]>} spellCheck   Wiki names the book also spells a little differently.
+ * @property {(hit:any, name:string) => string} wikiProblem   Why an entry cannot take this name (empty if it can).
+ * @property {(path:string) => void} ownRename   Tell the plugin the next rename is its own, so it does not ask about it.
  *
  * @typedef {object} HostShelf   What the Shelf needs from the plugin: its clipboard, the file being dragged, and the screens it opens.
  * @property {() => ({mode:string, paths:string[]}|null)} clip   The copied or cut files.

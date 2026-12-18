@@ -16,6 +16,7 @@ class FakeEl {
   empty() { this.children = []; }
   appendChild(c) { this.children.push(c); return c; }
   setText(t) { this.text = t; }
+  appendText(t) { this.children.push({ textContent: t, cls: '' }); }
   addClass(c) { if (!this.cls.split(/\s+/).includes(c)) this.cls = (this.cls + ' ' + c).trim(); }
   removeClass(c) { this.cls = this.cls.split(/\s+/).filter((x) => x && x !== c).join(' '); }
   setAttribute(k, v) { this.attr[k] = v; }
