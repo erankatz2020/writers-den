@@ -54,6 +54,7 @@
  * @typedef {object} HostUi
  * @property {(el:HTMLElement, name:string) => void} icon       Draw the named icon into an element.
  * @property {(text:(string|DocumentFragment), ms?:number) => {hide:()=>void}} notice   A short message that fades by itself (after ms, if given). Returns the notice, so it can be hidden early.
+ * @property {(input:HTMLInputElement) => void} folderSuggest   Make a text box suggest the vault's folders as you type.
  * @property {(spec:{title?:string, cls?:string, build:(el:HTMLElement, ctl:{close:()=>void, setTitle:(t:string)=>void, modalEl:HTMLElement})=>void, onClose?:()=>void}) => void} dialog   Open a window; the core fills el. cls is a class for the window itself.
  * @property {(spec:{placeholder:string, items:()=>any[], text:(item:any)=>string, onChoose:(item:any)=>void, onDone?:()=>void}) => void} pick   Open a search list over items.
  * @property {(onChoose:(f:FileRef)=>void, onDone?:()=>void) => void} pickNote   Search the notes and pick one.
@@ -103,12 +104,18 @@
  * @property {(items:FileRef[]) => FileRef[]} byChapterNumber   Numbered chapters in their number order.
  * @property {(text:string) => number} countWords
  * @property {(folder:FileRef, names:string[]) => Promise<void>} renumberFromOrder   Renumber a folder's chapters after a manual reorder.
+ * @property {(o:any) => Promise<boolean>} create   Make a new project from what the New Project box collected.
+ * @property {(folder:FileRef) => {name:string, tick:boolean}[]} chapterMoveCandidates   The notes at the top of a project that could move into a chapters folder.
+ * @property {(folder:FileRef, dir:string, names:string[]) => Promise<{moved:number, skipped:string[]}>} moveChaptersToFolder   Move those notes into a folder of that name.
+ * @property {(folder:FileRef, chosen:any[], o:any) => Promise<{path:string, note?:string}>} compile   Build the book file; resolves with where it was written.
+ * @property {(file:FileRef, paths:string[]) => Promise<number>} addChaptersToCanvas   Put these notes on a canvas; resolves with how many were added.
  * @property {(file:FileRef, text:string) => Promise<void>} writeDescFile   Keep a description for a file that has no properties (a PDF, an image).
  * @property {() => Map<string, any>} statCache             Words, characters and paragraphs per note, remembered between draws.
  *
  * @typedef {object} HostWorkspace
  * @property {() => (FileRef|null)} currentFile                  The note the writer is on.
  * @property {(file:FileRef) => (void|Promise<void>)} openFile   Open a file in a new tab.
+ * @property {(path:string) => void} showInFolder   Show a file in the computer's file manager, where that is possible.
  * @property {() => boolean} canOpenExternal   Can a file open in the computer's own app?
  * @property {(path:string) => Promise<any>} openExternal   Open a file in the computer's own app.
  * @property {(file:FileRef) => void} openOrFocus   Bring a file's tab forward if it is open, else open it in a new tab.

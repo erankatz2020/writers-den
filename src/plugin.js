@@ -13,7 +13,6 @@ const { WritingLogUI } = require('../packages/core/src/ui/writing-log');
 const { HistoryUI } = require('../packages/core/src/ui/history');
 const { parseNotepad, serializeNotepad } = require('../packages/core/src/logic/notepad');
 const { NotepadUI } = require('../packages/core/src/ui/notepad');
-const { FLAGS } = require('../packages/core/src/logic/organizer');
 const { OrganizerUI } = require('../packages/core/src/ui/organizer');
 const { CorkboardUI } = require('../packages/core/src/ui/corkboard');
 const { OutlineUI } = require('../packages/core/src/ui/outline');
@@ -21,16 +20,17 @@ const { TimelineUI } = require('../packages/core/src/ui/timeline');
 const { WikiUI } = require('../packages/core/src/ui/wiki');
 const { ShelfUI } = require('../packages/core/src/ui/shelf');
 const { MS_FM, MS_LINK, TYPE_ICONS } = require('../packages/core/src/logic/shelf');
+const { newFileDialog, newProjectDialog, compileDialog, chapterMoveDialog, canvasChaptersDialog } = require('../packages/core/src/ui/dialogs-project');
+const { KINDS, ACADEMIC_TEMPLATES } = require('../packages/core/src/logic/project');
 const { askName, editText, askKind, askDeleteEvent, pickNote, askFolder, pickChapterFile } = require('../packages/core/src/ui/dialogs');
 const { DESK_RAIL } = require('../packages/core/src/logic/desk');
-const { tlDateBoxes } = require('../packages/core/src/ui/timeline-widgets');
 const { trimEnd, makeChapter, parseOutline, serializeOutline } = require('../packages/core/src/logic/outline');
 const { createHost } = require('./host-obsidian');
-const { exEpub, EX_FORMATS, exBlocksHtml, exBook, exDocx, exFnCtx, exFootnotes, exHtmlDoc, exInline, exIsRtl, exMarkdown, exNotes, exNotesHtml, exPlain, exStrip } = require('../packages/core/src/logic/export');
+const { exEpub, exBlocksHtml, exBook, exDocx, exFnCtx, exFootnotes, exHtmlDoc, exInline, exIsRtl, exMarkdown, exNotes, exNotesHtml, exPlain, exStrip } = require('../packages/core/src/logic/export');
 const { REF_EXTS, refFormat, refParse, refPlain } = require('../packages/core/src/logic/refs');
 const { CITE_STYLES, citeBibMd, citeCluster, citeCslOf, citeFallbackBib, citeIsNoteStyle, citeJoin, citeLocParts, citeLocator, citeMakeKey, citeMatches, citeNotePage, citeParse, citeRebuild, citeRefTitle, citeReplaceText, citeScan, citeShort, citeText, zotCompact } = require('../packages/core/src/logic/cite');
 const { wikiMatches, wikiRegexes, WK_CAT_PROP, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkGroups, wkKey, wkOptions, wkPlan, wkTemplateCats, wkTemplateText, wkYamlValue } = require('../packages/core/src/logic/wiki');
-const { TL_FILE, TL_RES, tlAddEvent, tlChapterLinks, tlColorOf, tlEndProblem, tlForgetPath, tlParse, tlRemapPath, tlSerialize } = require('../packages/core/src/logic/timeline');
+const { TL_FILE, TL_RES, tlAddEvent, tlChapterLinks, tlColorOf, tlForgetPath, tlParse, tlRemapPath, tlSerialize } = require('../packages/core/src/logic/timeline');
 const { rpApply, rpCaseMatters, rpFind, rpNear, rpNearList, rpNearOk, rpRegex, rpRenamed, rpRestore, rpSnippet, rpWikiHits, rpWikiNameProblem, rpWikiTarget } = require('../packages/core/src/logic/replace');
 
 const DEFAULTS = {
@@ -175,118 +175,10 @@ const SH_VIEW = 'writing-den-shelf';
 // Pick an existing file in the outline's folder to link to a planned chapter.
 
 // Add to a canvas: lists the project's chapters, wiki entries and other files, marking the ones already on it.
-class CanvasChaptersModal extends Modal {
-  constructor(app, plugin, canvasFile, groups) { super(app); this.plugin = plugin; this.canvasFile = canvasFile; this.groups = groups; this.picked = new Set(); this.boxes = []; }
-  onOpen() {
-    const { contentEl } = this;
-    contentEl.createEl('h3', { text: 'Add to this canvas' });
-    const all = this.groups.flatMap((g) => g.items);
-    const missing = all.filter((i) => !i.onCanvas);
-    if (!missing.length) contentEl.createEl('p', { text: 'Everything in this project is already on the canvas.' });
-    const list = contentEl.createDiv({ cls: 'wr-cc-list' });
-    for (const g of this.groups) {
-      list.createDiv({ cls: 'wr-cc-head', text: g.label });
-      for (const it of g.items) {
-        const row = list.createEl('label', { cls: 'wr-cc-row' + (it.onCanvas ? ' wr-cc-on' : '') });
-        const box = row.createEl('input', { attr: { type: 'checkbox' } });
-        box.checked = false; box.disabled = it.onCanvas;
-        if (it.onCanvas) box.addClass('wr-cc-placeholder');   // keeps the text aligned, but nothing to tick
-        row.createSpan({ text: ' ' + it.name + (it.onCanvas ? '  (already on the canvas)' : '') });
-        box.addEventListener('change', () => { if (box.checked) this.picked.add(it.file.path); else this.picked.delete(it.file.path); });
-        if (!it.onCanvas) this.boxes.push({ it, box });
-      }
-    }
-    const foot = contentEl.createDiv({ cls: 'wr-cc-foot' });
-    const btn = (t, cb, cta) => foot.createEl('button', { text: t, cls: cta ? 'mod-cta' : '' }).addEventListener('click', cb);
-    btn('Select all', () => { for (const { it, box } of this.boxes) if (!it.onCanvas) { box.checked = true; this.picked.add(it.file.path); } });
-    btn('Deselect all', () => { for (const { it, box } of this.boxes) if (!it.onCanvas) { box.checked = false; this.picked.delete(it.file.path); } });
-    btn('Add missing', () => this.run(missing.map((i) => i.file.path)));
-    btn('Add selected', () => this.run([...this.picked]), true);
-    btn('Cancel', () => this.close());
-  }
-  async run(paths) {
-    if (!paths.length) { new Notice('Nothing to add.'); return; }
-    const n = await this.plugin.addChaptersToCanvas(this.canvasFile, paths);
-    new Notice('Added ' + n + ' item' + (n === 1 ? '' : 's') + ' to the canvas.');
-    this.close();
-  }
-  onClose() { this.contentEl.empty(); }
-}
 
 
 // New file: choose a kind, name it, add a description and tags. Kinds other than "Text" get a frontmatter type.
-const KINDS = [
-  ['text', 'Text', 'file-text', ''],
-  ['manuscript', 'Manuscript', 'book-open', ''],
-  ['outline', 'Outline', 'list-tree', '# Act One\n\n## Chapter one\n'],
-  ['wiki', 'Wiki', 'users', ''],   // a wiki note starts with its category's template from the settings (empty if none)
-  ['cards', 'Cards', 'layout-grid', '## Section 1\n'],
-  ['grid', 'Blank canvas', 'layout-dashboard', ''],
-];
 
-class NewFileModal extends Modal {
-  // opts (for wiki entries): { cats: [[key, label]], cat: the one chosen to start with, where(key): the folder path an entry of that category goes in }
-  constructor(app, folder, onCreate, kind, locked, opts) { super(app); this.folder = folder; this.onCreate = onCreate; this.kind = kind || 'text'; this.locked = !!locked; this.opts = opts || null; }
-  onOpen() {
-    const c = this.contentEl;
-    const kdef = KINDS.find((x) => x[0] === this.kind);
-    c.createEl('h3', { text: this.locked && kdef ? 'New ' + (this.kind === 'text' ? 'chapter' : kdef[1].toLowerCase()) : 'New file' });
-    let showCat = null;
-    const kinds = this.locked ? createDiv() : c.createDiv({ cls: 'wr-sh-kinds' });
-    const draw = () => {
-      kinds.empty();
-      for (const [k, label, icon] of KINDS) {
-        const b = kinds.createDiv({ cls: 'wr-sh-kind' + (this.kind === k ? ' is-active' : '') });
-        setIcon(b.createDiv({ cls: 'wr-sh-kind-icon' }), icon);
-        b.createDiv({ text: label });
-        b.addEventListener('click', () => { this.kind = k; draw(); if (showCat) showCat(); });
-      }
-    };
-    draw();
-    const where = c.createDiv({ cls: 'wr-np-hint', text: 'Creating in: ' + (this.folder.path === '/' ? 'Main' : this.folder.path) });
-    const o = this.opts;
-    let catSel = null, catNew = null, dateBoxes = null, endBoxes = null, dateWrap = null;
-    const chosen = () => (catSel ? (catSel.value === '__new__' ? wkKey(catNew.value) : catSel.value) : '');
-    if (o && o.cats) {
-      const catWrap = c.createDiv();
-      showCat = () => catWrap.toggleClass('wr-hidden', this.kind !== 'wiki');
-      catWrap.createDiv({ cls: 'wr-np-hint', text: 'Category' });
-      catSel = catWrap.createEl('select', { cls: 'wr-sh-name', attr: { 'aria-label': 'Category' } });
-      for (const [k, l] of [['', 'None']].concat(o.cats, [['__new__', 'New category…']])) { const op = catSel.createEl('option', { text: l, value: k }); if (k === (o.cat || '')) op.selected = true; }
-      catNew = catWrap.createEl('input', { cls: 'wr-sh-name', attr: { type: 'text', placeholder: 'Name of the new category', dir: 'auto' } });
-      // an event has a date (all of it optional); it goes to the project's timeline, which the note is linked to
-      dateWrap = catWrap.createDiv({ cls: 'wr-date-wrap' });
-      dateWrap.createDiv({ cls: 'wr-np-hint', text: 'Date (optional)' });
-      dateBoxes = tlDateBoxes(dateWrap, null, () => { if (endBoxes) endBoxes.recheck(); });
-      // an event that lasts a while ("works in Singapore, March 2022 to June 2022") also has an end; the timeline draws it as a bar
-      dateWrap.createDiv({ cls: 'wr-np-hint', text: 'Ends (optional, for an event that lasts a while)' });
-      endBoxes = tlDateBoxes(dateWrap, null, null, false, { end: true, check: (end) => tlEndProblem(dateBoxes.date(), end) });
-      const sync = () => { catNew.toggleClass('wr-hidden', catSel.value !== '__new__'); dateWrap.toggleClass('wr-hidden', chosen() !== 'event'); if (o.where) where.setText('Creating in: ' + o.where(chosen())); };
-      catSel.addEventListener('change', sync); catNew.addEventListener('input', sync); sync(); showCat();
-    }
-    this.name = c.createEl('input', { cls: 'wr-sh-name', attr: { type: 'text', placeholder: 'Name', dir: 'auto' } });
-    this.desc = c.createEl('textarea', { cls: 'wr-sh-name wr-sh-desc', attr: { rows: '4', maxlength: '200', placeholder: 'Description (optional)', dir: 'auto' } });
-    const count = c.createDiv({ cls: 'wr-np-hint wr-sh-desc-count', text: '0 / 200' });
-    this.desc.addEventListener('input', () => count.setText(this.desc.value.length + ' / 200'));
-    this.tags = c.createEl('input', { cls: 'wr-sh-name', attr: { type: 'text', placeholder: 'Tags, separated by commas (optional)', dir: 'auto' } });
-    const row = c.createDiv({ cls: 'wr-np-modal-row' });
-    row.createEl('span', { cls: 'wr-np-hint', text: 'Enter to create (Cmd/Ctrl+Enter in the description)' });
-    const b = row.createEl('button', { text: 'Create', cls: 'mod-cta' });
-    const go = () => {
-      const n = this.name.value.trim();
-      if (!n) { this.name.focus(); return; }
-      const cat = this.kind === 'wiki' ? chosen() : '', isEvent = cat === 'event' && dateBoxes;
-      if (isEvent && dateBoxes.problem()) { new Notice('Check the date: ' + dateBoxes.problem() + '.'); dateBoxes.els[0].focus(); return; }
-      if (isEvent && endBoxes.problem()) { new Notice('Check the end date: ' + endBoxes.problem() + '.'); endBoxes.els[0].focus(); return; }
-      this.close();
-      this.onCreate({ kind: this.kind, cat, date: isEvent ? dateBoxes.date() : undefined, end: isEvent ? endBoxes.date() || undefined : undefined, name: n, desc: this.desc.value.trim(), tags: this.tags.value.split(/[,\s]+/).map((x) => x.replace(/^#/, '').trim()).filter(Boolean) });
-    };
-    b.addEventListener('click', go);
-    for (const i of [this.name, this.desc, this.tags].concat(dateBoxes ? [dateBoxes.els[0], dateBoxes.els[2], endBoxes.els[0], endBoxes.els[2]] : [])) i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (i !== this.desc || e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } });
-    window.setTimeout(() => this.name.focus(), 0);
-  }
-  onClose() { this.contentEl.empty(); }
-}
 
 
 
@@ -508,78 +400,6 @@ class CiteModal extends SuggestModal {
 }
 
 // The Compile window: pick chapters, format and options, then write the file to <project>/_export/.
-class CompileModal extends Modal {
-  constructor(plugin, folder, chapters) {
-    super(plugin.app);
-    this.plugin = plugin; this.folder = folder; this.chapters = chapters;
-    this.sel = new Set(chapters.map((c) => c.file.path));
-  }
-  onOpen() {
-    const p = this.plugin, s = p.settings, c = this.contentEl;
-    this.titleEl.setText('Compile / export');
-    c.addClass('wr-ex');
-    const field = (label) => { const r = c.createDiv({ cls: 'wr-ex-row' }); r.createSpan({ cls: 'wr-ex-lab', text: label }); return r; };
-    const t = field('Title').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto' } }); t.value = this.folder.name;
-    const a = field('Author').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto' } }); a.value = s.exportAuthor || '';
-    a.addEventListener('change', async () => { s.exportAuthor = a.value.trim(); await p.saveSettings(); });
-    const f = field('Format').createEl('select', { cls: 'dropdown' });
-    for (const [k, l] of Object.entries(EX_FORMATS)) f.createEl('option', { text: l, attr: { value: k } });
-    f.value = EX_FORMATS[s.exportFormat] ? s.exportFormat : 'docx';
-    f.addEventListener('change', async () => { s.exportFormat = f.value; await p.saveSettings(); });
-    const chk = (label, key, onChange) => {
-      const l = c.createEl('label', { cls: 'wr-ex-chk' });
-      const i = l.createEl('input', { attr: { type: 'checkbox' } }); i.checked = !!s[key];
-      l.createSpan({ text: label });
-      i.addEventListener('change', async () => { s[key] = i.checked; await p.saveSettings(); if (onChange) onChange(); });
-    };
-    chk('Title page', 'exportTitlePage');
-    chk('Page numbers (Word and PDF)', 'exportPageNumbers');
-    chk('Skip chapters flagged Draft', 'exportSkipDrafts', () => this.drawList());
-    chk('Add my comments (as notes at the end of each chapter)', 'exportComments');
-    chk('Add my tasks (as notes at the end of each chapter, plus open Notepad tasks)', 'exportTasks');
-
-    const head = c.createDiv({ cls: 'wr-ex-head' });
-    this.count = head.createSpan({ cls: 'wr-ex-count' });
-    const all = head.createEl('button', { text: 'All' }), none = head.createEl('button', { text: 'None' });
-    all.addEventListener('click', () => { this.chapters.forEach((ch) => this.sel.add(ch.file.path)); this.drawList(); });
-    none.addEventListener('click', () => { this.sel.clear(); this.drawList(); });
-    this.list = c.createDiv({ cls: 'wr-ex-list' });
-    this.drawList();
-
-    const foot = c.createDiv({ cls: 'wr-ex-foot' });
-    this.status = foot.createSpan({ cls: 'wr-ex-status' });
-    const cancel = foot.createEl('button', { text: 'Cancel' });
-    const go = foot.createEl('button', { text: 'Export', cls: 'mod-cta' });
-    cancel.addEventListener('click', () => this.close());
-    go.addEventListener('click', async () => {
-      const chosen = this.chapters.filter((ch) => this.sel.has(ch.file.path) && !(s.exportSkipDrafts && ch.flag === 'draft'));
-      if (!chosen.length) { this.status.setText('Pick at least one chapter.'); return; }
-      go.disabled = true; this.status.setText('Working…');
-      try {
-        const out = await p.compileBook(this.folder, chosen, { title: t.value.trim() || this.folder.name, author: a.value.trim(), format: f.value, titlePage: !!s.exportTitlePage, pageNumbers: !!s.exportPageNumbers, comments: !!s.exportComments, tasks: !!s.exportTasks });
-        new Notice(out.note || 'Exported ' + chosen.length + (chosen.length === 1 ? ' chapter' : ' chapters') + ' to ' + out.path, 8000);
-        this.close();
-        try { if (this.app.showInFolder) this.app.showInFolder(out.path); } catch { /* not on every platform */ }
-      } catch (e) { console.error(e); this.status.setText('Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
-    });
-  }
-  drawList() {
-    const s = this.plugin.settings, l = this.list; l.empty();
-    let n = 0;
-    for (const ch of this.chapters) {
-      const skipped = s.exportSkipDrafts && ch.flag === 'draft';
-      const on = this.sel.has(ch.file.path) && !skipped; if (on) n++;
-      const row = l.createEl('label', { cls: 'wr-ex-item' + (skipped ? ' is-skipped' : '') });
-      const i = row.createEl('input', { attr: { type: 'checkbox' } }); i.checked = on; i.disabled = !!skipped;
-      i.addEventListener('change', () => { if (i.checked) this.sel.add(ch.file.path); else this.sel.delete(ch.file.path); this.drawList(); });
-      row.createSpan({ cls: 'wr-ex-name', text: ch.name, attr: { dir: 'auto' } });
-      if (FLAGS[ch.flag]) row.createSpan({ cls: 'wr-ex-flag', text: FLAGS[ch.flag].label });
-      row.createSpan({ cls: 'wr-ex-words', text: ch.words.toLocaleString() + ' words' });
-    }
-    this.count.setText(n + ' of ' + this.chapters.length + ' chapters');
-  }
-  onClose() { this.contentEl.empty(); }
-}
 
 // Folder suggestions while typing, like Obsidian's own folder fields.
 const FolderSuggest = AbstractInputSuggest ? class extends AbstractInputSuggest {
@@ -604,106 +424,6 @@ const RefFileSuggest = AbstractInputSuggest ? class extends AbstractInputSuggest
 // New project wizard: asks a few questions, then scaffolds a folder with everything the Den tools need
 // (_project.md, Outline, _order.md, first chapter and the extras you tick).
 // Section files for a new academic project. share: rough % of the target words per section.
-const ACADEMIC_TEMPLATES = {
-  paper: {
-    label: 'Research paper (Abstract, Introduction, Method, Results, Discussion)',
-    en: ['Abstract', 'Introduction', 'Method', 'Results', 'Discussion'],
-    he: ['תקציר', 'מבוא', 'שיטה', 'תוצאות', 'דיון'],
-    enHints: ['The study in about 250 words: aim, method, main findings, meaning.', 'The question, what is known, the gap, and your hypotheses.', 'Participants, measures, procedure and analysis.', 'What you found, without interpretation.', 'What the findings mean, limits, and future research.'],
-    heHints: ['המחקר בכ־250 מילים: מטרה, שיטה, ממצאים עיקריים, משמעות.', 'השאלה, מה ידוע, הפער וההשערות.', 'משתתפים, כלים, הליך וניתוח.', 'מה נמצא, בלי פרשנות.', 'משמעות הממצאים, מגבלות ומחקר המשך.'],
-    share: [3, 25, 20, 20, 32],
-  },
-  chapter: {
-    label: 'Book chapter or essay (Introduction, three sections, Conclusion)',
-    en: ['Introduction', 'Section 1', 'Section 2', 'Section 3', 'Conclusion'],
-    he: ['מבוא', 'חלק 1', 'חלק 2', 'חלק 3', 'סיכום'],
-    enHints: ['The question and why it matters; the road map.', 'Rename to the first part of your argument.', 'Rename to the second part.', 'Rename to the third part.', 'What the reader should take away.'],
-    heHints: ['השאלה ולמה היא חשובה; מפת הדרכים.', 'שנו את השם לחלק הראשון של הטיעון.', 'שנו את השם לחלק השני.', 'שנו את השם לחלק השלישי.', 'מה הקורא צריך לקחת מכאן.'],
-    share: [12, 25, 25, 25, 13],
-  },
-  thesis: {
-    label: 'Thesis (Abstract, Introduction, Literature Review, Method, Results, Discussion, Conclusion)',
-    en: ['Abstract', 'Introduction', 'Literature Review', 'Method', 'Results', 'Discussion', 'Conclusion'],
-    he: ['תקציר', 'מבוא', 'סקירת ספרות', 'שיטה', 'תוצאות', 'דיון', 'סיכום'],
-    enHints: ['The whole thesis in brief.', 'The question, its context and the plan of the thesis.', 'What has been studied, and the gap you address.', 'Design, participants, measures, procedure and analysis.', 'What you found.', 'What it means, and its limits.', 'Contributions and future research.'],
-    heHints: ['התזה כולה בקצרה.', 'השאלה, ההקשר ומבנה העבודה.', 'מה נחקר, והפער שהעבודה עוסקת בו.', 'מערך, משתתפים, כלים, הליך וניתוח.', 'מה נמצא.', 'מה זה אומר, ומגבלות.', 'תרומות ומחקר המשך.'],
-    share: [2, 10, 25, 15, 18, 22, 8],
-  },
-  blank: {
-    label: 'Blank (one section)', en: ['Draft'], he: ['טיוטה'], enHints: [''], heHints: [''], share: [100],
-  },
-};
-class NewProjectModal extends Modal {
-  constructor(plugin) { super(plugin.app); this.plugin = plugin; }
-  onOpen() {
-    const p = this.plugin, c = this.contentEl;
-    this.titleEl.setText('New Project');
-    c.addClass('wr-ex');
-    const row = (l) => { const r = c.createDiv({ cls: 'wr-ex-row' }); r.createSpan({ cls: 'wr-ex-lab', text: l }); return r; };
-    const name = row('Name').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto', placeholder: 'My Book' } });
-    const loc = row('Location').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', placeholder: '(vault root)' } });
-    if (FolderSuggest) new FolderSuggest(p.app, loc);
-    loc.value = p.settings.projectFolder || '';
-    const sel = (l, opts) => { const s = row(l).createEl('select', { cls: 'dropdown' }); for (const [v, t] of opts) s.createEl('option', { value: v, text: t }); return s; };
-    const kind = sel('Kind', [['book', 'Book or story'], ['academic', 'Academic or non-fiction (with citations)']]);
-    const lang = sel('Language', [['en', 'English (left to right)'], ['he', 'Hebrew (right to left)'], ['auto', 'Mixed / decide per line']]);
-    const structure = sel('Structure', [['chapters', 'Chapters'], ['acts', 'Three acts, with chapters'], ['blank', 'Blank (one chapter)']]);
-    const template = sel('Sections', Object.keys(ACADEMIC_TEMPLATES).map((k) => [k, ACADEMIC_TEMPLATES[k].label]));
-    const style = sel('Reference style', CITE_STYLES.map(([id, n]) => [id, n]).concat([['other', 'Another style…']]));
-    style.value = CITE_STYLES.some(([id]) => id === p.settings.cite.style) ? p.settings.cite.style : 'apa';
-    const styleId = row('Style ID').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', placeholder: 'from zotero.org/styles, e.g. american-political-science-association' } });
-    const count = row('Planned chapters').createEl('input', { cls: 'wr-ex-in', attr: { type: 'number', min: '1', max: '60' } });
-    count.value = '';
-    count.placeholder = 'none (optional)';
-    const target = row('Target words').createEl('input', { cls: 'wr-ex-in', attr: { type: 'number', min: '0', step: '1000', placeholder: 'optional, e.g. 80000' } });
-    structure.addEventListener('change', () => { count.disabled = structure.value === 'blank'; });
-    const rowOf = (el) => el.closest('.wr-ex-row');
-    const academicFields = () => {
-      const ac = kind.value === 'academic';
-      for (const el of [structure, count]) rowOf(el).toggle(!ac);
-      for (const el of [template, style]) rowOf(el).toggle(ac);
-      rowOf(styleId).toggle(ac && style.value === 'other');
-      if (ex && ex.wiki) rowOf(ex.wiki).toggle(!ac);
-      if (ch1Label) ch1Label.setText(ac ? ' Open the manuscript when it is ready' : ' Create Chapter 1 now and open it');
-      name.placeholder = ac ? 'My Paper' : 'My Book';
-    };
-    kind.addEventListener('change', academicFields);
-    style.addEventListener('change', academicFields);
-    const chk = (l, on) => { const r = c.createDiv({ cls: 'wr-ex-row' }); const lb = r.createEl('label'); const i = lb.createEl('input', { attr: { type: 'checkbox' } }); i.checked = !!on; lb.createSpan({ text: ' ' + l }); return i; };
-    c.createDiv({ cls: 'wr-ex-status', text: 'Extras' });
-    const ex = {
-      wiki: chk('Wiki starter page (rename it to your main character)', false),
-    };
-    const ch1 = chk('Create Chapter 1 now and open it', false);
-    const ch1Label = ch1.parentElement.querySelector('span');
-    academicFields();
-    const den = chk('Turn the Den on in the first chapter', true);
-    c.createDiv({ cls: 'wr-ex-status', text: 'The project is a new folder inside the location. Start typing to pick an existing folder, or enter a new path (it will be created). Chapters go in a Chapters folder inside it, so working notes at the top never mix with them. Planned chapters appear in the Outline. Chapter files that are not in the outline are listed there, with a button to add them.' });
-    const foot = c.createDiv({ cls: 'wr-ex-foot' });
-    const status = foot.createSpan({ cls: 'wr-ex-status' });
-    const cancel = foot.createEl('button', { text: 'Cancel' }), go = foot.createEl('button', { text: 'Create', cls: 'mod-cta' });
-    cancel.addEventListener('click', () => this.close());
-    const run = async () => {
-      const n = name.value.trim();
-      if (!n) { status.setText('Give the project a name.'); return; }
-      if (/[\\/:*?"<>|]/.test(n)) { new Notice('That name has a character that is not allowed in a file name.'); status.setText('The name cannot contain \\ / : * ? " < > |'); return; }
-      go.disabled = true;
-      const o = {
-        name: n, location: loc.value, lang: lang.value, structure: structure.value,
-        count: parseInt(count.value, 10) || 0, target: parseInt(target.value, 10) || 0, den: den.checked, chapter1: ch1.checked,
-        extras: { wiki: ex.wiki.checked },
-        kind: kind.value, template: template.value, style: style.value === 'other' ? styleId.value.trim() : style.value,
-      };
-      if (o.kind === 'academic' && !o.style) { status.setText('Type a style ID, or pick a style from the list.'); go.disabled = false; return; }
-      try { const ok = await p.createProject(o); if (ok) this.close(); else go.disabled = false; }
-      catch (e) { console.error(e); status.setText('Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
-    };
-    go.addEventListener('click', run);
-    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
-    window.setTimeout(() => name.focus(), 30);
-  }
-  onClose() { this.contentEl.empty(); }
-}
 // ---------------------------------------------------------------------------------------------
 // Project home: a tab with two levels, like Studio's. "Projects" lists every project (with a
 // Continue writing card); a project opens its dashboard: create tiles, recent files, writing log.
@@ -788,7 +508,7 @@ class HomeView extends ItemView {
       return Object.assign({ fs, chs, latest: this.newest(chs)[0] || null }, pr, { last: fs.length ? Math.max(...fs.map((f) => f.stat.mtime)) : 0 });
     }).sort((x, y) => y.last - x.last);
     if (!projects.length) {
-      this.btn(top, 'plus', 'New project', 'New project', () => new NewProjectModal(p).open());
+      this.btn(top, 'plus', 'New project', 'New project', () => newProjectDialog(p.host));
       c.createDiv({ cls: 'wr-hm-empty', text: 'No projects yet. Click New project to create one.' });
       return;
     }
@@ -847,7 +567,7 @@ class HomeView extends ItemView {
     const qi = lab.createEl('input', { attr: { type: 'search', placeholder: 'Find a project', 'aria-label': 'Find a project' } });
     qi.value = this.shelfQ || '';
     qi.addEventListener('input', () => { this.shelfQ = qi.value; paintList(); });
-    this.btn(top, 'plus', 'New project', 'New project', () => new NewProjectModal(p).open());
+    this.btn(top, 'plus', 'New project', 'New project', () => newProjectDialog(p.host));
     paintList();
     await this.drawTotals(c);
   }
@@ -913,7 +633,7 @@ class HomeView extends ItemView {
     const p = this.plugin;
     if (k === 'wiki') { p.newWikiEntry(path, '', (f) => f && p.openWiki(path, f.path)); return; }
     if (k === 'text') folder = await p.newChapterFolder(folder);
-    new NewFileModal(this.app, folder, async (o) => {
+    newFileDialog(p.host, folder, async (o) => {
       const f = await p.createKindFile(folder, o);
       if (!f) return;
       if (k === 'wiki') await p.openWiki(path);
@@ -921,7 +641,7 @@ class HomeView extends ItemView {
       else if (k === 'cards') await p.openCardstack(f);
       else if (k === 'manuscript') await p.openManuscript(f);
       else await this.openFile(f);
-    }, k, true).open();
+    }, k, true);
   }
   // Open a chapter and put the cursor at its very end, ready to carry on.
   async pickUp(f) {
@@ -1046,54 +766,13 @@ class HomeView extends ItemView {
     if (!p.chaptersFolder(folder) && p.chapterMoveCandidates(folder).length) {
       const mv = mid.createDiv({ cls: 'wr-np-foot wr-np-move' });
       mv.createSpan({ text: 'Chapters and working notes share the project folder.' });
-      mv.createEl('button', { cls: 'wr-dk-link', text: 'Move the chapters into a Chapters folder…' }).addEventListener('click', () => new ChapterMoveModal(p, folder, () => this.draw()).open());
+      mv.createEl('button', { cls: 'wr-dk-link', text: 'Move the chapters into a Chapters folder…' }).addEventListener('click', () => chapterMoveDialog(p.host, folder, () => this.draw()));
     }
   }
 }
 // Move an older project's chapters into a Chapters folder. Lists the notes at the top of the project, with the ones the
 // outline or a manuscript links to ticked. Files are moved with Obsidian's own rename, so links to them keep working;
 // nothing is deleted, and moving them back by hand is all it takes to undo.
-class ChapterMoveModal extends Modal {
-  constructor(plugin, folder, done) { super(plugin.app); this.plugin = plugin; this.folder = folder; this.done = done; }
-  onOpen() {
-    const c = this.contentEl, p = this.plugin;
-    this.titleEl.setText('Move chapters into a folder');
-    c.addClass('wr-ex');
-    const plan = p.chapterMoveCandidates(this.folder);
-    c.createEl('p', { text: 'Ticked notes move into the folder below. Links to them keep working, and nothing is deleted. Notes you leave unticked stay where they are, as working notes.' });
-    const r = c.createDiv({ cls: 'wr-ex-row' });
-    r.createSpan({ cls: 'wr-ex-lab', text: 'Folder' });
-    const name = r.createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto' } });
-    name.value = 'Chapters';
-    const list = c.createDiv({ cls: 'wr-cc-list' });
-    const boxes = [];
-    for (const it of plan) {
-      const row = list.createEl('label', { cls: 'wr-cc-row' });
-      const box = row.createEl('input', { attr: { type: 'checkbox' } });
-      box.checked = it.tick;
-      row.createSpan({ text: ' ' + it.name.replace(/\.md$/i, '') + (it.tick ? '' : '  (not in the outline or manuscript)') }).setAttribute('dir', 'auto');
-      boxes.push({ it, box });
-    }
-    const foot = c.createDiv({ cls: 'wr-cc-foot' });
-    const status = foot.createSpan({ cls: 'wr-ex-status' });
-    foot.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
-    const go = foot.createEl('button', { text: 'Move', cls: 'mod-cta' });
-    go.addEventListener('click', async () => {
-      const dir = name.value.trim();
-      if (!dir || /[\\/:*?"<>|]/.test(dir) || dir.startsWith('_') || dir.startsWith('.')) { status.setText('Pick a plain folder name, for example Chapters.'); return; }
-      const names = boxes.filter((b) => b.box.checked).map((b) => b.it.name);
-      if (!names.length) { status.setText('Tick at least one chapter.'); return; }
-      go.disabled = true;
-      try {
-        const res = await p.moveChaptersToFolder(this.folder, dir, names);
-        new Notice('Moved ' + res.moved + (res.moved === 1 ? ' chapter' : ' chapters') + ' into ' + dir + '.' + (res.skipped.length ? ' Left in place (a file with that name is already in ' + dir + '): ' + res.skipped.join(', ') + '.' : ''));
-        this.close();
-        if (this.done) this.done();
-      } catch (e) { console.error(e); status.setText('Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
-    });
-  }
-  onClose() { this.contentEl.empty(); }
-}
 // "Set wiki categories from folders": writes wiki-category into the entries of an older wiki whose only category is the folder they sit in.
 class WikiCategoryModal extends Modal {
   constructor(plugin, projectPath, done) { super(plugin.app); this.plugin = plugin; this.projectPath = projectPath; this.done = done; }
@@ -1686,7 +1365,7 @@ class ManuscriptView extends ItemView {
   addExisting() { new MsAddModal(this.app, this.candidates(), async (fs) => { for (const f of fs) this.model.items.push(this.linkFor(f)); await this.commit(true); }).open(); }
   async addNew() {
     const proj = this.plugin.projectFolder(this.file), folder = proj ? await this.plugin.newChapterFolder(proj) : this.file.parent;
-    new NewFileModal(this.app, folder, async (o) => { const f = await this.plugin.createKindFile(folder, o); if (f) { this.model.items.push(this.linkFor(f)); await this.commit(true); } }, 'text', true).open();
+    newFileDialog(this.plugin.host, folder, async (o) => { const f = await this.plugin.createKindFile(folder, o); if (f) { this.model.items.push(this.linkFor(f)); await this.commit(true); } }, 'text', true);
   }
   btn(parent, icon, text, title, cb) {
     const b = parent.createEl('button', { cls: 'wr-og-btn', attr: { 'aria-label': title || text } });
@@ -1732,7 +1411,7 @@ class ManuscriptView extends ItemView {
       sw.addEventListener('change', async () => { this.filePath = sw.value; await this.load(); this.app.workspace.requestSaveLayout(); });
       bar.createDiv({ cls: 'wr-cs-sp' });
     } else bar.createDiv({ cls: 'wr-cs-title', text: this.file.basename });
-    this.btn(bar, 'book-plus', 'New manuscript', 'Create another manuscript in this project', () => new NewFileModal(this.app, pfold, async (o) => { const f = await this.plugin.createKindFile(pfold, o); if (f) await this.plugin.openManuscript(f); }, 'manuscript', true).open());
+    this.btn(bar, 'book-plus', 'New manuscript', 'Create another manuscript in this project', () => newFileDialog(this.plugin.host, pfold, async (o) => { const f = await this.plugin.createKindFile(pfold, o); if (f) await this.plugin.openManuscript(f); }, 'manuscript', true));
     this.btn(bar, 'list', '', 'Show or hide the outline', () => { this.showOutline = !this.showOutline; this.render(); });
     this.btn(bar, 'file-plus', '', 'Add existing file', () => this.addExisting());
     this.btn(bar, 'plus', 'New file', 'Create a new file in this manuscript', () => this.addNew());
@@ -2593,7 +2272,7 @@ module.exports = class WritersDen extends Plugin {
     this.registerDomEvent(document, 'keydown', (e) => this.onKeySound(e), true);
     this.addCommand({ id: 'notepad-slide', name: 'Notepad: slide in/out', callback: () => this.slideNotepad() });
     this.app.workspace.onLayoutReady(() => { if (this.settings.slideEdge) this.makeOverlay(); if (this.settings.shelfEdge) this.makeShelfOverlay(); this.ensurePanels(); });
-    this.addCommand({ id: 'new-project', name: 'New Project', callback: () => new NewProjectModal(this).open() });
+    this.addCommand({ id: 'new-project', name: 'New Project', callback: () => newProjectDialog(this.host) });
     this.addCommand({ id: 'make-project', name: 'Make this note\'s folder a project (own notepad)', callback: () => this.makeProject() });
     this.registerEvent(this.app.workspace.on('editor-menu', (menu, editor) => {
       const t = editor.getSelection();
@@ -3409,13 +3088,14 @@ module.exports = class WritersDen extends Plugin {
     new Notice('Research note: ' + f.basename + '. Hover the right edge to read it.');
   }
   // Dialogs the core screens ask for through the Host (they become core code in phase 4).
+  attachFolderSuggest(input) { if (FolderSuggest) new FolderSuggest(this.app, input); }
   openDialog(spec) { new CoreDialog(this.app, spec).open(); }
   openPicker(spec) { new CorePicker(this.app, spec).open(); }
   askName(title, value, onSubmit, allowEmpty) { askName(this.host, title, value, onSubmit, allowEmpty); }
   askWikiCategories(projectPath, done) { new WikiCategoryModal(this, projectPath, done).open(); }
   askFolder(onPick) { askFolder(this.host, onPick); }
-  askNewFile(folder, onCreate, opts) { new NewFileModal(this.app, folder, onCreate, undefined, false, opts).open(); }
-  askNewProject() { new NewProjectModal(this).open(); }
+  askNewFile(folder, onCreate, opts) { newFileDialog(this.host, folder, onCreate, undefined, false, opts); }
+  askNewProject() { newProjectDialog(this.host); }
   askKind(onSubmit) { askKind(this.host, onSubmit); }
   askDeleteEvent(title, noteName, done) { askDeleteEvent(this.host, title, noteName, done); }
   pickChapterFile(folder, taken, onChoose) { pickChapterFile(this.host, folder, taken, onChoose); }
@@ -3575,7 +3255,7 @@ module.exports = class WritersDen extends Plugin {
       const cf = this.chaptersFolder(pf);
       if (cf) { new Notice('This project already keeps its chapters in ' + cf.name + '.'); return; }
       if (!this.chapterMoveCandidates(pf).length) { new Notice('No chapters at the top of this project to move.'); return; }
-      new ChapterMoveModal(this, pf, null).open();
+      chapterMoveDialog(this.host, pf, null);
     } });
     this.addCommand({ id: 'outline-apply-order', name: 'Outline: apply its order to the chapters now', callback: async () => {
       const pf = this.projectFolder(this.contextFile());
@@ -3704,12 +3384,12 @@ module.exports = class WritersDen extends Plugin {
   newWikiEntry(projectPath, cat, done) {
     const v = this.app.vault, root = projectPath + '/Wiki';
     const place = (key) => this.wikiFolderFor(projectPath, key);
-    new NewFileModal(this.app, { path: root }, async (o) => {
+    newFileDialog(this.host, { path: root }, async (o) => {
       if (!v.getAbstractFileByPath(root)) await v.createFolder(root);
       const f = await this.createKindFile(v.getAbstractFileByPath(place(o.cat)), o);
       if (f && o.kind === 'wiki' && o.cat === 'character') await this.wikiAddNameAliases(f, 'character');
       if (done) await done(f);
-    }, 'wiki', true, { cats: this.wikiCatOptions(projectPath), cat: cat || '', where: place }).open();
+    }, 'wiki', true, { cats: this.wikiCatOptions(projectPath), cat: cat || '', where: place });
   }
   // Names and aliases (lower case) of the project's wiki entries other than this one.
   wikiTakenNames(projectPath, exceptPath) {
@@ -5123,7 +4803,7 @@ module.exports = class WritersDen extends Plugin {
   async openCanvasChapters(file) {
     const groups = await this.canvasItems(file);
     if (!groups.length) { new Notice('Nothing in this project to add yet.'); return; }
-    new CanvasChaptersModal(this.app, this, file, groups).open();
+    canvasChaptersDialog(this.host, file, groups);
   }
   // The chapters listed in a manuscript note, in its order
   async msCollect(msFile) {
@@ -5362,7 +5042,7 @@ module.exports = class WritersDen extends Plugin {
     if (!folder) { new Notice('Open a note inside a project first.'); return; }
     const chapters = only || await this.exCollect(folder);
     if (!chapters.length) { new Notice(only ? 'This manuscript has no chapters yet.' : 'No chapters found in ' + folder.name + '. Chapters are the notes in the project’s chapters folder, or directly in the project folder in older projects (not outlines, wiki notes or files starting with _).'); return; }
-    new CompileModal(this, folder, chapters).open();
+    compileDialog(this.host, folder, chapters);
   }
   // PDF: print the page with Obsidian's own Chromium. If that is not available, the HTML file is kept so it can be printed to PDF by hand.
   async exPdf(htmlPath, pageNumbers) {

@@ -10,7 +10,7 @@ class FakeEl {
     this.value = opts.value !== undefined ? opts.value : ''; this.selected = false; this.style = { setProperty() {} }; this.tabIndex = 0; this.disabled = false;
   }
   get isConnected() { return true; }
-  createEl(tag, opts = {}) { const e = new FakeEl(tag, opts, this); this.children.push(e); return e; }
+  createEl(tag, opts = {}) { const e = new FakeEl(tag, opts, this); this.children.push(e); if (tag === 'option' && this.tag === 'select' && this.children.length === 1) this.value = e.value; return e; }
   createDiv(opts = {}) { return this.createEl('div', opts); }
   createSpan(opts = {}) { return this.createEl('span', opts); }
   empty() { this.children = []; }
@@ -26,7 +26,10 @@ class FakeEl {
   after(n) { if (!this.parent) return; if (n.parent) n.parent.children = n.parent.children.filter((c) => c !== n); const i = this.parent.children.indexOf(this); this.parent.children.splice(i + 1, 0, n); n.parent = this.parent; }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); }
   replaceWith(n) { if (!this.parent) return; const i = this.parent.children.indexOf(this); if (i >= 0) this.parent.children[i] = n; n.parent = this.parent; }
-  querySelector(sel) { const c = sel.replace(/^\./, ''); return this.all().find((e) => e.cls.split(/\s+/).includes(c)) || null; }
+  querySelector(sel) { if (!sel.startsWith('.')) return this.all().find((e) => e.tag === sel) || null; const c = sel.replace(/^\./, ''); return this.all().find((e) => e.cls.split(/\s+/).includes(c)) || null; }
+  get parentElement() { return this.parent; }
+  closest(sel) { const c = sel.replace(/^\./, ''); if (this.cls.split(/\s+/).includes(c)) return this; return this.parent ? this.parent.closest(sel) : null; }
+  toggle(show) { this.hidden = !show; }
   querySelectorAll(sel) { const cs = sel.split(',').map((x) => x.trim().split('.').pop()); return this.all().filter((e) => cs.some((c) => e.cls.split(/\s+/).includes(c))); }
   focus() {}
   hide() { this.hidden = true; }

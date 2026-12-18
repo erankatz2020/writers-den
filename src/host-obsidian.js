@@ -26,6 +26,7 @@ function createHost(plugin) {
       // text can be a document fragment; ms is how long it stays. Returns the notice, which has hide().
       notice: (text, ms) => new Notice(text, ms),
       // A window the core fills in (spec: { title?, cls?, build(el, ctl), onClose? }) and a search list (spec: { placeholder, items, text, onChoose, onDone? }).
+      folderSuggest: (input) => plugin.attachFolderSuggest(input),
       dialog: (spec) => plugin.openDialog(spec),
       pick: (spec) => plugin.openPicker(spec),
       pickNote: (onChoose, onDone) => plugin.pickNote(onChoose, onDone),
@@ -107,6 +108,11 @@ function createHost(plugin) {
 
     // Things about the writer's project that the plugin class still answers.
     project: {
+      create: (o) => plugin.createProject(o),
+      chapterMoveCandidates: (folder) => plugin.chapterMoveCandidates(folder),
+      moveChaptersToFolder: (folder, dir, names) => plugin.moveChaptersToFolder(folder, dir, names),
+      compile: (folder, chosen, o) => plugin.compileBook(folder, chosen, o),
+      addChaptersToCanvas: (file, paths) => plugin.addChaptersToCanvas(file, paths),
       readDescs: (folder) => plugin.readDescs(folder),
       byChapterNumber: (items) => plugin.byChapterNumber(items),
       countWords: (text) => plugin.countWords(text),
@@ -133,6 +139,7 @@ function createHost(plugin) {
         if (leaf.view instanceof MarkdownView) plugin.addToDen(leaf);
       },
       // Word and RTF files have no Obsidian view: they open in the computer's own app (when this Obsidian can).
+      showInFolder: (path) => { try { if (app.showInFolder) app.showInFolder(path); } catch { /* not on every platform */ } },
       canOpenExternal: () => typeof app.openWithDefaultApp === 'function',
       openExternal: (path) => app.openWithDefaultApp(path),
       // A file already open in a tab is brought forward; otherwise it opens in a new tab.
