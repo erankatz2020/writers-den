@@ -45,7 +45,8 @@ test('source picker: picking a source makes a bubble and an Insert row; Insert p
   assert.match(above[0].byClass('wr-cite-chip-t')[0].text, /Smith/);
   assert.equal(above[0].cls.includes('is-empty'), false);
   const go = spec.suggestions('');
-  assert.equal(go.length, 1);
+  assert.equal(go.length, 4, 'the Insert row, then every source stays on offer');
+  assert.deepEqual(go.slice(1).map((x) => x.k), ['B2', 'A1', 'C3']);
   const row = new (require('./fake-dom').FakeEl)(); spec.render(go[0], row);
   assert.equal(row.text, 'Insert the citation');
   spec.choose(lee);
@@ -210,4 +211,27 @@ test('Reference style: the default style (no project), a style that is not in th
   btn(el, 'Use this style').click(); await tick(); await tick();
   assert.ok(h.calls.includes('cite.setStyle:default:american-political-science-association'));
   assert.equal(done, 1);
+});
+
+test('source picker: after picking one, the other sources stay in the list (the picked one is ticked) so more can be picked', () => {
+  const h = host();
+  D.citeDialog(h, {}, false);
+  const { spec } = h.state.suggest;
+  const { FakeEl } = require('./fake-dom');
+  const [smith, lee, tides] = h.state.cite;
+  spec.choose(smith);
+  let list = spec.suggestions('');
+  assert.equal(list[0].go, true);
+  assert.deepEqual(list.slice(1).map((x) => x.k), ['B2', 'A1', 'C3']);
+  let el = new FakeEl(); spec.render(smith, el);
+  assert.match(flat(el), /✓ Smith, 2020/);
+  el = new FakeEl(); spec.render(lee, el);
+  assert.doesNotMatch(flat(el), /✓/);
+  spec.choose(lee); spec.choose(tides);
+  assert.equal(h.state.suggest.above[0].byClass('wr-cite-chip').length, 3);
+  assert.equal(spec.suggestions('')[0].go, true);
+  spec.choose(smith);   // picking a ticked one again takes it back out
+  assert.equal(h.state.suggest.above[0].byClass('wr-cite-chip').length, 2);
+  spec.choose(spec.suggestions('')[0]);
+  assert.ok(h.calls.includes('cite.insert:lee2019,:bracket:|'));
 });

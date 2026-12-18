@@ -67,11 +67,12 @@ function citeDialog(host, target, narrative) {
     suggestions(q) {
       const items = host.cite.all(), words = q.toLowerCase().split(/\s+/).filter(Boolean);
       if (!words.length) {
-        if (picked.length) return [CITE_GO];
         const rec = host.settings.get().cite.recent || [], byId = new Map(items.map((x) => [x.lib + ':' + x.k, x]));
         const first = rec.map((id) => byId.get(id)).filter(Boolean);
         const seen = new Set(first);
-        return first.concat(items.filter((x) => !seen.has(x)).slice(0, limit - first.length));
+        const all = first.concat(items.filter((x) => !seen.has(x)).slice(0, limit - first.length));
+        // Once something is picked the Insert row comes first, and the other sources stay below it to pick more (picked ones show a tick).
+        return picked.length ? [CITE_GO].concat(all) : all;
       }
       const out = [];
       for (const it of items) {
