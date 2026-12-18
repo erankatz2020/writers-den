@@ -60,3 +60,16 @@ test('the statistics: sentences, words, long sentences, and a reading grade for 
   assert.equal(proseStats('', PS), null);
   assert.equal(proseStats('הלך הביתה היום.', PS).grade, null, 'no grade for Hebrew');
 });
+
+test('every mark says why it is there, for the tooltip', () => {
+  const text = 'She walked slowly. The door was opened by him. It was really nice. The the end.';
+  const tips = {}; for (const m of all(text)) if (!tips[m.cls]) tips[m.cls] = m.tip;
+  assert.match(tips['wr-pr-adv'], /Adverb: “slowly”/);
+  assert.match(tips['wr-pr-pas'], /Passive voice: “was opened”.*who does the action/);
+  assert.match(tips['wr-pr-fill'], /Filler word: “really”/);
+  assert.match(tips['wr-pr-dup'], /Doubled word: “The the”/);
+  const s = Array.from({ length: 16 }, (_, i) => 'w' + i).join(' ') + '.';
+  assert.match(all(s)[0].tip, /Long sentence: 16 words \(your limit is 14\)/);
+  const v = Array.from({ length: 26 }, (_, i) => 'w' + i).join(' ') + '.';
+  assert.match(all(v)[0].tip, /Very long sentence: 26 words \(marked from 25\)/);
+});

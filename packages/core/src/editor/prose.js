@@ -29,6 +29,15 @@ function proseSentences(text) {
   if (text.slice(start).trim()) out.push([start, text.length]);
   return out;
 }
+// Why a mark is there, in words, for the tooltip when the pointer rests on it.
+const TIP = {
+  long: (n, lim) => 'Long sentence: ' + n + ' words (your limit is ' + lim + '). Consider shortening it or splitting it in two.',
+  vlong: (n, lim) => 'Very long sentence: ' + n + ' words (marked from ' + lim + '). It is hard to follow; split it.',
+  adv: (w) => 'Adverb: “' + w + '”. Often a stronger verb says the same thing.',
+  pas: (w) => 'Passive voice: “' + w + '”. Active voice is usually clearer: say who does the action.',
+  fill: (w) => 'Filler word: “' + w + '”. It adds little; try cutting it.',
+  dup: (w) => 'Doubled word: “' + w + '”. Probably a typo.',
+};
 function proseLine(text, off, ps, out) {
   const t = text.trimStart();
   if (!t || /^(#|```|\||>|---|===)/.test(t)) return;
@@ -36,13 +45,14 @@ function proseLine(text, off, ps, out) {
     const s = text.slice(a, b), lead = s.length - s.trimStart().length, body = s.trim();
     if (!body) continue;
     const from = off + a + lead, words = (body.match(PR_WORD) || []).length;
-    if (ps.long) { if (words >= ps.vlong) out.push({ from, to: from + body.length, cls: 'wr-pr-vlong' }); else if (words >= ps.longN) out.push({ from, to: from + body.length, cls: 'wr-pr-long' }); }
+    const add = (i, len, cls, tip) => out.push({ from: from + i, to: from + i + len, cls, tip });
+    if (ps.long) { if (words >= ps.vlong) add(0, body.length, 'wr-pr-vlong', TIP.vlong(words, ps.vlong)); else if (words >= ps.longN) add(0, body.length, 'wr-pr-long', TIP.long(words, ps.longN)); }
     let m;
-    if (ps.dup) { PR_DUP.lastIndex = 0; while ((m = PR_DUP.exec(body))) out.push({ from: from + m.index, to: from + m.index + m[0].length, cls: 'wr-pr-dup' }); }
+    if (ps.dup) { PR_DUP.lastIndex = 0; while ((m = PR_DUP.exec(body))) add(m.index, m[0].length, 'wr-pr-dup', TIP.dup(m[0])); }
     if (/[֐-׿]/.test(body)) continue;
-    if (ps.adv) { const re = /\b([a-z]+ly)\b/gi; while ((m = re.exec(body))) if (!PR_NOT_ADV.has(m[1].toLowerCase()) && m[1].length > 4) out.push({ from: from + m.index, to: from + m.index + m[0].length, cls: 'wr-pr-adv' }); }
-    if (ps.pas) { PR_PASSIVE.lastIndex = 0; while ((m = PR_PASSIVE.exec(body))) out.push({ from: from + m.index, to: from + m.index + m[0].length, cls: 'wr-pr-pas' }); }
-    if (ps.fill) { const re = /\b[a-z]+\b/gi; while ((m = re.exec(body))) if (PR_FILLER.has(m[0].toLowerCase())) out.push({ from: from + m.index, to: from + m.index + m[0].length, cls: 'wr-pr-fill' }); }
+    if (ps.adv) { const re = /\b([a-z]+ly)\b/gi; while ((m = re.exec(body))) if (!PR_NOT_ADV.has(m[1].toLowerCase()) && m[1].length > 4) add(m.index, m[0].length, 'wr-pr-adv', TIP.adv(m[0])); }
+    if (ps.pas) { PR_PASSIVE.lastIndex = 0; while ((m = PR_PASSIVE.exec(body))) add(m.index, m[0].length, 'wr-pr-pas', TIP.pas(m[0])); }
+    if (ps.fill) { const re = /\b[a-z]+\b/gi; while ((m = re.exec(body))) if (PR_FILLER.has(m[0].toLowerCase())) add(m.index, m[0].length, 'wr-pr-fill', TIP.fill(m[0])); }
   }
 }
 function syllables(w) {
@@ -72,7 +82,7 @@ function proseStats(text, ps) {
   return { sents, words, long, avg, grade };
 }
 
-// The marks for the prose check in the visible ranges: [{ from, to, cls }] (cls is wr-pr-long, wr-pr-vlong, wr-pr-adv, ...).
+// The marks for the prose check in the visible ranges: [{ from, to, cls, tip }] (tip says why; cls is wr-pr-long, wr-pr-vlong, wr-pr-adv, ...).
 // ps: the prose settings (on, long, longN, vlong, dup, adv, pas, fill).
 function proseMarks(doc, visibleRanges, ps) {
   const out = [];

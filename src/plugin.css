@@ -484,6 +484,15 @@ body.wr-zen .wr-on .view-header { display: none; }
 .wr-pr-pas { background: rgba(60, 185, 105, 0.32); border-radius: 2px; }
 .wr-pr-fill { background: rgba(128, 128, 128, 0.22); border-bottom: 2px dotted var(--text-muted); border-radius: 2px; }
 .wr-pr-dup { text-decoration: underline wavy rgb(160, 60, 220) 2px; text-underline-offset: 4px; }
+.wr-pr-tip { position: fixed; z-index: 1000; max-width: 380px; padding: 12px 16px; border-radius: 10px; background: var(--background-primary); border: 1px solid var(--background-modifier-border); border-left: 5px solid var(--text-muted); box-shadow: 0 8px 28px rgba(0,0,0,.28); pointer-events: none; }
+.wr-pr-tip.is-long { border-left-color: rgb(235, 180, 0); }
+.wr-pr-tip.is-vlong { border-left-color: rgb(235, 60, 60); }
+.wr-pr-tip.is-adv { border-left-color: rgb(70, 140, 255); }
+.wr-pr-tip.is-pas { border-left-color: rgb(60, 185, 105); }
+.wr-pr-tip.is-fill { border-left-color: var(--text-muted); }
+.wr-pr-tip.is-dup { border-left-color: rgb(160, 60, 220); }
+.wr-pr-tip-head { font-size: var(--font-ui-medium); font-weight: 700; color: var(--text-normal); }
+.wr-pr-tip-why { margin-top: 4px; font-size: var(--font-ui-medium); line-height: 1.45; color: var(--text-muted); }
 .wr-pr-legend { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: baseline; margin: 12px 0; }
 .wr-pr-legend span.wr-pr-sw { padding: 1px 8px; white-space: nowrap; }
 
