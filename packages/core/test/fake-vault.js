@@ -50,6 +50,7 @@ function fakeVault(files) {
     get: (path) => nodes.get(path) || null,
     resolveLink: (target, source) => { const n = target.replace(/\.md$/, ''); for (const [p, f] of nodes) if (!f.children && f.extension === 'md' && (f.basename === n.split('/').pop() && (p === n + '.md' || p.endsWith('/' + n + '.md') || n === f.basename))) return f; return null; },
     text: (path) => texts.get(path),
+    links: (f) => [...String(texts.get(f.path) || '').matchAll(/\[\[([^\]|#]+)/g)].map((m) => ({ link: m[1] })),
     read: async (f) => texts.get(f.path),
     frontmatter: (f) => (f.extension === 'md' ? parseFm(texts.get(f.path) || '') : null),
     tags: () => [],

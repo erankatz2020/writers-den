@@ -3,6 +3,7 @@
 // It wraps the plugin object, so the core screens never touch the plugin class or Obsidian directly.
 // Phase 3 of the shared core split: this grows one screen at a time.
 const { addFilesToFolder } = require('../packages/core/src/ui/add-files');
+const { createProjectFiles } = require('../packages/core/src/ui/project');
 const { createReplace } = require('../packages/core/src/ui/replace');
 const { pdfToMarkdown } = require('../packages/core/src/logic/import');
 const { Component, MarkdownRenderer, MarkdownView, Menu, Notice, TFile, getAllTags, loadPdfJs, normalizePath, setIcon } = require('obsidian');
@@ -82,6 +83,8 @@ function createHost(plugin) {
       cachedRead: (file) => app.vault.cachedRead(file),
       // The note a [[link]] points to (or null), as seen from the note that holds the link.
       resolveLink: (target, sourcePath) => app.metadataCache.getFirstLinkpathDest(target, sourcePath),
+      // The [[links]] in a note: [{ link }].
+      links: (file) => { const c = app.metadataCache.getFileCache(file); return (c && c.links) || []; },
       frontmatter: (file) => { const c = app.metadataCache.getFileCache(file); return (c && c.frontmatter) || null; },
       tags: (file) => { const c = app.metadataCache.getFileCache(file); return c ? (getAllTags(c) || []) : []; },
       processFrontMatter: (file, fn) => app.fileManager.processFrontMatter(file, fn),
@@ -267,6 +270,7 @@ function createHost(plugin) {
   };
   // Replace in project lives in the core; it works through the rest of this host.
   host.replace = createReplace(host);
+  host.pf = createProjectFiles(host);
   return host;
 }
 

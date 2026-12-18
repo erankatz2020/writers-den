@@ -61,6 +61,7 @@ function fakeHost(over = {}) {
       create: (path, text) => state.vault.create(path, text),
       createFolder: (path) => state.vault.createFolder(path),
       resolveLink: (target, source) => state.vault.resolveLink(target, source),
+      links: (f) => state.vault.links(f),
       readBinary: async (f) => new TextEncoder().encode(state.vault.text(f.path) || '').buffer,
       copy: async (f, path) => { calls.push('copy:' + f.path + ':' + path); return state.vault.create(path, state.vault.text(f.path) || ''); },
       link: (f, sourcePath) => '[[' + f.basename + ']]',

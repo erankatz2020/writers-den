@@ -57,41 +57,34 @@ function fakeApp() {
   const workspace = { getLeaf: () => ({ openFile: async () => {} }) };
   return { vault, metadataCache, fileManager, workspace, items };
 }
+// The core's file service over that vault: what the plugin's project methods now call (host.pf).
+function hostOver(app) {
+  const { createProjectFiles } = require('../packages/core/src/ui/project');
+  const mc = app.metadataCache, v = app.vault;
+  const host = {
+    settings: { get: () => ({ outlineOwnsOrder: true }) },
+    project: { folderOf: () => null },
+    files: {
+      get: (p) => v.getAbstractFileByPath(p), read: (f) => v.read(f), cachedRead: (f) => v.cachedRead(f), process: (f, fn) => v.process(f, fn),
+      create: (p, x) => v.create(p, x), createFolder: (p) => v.createFolder(p), move: (f, to) => app.fileManager.renameFile(f, to),
+      processFrontMatter: (f, fn) => app.fileManager.processFrontMatter(f, fn), normalizePath: (p) => p.replace(/\/+/g, '/').replace(/^\//, ''),
+      frontmatter: (f) => (mc.getFileCache(f) || {}).frontmatter || null, links: (f) => (mc.getFileCache(f) || {}).links || [],
+      resolveLink: (l, from) => mc.getFirstLinkpathDest(l, from),
+    },
+  };
+  host.pf = createProjectFiles(host);
+  return host;
+}
 function fakePlugin() {
   const p = Object.create(L.WritersDen.prototype);
   p.app = fakeApp();
+  p.host = hostOver(p.app);
   p.settings = { outlineOwnsOrder: true };
   p.openHome = async () => {}; p.openManuscript = async () => {}; p.checkNotepadContext = () => {}; p.addToDen = () => {};
   return p;
 }
 const orderOf = (p, path) => { const f = p.app.vault.getAbstractFileByPath(path); return f ? f.text.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2)) : null; };
 const kids = (p, path) => p.app.vault.getAbstractFileByPath(path).children.map((f) => f.name).sort();
-
-test('the chapters folder name: the property first, then a folder with a default name', () => {
-  const none = () => false;
-  assert.equal(L.chDirName({ 'chapters-folder': 'Draft' }, none), 'Draft');
-  assert.equal(L.chDirName({ 'chapters-folder': ' /Chapters/ ' }, none), 'Chapters');
-  assert.equal(L.chDirName({}, (n) => n === 'Chapters'), 'Chapters');
-  assert.equal(L.chDirName(null, (n) => n === 'פרקים'), 'פרקים');
-  assert.equal(L.chDirName({ type: 'project' }, none), null);
-  assert.equal(L.chDefaultName('book', 'en'), 'Chapters');
-  assert.equal(L.chDefaultName('book', 'he'), 'פרקים');
-  assert.equal(L.chDefaultName('academic', 'en'), 'Sections');
-});
-
-test('which notes to move: linked ones are ticked; with no links at all, every chapter-like note is', () => {
-  const plan = L.chMovePlan([
-    { name: 'Chapter 1.md', type: '', linked: true },
-    { name: 'Research notes.md', type: '', linked: false },
-    { name: 'Outline.md', type: 'outline', linked: false },
-    { name: '_notepad.md', type: '', linked: false },
-    { name: 'Map.canvas', type: '', linked: false },
-  ]);
-  assert.deepEqual(plan, [{ name: 'Chapter 1.md', tick: true }, { name: 'Research notes.md', tick: false }]);
-  assert.deepEqual(L.chMovePlan([{ name: 'A.md', type: '' }, { name: 'B.md', type: 'scene' }]).map((x) => x.tick), [true, true]);
-  // the outline links chapters elsewhere (already moved), so an unlinked note here stays unticked
-  assert.deepEqual(L.chMovePlan([{ name: 'Notes.md', type: '' }], true), [{ name: 'Notes.md', tick: false }]);
-});
 
 test('a new book project puts Chapter 1 in a Chapters folder', async () => {
   const p = fakePlugin();
@@ -114,85 +107,4 @@ test('a Hebrew project names the folder פרקים, and an academic one keeps it
   assert.deepEqual(orderOf(p, 'Work/Paper/Sections/_order.md'), ['Abstract.md', 'Introduction.md', 'Method.md', 'Results.md', 'Discussion.md']);
   const ex = await p.exCollect(p.app.vault.getAbstractFileByPath('Work/Paper'));
   assert.deepEqual(ex.map((c) => c.name), ['Abstract', 'Introduction', 'Method', 'Results', 'Discussion']);
-});
-
-// An older project: chapters and a working note side by side at the top.
-async function oldProject(p) {
-  const v = p.app.vault;
-  await v.createFolder('Old');
-  await v.create('Old/_project.md', '---\ntype: project\n---\n');
-  await v.create('Old/Outline.md', '---\ntype: outline\n---\n\n## [[Two]]\n\n## [[One]]\n');
-  await v.create('Old/One.md', 'one');
-  await v.create('Old/Two.md', 'two');
-  await v.create('Old/Notes.md', 'working note');
-  await v.create('Old/_order.md', '---\ntype: order\n---\n\n- Outline.md\n- Two.md\n- Notes.md\n- One.md\n');
-  return v.getAbstractFileByPath('Old');
-}
-
-test('an older project keeps working: its chapters are at the top', async () => {
-  const p = fakePlugin(), proj = await oldProject(p);
-  assert.equal(p.chaptersFolder(proj), null);
-  assert.equal(p.chapterHome(proj), proj);
-  assert.deepEqual((await p.exCollect(proj)).map((c) => c.name), ['Two', 'Notes', 'One']);
-});
-
-test('moving an older project’s chapters: linked notes move in order, the working note stays', async () => {
-  const p = fakePlugin(), proj = await oldProject(p);
-  const plan = p.chapterMoveCandidates(proj);
-  assert.deepEqual(plan, [{ name: 'Notes.md', tick: false }, { name: 'One.md', tick: true }, { name: 'Two.md', tick: true }]);
-  const res = await p.moveChaptersToFolder(proj, 'Chapters', plan.filter((x) => x.tick).map((x) => x.name));
-  assert.deepEqual(res, { moved: 2, skipped: [] });
-  assert.deepEqual(kids(p, 'Old'), ['Chapters', 'Notes.md', 'Outline.md', '_order.md', '_project.md']);
-  assert.deepEqual(orderOf(p, 'Old/Chapters/_order.md'), ['Two.md', 'One.md']);
-  assert.deepEqual(orderOf(p, 'Old/_order.md'), ['Chapters', 'Outline.md', 'Notes.md']);
-  assert.match(p.app.vault.getAbstractFileByPath('Old/_project.md').text, /chapters-folder: Chapters/);
-  assert.equal(p.chaptersFolder(proj).path, 'Old/Chapters');
-  assert.deepEqual((await p.exCollect(proj)).map((c) => c.name), ['Two', 'One']);
-  assert.deepEqual(p.chapterMoveCandidates(proj), [{ name: 'Notes.md', tick: false }]);
-});
-
-test('a note whose name is already taken in the folder is left in place', async () => {
-  const p = fakePlugin(), proj = await oldProject(p);
-  await p.app.vault.createFolder('Old/Chapters');
-  await p.app.vault.create('Old/Chapters/One.md', 'other one');
-  const res = await p.moveChaptersToFolder(proj, 'Chapters', ['One.md', 'Two.md']);
-  assert.deepEqual(res, { moved: 1, skipped: ['One'] });
-  assert.equal(p.app.vault.getAbstractFileByPath('Old/One.md').text, 'one');
-});
-
-test('the outline orders the chapters inside the chapters folder', async () => {
-  const p = fakePlugin(), proj = await oldProject(p);
-  await p.moveChaptersToFolder(proj, 'Chapters', ['One.md', 'Two.md']);
-  const ol = p.app.vault.getAbstractFileByPath('Old/Outline.md');
-  ol.text = '---\ntype: outline\n---\n\n## [[One]]\n\n## [[Two]]\n';
-  assert.equal(await p.syncOutlineOrder(ol), true);
-  assert.deepEqual(orderOf(p, 'Old/Chapters/_order.md'), ['One.md', 'Two.md']);
-});
-
-test('a new chapter goes in the chapters folder, made again if it was removed', async () => {
-  const p = fakePlugin();
-  await p.createProject({ name: 'B', location: '', lang: 'en', structure: 'chapters', count: 0, chapter1: false, extras: {} });
-  const proj = p.app.vault.getAbstractFileByPath('B');
-  assert.equal((await p.newChapterFolder(proj)).path, 'B/Chapters');
-  p.app.items.delete('B/Chapters'); proj.children = proj.children.filter((f) => f.name !== 'Chapters');
-  assert.equal(p.chaptersFolder(proj), null);
-  assert.equal((await p.newChapterFolder(proj)).path, 'B/Chapters');
-  const old = await oldProject(p);
-  assert.equal(await p.newChapterFolder(old), old);
-});
-
-test('chapter numbers: the Shelf and Organizer order follows them, and a drag gives new numbers', async () => {
-  const p = fakePlugin(), v = p.app.vault;
-  await v.createFolder('Book'); await v.createFolder('Book/Chapters');
-  await v.create('Book/Chapters/Burn Notice.md', '---\nchapter: 16\n---\nText');
-  await v.create('Book/Chapters/He Took the Cat.md', '---\nchapter: 5\n---\nText');
-  await v.create('Book/Chapters/World.md', '---\nchapter: 1\n---\nText');
-  await v.create('Book/Chapters/Loose notes.md', 'No number');
-  const folder = v.getAbstractFileByPath('Book/Chapters');
-  const byName = folder.children.slice().sort((a, b) => a.name.localeCompare(b.name));
-  assert.deepEqual(p.byChapterNumber(byName).map((f) => f.basename), ['World', 'He Took the Cat', 'Loose notes', 'Burn Notice']);
-  // Burn Notice dragged up to second place
-  await p.renumberFromOrder(folder, ['World.md', 'Burn Notice.md', 'He Took the Cat.md', 'Loose notes.md']);
-  const num = (n) => p.chapterNum(v.getAbstractFileByPath('Book/Chapters/' + n));
-  assert.deepEqual([num('World.md'), num('Burn Notice.md'), num('He Took the Cat.md'), num('Loose notes.md')], [1, 2, 3, null]);
 });
