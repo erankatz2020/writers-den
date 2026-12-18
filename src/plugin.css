@@ -582,6 +582,7 @@ body.wr-zen.wr-zenbar-hover .wr-denbar:hover, body.wr-zen:not(.wr-zenbar-show):n
 .wr-ex-words { font-size: var(--font-ui-smaller); color: var(--text-faint); }
 .wr-ex-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .wr-ex-status { flex: 1; color: var(--text-muted); font-size: var(--font-ui-small); }
+.wr-ex-status.is-warn { color: var(--text-error); font-weight: 600; background: rgba(var(--color-red-rgb), 0.12); border-left: 3px solid var(--text-error); border-radius: var(--radius-s); padding: 4px 8px; }
 /* Replace in project */
 .wr-rp { min-width: 520px; }
 .wr-rp-list { max-height: 340px; }
