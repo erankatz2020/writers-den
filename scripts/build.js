@@ -2,7 +2,7 @@
 //
 // It checks the sources, then bundles them with esbuild into the two files Obsidian installs:
 //   src/plugin.js  -> main.js    (one CommonJS file; not minified, so it stays readable for review)
-//   src/plugin.css -> styles.css (an exact copy)
+//   src/obsidian-vars.css, then packages/core/styles/*.css (in file-name order) -> styles.css (joined, one after the other)
 // obsidian, electron and @codemirror/* are left out of the bundle: Obsidian supplies them at run time,
 // and Node's own modules are never bundled. Today src/plugin.js is one file with nothing of its own to
 // pull in, so main.js is the same code in esbuild's wrapper; once code moves into packages/core the
@@ -42,10 +42,18 @@ if (js) {
   }
 }
 
-// src/plugin.css: braces must balance (comments and strings ignored).
-const css = readBytes("src/plugin.css");
-if (css) {
-  const stripped = css.toString("utf8")
+// The stylesheet: the core's style files, in file-name order, joined into one. Braces must balance in each (comments
+// and strings ignored).
+const styleDir = path.join(root, "packages", "core", "styles");
+const styleFiles = fs.existsSync(styleDir) ? fs.readdirSync(styleDir).filter((n) => n.endsWith(".css")).sort() : [];
+if (!styleFiles.length) problems.push("packages/core/styles has no .css files");
+// What the host's own names (--wd-*) mean in Obsidian comes first, then the core's files.
+const parts = [];
+const hostVars = "src/obsidian-vars.css";
+for (const name of [null, ...styleFiles]) {
+  const bytes = readBytes(name ? path.join("packages", "core", "styles", name) : hostVars);
+  if (!bytes) continue;
+  const stripped = bytes.toString("utf8")
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, "");
   let depth = 0;
@@ -53,8 +61,10 @@ if (css) {
     if (ch === "{") depth++;
     else if (ch === "}" && --depth < 0) break;
   }
-  if (depth !== 0) problems.push("src/plugin.css has unbalanced { }");
+  if (depth !== 0) problems.push(`${name ? "packages/core/styles/" + name : hostVars} has unbalanced { }`);
+  parts.push(bytes);
 }
+const css = Buffer.concat(parts);
 
 // manifest.json: valid JSON with the fields Obsidian needs, and listed in versions.json.
 const manifest = readBytes("manifest.json");
@@ -109,7 +119,7 @@ try {
 }
 fs.writeFileSync(path.join(root, "styles.css"), css);
 
-console.log("Built main.js (bundled by esbuild from src/plugin.js) and styles.css (a copy of src/plugin.css). Release files:");
+console.log("Built main.js (bundled by esbuild from src/plugin.js) and styles.css (the core's style files joined). Release files:");
 for (const name of ["main.js", "manifest.json", "styles.css"]) {
   const bytes = fs.readFileSync(path.join(root, name));
   const sha = crypto.createHash("sha256").update(bytes).digest("hex");

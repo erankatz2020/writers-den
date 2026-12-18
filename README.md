@@ -109,7 +109,7 @@ Writer’s Den is not in Obsidian’s Community plugins list yet. Until it is, i
 
 ## Developing
 
-The plugin's code is `src/plugin.js` and its styles are `src/plugin.css`, written by hand in plain JavaScript (no TypeScript). `npm run build` bundles the code into `main.js` with esbuild (not minified, so it stays readable) and copies the styles to `styles.css`, the files Obsidian loads, after checking `manifest.json`. Those two files are not stored in the repo; they are in every release. Edit the files in `src/`, then run `npm run build`. With the Hot-Reload plugin and an empty `.hotreload` file in the plugin folder, changes reload on save. Use a test vault, not your working vault.
+The plugin's code is `src/plugin.js` and its styles are the files in `packages/core/styles/` (and `src/obsidian-vars.css`), written by hand in plain JavaScript and CSS (no TypeScript). `npm run build` bundles the code into `main.js` with esbuild (not minified, so it stays readable) and joins the style files into `styles.css`, the files Obsidian loads, after checking `manifest.json`. Those two files are not stored in the repo; they are in every release. Edit the files in `src/`, then run `npm run build`. With the Hot-Reload plugin and an empty `.hotreload` file in the plugin folder, changes reload on save. Use a test vault, not your working vault.
 
 **Lint.** `npm install`, then `npm run lint`. It runs Obsidian’s own ESLint rules ([eslint-plugin-obsidianmd](https://github.com/obsidianmd/eslint-plugin)), the checks Obsidian publishes for testing a plugin before its automated review (the Community directory reviews every release). Node is only needed for this; the plugin itself has no dependencies. The *Lint* check runs it on every pull request.
 

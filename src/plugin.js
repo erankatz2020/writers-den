@@ -935,7 +935,7 @@ class CardstackView extends ItemView {
     const pal = tb.createDiv({ cls: 'wr-cs-pal' });
     for (const col of ['', ...Object.keys(CS_COLORS)]) {
       const sw = pal.createEl('button', { cls: 'wr-cs-sw' + (k.color === col ? ' is-on' : ''), attr: { 'aria-label': col || 'No colour' } });
-      sw.style.background = col ? CS_COLORS[col] : 'var(--background-primary)';
+      sw.style.background = col ? CS_COLORS[col] : 'var(--wd-background-primary)';
       sw.addEventListener('click', (e) => { e.stopPropagation(); k.color = col; this.commit(true); });
     }
     tool('palette', 'Colour', () => pal.toggleClass('is-open', !pal.hasClass('is-open')));

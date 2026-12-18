@@ -82,7 +82,7 @@ class ShelfUI {
     } catch (e) {
       console.error('Writer’s Den shelf open', e);
       this.contentEl.empty();
-      this.contentEl.createDiv({ text: 'Shelf open error: ' + (e && e.message ? e.message : e) + '\n' + String(e && e.stack || '').split('\n').slice(0, 3).join('\n'), attr: { style: 'white-space: pre-wrap; padding: 10px; color: var(--text-error); font-size: 12px;' } });
+      this.contentEl.createDiv({ text: 'Shelf open error: ' + (e && e.message ? e.message : e) + '\n' + String(e && e.stack || '').split('\n').slice(0, 3).join('\n'), attr: { style: 'white-space: pre-wrap; padding: 10px; color: var(--wd-text-error); font-size: 12px;' } });
     }
   }
 
@@ -174,7 +174,7 @@ class ShelfUI {
     catch (e) {
       console.error('Writer’s Den shelf', e);
       this.contentEl.empty();
-      this.contentEl.createDiv({ text: 'Shelf error: ' + (e && e.message ? e.message : e) + (e && e.stack ? '\n' + String(e.stack).split('\n').slice(0, 3).join('\n') : ''), attr: { style: 'white-space: pre-wrap; padding: 10px; color: var(--text-error); font-size: 12px;' } });
+      this.contentEl.createDiv({ text: 'Shelf error: ' + (e && e.message ? e.message : e) + (e && e.stack ? '\n' + String(e.stack).split('\n').slice(0, 3).join('\n') : ''), attr: { style: 'white-space: pre-wrap; padding: 10px; color: var(--wd-text-error); font-size: 12px;' } });
     }
   }
 

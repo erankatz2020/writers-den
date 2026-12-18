@@ -2,7 +2,7 @@
 // The Organizer's flags, columns and sums. Moved out of src/plugin.js unchanged (phase 3 of the shared core split).
 const { pad2 } = require('./format');
 
-const FLAGS = { draft: { label: 'Draft', color: 'var(--color-blue)' }, revise: { label: 'Revise', color: 'var(--color-red)' }, done: { label: 'Done', color: 'var(--color-green)' } };
+const FLAGS = { draft: { label: 'Draft', color: 'var(--wd-color-blue)' }, revise: { label: 'Revise', color: 'var(--wd-color-red)' }, done: { label: 'Done', color: 'var(--wd-color-green)' } };
 const OG_COLS = {
   flag: { label: 'Flag', w: '110px' },
   words: { label: 'Words', w: '80px' },

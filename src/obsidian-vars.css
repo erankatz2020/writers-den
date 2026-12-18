@@ -1,0 +1,47 @@
+/* The core's styles read the host's colours, fonts and radii through --wd-* names (see CLAUDE.md). This file is the Obsidian
+   side: it says what each --wd-* name is in Obsidian. The desktop app will have its own file saying the same for itself.
+   The names are set on the body, and again on the Den pane and the cork cards, which change some of Obsidian's own values
+   for their insides (the Den looks, the card ink): there each --wd-* name takes the changed value. */
+body, .wr-on, .wr-cb-card {
+  --wd-text-muted: var(--text-muted);
+  --wd-interactive-accent: var(--interactive-accent);
+  --wd-background-modifier-border: var(--background-modifier-border);
+  --wd-text-normal: var(--text-normal);
+  --wd-background-modifier-hover: var(--background-modifier-hover);
+  --wd-font-ui-smaller: var(--font-ui-smaller);
+  --wd-background-secondary: var(--background-secondary);
+  --wd-background-primary: var(--background-primary);
+  --wd-text-faint: var(--text-faint);
+  --wd-font-ui-small: var(--font-ui-small);
+  --wd-text-accent: var(--text-accent);
+  --wd-text-error: var(--text-error);
+  --wd-font-ui-large: var(--font-ui-large);
+  --wd-background-modifier-border-hover: var(--background-modifier-border-hover);
+  --wd-font-text: var(--font-text);
+  --wd-text-on-accent: var(--text-on-accent);
+  --wd-radius-m: var(--radius-m);
+  --wd-radius-l: var(--radius-l);
+  --wd-color-green: var(--color-green);
+  --wd-background-modifier-active-hover: var(--background-modifier-active-hover);
+  --wd-font-ui-medium: var(--font-ui-medium);
+  --wd-radius-s: var(--radius-s);
+  --wd-font-monospace: var(--font-monospace);
+  --wd-font-interface: var(--font-interface);
+  --wd-color-red: var(--color-red);
+  --wd-color-pink: var(--color-pink);
+  --wd-color-orange: var(--color-orange);
+  --wd-text-warning: var(--text-warning);
+  --wd-text-success: var(--text-success);
+  --wd-text-highlight-bg: var(--text-highlight-bg);
+  --wd-shadow-s: var(--shadow-s);
+  --wd-inline-title-color: var(--inline-title-color);
+  --wd-font-text-size: var(--font-text-size);
+  --wd-color-yellow: var(--color-yellow);
+  --wd-color-red-rgb: var(--color-red-rgb);
+  --wd-color-green-rgb: var(--color-green-rgb);
+  --wd-caret-color: var(--caret-color);
+  --wd-background-secondary-alt: var(--background-secondary-alt);
+  --wd-background-primary-alt: var(--background-primary-alt);
+  --wd-color-blue: var(--color-blue);
+}
+
