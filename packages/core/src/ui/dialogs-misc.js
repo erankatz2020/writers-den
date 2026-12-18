@@ -4,6 +4,12 @@
 // (phase 4 of the shared core split): each asks the Host for its window (host.ui.dialog). Nothing looks or works differently.
 const { WritingLogUI } = require('./writing-log');
 
+// "Cmd+Enter" on a Mac, "Ctrl+Enter" elsewhere: the key that sends a comment box.
+function sendKey(el) {
+  const w = el.ownerDocument && el.ownerDocument.defaultView, nav = w && w.navigator;
+  return /Mac|iPhone|iPad/i.test((nav && (nav.platform || nav.userAgent)) || '') ? 'Cmd+Enter' : 'Ctrl+Enter';
+}
+
 // Pick files to add to a manuscript. files: the notes that can be added; onDone gets the ones picked.
 function msAddDialog(host, files, onDone) {
   host.ui.dialog({
@@ -54,7 +60,7 @@ function msCommentDialog(host, quote, onDone) {
       const ta = c.createEl('textarea', { cls: 'wr-ms-cm-new', attr: { rows: '7', placeholder: 'Write your comment…', dir: 'auto' } });
       const foot = c.createDiv({ cls: 'modal-button-container' });
       foot.createEl('button', { text: 'Cancel' }).addEventListener('click', () => ctl.close());
-      const ok = foot.createEl('button', { text: 'Comment', cls: 'mod-cta' });
+      const ok = foot.createEl('button', { text: 'Comment (' + sendKey(c) + ')', cls: 'mod-cta' });
       const go = () => { const v = ta.value; ctl.close(); onDone(v); };
       ok.addEventListener('click', go);
       ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } });
@@ -72,8 +78,8 @@ function commentDialog(host, text, onSubmit) {
       quote.setAttribute('dir', 'auto');
       const ta = c.createEl('textarea', { cls: 'wr-np-edit-area', attr: { rows: '3', placeholder: 'Comment (optional): why you are keeping this', dir: 'auto' } });
       const row = c.createDiv({ cls: 'wr-np-modal-row' });
-      row.createEl('span', { cls: 'wr-np-hint', text: 'Cmd+Enter to send, Esc to cancel' });
-      const btn = row.createEl('button', { text: 'Send', cls: 'mod-cta' });
+      row.createEl('span', { cls: 'wr-np-hint', text: sendKey(c) + ' to send, Esc to cancel' });
+      const btn = row.createEl('button', { text: 'Send (' + sendKey(c) + ')', cls: 'mod-cta' });
       const submit = () => { const v = ta.value.replace(/\s+$/, ''); ctl.close(); onSubmit(v); };
       btn.addEventListener('click', submit);
       ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); } });
