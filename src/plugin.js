@@ -6,6 +6,7 @@ const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Modal
 const { Menu } = require('../packages/core/src/ui/menu');
 const { wikiMarks } = require('../packages/core/src/editor/wiki-marks');
 const { proseMarks, proseStats } = require('../packages/core/src/editor/prose');
+const { citeMarks } = require('../packages/core/src/editor/cite-marks');
 const { countWords } = require('../packages/core/src/logic/words');
 const { EditorView, Decoration, ViewPlugin, WidgetType } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
@@ -3355,36 +3356,17 @@ module.exports = class WritersDen extends Plugin {
       build(view) {
         this.t = plugin._citeTick; this.lp = live(view);
         if (!plugin.settings.cite.on) return Decoration.none;
-        const doc = view.state.doc, out = [], known = plugin.zot.loaded, col = plugin.settings.cite.color;
+        const known = plugin.zot.loaded, col = plugin.settings.cite.color;
         const look = col && /^#[0-9a-f]{3,8}$/i.test(col) ? { style: '--wr-cite-color: ' + col } : {};
         const fmtOn = this.lp && known && plugin.settings.cite.formatted !== false;
         const style = fmtOn ? plugin.citeStyleFor(fileOf(view)) : '';
-        const sel = view.state.selection.ranges, need = [];
-        let fmEnd = 0, fence = false;
-        if (doc.line(1).text === '---') for (let i = 2; i <= Math.min(doc.lines, 80); i++) if (doc.line(i).text === '---') { fmEnd = i; break; }
-        for (const { from, to } of view.visibleRanges) {
-          let pos = from;
-          while (pos <= to) {
-            const line = doc.lineAt(pos);
-            if (/^\s*(```|~~~)/.test(line.text)) fence = !fence;
-            else if (!fence && line.number > fmEnd && line.text.includes('@')) {
-              for (const c of citeMatches(line.text)) {
-                if (!c.bracket && !plugin.citeItem(c.keys[0].key)) continue;
-                const a = line.from + c.from, b = line.from + c.to;
-                if (fmtOn && c.keys.every((k) => plugin.citeItem(k.key)) && !sel.some((r) => (r.empty ? r.head > a && r.head < b : r.from < b && r.to > a))) {
-                  const f = plugin.citeFormat(line.text.slice(c.from, c.to), !c.bracket, style, need);
-                  if (f) { out.push(Decoration.replace({ widget: new CiteWidget(plugin, f.text, f.tip, c.keys.length === 1 ? c.keys[0].key : '') }).range(a, b)); continue; }
-                }
-                if (c.bracket) out.push(Decoration.mark({ class: 'wr-cite', attributes: look }).range(a, b));
-                for (const k of c.keys) {
-                  const miss = known && !plugin.citeItem(k.key);
-                  out.push(Decoration.mark({ class: 'wr-cite-key' + (c.bracket ? '' : ' wr-cite') + (miss ? ' is-missing' : ''), attributes: Object.assign({ 'data-cite': k.key }, look) }).range(line.from + k.from, line.from + k.to));
-                }
-              }
-            }
-            pos = line.to + 1;
-          }
-        }
+        const { marks, need } = citeMarks(view.state.doc, view.visibleRanges, {
+          item: (k) => plugin.citeItem(k), known, fmtOn, style, look, sel: view.state.selection.ranges,
+          format: (src, narr, st, nd) => plugin.citeFormat(src, narr, st, nd),
+        });
+        const out = marks.map((m) => (m.type === 'widget'
+          ? Decoration.replace({ widget: new CiteWidget(plugin, m.text, m.tip, m.key) }).range(m.from, m.to)
+          : Decoration.mark({ class: m.cls, attributes: m.attrs }).range(m.from, m.to)));
         if (need.length) plugin.citeFmtQueue(style, need);
         return Decoration.set(out, true);
       }
