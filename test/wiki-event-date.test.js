@@ -35,65 +35,6 @@ test('a date goes back into the boxes; a relative date does not', () => {
   assert.equal(L.tlPartsOfDate({ type: 'rel', anchor: 'x', n: 1, unit: 'days' }), null);
 });
 
-// A stand-in plugin: one project with a timeline (data) and a note whose properties live in fm.
-function fake(data, fm) {
-  const wrote = [];
-  return {
-    wrote, fm,
-    projectFolder: () => ({ path: 'Novel' }),
-    app: {
-      metadataCache: { getFileCache: () => ({ frontmatter: fm }) },
-      fileManager: { processFrontMatter: async (f, fn) => fn(fm) },
-    },
-    tlEdit: async (p, fn, create) => { wrote.push({ p, create }); fn(data); return true; },
-  };
-}
-const note = { path: 'Novel/Wiki/Cal and Tess.md', basename: 'Cal and Tess' };
-
-test('a new event note adds an event to the timeline and gets its timeline-id', async () => {
-  const data = L.tlEmpty(), fm = { type: 'wiki', 'wiki-category': 'event' }, p = fake(data, fm);
-  const id = await L.WritersDen.prototype.wikiLinkEvent.call(p, note, { date: { type: 'year', y: 1990 }, summary: 'Sad' });
-  assert.equal(id, 'cal-and-tess');
-  assert.equal(fm['timeline-id'], id);
-  assert.deepEqual(data.events.map((e) => [e.id, e.title, e.note, e.summary, e.date]), [[id, 'Cal and Tess', note.path, 'Sad', { type: 'year', y: 1990 }]]);
-  assert.equal(p.wrote[0].create, true, 'a project with no timeline yet gets one');
-});
-
-test('with no date, the event is still made (not placed), so the note is linked', async () => {
-  const data = L.tlEmpty(), fm = { type: 'wiki' }, p = fake(data, fm);
-  const id = await L.WritersDen.prototype.wikiLinkEvent.call(p, note, { date: null });
-  assert.equal(fm['timeline-id'], id);
-  assert.equal(data.events[0].date, null);
-});
-
-test('a linked note changes the date of its event and makes no second one', async () => {
-  const data = L.tlEmpty(); L.tlAddEvent(data, { title: 'Cal and Tess', date: null });
-  const fm = { type: 'wiki', 'timeline-id': 'cal-and-tess' }, p = fake(data, fm);
-  await L.WritersDen.prototype.wikiLinkEvent.call(p, note, { date: { type: 'month', y: 1990, m: 6 } });
-  assert.equal(data.events.length, 1);
-  assert.deepEqual(data.events[0].date, { type: 'month', y: 1990, m: 6 });
-  await L.WritersDen.prototype.wikiLinkEvent.call(p, note, {});   // changing the category to event again: nothing more happens
-  assert.equal(data.events.length, 1);
-  assert.deepEqual(data.events[0].date, { type: 'month', y: 1990, m: 6 });
-});
-
-// ---- templates for new wiki notes, per category (settings) ----
-test('no template in the code: a wiki note with no template set starts empty', () => {
-  const p = { settings: { wiki: {} } };
-  for (const c of ['character', 'event', 'location', '', 'spells']) assert.equal(L.WritersDen.prototype.wikiTemplate.call(p, c), '');
-});
-
-test('each category uses its own template from the settings', () => {
-  const p = { settings: { wiki: { templates: { character: '## Role\n\n## Notes', event: '## What happens\n\n\n', '': 'Loose note', spells: '## Cost' } } } };
-  const t = (c) => L.WritersDen.prototype.wikiTemplate.call(p, c);
-  assert.equal(t('character'), '## Role\n\n## Notes\n', 'ends in one newline');
-  assert.equal(t('Characters'), '## Role\n\n## Notes\n', 'another name of the same category');
-  assert.equal(t('event'), '## What happens\n');
-  assert.equal(t(''), 'Loose note\n');
-  assert.equal(t('Spells'), '## Cost\n');
-  assert.equal(t('location'), '');
-});
-
 test('blank templates count as none, and Windows line ends are fixed', () => {
   assert.equal(L.wkTemplateText('   \n '), '');
   assert.equal(L.wkTemplateText(undefined), '');

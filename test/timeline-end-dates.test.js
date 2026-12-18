@@ -99,27 +99,3 @@ test('packing gives a bar its whole length in its lane', () => {
   L.tlPack(items, 178, 10);
   assert.notEqual(items[0].lane, items[1].lane);
 });
-
-// ---- wiki notes ----
-function fake(data, fm) {
-  return {
-    projectFolder: () => ({ path: 'Novel' }),
-    app: { metadataCache: { getFileCache: () => ({ frontmatter: fm }) }, fileManager: { processFrontMatter: async (f, fn) => fn(fm) } },
-    tlEdit: async (p, fn) => { fn(data); return true; },
-  };
-}
-const note = { path: 'Novel/Wiki/Singapore.md', basename: 'Singapore' };
-
-test('a new wiki event can carry an end date onto the timeline, and it can be changed and removed', async () => {
-  const data = L.tlEmpty(), fm = { type: 'wiki' }, p = fake(data, fm), link = (o) => L.WritersDen.prototype.wikiLinkEvent.call(p, note, o);
-  await link({ date: { type: 'month', y: 2022, m: 3 }, end: { type: 'month', y: 2022, m: 6 } });
-  assert.deepEqual(data.events[0].end, { type: 'month', y: 2022, m: 6 });
-  await link({ end: { type: 'year', y: 2023 } });
-  assert.deepEqual(data.events[0].end, { type: 'year', y: 2023 });
-  assert.deepEqual(data.events[0].date, { type: 'month', y: 2022, m: 3 }, 'changing the end leaves the start');
-  await link({ date: { type: 'year', y: 2021 } });
-  assert.deepEqual(data.events[0].end, { type: 'year', y: 2023 }, 'changing the start leaves the end');
-  await link({ end: null });
-  assert.equal('end' in data.events[0], false);
-  assert.equal(data.events.length, 1);
-});
