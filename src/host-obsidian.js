@@ -284,6 +284,7 @@ function createHost(plugin) {
       projectFile: (file) => plugin.citeProjectFile(file),
       ranges: (text) => plugin.citeRanges(text),
       hoverAt: (el) => plugin.citeHoverAt(el),
+      keyFixer: (el) => plugin.citeKeyFixer(el),
     },
 
     // The project's outline note and what it drives (chapter order and numbers).

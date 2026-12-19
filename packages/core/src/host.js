@@ -217,6 +217,7 @@
  * @property {() => (any|null)} target   Where a citation goes: the note being edited, or the chapter box last typed in on a Manuscript page.
  * @property {(file:FileRef) => (FileRef|null)} projectFile   The project note (_project.md) that holds a file's reference style.
  * @property {(text:string) => {from:number, to:number, cls:string, attrs:object}[]} ranges   The pieces of a plain text to colour as citations.
+ * @property {(el:HTMLElement) => (((key:string, newKey:string) => void)|null)} keyFixer   For a citation shown in the editor: a function that swaps a misspelt key for a suggested one; null elsewhere.
  * @property {(el:(HTMLElement|null)) => void} hoverAt   The mouse is on this citation (or on none): show its card, or let it go.
  *
  * @typedef {object} HostCiteBook   citeBook(texts, style, opt), citeBookNote(cb), citeRefsChapter(cb, style, rtl), citeSuggest(key, max), citeSourcesName().
