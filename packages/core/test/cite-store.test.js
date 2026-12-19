@@ -78,3 +78,16 @@ test('a citation goes into a chapter box at the cursor, and joins an existing on
   assert.match(ta.value, /\[@smith2020; @smith2020\]/);
   assert.deepEqual(store.citeRanges('x [@smith2020] y').map((r) => r.cls), ['wr-cite', 'wr-cite wr-cite-key', 'wr-cite']);
 });
+
+test('citeSearch finds sources by any word of author, year, title or key, and starts with the ones used lately', () => {
+  const { citeSearch } = require('../src/logic/cite');
+  const a = { lib: 'u', k: 'A', t: 'Power analyses', a: [{ l: 'Faul', f: 'Franz' }], y: '2009', ck: 'faul2009' };
+  const b = { lib: 'u', k: 'B', t: 'Attachment in adults', a: [{ l: 'Bowlby', f: 'John' }], y: '1988', ck: 'bowlby1988' };
+  const c = { lib: 'u', k: 'C', t: 'Faulty towers', a: [{ l: 'Cleese', f: 'John' }], y: '1975', ck: 'cleese1975' };
+  const key = (it) => it.ck;
+  assert.deepEqual(citeSearch([a, b, c], 'faul 2009', key, [], 10), [a]);
+  assert.deepEqual(citeSearch([a, b, c], 'john', key, [], 10), [b, c]);
+  assert.deepEqual(citeSearch([a, b, c], 'faul', key, [], 10), [a, c], 'a name that starts with it comes first');
+  assert.deepEqual(citeSearch([a, b, c], '', key, ['u:C'], 2), [c, a], 'nothing typed: used lately first');
+  assert.deepEqual(citeSearch([a, b, c], 'nothing like this', key, [], 10), []);
+});
