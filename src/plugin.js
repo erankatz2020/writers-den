@@ -2767,6 +2767,15 @@ module.exports = class WritersDen extends Plugin {
     const f = this.app.vault.getAbstractFileByPath(c.path);
     if (!(f instanceof TFile)) { new Notice('That note no longer exists'); return; }
     const ws = this.app.workspace;
+    // A chapter shown in an open Manuscript: take the writer to the place in the book, not to the loose note.
+    for (const ml of ws.getLeavesOfType(MS_VIEW)) {
+      const ui = ml.view && ml.view.ui;
+      if (ui && ui.chs && ui.chs.some((x) => x.file === f)) {
+        ws.revealLeaf(ml);
+        if (!ui.revealPassage(f.path, c.passage)) new Notice('The passage was edited, so it can no longer be found');
+        return;
+      }
+    }
     let leaf = null;
     ws.iterateAllLeaves((l) => { if (!leaf && l.view instanceof MarkdownView && l.view.file === f) leaf = l; });
     if (!leaf) { leaf = ws.getLeaf('tab'); await leaf.openFile(f); }
