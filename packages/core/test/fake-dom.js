@@ -7,7 +7,7 @@ class FakeEl {
     this.tag = tag; this.parent = parent; this.children = []; this.listeners = {};
     this.cls = opts.cls || ''; this.text = opts.text || ''; this.attr = opts.attr || {};
     for (const k of Object.keys(this.attr)) if (k.startsWith('data-')) this.dataset[k.slice(5).replace(/-(\w)/g, (m, c) => c.toUpperCase())] = this.attr[k];
-    this.value = opts.value !== undefined ? opts.value : ''; this.selected = false; this.style = { setProperty() {} }; this.tabIndex = 0; this.disabled = false;
+    this.value = opts.value !== undefined ? opts.value : ''; this.selected = false; this.style = { setProperty() {}, removeProperty() {} }; this.tabIndex = 0; this.disabled = false;
   }
   get isConnected() { return true; }
   createEl(tag, opts = {}) { const e = new FakeEl(tag, opts, this); this.children.push(e); if (tag === 'option' && this.tag === 'select' && this.children.length === 1) this.value = e.value; return e; }
@@ -23,7 +23,7 @@ class FakeEl {
   setAttr(k, v) { this.attr[k] = v; }
   getAttribute(k) { return this.attr[k] === undefined ? null : this.attr[k]; }
   contains(e) { return e === this || this.all().includes(e); }
-  get ownerDocument() { return { createElementNS: (ns, tag) => new FakeEl(tag), defaultView: { setTimeout: (fn) => { fn(); return 0; } }, addEventListener() {}, removeEventListener() {}, activeElement: null }; }
+  get ownerDocument() { return { body: new FakeEl('body'), createElementNS: (ns, tag) => new FakeEl(tag), defaultView: { setTimeout: (fn) => { fn(); return 0; } }, addEventListener() {}, removeEventListener() {}, activeElement: null }; }
   after(n) { if (!this.parent) return; if (n.parent) n.parent.children = n.parent.children.filter((c) => c !== n); const i = this.parent.children.indexOf(this); this.parent.children.splice(i + 1, 0, n); n.parent = this.parent; }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); }
   replaceWith(n) { if (!this.parent) return; const i = this.parent.children.indexOf(this); if (i >= 0) this.parent.children[i] = n; n.parent = this.parent; }

@@ -3,8 +3,8 @@
 // chosen style; the note that says which citations had no source (with a guess at the key meant); and where sources are
 // looked up, in words. Moved out of src/plugin.js (loader cleanup, part 3). The plugin's methods of the same names call
 // these. The sources themselves (the reference file, Zotero) stay behind host.cite.
-const { exStrip } = require('../logic/export');
-const { citeScan, citeParse, citeText, citeBibMd, citeCslOf, citeShort, citeLocParts, citeLocator, citeNotePage, citeCluster, citeIsNoteStyle, citeReplaceText, citeJoin, citeFallbackBib } = require('../logic/cite');
+const { exInline, exIsRtl, exStrip } = require('../logic/export');
+const { citeScan, citeParse, citeText, citeBibMd, citeCslOf, citeShort, citeLocParts, citeLocator, citeNotePage, citeCluster, citeIsNoteStyle, citeReplaceText, citeJoin, citeFallbackBib, citeRefTitle } = require('../logic/cite');
 const { refFormat, refPlain } = require('../logic/refs');
 
 function createCiteBook(host) {
@@ -149,7 +149,14 @@ function createCiteBook(host) {
     return bits.join(' ');
   }
 
-  return { citeBook, citeBookNote, citeSuggest, citeSourcesName };
+  // The reference list as a last chapter of a compiled book.
+  function citeRefsChapter(cb, style, rtl) {
+    if (!cb || !cb.refs.length) return null;
+    const title = citeRefTitle(style, rtl);
+    return { title, refs: true, rtl, blocks: cb.refs.map((md) => ({ t: 'p', runs: exInline(md), rtl: exIsRtl(md), ref: true })) };
+  }
+
+  return { citeBook, citeBookNote, citeRefsChapter, citeSuggest, citeSourcesName };
 }
 
 module.exports = { createCiteBook };

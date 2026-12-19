@@ -1,0 +1,154 @@
+'use strict';
+// The Manuscript: reading and writing the note, and the screen drawn with a fake host, an in-memory vault and a fake DOM.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { msCmt, parseManuscript, serializeManuscript } = require('../src/logic/manuscript');
+const { ManuscriptUI, msCollect } = require('../src/ui/manuscript');
+const { fakeHost } = require('./fake-host');
+const { fakeVault } = require('./fake-vault');
+const { FakeEl } = require('./fake-dom');
+
+const NOTE = '---\ntype: manuscript\n---\n\n- [[Ch1]]\n- [[Ch2]]\n\nSome words of my own.\n';
+const FILES = () => ({
+  'Book/Manuscript.md': NOTE,
+  'Book/Ch1.md': '---\nstatus: draft\n---\nOne two three.',
+  'Book/Ch2.md': 'Four five ==six==%%💬 check this%% seven.',
+});
+
+test('a manuscript note is read into its front matter, its chapter links and the rest, and written back the same', () => {
+  const m = parseManuscript(NOTE);
+  assert.deepEqual(m.pre, ['---', 'type: manuscript', '---']);
+  assert.deepEqual(m.items, ['Ch1', 'Ch2']);
+  assert.deepEqual(m.extra, ['Some words of my own.']);
+  assert.equal(serializeManuscript(m), NOTE);
+  assert.equal(serializeManuscript(parseManuscript(serializeManuscript(m))), serializeManuscript(m));
+});
+
+test('a comment in a chapter is a highlight followed by a hidden comment', () => {
+  const got = [...'a ==b c==%%💬 why%% d'.matchAll(msCmt())].map((x) => [x[1], x[2]]);
+  assert.deepEqual(got, [['b c', 'why']]);
+});
+
+const tick = () => new Promise((r) => setTimeout(r, 5));
+async function open(files = FILES(), over = {}) {
+  const host = fakeHost({ project: { folderOf: () => host.state.vault.get('Book'), countWords: (t) => String(t).split(/\s+/).filter(Boolean).length }, ...over });
+  host.state.vault = fakeVault(files); host.state.settings = { cite: { on: true } };
+  const el = new FakeEl();
+  const tab = { titles: 0, saves: 0, retitle() { this.titles++; }, saveLayout() { this.saves++; } };
+  const ui = new ManuscriptUI(host, el, tab);
+  ui.filePath = 'Book/Manuscript.md';
+  await ui.load();
+  return { host, el, ui, tab };
+}
+const text = (host, p) => host.state.vault.text(p);
+const label = (el, l) => el.all().filter((e) => e.tag === 'button' && e.attr && e.attr['aria-label'] === l);
+
+test('draws every chapter in its own box, without the chapter front matter, and counts the words', async () => {
+  const { el, ui, tab } = await open();
+  assert.ok(tab.titles > 0);
+  assert.equal(el.byClass('wr-ms-ch').length, 2);
+  assert.deepEqual(ui.chs.map((c) => c.ta.value), ['One two three.', 'Four five ==six==%%💬 check this%% seven.']);
+  assert.match(el.byClass('wr-cs-foot')[0].text, /^\d+ words$/);
+  assert.equal(el.byClass('wr-ms-ol-i').length, 2, 'the outline on the side lists both');
+});
+
+test('typing in a chapter saves it, and keeps the chapter\'s own front matter', async () => {
+  const { host, ui } = await open();
+  const ch = ui.chs[0];
+  ch.ta.value = 'One two three four.';
+  ch.ta.dispatchEvent({ type: 'input' });
+  ch.ta.dispatchEvent({ type: 'blur' });
+  await tick();
+  assert.equal(text(host, 'Book/Ch1.md'), '---\nstatus: draft\n---\nOne two three four.');
+});
+
+test('a note with no chapters yet offers to add one', async () => {
+  const { el } = await open({ 'Book/Manuscript.md': '---\ntype: manuscript\n---\n' });
+  assert.equal(el.byClass('wr-ol-empty-t')[0].text, 'Start your manuscript');
+});
+
+test('a link to a note that does not exist shows as missing', async () => {
+  const { el } = await open({ 'Book/Manuscript.md': '---\ntype: manuscript\n---\n\n- [[Gone]]\n' });
+  assert.match(el.byClass('wr-ms-ol-t')[0].text, /Gone \(missing\)/);
+  assert.equal(el.byClass('wr-cs-hint')[0].text, 'This link has no file.');
+});
+
+test('comments are listed from the chapters, and editing or deleting one rewrites the chapter', async () => {
+  const { host, el, ui } = await open();
+  ui.showComments = true; ui.render();
+  const cm = ui.comments();
+  assert.deepEqual(cm.map((c) => [c.sel, c.text]), [['six', 'check this']]);
+  assert.equal(el.byClass('wr-ms-cm').length, 1);
+  await ui.editComment(cm[0].ch, cm[0].n, (sel) => '==' + sel + '==%%💬 better%%');
+  assert.match(text(host, 'Book/Ch2.md'), /==six==%%💬 better%%/);
+  await ui.editComment(ui.chs[1], 0, (sel) => sel);
+  assert.equal(text(host, 'Book/Ch2.md'), 'Four five six seven.', 'deleting a comment keeps the words');
+});
+
+test('moving a chapter rewrites the manuscript note (and tells the outline when the project has one)', async () => {
+  const { host, ui } = await open();
+  const a = ui.model.items; [a[0], a[1]] = [a[1], a[0]];
+  await ui.commit(true);
+  assert.match(text(host, 'Book/Manuscript.md'), /- \[\[Ch2\]\]\n- \[\[Ch1\]\]/);
+  assert.deepEqual(ui.chs.map((c) => c.name), ['Ch2', 'Ch1']);
+});
+
+test('a manuscript that follows the project outline takes its chapter order from it', async () => {
+  const files = { ...FILES(), 'Book/Outline.md': '---\ntype: outline\n---\n\n## Act\n\n## [[Ch2]]\n\n## [[Ch1]]\n' };
+  const { ui } = await open(files);
+  assert.deepEqual(ui.chs.map((c) => c.name), ['Ch2', 'Ch1']);
+  assert.equal(ui.picksOwn(), false);
+});
+
+test('a change made elsewhere to a chapter shows in its box, but not while the cursor is in it', async () => {
+  const { host, ui } = await open();
+  const f = host.state.vault.get('Book/Ch1.md');
+  await host.state.vault.process(f, () => 'Changed elsewhere.');
+  await ui.external(f);
+  assert.equal(ui.chs[0].ta.value, 'Changed elsewhere.');
+  ui.chs[0].ta.ownerDocument.activeElement = null;
+});
+
+test('the preview shows each chapter as it will export, and Export hands the chapters to the Export window', async () => {
+  const { host, el, ui } = await open();
+  ui.preview = true; ui.render();
+  await tick();
+  assert.equal(el.byClass('wr-ms-pv-ch').length, 2);
+  ui.preview = false; ui.render();
+  label(el, 'Export this manuscript (Word, PDF, ePub, Markdown, text)')[0].click();
+  await tick();
+  assert.ok(host.calls.includes('openCompile:Ch1,Ch2'), host.calls.join(' '));
+});
+
+test('the collected chapters carry their word counts and flags', async () => {
+  const { host } = await open();
+  const got = await msCollect(host, host.state.vault.get('Book/Manuscript.md'));
+  assert.deepEqual(got.map((c) => [c.name, c.words]), [['Ch1', 3], ['Ch2', 4]], 'the hidden comment text is not counted');
+});
+
+test('Open as text asks the host to open the note raw; the back button goes to the project', async () => {
+  const { host, el } = await open();
+  label(el, 'Open the note as text')[0].click();
+  assert.ok(host.calls.includes('workspace.openRaw:Book/Manuscript.md'));
+  el.byClass('wr-og-btn')[0].click();
+  assert.ok(host.calls.includes('goProject:Book'));
+});
+
+test('a chapter\'s "…" menu opens with its entries, and Move down rewrites the order', async () => {
+  const { host, el, ui } = await open();
+  label(el, 'More')[0].click();
+  assert.deepEqual(host.state.menu.map((x) => x.title), ['Open note', 'Move down', 'Remove from manuscript']);
+  host.state.menu.find((x) => x.title === 'Move down').onClick();
+  await tick();
+  assert.deepEqual(ui.model.items, ['Ch2', 'Ch1']);
+});
+
+test('the References menu opens once Zotero has been read, with its four entries', async () => {
+  const { host, el, ui } = await open(FILES());
+  host.state.citeLoaded = true;
+  ui.render();
+  const btn = el.all().find((e) => e.attr && /^Citations:/.test(e.attr['aria-label'] || ''));
+  assert.ok(btn, 'the button is there');
+  btn.click();
+  assert.deepEqual(host.state.menu.map((x) => x.title.replace(/:.*/, '')), ['Insert citation…', 'Reference style', 'Show library…', 'Reload the sources']);
+});

@@ -62,6 +62,7 @@
  * Groups added as screens need them. Each group gets an Obsidian version first and a desktop version later.
  * @typedef {object} HostUi
  * @property {(el:HTMLElement, name:string) => void} icon       Draw the named icon into an element.
+ * @property {(el:HTMLElement, html:string) => void} html       Add html (cleaned of anything unsafe) to an element.
  * @property {(text:(string|DocumentFragment), ms?:number) => {hide:()=>void}} notice   A short message that fades by itself (after ms, if given). Returns the notice, so it can be hidden early.
  * @property {(input:HTMLInputElement) => void} folderSuggest   Make a text box suggest the vault's folders as you type.
  * @property {(spec:{title?:string, cls?:string, build:(el:HTMLElement, ctl:{close:()=>void, setTitle:(t:string)=>void, modalEl:HTMLElement})=>void, onClose?:()=>void}) => void} dialog   Open a window; the core fills el. cls is a class for the window itself.
@@ -126,6 +127,7 @@
  * @typedef {object} HostWorkspace
  * @property {() => (FileRef|null)} currentFile                  The note the writer is on.
  * @property {(file:FileRef) => (void|Promise<void>)} openFile   Open a file in a new tab.
+ * @property {(file:FileRef) => Promise<any>} openRaw   Open a note as plain text, even a cards, manuscript or outline note.
  * @property {(path:string) => void} showInFolder   Show a file in the computer's file manager, where that is possible.
  * @property {() => boolean} canOpenExternal   Can a file open in the computer's own app?
  * @property {(path:string) => Promise<any>} openExternal   Open a file in the computer's own app.
@@ -203,8 +205,13 @@
  * @property {() => Promise<any>} openFromActive   Open the source picker for the editor the writer is in.
  * @property {(pf:(FileRef|null)) => string} styleFor   The reference style of a project (or the default).
  * @property {(pf:(FileRef|null), id:string) => Promise<any>} setStyle   Change that style.
+ * @property {(quiet?:boolean) => Promise<any>} reload   Read the sources again.
+ * @property {() => (any|null)} target   Where a citation goes: the note being edited, or the chapter box last typed in on a Manuscript page.
+ * @property {(file:FileRef) => (FileRef|null)} projectFile   The project note (_project.md) that holds a file's reference style.
+ * @property {(text:string) => {from:number, to:number, cls:string, attrs:object}[]} ranges   The pieces of a plain text to colour as citations.
+ * @property {(el:(HTMLElement|null)) => void} hoverAt   The mouse is on this citation (or on none): show its card, or let it go.
  *
- * @typedef {object} HostCiteBook   citeBook(texts, style, opt), citeBookNote(cb), citeSuggest(key, max), citeSourcesName().
+ * @typedef {object} HostCiteBook   citeBook(texts, style, opt), citeBookNote(cb), citeRefsChapter(cb, style, rtl), citeSuggest(key, max), citeSourcesName().
  *
  * @typedef {object} HostProjectCreate   wikiTemplate(cat), wikiLinkEvent(file, patch), createProject(options, open): open({kind, o, folder, first|ms}) shows the new project.
  *
