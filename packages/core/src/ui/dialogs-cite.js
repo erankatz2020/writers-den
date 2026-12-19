@@ -2,7 +2,7 @@
 // The citation dialogs, built in the core: the source picker (with its basket of chosen sources), "Edit citation" and the
 // reference-style choice. Moved out of src/plugin.js (phase 4 of the shared core split): each asks the Host for its window
 // (host.ui.dialog, host.ui.suggest) and for everything else it needs (host.cite). Nothing looks or works differently.
-const { CITE_STYLES, citeShort, citeLocator, citeParse, citeRebuild } = require('../logic/cite');
+const { CITE_STYLES, citeSearch, citeShort, citeLocator, citeParse, citeRebuild } = require('../logic/cite');
 const { REF_EXTS } = require('../logic/refs');
 
 const CITE_GO = { go: true };   // the "Insert" row that appears once something is picked
@@ -66,24 +66,9 @@ function citeDialog(host, target, narrative) {
       },
     }],
     suggestions(q) {
-      const items = host.cite.all(), words = q.toLowerCase().split(/\s+/).filter(Boolean);
-      if (!words.length) {
-        const rec = host.settings.get().cite.recent || [], byId = new Map(items.map((x) => [x.lib + ':' + x.k, x]));
-        const first = rec.map((id) => byId.get(id)).filter(Boolean);
-        const seen = new Set(first);
-        const all = first.concat(items.filter((x) => !seen.has(x)).slice(0, limit - first.length));
-        // Once something is picked the Insert row comes first, and the other sources stay below it to pick more (picked ones show a tick).
-        return picked.length ? [CITE_GO].concat(all) : all;
-      }
-      const out = [];
-      for (const it of items) {
-        const h = hay(it);
-        if (!words.every((w) => h.includes(w))) continue;
-        const lead = ((it.a && it.a[0] && it.a[0].l) || '').toLowerCase();
-        out.push({ it, s: (lead.startsWith(words[0]) ? 2 : 0) + (String(it.y) === words[words.length - 1] ? 1 : 0) });
-        if (out.length > 2000) break;
-      }
-      return out.sort((a, b) => b.s - a.s).slice(0, limit).map((x) => x.it);
+      const all = citeSearch(host.cite.all(), q, (it) => host.cite.keyOf(it), host.settings.get().cite.recent, limit);
+      // Once something is picked the Insert row comes first, and the other sources stay below it to pick more (picked ones show a tick).
+      return picked.length && !String(q || '').trim() ? [CITE_GO].concat(all) : all;
     },
     render(it, el) {
       if (it === CITE_GO) {

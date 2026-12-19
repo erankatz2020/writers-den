@@ -2,7 +2,7 @@
 // Writer’s Den: a focus band + typewriter scrolling + a scoped paper look,
 // applied to ONE pinned writing pane or to ALL panes (a setting).
 // Plain JavaScript on purpose: no build step, no dependencies. Obsidian supplies the modules below.
-const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Modal, FuzzySuggestModal, SuggestModal, TFile, normalizePath, setIcon, editorInfoField, addIcon, AbstractInputSuggest, editorLivePreviewField } = require('obsidian');
+const { EditorSuggest, Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Modal, FuzzySuggestModal, SuggestModal, TFile, normalizePath, setIcon, editorInfoField, addIcon, AbstractInputSuggest, editorLivePreviewField } = require('obsidian');
 const { Menu } = require('../packages/core/src/ui/menu');
 const { wikiMarks } = require('../packages/core/src/editor/wiki-marks');
 const { proseMarks, proseStats } = require('../packages/core/src/editor/prose');
@@ -39,7 +39,7 @@ const { createHost } = require('./host-obsidian');
 const { exEpub, exBook, exDocx, exFootnotes, exHtmlDoc, exIsRtl, exMarkdown, exNotes, exPlain } = require('../packages/core/src/logic/export');
 const { CiteStore } = require('../packages/core/src/ui/cite-store');
 const { HoverCards } = require('../packages/core/src/ui/hover-cards');
-const { CITE_STYLES, citeMatches, citeParse } = require('../packages/core/src/logic/cite');
+const { CITE_STYLES, citeMatches, citeParse, citeSearch, citeShort } = require('../packages/core/src/logic/cite');
 const { wikiRegexes, WK_CAT_PROP, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkKey, wkOptions, wkPlan, wkTemplateCats, wkYamlValue } = require('../packages/core/src/logic/wiki');
 const { TL_FILE, TL_RES, tlChapterLinks, tlColorOf, tlForgetPath, tlParse, tlRemapPath, tlSerialize } = require('../packages/core/src/logic/timeline');
 
@@ -452,6 +452,45 @@ class CardstackView extends ItemView {
 // (packages/core/src/ui/manuscript.js); this tab only keeps its state and the vault's events.
 // ---------------------------------------------------------------------------------------------
 const MS_VIEW = 'writing-den-manuscript';
+// Typing [@ (or ; @ inside a citation) lists your sources as you type, like [[ does for notes; choosing one completes the key.
+class CiteSuggest extends EditorSuggest {
+  constructor(plugin) { super(plugin.app); this.plugin = plugin; this.limit = 12; }
+  onTrigger(cursor, editor) {
+    const p = this.plugin;
+    if (!p.settings.cite.on || !p.zot.loaded) return null;
+    const before = editor.getLine(cursor.line).slice(0, cursor.ch);
+    const m = /(?:\[|;\s*)@([^\][;@]*)$/.exec(before);
+    if (!m) return null;
+    return { start: { line: cursor.line, ch: cursor.ch - m[1].length }, end: cursor, query: m[1] };
+  }
+  getSuggestions(ctx) {
+    const p = this.plugin;
+    return citeSearch(p.citeAll(), ctx.query, (it) => p.citeKeyOf(it), p.settings.cite.recent, this.limit);
+  }
+  renderSuggestion(it, el) {
+    const p = this.plugin, key = p.citeKeyOf(it);
+    el.addClass('wr-cite-sug');
+    el.createDiv({ cls: 'wr-cite-sug-who', text: citeShort(it) }).setAttribute('dir', 'auto');
+    if (it.t) el.createDiv({ cls: 'wr-cite-sug-title', text: it.t }).setAttribute('dir', 'auto');
+    if (key) el.createDiv({ cls: 'wr-cite-sug-key', text: '@' + key });
+  }
+  async selectSuggestion(it) {
+    const p = this.plugin, ctx = this.context;
+    if (!ctx) return;
+    let key = p.citeKeyOf(it);
+    if (!key) {   // a source Zotero gave no key: make one, as Insert citation does
+      await p.insertCite({ editor: { getCursor: () => ctx.start, getLine: () => '', replaceRange() {}, setCursor() {}, focus() {} } }, [it], false, []).catch(() => {});
+      key = p.citeKeyOf(it);
+    }
+    if (!key) return;
+    ctx.editor.replaceRange(key, ctx.start, ctx.end);
+    ctx.editor.setCursor({ line: ctx.start.line, ch: ctx.start.ch + key.length });
+    const ids = [it.lib + ':' + it.k];
+    p.settings.cite.recent = ids.concat((p.settings.cite.recent || []).filter((x) => !ids.includes(x))).slice(0, 20);
+    void p.saveSettings();
+  }
+}
+
 class ManuscriptView extends ItemView {
   constructor(leaf, plugin) {
     super(leaf); this.plugin = plugin;
@@ -2121,6 +2160,7 @@ module.exports = class WritersDen extends Plugin {
     this._citeTick = 0;
     this.citeStore = new CiteStore(this.host, () => this.refreshCite());
     this.registerEditorExtension(this.citeExtension());
+    this.registerEditorSuggest(new CiteSuggest(this));
     this.registerMarkdownPostProcessor((el, ctx) => this.citeReadingView(el, ctx));
     this.addCommand({ id: 'cite-insert', name: 'Insert citation', callback: () => this.openCite() });
     this.addCommand({ id: 'cite-insert-narrative', name: 'Insert citation with the author in the sentence: Smith (2020)', callback: () => this.openCite(null, true) });

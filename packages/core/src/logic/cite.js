@@ -60,6 +60,26 @@ function zotCompact(it) {
     pub: d.publicationTitle || d.bookTitle || d.proceedingsTitle || d.websiteTitle || d.university || d.publisher || '',
   };
 }
+// The sources that match what was typed (author, year, title, publication or key; every word must be there), best first.
+// With nothing typed: the ones used lately, then the rest.
+function citeSearch(items, q, keyOf, recent, limit) {
+  const hay = (it) => it._h || (it._h = [(it.a || []).map((a) => a.l + ' ' + (a.f || '')).join(' '), it.y, it.t, it.pub, keyOf(it)].join(' ').toLowerCase());
+  const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) {
+    const byId = new Map(items.map((x) => [x.lib + ':' + x.k, x]));
+    const first = (recent || []).map((id) => byId.get(id)).filter(Boolean), seen = new Set(first);
+    return first.concat(items.filter((x) => !seen.has(x)).slice(0, Math.max(0, limit - first.length)));
+  }
+  const out = [];
+  for (const it of items) {
+    const h = hay(it);
+    if (!words.every((w) => h.includes(w))) continue;
+    const lead = ((it.a && it.a[0] && it.a[0].l) || '').toLowerCase();
+    out.push({ it, s: (lead.startsWith(words[0]) ? 2 : 0) + (String(it.y) === words[words.length - 1] ? 1 : 0) });
+    if (out.length > 2000) break;
+  }
+  return out.sort((x, y) => y.s - x.s).slice(0, limit).map((x) => x.it);
+}
 // "Smith, 2020", "Smith & Jones, 2020", "Smith et al., 2020" (for the picker and the hover card; not a citation style).
 function citeShort(it) {
   const a = it.a || [];
@@ -221,4 +241,4 @@ function citeReplaceText(md, look) {
   }).join('\n');
 }
 
-module.exports = { CITE_BARE, CITE_IN_BRACKET, CITE_KEY_SRC, CITE_STYLES, citeBibMd, citeCluster, citeCslOf, citeFallbackBib, citeIsNoteStyle, citeJoin, citeLocParts, citeLocator, citeMakeKey, citeMatches, citeNotePage, citeParse, citeRebuild, citeRefTitle, citeReplaceText, citeScan, citeShort, citeText, refFamily, zotCompact };
+module.exports = { CITE_BARE, CITE_IN_BRACKET, CITE_KEY_SRC, CITE_STYLES, citeBibMd, citeCluster, citeCslOf, citeFallbackBib, citeIsNoteStyle, citeJoin, citeLocParts, citeLocator, citeMakeKey, citeMatches, citeNotePage, citeParse, citeRebuild, citeRefTitle, citeReplaceText, citeScan, citeSearch, citeShort, citeText, refFamily, zotCompact };

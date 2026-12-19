@@ -4,6 +4,7 @@
 .wr-cite-key.is-missing { text-decoration: underline wavy var(--wd-text-error); text-underline-offset: 3px; }
 .wr-cite-sug-top { display: flex; justify-content: space-between; gap: 12px; }
 .wr-cite-sug-who { font-weight: 600; }
+.wr-cite-sug-title { font-size: var(--wd-font-ui-smaller); color: var(--wd-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wr-cite-sug-key { font-family: var(--wd-font-monospace); font-size: var(--wd-font-ui-smaller); color: var(--wd-text-faint); }
 .wr-cite-sug-t { font-size: var(--wd-font-ui-small); }
 .wr-cite-sug-pub { font-size: var(--wd-font-ui-smaller); color: var(--wd-text-muted); font-style: italic; }
