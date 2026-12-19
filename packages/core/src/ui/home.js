@@ -282,8 +282,8 @@ class HomeUI {
     await group('Canvases', g.canvas, 'grid', () => 'layout-dashboard', async (f) => {
       const n = (JSON.parse(await host.files.cachedRead(f)).nodes || []).length;
       return n ? n + (n === 1 ? ' item' : ' items') : 'empty';
-    }, (f) => this.openFile(f));
-    if (g.other.length) await group('Other files', g.other, null, (f) => this.iconOf(f), async (f) => (this.fmType(f) || f.extension), (f) => this.openFile(f));
+    }, (f) => host.workspace.openFile(f));
+    if (g.other.length) await group('Other files', g.other, null, (f) => this.iconOf(f), async (f) => (this.fmType(f) || f.extension), (f) => host.workspace.openFile(f));
   }
   // Today's words, minutes and the run of days in a row, from the writing log's rows (date to { words, added, mins }).
   progressFigures(rows) {
@@ -340,7 +340,7 @@ class HomeUI {
     const chapters = await this.orderedChapters(folder);
     const latest = chapters.slice().sort((x, y) => y.stat.mtime - x.stat.mtime)[0];
     const sel = chapters.find((f) => f.path === this.deskSel) || latest || null;
-    const show = (f) => { this.deskSel = f ? f.path : null; this.draw(); };
+    const show = (f) => { this.deskSel = f ? f.path : null; this.bookTab = 'contents'; this.draw(); };
     // left rail: views you open, plus New
     const rail = desk.createDiv({ cls: 'wr-dk-rail' });
     const rbtn = (icon, label, tip, fn) => {

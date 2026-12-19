@@ -131,7 +131,8 @@ test('the book has three tabs along the top; Materials carries the count of what
 });
 
 test('Materials lists the manuscripts, cards, canvases and other files, and a click opens each its own way', async () => {
-  const { host, el } = await open('Alpha', overs(), BOOK);
+  const { host, el, tab } = await open('Alpha', overs(), BOOK);
+  const tabOpened = () => tab.opened.length;
   el.byClass('wr-bk-tab')[1].click(); await wait();
   assert.match(el.textAll(), /MATERIALS/);
   assert.deepEqual(el.byClass('wr-mt-head').map((h) => h.byClass('wr-mt-count')[0].text), ['1', '1', '1', '1']);
@@ -140,7 +141,10 @@ test('Materials lists the manuscripts, cards, canvases and other files, and a cl
   assert.match(items[1].byClass('wr-mt-sub')[0].text, /1 section · 2 cards/);
   assert.match(items[2].byClass('wr-mt-sub')[0].text, /3 items/);
   assert.match(items[0].byClass('wr-mt-badge')[0].text, /follows the outline/);
-  items[0].click(); items[1].click(); items[2].click(); await wait();
+  items[0].click(); items[1].click(); items[2].click(); items[3].click(); await wait();
+  assert.ok(host.calls.includes('openFile:Alpha/Map.canvas'), 'a canvas opens in a new tab');
+  assert.ok(host.calls.includes('openFile:Alpha/Brief.md'), 'so does any other file');
+  assert.equal(tabOpened(), 0, 'nothing opens in this tab');
   assert.ok(host.calls.includes('openManuscript:Alpha/Draft.md'));
   assert.ok(host.calls.includes('openCardstack:Alpha/Cards.md'));
 });
@@ -172,4 +176,14 @@ test('an academic project says sections, not chapters', async () => {
   assert.match(el.textAll(), /SECTIONS/);
   assert.match(el.textAll(), /\+ New section/);
   assert.deepEqual(el.byClass('wr-bk-tab').map((b) => b.textAll().trim()), ['Sections', 'Materials', 'Progress']);
+});
+
+test('clicking a chapter in the contents while Materials or Progress is open turns back to Contents, showing that chapter', async () => {
+  const { el } = await open('Alpha', overs(), BOOK);
+  el.byClass('wr-bk-tab')[1].click(); await wait();
+  assert.match(el.textAll(), /MATERIALS/);
+  el.byClass('wr-np-ch')[2].click(); await wait();
+  assert.equal(el.byClass('wr-bk-tab')[0].cls.includes('is-on'), true);
+  assert.match(el.textAll(), /CHAPTER 3/);
+  assert.match(el.textAll(), /one one/);
 });
