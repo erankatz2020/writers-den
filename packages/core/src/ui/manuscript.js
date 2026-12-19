@@ -9,7 +9,8 @@ const { msCmt, parseManuscript, serializeManuscript } = require('../logic/manusc
 const { makeChapter, parseOutline, serializeOutline } = require('../logic/outline');
 const { writeIfUnchanged } = require('../logic/write');
 const { CITE_STYLES } = require('../logic/cite');
-const { passageRegex } = require('../editor/comment-marks');
+const { passageRegex, commentMarks } = require('../editor/comment-marks');
+const { parseNotepad } = require('../logic/notepad');
 const { exBlocksHtml, exBook, exFnCtx, exFootnotes, exIsRtl, exNotesHtml, exStrip } = require('../logic/export');
 const { Menu } = require('./menu');
 const { deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDialog } = require('./dialogs-misc');
@@ -34,13 +35,14 @@ class ManuscriptUI {
   // tab: what the tab that holds this screen does: { retitle(), saveLayout() }.
   constructor(host, el, tab) {
     this.host = host; this.contentEl = el; this.tab = tab;
-    this.filePath = null; this.file = null; this.model = null; this.last = ''; this.chs = []; this.showOutline = true; this.showComments = false;
+    this.filePath = null; this.file = null; this.model = null; this.last = ''; this.chs = []; this.cmList = []; this.showOutline = true; this.showComments = false;
   }
   start() {
     this.contentEl.ownerDocument.addEventListener('mousedown', this._hide = (e) => { if (this.tip && !this.tip.contains(e.target)) this.hideTip(); });
   }
   // A note changed on disk: look at it in a moment.
   onModified(f) {
+    if (f && f.name === '_notepad.md') { this.refreshMarks(); return; }
     window.clearTimeout(this._t);
     this._t = window.setTimeout(() => this.external(f), 400);
   }
@@ -70,8 +72,12 @@ class ManuscriptUI {
       this.chs.push({ name, file: cf, body: t.replace(MS_FM, ''), last: t });
     }
     this.tab.retitle();
+    await this.loadMarks();
     this.render();
   }
+  // The comments and tasks kept in the Notepad, to highlight in the chapters.
+  async loadMarks() { try { this.cmList = parseNotepad(await this.host.notepad.read()).comments; } catch { this.cmList = []; } }
+  async refreshMarks() { await this.loadMarks(); for (const ch of this.chs) if (ch.ta) this.paintCites(ch.ta); }
   commit(redraw) {
     const run = () => this._commit(redraw);
     const p = (this._wq || Promise.resolve()).then(run, run);
@@ -150,18 +156,20 @@ class ManuscriptUI {
   paintCites(ta) {
     const back = ta._back;
     if (!back) return;
-    const v = ta.value, ranges = this.host.settings.get().cite.on ? this.host.cite.ranges(v) : [];
+    const v = ta.value, cites = this.host.settings.get().cite.on ? this.host.cite.ranges(v) : [];
+    const ch = this.chs.find((x) => x.ta === ta), marks = ch && ch.file ? commentMarks(v, this.cmList, ch.file.path) : [];
+    const ranges = cites.concat(marks.map((m) => ({ from: m.from, to: m.to, cls: m.cls, attrs: {} })));
     ta.toggleClass('wr-ms-ta-painted', ranges.length > 0);
     back.empty();
     if (!ranges.length) return;
-    let at = 0;
-    for (const r of ranges) {
-      if (r.from > at) back.appendText(v.slice(at, r.from));
-      const sp = back.createSpan({ cls: r.cls, text: v.slice(r.from, r.to) });
-      for (const k of Object.keys(r.attrs)) sp.setAttribute(k, r.attrs[k]);
-      at = r.to;
+    const cuts = Array.from(new Set([0, v.length].concat(...ranges.map((r) => [r.from, r.to])))).sort((x, y) => x - y);
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const a = cuts[i], b = cuts[i + 1], on = ranges.filter((r) => r.from <= a && r.to >= b);
+      if (!on.length) { back.appendText(v.slice(a, b)); continue; }
+      const sp = back.createSpan({ cls: on.map((r) => r.cls).join(' '), text: v.slice(a, b) });
+      for (const r of on) for (const k of Object.keys(r.attrs)) sp.setAttribute(k, r.attrs[k]);
     }
-    back.appendText(v.slice(at) + '\n');
+    back.appendText('\n');
   }
   // Scrolls to a passage (as saved in the Notepad) in the chapter file at path, and selects it. False when it is not here.
   revealPassage(path, passage) {
@@ -397,14 +405,16 @@ class ManuscriptUI {
       tip.addEventListener('mousedown', (ev) => ev.preventDefault());
       const mk = (icon, text, fn) => { const bt = tip.createEl('button', { cls: 'wr-ms-tipb' }); this.host.ui.icon(bt.createSpan(), icon); bt.createSpan({ text }); bt.addEventListener('click', fn); };
       mk('sticky-note', 'Notepad', () => { const sel = ta.value.slice(a, b); this.hideTip(); this.host.notepad.send(sel); });
-      mk('message-square', 'Comment', () => {
+      const add = (kind) => {
         const sel = ta.value.slice(a, b); this.hideTip();
         msCommentDialog(this.host, sel, (v) => {
-          const text = v.replace(/%%/g, '').replace(/\n+/g, ' ').trim(); if (!text) return;
-          ch.body = ta.value.slice(0, a) + '==' + sel.replace(/==/g, '') + '==%%💬 ' + text + '%%' + ta.value.slice(b);
-          ta.value = ch.body; this.saveChapter(ch).then(() => { this.showComments = true; this.render(); });
-        });
-      });
+          const text = v.trim(); if (!text) return;
+          this.host.notepad.update((m) => { m.comments.unshift({ path: ch.file.path, date: this.host.today(), kind, passage: sel.replace(/\s+/g, ' ').trim(), text }); })
+            .then(() => { this.host.notepad.renderAll(); return this.refreshMarks(); });
+        }, kind);
+      };
+      mk('message-square', 'Comment', () => add('comment'));
+      mk('check-square', 'Task', () => add('task'));
     }, 0);
   }
   editComment(ch, n, fn) {
