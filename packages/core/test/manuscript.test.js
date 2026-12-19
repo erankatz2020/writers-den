@@ -164,3 +164,13 @@ test('the References menu opens once Zotero has been read, with its four entries
   btn.click();
   assert.deepEqual(host.state.menu.map((x) => x.title.replace(/:.*/, '')), ['Sources…', 'Insert citation…', 'Reference style', 'Show library…', 'Reload the sources']);
 });
+
+test('revealPassage selects a saved passage inside the chapter that holds it, and says no when it is gone or not here', async () => {
+  const { ui } = await open();
+  const ch = ui.chs[1];
+  let sel = null; ch.ta.setSelectionRange = (a, b) => { sel = [a, b]; };
+  assert.equal(ui.revealPassage('Book/Ch2.md', 'Four five'), true);
+  assert.deepEqual(sel, [0, 9]);
+  assert.equal(ui.revealPassage('Book/Ch2.md', 'not in there'), false);
+  assert.equal(ui.revealPassage('Book/Elsewhere.md', 'four'), false);
+});

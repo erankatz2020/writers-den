@@ -9,6 +9,7 @@ const { msCmt, parseManuscript, serializeManuscript } = require('../logic/manusc
 const { makeChapter, parseOutline, serializeOutline } = require('../logic/outline');
 const { writeIfUnchanged } = require('../logic/write');
 const { CITE_STYLES } = require('../logic/cite');
+const { passageRegex } = require('../editor/comment-marks');
 const { exBlocksHtml, exBook, exFnCtx, exFootnotes, exIsRtl, exNotesHtml, exStrip } = require('../logic/export');
 const { Menu } = require('./menu');
 const { deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDialog } = require('./dialogs-misc');
@@ -161,6 +162,19 @@ class ManuscriptUI {
       at = r.to;
     }
     back.appendText(v.slice(at) + '\n');
+  }
+  // Scrolls to a passage (as saved in the Notepad) in the chapter file at path, and selects it. False when it is not here.
+  revealPassage(path, passage) {
+    const ch = this.chs.find((x) => x.file && x.file.path === path && x.ta); if (!ch) return false;
+    const re = passageRegex(passage), m = re ? re.exec(ch.ta.value) : null;
+    ch.ta.focus({ preventScroll: true });
+    if (m) ch.ta.setSelectionRange(m.index, m.index + m[0].length);
+    const h = ch.ta.offsetHeight || 0, frac = m && ch.ta.value.length ? m.index / ch.ta.value.length : 0;
+    const box = ch.ta.closest('.wr-ms-ch') || ch.ta;
+    if (box.scrollIntoView) box.scrollIntoView({ block: 'start' });
+    let sc = ch.ta.parentElement; while (sc && sc !== this.contentEl && !(sc.scrollHeight > sc.clientHeight + 2 && /auto|scroll/.test(this.contentEl.ownerDocument.defaultView.getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    if (m && sc && sc.scrollBy) sc.scrollBy(0, Math.max(0, h * frac - 80));
+    return !!m;
   }
   comments() { const out = []; this.chs.forEach((ch, i) => { let m; const re = msCmt(); let n = 0; while ((m = re.exec(ch.body))) out.push({ ch, i, n: n++, sel: m[1], text: m[2] }); }); return out; }
   refreshCounts() {
