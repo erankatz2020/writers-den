@@ -133,3 +133,22 @@ test('Open as text asks the host to open the note raw; the back button goes to t
   el.byClass('wr-og-btn')[0].click();
   assert.ok(host.calls.includes('goProject:Book'));
 });
+
+test('a chapter\'s "…" menu opens with its entries, and Move down rewrites the order', async () => {
+  const { host, el, ui } = await open();
+  label(el, 'More')[0].click();
+  assert.deepEqual(host.state.menu.map((x) => x.title), ['Open note', 'Move down', 'Remove from manuscript']);
+  host.state.menu.find((x) => x.title === 'Move down').onClick();
+  await tick();
+  assert.deepEqual(ui.model.items, ['Ch2', 'Ch1']);
+});
+
+test('the References menu opens once Zotero has been read, with its four entries', async () => {
+  const { host, el, ui } = await open(FILES());
+  host.state.citeLoaded = true;
+  ui.render();
+  const btn = el.all().find((e) => e.attr && /^Citations:/.test(e.attr['aria-label'] || ''));
+  assert.ok(btn, 'the button is there');
+  btn.click();
+  assert.deepEqual(host.state.menu.map((x) => x.title.replace(/:.*/, '')), ['Insert citation…', 'Reference style', 'Show library…', 'Reload the sources']);
+});

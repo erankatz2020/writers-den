@@ -203,9 +203,9 @@ class ManuscriptUI {
       const sname = (CITE_STYLES.find((x) => x[0] === st) || [])[1] || st;
       this.btn(bar, 'quote', 'References', 'Citations: insert one, reference style (' + sname + '), reload the sources', (e) => {
         const mn = new Menu(this.host);
-        if (!this.preview) mn.addItem((it) => it.setTitle('Insert citation…').this.host.ui.icon('quote').onClick(() => this.host.cite.openFromActive()));
-        mn.addItem((it) => it.setTitle('Reference style: ' + sname + '…').this.host.ui.icon('library').onClick(() => citeStyleDialog(this.host, pfile, () => window.setTimeout(() => this.render(), 300))));
-        mn.addItem((it) => it.setTitle('Show library…').this.host.ui.icon('library-big').onClick(async () => {
+        if (!this.preview) mn.addItem((it) => it.setTitle('Insert citation…').setIcon('quote').onClick(() => this.host.cite.openFromActive()));
+        mn.addItem((it) => it.setTitle('Reference style: ' + sname + '…').setIcon('library').onClick(() => citeStyleDialog(this.host, pfile, () => window.setTimeout(() => this.render(), 300))));
+        mn.addItem((it) => it.setTitle('Show library…').setIcon('library-big').onClick(async () => {
           if (!this.host.cite.all().length) await this.host.cite.reload(true);
           if (!this.host.cite.all().length) { this.host.ui.notice('No sources yet. Choose your reference file in Settings, Citations, or connect Zotero.'); return; }
           libraryDialog(this.host, this.preview ? null : (src) => {
@@ -214,7 +214,7 @@ class ManuscriptUI {
             void this.host.cite.insert(target, [src], false, ['']);
           });
         }));
-        mn.addItem((it) => it.setTitle('Reload the sources').this.host.ui.icon('refresh-cw').onClick(async () => {
+        mn.addItem((it) => it.setTitle('Reload the sources').setIcon('refresh-cw').onClick(async () => {
           await this.host.cite.reload();
           if (this.preview) this.render();
         }));
@@ -301,10 +301,10 @@ class ManuscriptUI {
     const more = h.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': 'More' } }); this.host.ui.icon(more, 'more-horizontal');
     more.addEventListener('click', (e) => {
       const mn = new Menu(this.host);
-      if (ch.file) mn.addItem((it) => it.setTitle('Open note').this.host.ui.icon('file-text').onClick(() => this.host.workspace.openFile(ch.file)));
-      if (i > 0) mn.addItem((it) => it.setTitle('Move up').this.host.ui.icon('arrow-up').onClick(async () => { const a = this.model.items; [a[i - 1], a[i]] = [a[i], a[i - 1]]; await this.commit(true); }));
-      if (i < this.chs.length - 1) mn.addItem((it) => it.setTitle('Move down').this.host.ui.icon('arrow-down').onClick(async () => { const a = this.model.items; [a[i + 1], a[i]] = [a[i], a[i + 1]]; await this.commit(true); }));
-      mn.addItem((it) => it.setTitle('Remove from manuscript').this.host.ui.icon('trash').onClick(async () => { if (this.outlineFile()) { this.host.ui.notice('This manuscript follows the outline. Remove the chapter from the outline instead.'); return; } this.model.items.splice(i, 1); await this.commit(true); }));
+      if (ch.file) mn.addItem((it) => it.setTitle('Open note').setIcon('file-text').onClick(() => this.host.workspace.openFile(ch.file)));
+      if (i > 0) mn.addItem((it) => it.setTitle('Move up').setIcon('arrow-up').onClick(async () => { const a = this.model.items; [a[i - 1], a[i]] = [a[i], a[i - 1]]; await this.commit(true); }));
+      if (i < this.chs.length - 1) mn.addItem((it) => it.setTitle('Move down').setIcon('arrow-down').onClick(async () => { const a = this.model.items; [a[i + 1], a[i]] = [a[i], a[i + 1]]; await this.commit(true); }));
+      mn.addItem((it) => it.setTitle('Remove from manuscript').setIcon('trash').onClick(async () => { if (this.outlineFile()) { this.host.ui.notice('This manuscript follows the outline. Remove the chapter from the outline instead.'); return; } this.model.items.splice(i, 1); await this.commit(true); }));
       mn.showAtMouseEvent(e);
     });
     if (!ch.file) { box.createDiv({ cls: 'wr-cs-hint', text: 'This link has no file.' }); return; }

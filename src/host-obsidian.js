@@ -9,7 +9,7 @@ const { createCiteBook } = require('../packages/core/src/ui/cite-book');
 const { createProjectCreate } = require('../packages/core/src/ui/project-create');
 const { createReplace } = require('../packages/core/src/ui/replace');
 const { pdfToMarkdown } = require('../packages/core/src/logic/import');
-const { Component, MarkdownRenderer, MarkdownView, Menu, Notice, TFile, getAllTags, loadPdfJs, normalizePath, setIcon } = require('obsidian');
+const { Component, MarkdownRenderer, MarkdownView, Menu, Notice, TFile, getAllTags, loadPdfJs, normalizePath, sanitizeHTMLToDom, setIcon } = require('obsidian');
 
 /** @param {any} plugin The Writer's Den plugin. @returns {import('../packages/core/src/host').Host} */
 function createHost(plugin) {
