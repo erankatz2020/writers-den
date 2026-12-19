@@ -72,12 +72,19 @@ class ManuscriptUI {
       this.chs.push({ name, file: cf, body: t.replace(MS_FM, ''), last: t });
     }
     this.tab.retitle();
+    await this.moveOldComments();
     await this.loadMarks();
     this.render();
   }
   // The comments and tasks kept in the Notepad, to highlight in the chapters.
   async loadMarks() { try { this.cmList = parseNotepad(await this.host.notepad.read()).comments; } catch { this.cmList = []; } }
-  async refreshMarks() { await this.loadMarks(); for (const ch of this.chs) if (ch.ta) this.paintCites(ch.ta); }
+  async refreshMarks(force) {
+    await this.loadMarks();
+    for (const ch of this.chs) if (ch.ta) this.paintCites(ch.ta);
+    const a = this.contentEl.ownerDocument.activeElement;
+    if (this.cmPanel && (force || !(a && this.cmPanel.contains(a)))) this.fillPanel();
+    else if (!this.cmPanel && this.cmBadge) this.cmBadge.setText(String(this.comments().filter((x) => x.c.kind !== 'done').length));
+  }
   commit(redraw) {
     const run = () => this._commit(redraw);
     const p = (this._wq || Promise.resolve()).then(run, run);
@@ -184,7 +191,28 @@ class ManuscriptUI {
     if (m && sc && sc.scrollBy) sc.scrollBy(0, Math.max(0, h * frac - 80));
     return !!m;
   }
-  comments() { const out = []; this.chs.forEach((ch, i) => { let m; const re = msCmt(); let n = 0; while ((m = re.exec(ch.body))) out.push({ ch, i, n: n++, sel: m[1], text: m[2] }); }); return out; }
+  // The comments and tasks the Notepad keeps about the text of these chapters, in book order.
+  comments() {
+    const out = [];
+    this.chs.forEach((ch, i) => { if (ch.file) for (const c of this.cmList) if (c.path === ch.file.path) out.push({ ch, i, c }); });
+    return out;
+  }
+  // Changes one Notepad entry (found by what it says, not by its place) and brings both sides up to date.
+  async changeEntry(c, fn) {
+    await this.host.notepad.update((m) => { const k = m.comments.findIndex((x) => x.path === c.path && x.passage === c.passage && x.kind === c.kind && x.text === c.text); if (k >= 0) fn(m, k); });
+    this.host.notepad.renderAll(); await this.refreshMarks(true);
+  }
+  // Comments an older version wrote into the chapter text (==words==%%comment%%) move to the Notepad, so there is one place.
+  async moveOldComments() {
+    const found = [];
+    for (const ch of this.chs) {
+      if (!ch.file) continue;
+      let any = false; const body = ch.body.replace(msCmt(), (all, sel, text) => { any = true; found.push({ path: ch.file.path, date: this.host.today(), kind: 'comment', passage: sel.replace(/\s+/g, ' ').trim(), text: String(text).trim() }); return sel; });
+      if (any) { ch.body = body; await this.saveChapter(ch); }
+    }
+    if (found.length) { await this.host.notepad.update((m) => { for (const c of found.reverse()) m.comments.unshift(c); }); this.host.notepad.renderAll(); }
+  }
+
   refreshCounts() {
     let total = 0;
     this.chs.forEach((ch, i) => { const w = ch.file ? this.host.project.countWords(ch.body) : 0; total += w; if (ch.wEl) ch.wEl.setText(fmtN(w) + ' words'); if (ch.oEl) ch.oEl.setText(fmtN(w)); });
@@ -251,7 +279,7 @@ class ManuscriptUI {
     });
     this.btn(bar, 'file-text', '', 'Open the note as text', () => this.host.workspace.openRaw(this.file));
     if (this.preview) { void this.drawPreview(c); return; }
-    const cmts = this.comments();
+    const cmts = this.comments(); this.cmPanel = null; this.cmBadge = null;
     if (!this.chs.length) {
       const es = c.createDiv({ cls: 'wr-ol-empty' });
       this.host.ui.icon(es.createDiv({ cls: 'wr-ol-empty-ic' }), 'book-open');
@@ -299,16 +327,11 @@ class ManuscriptUI {
     const wrap = lay.createDiv({ cls: 'wr-ms-wrap' });
     this.chs.forEach((ch, i) => this.drawChapter(wrap, ch, i));
     if (this.showComments) {
-      const pn = lay.createDiv({ cls: 'wr-ms-comments' });
-      const h = pn.createDiv({ cls: 'wr-ms-ch-h' });
-      h.createSpan({ text: 'COMMENTS' }); h.createSpan({ cls: 'wr-ms-ol-w', text: String(cmts.length) });
-      const x = h.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': 'Fold comments' } }); this.host.ui.icon(x, 'panel-right-close');
-      x.addEventListener('click', () => { this.showComments = false; this.render(); });
-      if (!cmts.length) pn.createDiv({ cls: 'wr-cs-hint', text: 'Select text in a chapter and choose Comment.' });
-      for (const cm of cmts) this.drawComment(pn, cm);
+      this.cmPanel = lay.createDiv({ cls: 'wr-ms-comments' }); this.cmBadge = null; this.fillPanel();
     } else if (cmts.length) {
-      const b = lay.createEl('button', { cls: 'wr-ms-badge', attr: { 'aria-label': 'Show comments' } });
-      this.host.ui.icon(b.createSpan(), 'message-square'); b.createSpan({ cls: 'wr-ms-badge-n', text: String(cmts.length) });
+      this.cmPanel = null;
+      const b = lay.createEl('button', { cls: 'wr-ms-badge', attr: { 'aria-label': 'Show comments and tasks' } });
+      this.host.ui.icon(b.createSpan(), 'message-square'); this.cmBadge = b.createSpan({ cls: 'wr-ms-badge-n', text: String(cmts.filter((x) => x.c.kind !== 'done').length) });
       b.addEventListener('click', () => { this.showComments = true; this.render(); });
     }
     this.foot = c.createDiv({ cls: 'wr-cs-foot' });
@@ -417,21 +440,32 @@ class ManuscriptUI {
       mk('check-square', 'Task', () => add('task'));
     }, 0);
   }
-  editComment(ch, n, fn) {
-    let k = 0; ch.body = ch.body.replace(msCmt(), (all, sel, c) => (k++ === n ? fn(sel, c) : all));
-    if (ch.ta) { ch.ta.value = ch.body; this.paintCites(ch.ta); }
-    return this.saveChapter(ch);
+  fillPanel() {
+    const pn = this.cmPanel, cmts = this.comments();
+    pn.empty();
+    const h = pn.createDiv({ cls: 'wr-ms-ch-h' });
+    h.createSpan({ text: 'COMMENTS' }); h.createSpan({ cls: 'wr-ms-ol-w', text: String(cmts.filter((x) => x.c.kind !== 'done').length) });
+    const x = h.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': 'Fold comments' } }); this.host.ui.icon(x, 'panel-right-close');
+    x.addEventListener('click', () => { this.showComments = false; this.render(); });
+    if (!cmts.length) pn.createDiv({ cls: 'wr-cs-hint', text: 'Select text in a chapter and choose Comment or Task. They are the same as in the Notepad.' });
+    for (const cm of cmts) this.drawComment(pn, cm);
   }
   drawComment(pn, cm) {
-    const card = pn.createDiv({ cls: 'wr-ms-cm' });
-    card.createDiv({ cls: 'wr-ms-cm-ch', text: cm.ch.file.basename });
-    const q = card.createDiv({ cls: 'wr-ms-cm-q', text: cm.sel.length > 90 ? cm.sel.slice(0, 90) + '…' : cm.sel });
-    q.addEventListener('click', () => { const el = this.contentEl.querySelector('.wr-ms-ch[data-i="' + cm.i + '"]'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
-    const ta = card.createEl('textarea', { cls: 'wr-ms-cm-t', attr: { dir: 'auto' } }); ta.value = cm.text; window.setTimeout(() => this.fit(ta), 0);
+    const c = cm.c, done = c.kind === 'done';
+    const card = pn.createDiv({ cls: 'wr-ms-cm' + (done ? ' is-done' : '') });
+    card.createDiv({ cls: 'wr-ms-cm-ch', text: (c.kind === 'comment' ? '\u{1F4AC} ' : '\u2611 ') + cm.ch.file.basename + (c.date ? ' \u00b7 ' + c.date : '') });
+    const q = card.createDiv({ cls: 'wr-ms-cm-q', text: c.passage.length > 90 ? c.passage.slice(0, 90) + '…' : c.passage });
+    q.addEventListener('click', () => this.revealPassage(c.path, c.passage));
+    const ta = card.createEl('textarea', { cls: 'wr-ms-cm-t', attr: { dir: 'auto' } }); ta.value = c.text; window.setTimeout(() => this.fit(ta), 0);
     ta.addEventListener('input', () => this.fit(ta));
-    ta.addEventListener('blur', () => { const v = ta.value.replace(/%%/g, '').replace(/\n+/g, ' ').trim(); if (v !== cm.text) this.editComment(cm.ch, cm.n, (sel) => '==' + sel + '==%%💬 ' + v + '%%'); });
-    const del = card.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': 'Delete comment' } }); this.host.ui.icon(del, 'trash-2');
-    del.addEventListener('click', async () => { await this.editComment(cm.ch, cm.n, (sel) => sel); this.render(); });
+    ta.addEventListener('blur', () => { const v = ta.value.trim(); if (v && v !== c.text) this.changeEntry(c, (m, k) => { m.comments[k].text = v; }); });
+    const bar = card.createDiv({ cls: 'wr-ms-cm-bar' });
+    if (c.kind !== 'comment') {
+      const dn = bar.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': done ? 'Mark open again' : 'Mark done' } }); this.host.ui.icon(dn, done ? 'square' : 'check-square');
+      dn.addEventListener('click', () => this.changeEntry(c, (m, k) => { m.comments[k].kind = done ? 'task' : 'done'; }));
+    }
+    const del = bar.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': c.kind === 'comment' ? 'Resolve: remove the comment and its highlight' : 'Delete' } }); this.host.ui.icon(del, 'trash-2');
+    del.addEventListener('click', () => this.changeEntry(c, (m, k) => { m.comments.splice(k, 1); }));
   }
 }
 

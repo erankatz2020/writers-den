@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { msCmt, parseManuscript, serializeManuscript } = require('../src/logic/manuscript');
 const { ManuscriptUI, msCollect } = require('../src/ui/manuscript');
+const { parseNotepad } = require('../src/logic/notepad');
 const { fakeHost } = require('./fake-host');
 const { fakeVault } = require('./fake-vault');
 const { FakeEl } = require('./fake-dom');
@@ -47,7 +48,7 @@ test('draws every chapter in its own box, without the chapter front matter, and 
   const { el, ui, tab } = await open();
   assert.ok(tab.titles > 0);
   assert.equal(el.byClass('wr-ms-ch').length, 2);
-  assert.deepEqual(ui.chs.map((c) => c.ta.value), ['One two three.', 'Four five ==six==%%💬 check this%% seven.']);
+  assert.deepEqual(ui.chs.map((c) => c.ta.value), ['One two three.', 'Four five six seven.']);
   assert.match(el.byClass('wr-cs-foot')[0].text, /^\d+ words$/);
   assert.equal(el.byClass('wr-ms-ol-i').length, 2, 'the outline on the side lists both');
 });
@@ -73,16 +74,27 @@ test('a link to a note that does not exist shows as missing', async () => {
   assert.equal(el.byClass('wr-cs-hint')[0].text, 'This link has no file.');
 });
 
-test('comments are listed from the chapters, and editing or deleting one rewrites the chapter', async () => {
+test('comments written into a chapter by an older version move to the Notepad when the manuscript opens, leaving clean text', async () => {
+  const { host, ui } = await open();
+  assert.equal(text(host, 'Book/Ch2.md'), 'Four five six seven.');
+  const m = parseNotepad(host.state.notepadText);
+  assert.deepEqual(m.comments.map((c) => [c.path, c.kind, c.passage, c.text]), [['Book/Ch2.md', 'comment', 'six', 'check this']]);
+  assert.deepEqual(ui.comments().map((x) => x.c.text), ['check this']);
+});
+
+test('the Comments panel lists what the Notepad keeps about the chapters; editing, marking done and deleting there change the Notepad', async () => {
   const { host, el, ui } = await open();
+  await host.notepad.update((m) => { m.comments.push({ path: 'Book/Ch1.md', date: '2026-03-15', kind: 'task', passage: 'One two', text: 'cut this' }); m.comments.push({ path: 'Elsewhere.md', date: '', kind: 'comment', passage: 'x', text: 'not here' }); });
+  await ui.refreshMarks(true);
   ui.showComments = true; ui.render();
-  const cm = ui.comments();
-  assert.deepEqual(cm.map((c) => [c.sel, c.text]), [['six', 'check this']]);
-  assert.equal(el.byClass('wr-ms-cm').length, 1);
-  await ui.editComment(cm[0].ch, cm[0].n, (sel) => '==' + sel + '==%%💬 better%%');
-  assert.match(text(host, 'Book/Ch2.md'), /==six==%%💬 better%%/);
-  await ui.editComment(ui.chs[1], 0, (sel) => sel);
-  assert.equal(text(host, 'Book/Ch2.md'), 'Four five six seven.', 'deleting a comment keeps the words');
+  assert.equal(el.byClass('wr-ms-cm').length, 2, 'only the book\u2019s chapters');
+  assert.deepEqual(ui.comments().map((x) => x.c.text), ['cut this', 'check this'], 'in book order');
+  const task = ui.comments()[0].c;
+  await ui.changeEntry(task, (m, k) => { m.comments[k].kind = 'done'; });
+  assert.match(host.state.notepadText, /cut this/);
+  assert.equal(parseNotepad(host.state.notepadText).comments.find((c) => c.text === 'cut this').kind, 'done');
+  await ui.changeEntry(ui.comments()[1].c, (m, k) => { m.comments.splice(k, 1); });
+  assert.equal(parseNotepad(host.state.notepadText).comments.some((c) => c.text === 'check this'), false);
 });
 
 test('moving a chapter rewrites the manuscript note (and tells the outline when the project has one)', async () => {
@@ -193,6 +205,6 @@ test('the highlight for a Notepad comment is painted behind the chapter text, wi
   const before = text(host, 'Book/Ch2.md');
   ui.paintCites(ui.chs[1].ta);
   const hl = ui.chs[1].ta._back.byClass('wr-cm-hl-comment');
-  assert.deepEqual(hl.map((s) => s.text), ['Four five']);
+  assert.deepEqual(hl.map((s) => s.text), ['Four five', 'six'], 'the older comment, moved to the Notepad, is highlighted too');
   assert.equal(text(host, 'Book/Ch2.md'), before);
 });
