@@ -14,6 +14,13 @@ class CardstackUI {
   }
   // Undo and redo with the keys, while no box has the cursor.
   start() {
+    // The screen can hold the keyboard focus itself, so the keys work after a click on the background or a button that
+    // was drawn away again (a drawing replaces the buttons, and with them the focus).
+    this.contentEl.setAttribute('tabindex', '-1');
+    this.contentEl.addEventListener('mousedown', (e) => {
+      if (/INPUT|TEXTAREA|BUTTON/.test((e.target || {}).tagName)) return;
+      if (this.contentEl.focus) this.contentEl.focus({ preventScroll: true });
+    });
     this.contentEl.addEventListener('keydown', (e) => {
       if (/INPUT|TEXTAREA/.test((e.target || {}).tagName)) return;
       const mod = e.metaKey || e.ctrlKey;
@@ -90,6 +97,7 @@ class CardstackUI {
   render() {
     const c = this.contentEl, m = this.model, host = this.host; if (!m) return;
     const st = (c.querySelector('.wr-cs-wrap') || {}).scrollTop || 0;
+    const doc = c.ownerDocument, hadFocus = c.contains(doc.activeElement);
     c.empty();
     const bar = c.createDiv({ cls: 'wr-og-bar wr-cs-bar' });
     const pp = ((host.project.folderOf(this.file) || {}).path || '');
@@ -111,6 +119,7 @@ class CardstackUI {
     let words = 0; for (const s of m.sections) for (const k of s.cards) words += host.project.countWords(k.title + ' ' + k.body);
     c.createDiv({ cls: 'wr-cs-foot', text: fmtN(words) + ' words' });
     wrap.scrollTop = st;
+    if (hadFocus && !c.contains(doc.activeElement) && c.focus) c.focus({ preventScroll: true });
   }
   addSection() { this.model.sections.push({ title: 'Untitled Section', lvl: 2, size: 3, notes: [], cards: [] }); this.commit(true); }
   async addCard(si, at) {

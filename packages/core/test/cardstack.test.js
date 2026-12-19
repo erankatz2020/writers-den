@@ -117,3 +117,17 @@ test('a missing note says so', async () => {
   await ui.load();
   assert.match(el.textAll(), /no longer exists/);
 });
+
+test('the screen keeps the keyboard focus: after a drawing replaced the focused button, the keys still reach it', async () => {
+  const { el, ui } = await open();
+  ui.start();
+  assert.equal(el.attr.tabindex, '-1', 'the screen can take focus');
+  const doc = { activeElement: null };
+  Object.defineProperty(el, 'ownerDocument', { get: () => doc });
+  let focused = 0;
+  el.focus = () => { focused++; doc.activeElement = el; };
+  el.contains = (x) => x === el || FakeEl.prototype.contains.call(el, x);
+  doc.activeElement = label(el, 'Larger cards')[0];
+  ui.render();
+  assert.equal(focused, 1, 'focus went back to the screen when the button it was on was drawn away');
+});

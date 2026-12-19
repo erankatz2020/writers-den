@@ -295,6 +295,8 @@ class HomeView extends ItemView {
     if (marker instanceof TFile) p.ctxFile = f;
     await this.leaf.openFile(f);
     if (f.extension === 'md' && chapter && this.leaf.view instanceof MarkdownView) p.addToDen(this.leaf);
+    // A cards, manuscript or outline note opens as its own screen, even when the same note is open as text in another tab.
+    if (f.extension === 'md' && this.leaf.view instanceof MarkdownView) await p.routeFormatted(f, this.leaf);
   }
   // Open a chapter and put the cursor at its very end, ready to carry on.
   async pickUp(f, chapter) {
@@ -2276,10 +2278,10 @@ module.exports = class WritersDen extends Plugin {
     await this.app.workspace.getLeaf('tab').openFile(file);
     window.setTimeout(() => this.allowRaw.delete(file.path), 2000);
   }
-  async routeFormatted(file) {
+  async routeFormatted(file, inLeaf) {
     if (this.allowRaw.has(file.path)) return;
-    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-    if (!view || view.file !== file) return;
+    const view = inLeaf ? inLeaf.view : this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view || !(view instanceof MarkdownView) || view.file !== file) return;
     const text = await this.app.vault.cachedRead(file);
     const m = /^---\n([\s\S]*?)\n---/.exec(text), t = m && /^type:\s*["']?(\w+)/m.exec(m[1]);
     const type = t && t[1], leaf = view.leaf;
