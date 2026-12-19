@@ -150,5 +150,5 @@ test('the References menu opens once Zotero has been read, with its four entries
   const btn = el.all().find((e) => e.attr && /^Citations:/.test(e.attr['aria-label'] || ''));
   assert.ok(btn, 'the button is there');
   btn.click();
-  assert.deepEqual(host.state.menu.map((x) => x.title.replace(/:.*/, '')), ['Insert citation…', 'Reference style', 'Show library…', 'Reload the sources']);
+  assert.deepEqual(host.state.menu.map((x) => x.title.replace(/:.*/, '')), ['Sources…', 'Insert citation…', 'Reference style', 'Show library…', 'Reload the sources']);
 });

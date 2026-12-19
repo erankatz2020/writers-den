@@ -13,7 +13,7 @@ const { exBlocksHtml, exBook, exFnCtx, exFootnotes, exIsRtl, exNotesHtml, exStri
 const { Menu } = require('./menu');
 const { deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDialog } = require('./dialogs-misc');
 const { newFileDialog } = require('./dialogs-project');
-const { citeStyleDialog, libraryDialog } = require('./dialogs-cite');
+const { citeStyleDialog, libraryDialog, sourcesDialog } = require('./dialogs-cite');
 
 const isNote = (f) => !!f && !f.children && f.extension === 'md';
 
@@ -203,6 +203,7 @@ class ManuscriptUI {
       const sname = (CITE_STYLES.find((x) => x[0] === st) || [])[1] || st;
       this.btn(bar, 'quote', 'References', 'Citations: insert one, reference style (' + sname + '), reload the sources', (e) => {
         const mn = new Menu(this.host);
+        mn.addItem((it) => it.setTitle('Sources…').setIcon('database').onClick(() => sourcesDialog(this.host, () => this.render())));
         if (!this.preview) mn.addItem((it) => it.setTitle('Insert citation…').setIcon('quote').onClick(() => this.host.cite.openFromActive()));
         mn.addItem((it) => it.setTitle('Reference style: ' + sname + '…').setIcon('library').onClick(() => citeStyleDialog(this.host, pfile, () => window.setTimeout(() => this.render(), 300))));
         mn.addItem((it) => it.setTitle('Show library…').setIcon('library-big').onClick(async () => {

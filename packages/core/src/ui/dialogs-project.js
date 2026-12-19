@@ -9,6 +9,7 @@ const { FLAGS } = require('../logic/organizer');
 const { tlEndProblem } = require('../logic/timeline');
 const { wkKey } = require('../logic/wiki');
 const { tlDateBoxes } = require('./timeline-widgets');
+const { sourcesDialog } = require('./dialogs-cite');
 
 // A message under a dialog: a warning stands out (red, bold, boxed); an ordinary message ('Working…') does not.
 const warn = (el, text) => { el.setText(text); el.addClass('is-warn'); };
@@ -101,6 +102,12 @@ function newProjectDialog(host) {
       const style = sel('Reference style', CITE_STYLES.map(([id, n]) => [id, n]).concat([['other', 'Another style…']]));
       style.value = CITE_STYLES.some(([id]) => id === s.cite.style) ? s.cite.style : 'apa';
       const styleId = row('Style ID').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', placeholder: 'from zotero.org/styles, e.g. american-political-science-association' } });
+      // Sources are shared by the whole vault: show where they come from, and let the writer change that.
+      const srcRow = row('Sources');
+      const srcText = srcRow.createSpan({ cls: 'setting-item-description' });
+      const srcShow = () => { const cf = host.cite.config(); srcText.setText((cf.source !== 'file' ? 'Zotero: ' + cf.zotero : '') + (cf.source === 'both' ? ' · ' : '') + (cf.source !== 'zotero' ? 'reference file: ' + (cf.file ? cf.fileCount : 'none chosen') : '') + '  '); };
+      srcShow();
+      srcRow.createEl('button', { text: 'Sources…' }).addEventListener('click', () => sourcesDialog(host, srcShow));
       const count = row('Planned chapters').createEl('input', { cls: 'wr-ex-in', attr: { type: 'number', min: '1', max: '60' } });
       count.value = '';
       count.placeholder = 'none (optional)';
@@ -112,6 +119,7 @@ function newProjectDialog(host) {
         const ac = kind.value === 'academic';
         for (const el of [structure, count]) rowOf(el).toggle(!ac);
         for (const el of [template, style]) rowOf(el).toggle(ac);
+        srcRow.toggle(ac);
         rowOf(styleId).toggle(ac && style.value === 'other');
         if (ex && ex.wiki) rowOf(ex.wiki).toggle(!ac);
         if (ch1Label) ch1Label.setText(ac ? ' Open the manuscript when it is ready' : ' Create Chapter 1 now and open it');

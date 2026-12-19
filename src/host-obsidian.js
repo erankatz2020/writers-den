@@ -264,6 +264,12 @@ function createHost(plugin) {
       styleFor: (pf) => plugin.citeStyleFor(pf),
       setStyle: (pf, id) => plugin.setCiteStyle(pf, id),
       reload: (quiet) => plugin.citeReload(quiet),
+      // Where the sources come from, for the Sources window.
+      config: () => ({ source: plugin.citeSrc(), file: String(plugin.settings.cite.file || ''), zotero: plugin.zot.items.length, fileCount: plugin.zot.file.length }),
+      setSource: async (v) => { plugin.settings.cite.source = v; await plugin.saveSettings(); plugin.zotIndex(); plugin.updateStatus(); },
+      setFile: async (path) => { plugin.settings.cite.file = path; await plugin.saveSettings(); },
+      loadFile: async () => { const r = await plugin.refLoad(); plugin.updateStatus(); return r; },
+      errorText: (err) => plugin.zotErrorText(err),
       target: () => plugin.citeTarget(null),
       projectFile: (file) => plugin.citeProjectFile(file),
       ranges: (text) => plugin.citeRanges(text),
