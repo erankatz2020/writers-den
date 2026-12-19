@@ -165,6 +165,7 @@ function fakeHost(over = {}) {
       target: () => state.citeTarget || null,
       projectFile: () => state.citeProjectFile || null,
       ranges: (text) => (state.citeRanges ? state.citeRanges(text) : []),
+      keyFixer: () => null,
       hoverAt: (el) => { calls.push('cite.hoverAt:' + (el ? 'on' : 'off')); },
     },
     replace: {

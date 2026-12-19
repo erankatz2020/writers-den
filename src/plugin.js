@@ -2,7 +2,7 @@
 // Writer’s Den: a focus band + typewriter scrolling + a scoped paper look,
 // applied to ONE pinned writing pane or to ALL panes (a setting).
 // Plain JavaScript on purpose: no build step, no dependencies. Obsidian supplies the modules below.
-const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Modal, FuzzySuggestModal, SuggestModal, sanitizeHTMLToDom, TFile, normalizePath, setIcon, editorInfoField, addIcon, AbstractInputSuggest, MarkdownRenderer, Component, editorLivePreviewField } = require('obsidian');
+const { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Modal, FuzzySuggestModal, SuggestModal, TFile, normalizePath, setIcon, editorInfoField, addIcon, AbstractInputSuggest, editorLivePreviewField } = require('obsidian');
 const { Menu } = require('../packages/core/src/ui/menu');
 const { wikiMarks } = require('../packages/core/src/editor/wiki-marks');
 const { proseMarks, proseStats } = require('../packages/core/src/editor/prose');
@@ -38,8 +38,8 @@ const { parseOutline } = require('../packages/core/src/logic/outline');
 const { createHost } = require('./host-obsidian');
 const { exEpub, exBook, exDocx, exFootnotes, exHtmlDoc, exIsRtl, exMarkdown, exNotes, exPlain } = require('../packages/core/src/logic/export');
 const { CiteStore } = require('../packages/core/src/ui/cite-store');
-const { refFormat } = require('../packages/core/src/logic/refs');
-const { CITE_STYLES, citeMatches, citeParse, citeShort } = require('../packages/core/src/logic/cite');
+const { HoverCards } = require('../packages/core/src/ui/hover-cards');
+const { CITE_STYLES, citeMatches, citeParse } = require('../packages/core/src/logic/cite');
 const { wikiRegexes, WK_CAT_PROP, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkKey, wkOptions, wkPlan, wkTemplateCats, wkYamlValue } = require('../packages/core/src/logic/wiki');
 const { TL_FILE, TL_RES, tlChapterLinks, tlColorOf, tlForgetPath, tlParse, tlRemapPath, tlSerialize } = require('../packages/core/src/logic/timeline');
 
@@ -747,6 +747,7 @@ module.exports = class WritersDen extends Plugin {
     this.addCommand({ id: 'projects-list', name: 'Writing Projects', callback: () => this.openHome(null) });
     this.initSessions();
     this.initOutline();
+    this.cards = new HoverCards(this.host); this.cards.start();
     this.initWiki();
     this.initCite();
     this.initComments();
@@ -849,8 +850,7 @@ module.exports = class WritersDen extends Plugin {
     this.destroyOverlay();
     this.destroyShelfOverlay();
     this.closeSessionPanel();
-    this.hideWikiCard();
-    this.hideCiteCard();
+    this.cards.dispose();
     this.flushLog();
     if (this._ac) { try { this._ac.close(); } catch { /* ignore */ } this._ac = null; }
     this.active = false;
@@ -2049,74 +2049,12 @@ module.exports = class WritersDen extends Plugin {
   }
   // ---- hover preview: rest the mouse on an underlined wiki name to see its entry in a small card ----
   initWikiHover() {
-    const over = (e) => {
-      if (this.settings.wiki.hover === false) return;
-      const t = e.target, el = t && t.closest ? t.closest('.wr-wiki') : null;
-      if (el) {
-        window.clearTimeout(this._whHide);
-        if (this._whFor === el) return;
-        window.clearTimeout(this._whT);
-        this._whT = window.setTimeout(() => this.showWikiCard(el), 350);
-        return;
-      }
-      if (t && t.closest && t.closest('.wr-wiki-card')) { window.clearTimeout(this._whHide); return; }
-      window.clearTimeout(this._whT);
-      if (this._whCard) { window.clearTimeout(this._whHide); this._whHide = window.setTimeout(() => this.hideWikiCard(), 250); }
-    };
-    this.registerDomEvent(document, 'mouseover', over);
-    this.registerDomEvent(document, 'keydown', (e) => { if (e.key === 'Escape') this.hideWikiCard(); });
-    this.registerDomEvent(document, 'scroll', (e) => { if (!(e.target && e.target.closest && e.target.closest('.wr-wiki-card'))) this.hideWikiCard(); }, true);
     this.addCommand({ id: 'wiki-hover-toggle', name: 'Wiki hover preview: on/off', callback: async () => {
       this.settings.wiki.hover = this.settings.wiki.hover === false;
       await this.saveSettings();
       if (this.settings.wiki.hover === false) this.hideWikiCard();
       new Notice('Wiki hover preview ' + (this.settings.wiki.hover === false ? 'off' : 'on'));
     } });
-  }
-  async showWikiCard(el) {
-    const f = this.app.vault.getAbstractFileByPath(el.getAttribute('data-wiki'));
-    if (!(f instanceof TFile) || !el.isConnected) return;
-    this.hideWikiCard();
-    this._whFor = el;
-    const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {};
-    const card = document.body.createDiv({ cls: 'wr-wiki-card' });
-    this._whCard = card;
-    const head = card.createDiv({ cls: 'wr-wiki-card-head' });
-    const title = head.createDiv({ cls: 'wr-wiki-card-title', text: f.basename }); title.setAttribute('dir', 'auto');
-    title.addEventListener('click', () => { this.hideWikiCard(); this.app.workspace.getLeaf('tab').openFile(f); });
-    let al = fm.aliases || fm.alias || []; if (typeof al === 'string') al = al.split(',');
-    al = al.map((x) => String(x).trim()).filter(Boolean);
-    if (al.length) card.createDiv({ cls: 'wr-wiki-card-sub', text: 'Also: ' + al.join(', ') }).setAttribute('dir', 'auto');
-    if (fm.description) card.createDiv({ cls: 'wr-wiki-card-desc', text: String(fm.description) }).setAttribute('dir', 'auto');
-    const skip = new Set(['type', 'aliases', 'alias', 'tags', 'description', 'cssclasses', 'detect', 'flag', 'target', 'favorite', 'created']);
-    const facts = Object.keys(fm).filter((k) => !skip.has(k) && ['string', 'number', 'boolean'].includes(typeof fm[k]));
-    if (facts.length) {
-      const fb = card.createDiv({ cls: 'wr-wiki-card-facts' });
-      for (const k of facts) { const r = fb.createDiv(); r.createSpan({ cls: 'wr-wiki-card-k', text: k + ': ' }); r.createSpan({ text: String(fm[k]) }).setAttribute('dir', 'auto'); }
-    }
-    let raw = '';
-    try { raw = await this.app.vault.cachedRead(f); } catch { /* ignore */ }
-    if (this._whCard !== card) return;
-    const body = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').trim();
-    if (body) {
-      const box = card.createDiv({ cls: 'wr-wiki-card-body markdown-rendered' });
-      this._whComp = new Component(); this._whComp.load();
-      try { await MarkdownRenderer.render(this.app, body.slice(0, 1500), box, f.path, this._whComp); } catch { box.setText(body.slice(0, 600)); }
-      if (this._whCard !== card) return;
-    }
-    card.createDiv({ cls: 'wr-wiki-card-foot', text: 'Cmd/Ctrl+click the name to open in the Wiki' });
-    const r = el.getBoundingClientRect(), cw = Math.min(card.offsetWidth || 380, window.innerWidth - 16), ch = card.offsetHeight;
-    let left = Math.max(8, Math.min(r.left, window.innerWidth - cw - 8));
-    let top = r.bottom + 6;
-    if (top + ch > window.innerHeight - 8) top = Math.max(8, r.top - ch - 6);
-    card.style.left = left + 'px'; card.style.top = top + 'px';
-    card.addClass('is-shown');
-  }
-  hideWikiCard() {
-    window.clearTimeout(this._whT); window.clearTimeout(this._whHide);
-    this._whFor = null;
-    if (this._whCard) { this._whCard.remove(); this._whCard = null; }
-    if (this._whComp) { try { this._whComp.unload(); } catch { /* ignore */ } this._whComp = null; }
   }
   wikiExtension() {
     // eslint-disable-next-line @typescript-eslint/no-this-alias -- CodeMirror view classes need the plugin
@@ -2184,7 +2122,6 @@ module.exports = class WritersDen extends Plugin {
     this.citeStore = new CiteStore(this.host, () => this.refreshCite());
     this.registerEditorExtension(this.citeExtension());
     this.registerMarkdownPostProcessor((el, ctx) => this.citeReadingView(el, ctx));
-    this.initCiteHover();
     this.addCommand({ id: 'cite-insert', name: 'Insert citation', callback: () => this.openCite() });
     this.addCommand({ id: 'cite-insert-narrative', name: 'Insert citation with the author in the sentence: Smith (2020)', callback: () => this.openCite(null, true) });
     this.addCommand({ id: 'cite-style', name: 'Citations: reference style for this project (APA, MLA, Chicago…)', callback: () => this.citeAskStyle(this.app.workspace.getActiveFile()) });
@@ -2374,112 +2311,24 @@ module.exports = class WritersDen extends Plugin {
     const pf = this.citeProjectFile(file);
     citeStyleDialog(this.host, pf, null);
   }
-  // ---- hover card for a citation ----
-  initCiteHover() {
-    const over = (e) => {
-      const t = e.target;
-      if (t && t.closest && t.closest('.wr-ms-ta')) return;   // chapter boxes on a Manuscript page report their own hits
-      if (t && t.closest && t.closest('.wr-cite-card')) { this.citeKeepCard(); return; }
-      this.citeHoverAt(t && t.closest ? t.closest('.wr-cite-key') : null);
+  // For a citation shown in the editor: a function that swaps a misspelt key for a suggested one, or null (reading view, chapter boxes).
+  citeKeyFixer(el) {
+    const view = EditorView && EditorView.findFromDOM ? EditorView.findFromDOM(el) : null;
+    if (!view) return null;
+    return (key, k2) => {
+      let pos; try { pos = view.posAtDOM(el); } catch { return; }
+      const line = view.state.doc.lineAt(pos), rel = pos - line.from;
+      let at = line.text.indexOf('@' + key, Math.max(0, rel - 2));
+      if (at < 0) at = line.text.indexOf('@' + key);
+      if (at < 0) return;
+      view.dispatch({ changes: { from: line.from + at + 1, to: line.from + at + 1 + key.length, insert: k2 } });
+      view.focus();
     };
-    this.registerDomEvent(activeDocument, 'mouseover', over);
-    this.registerDomEvent(activeDocument, 'keydown', (e) => { if (e.key === 'Escape') this.hideCiteCard(); });
-    this.registerDomEvent(activeDocument, 'scroll', (e) => { if (!(e.target && e.target.closest && e.target.closest('.wr-cite-card'))) this.hideCiteCard(); }, true);
   }
-  citeKeepCard() { window.clearTimeout(this._chHide); this._chHide = null; }
-  // The mouse is on this citation (or on none): show its card after a short rest, or let the card go.
-  citeHoverAt(el) {
-    if (el && (!this.settings.cite.on || this.settings.cite.hover === false)) el = null;
-    if (el) {
-      this.citeKeepCard();
-      if (this._chFor === el) return;
-      window.clearTimeout(this._chT);
-      this._chT = window.setTimeout(() => this.showCiteCard(el), 350);
-      return;
-    }
-    window.clearTimeout(this._chT); this._chFor = this._chCard ? this._chFor : null;
-    if (this._chCard && !this._chHide) this._chHide = window.setTimeout(() => this.hideCiteCard(), 250);
-  }
-  showCiteCard(el) {
-    if (!el.isConnected) return;
-    this.hideCiteCard();
-    this._chFor = el;
-    const key = el.getAttribute('data-cite'), it = this.citeItem(key);
-    const card = (el.ownerDocument || activeDocument).body.createDiv({ cls: 'wr-wiki-card wr-cite-card' });
-    this._chCard = card;
-    if (!it) {
-      card.addClass('is-missing');
-      card.createDiv({ cls: 'wr-wiki-card-title', text: '@' + key + ': source not found' });
-      if (!this.zot.loaded) {
-        card.createDiv({ cls: 'wr-wiki-card-desc', text: 'Your sources have not been read yet. ' + (this.citeUsesZotero() ? 'Open Zotero, then run “Citations: reload the sources”.' : 'Choose your reference file in Settings, Citations.') });
-      } else {
-        card.createDiv({ cls: 'wr-wiki-card-desc', text: 'There is no source with the key “' + key + '” in ' + this.citeSourcesName() + '.' });
-        const sug = this.citeSuggest(key);
-        // In the editor, a suggestion replaces the key when clicked.
-        const view = EditorView && EditorView.findFromDOM ? EditorView.findFromDOM(el) : null;
-        if (sug.length) {
-          const row = card.createDiv({ cls: 'wr-wiki-card-desc wr-cite-sug-row' });
-          row.appendText('Did you mean ');
-          sug.forEach((k2, i) => {
-            if (i) row.appendText(i === sug.length - 1 ? ' or ' : ', ');
-            const s2 = this.citeItem(k2), label = '@' + k2 + (s2 ? ' (' + citeShort(s2) + ')' : '');
-            if (!view) { row.createEl('b', { text: label }); return; }
-            const a = row.createEl('a', { text: label, href: '#' });
-            a.addEventListener('click', (e) => {
-              e.preventDefault(); this.hideCiteCard();
-              let pos; try { pos = view.posAtDOM(el); } catch { return; }
-              const line = view.state.doc.lineAt(pos), rel = pos - line.from;
-              let at = line.text.indexOf('@' + key, Math.max(0, rel - 2));
-              if (at < 0) at = line.text.indexOf('@' + key);
-              if (at < 0) return;
-              view.dispatch({ changes: { from: line.from + at + 1, to: line.from + at + 1 + key.length, insert: k2 } });
-              view.focus();
-            });
-          });
-          row.appendText('?');
-        }
-        card.createDiv({ cls: 'wr-wiki-card-desc', text: sug.length ? 'Or, if the source is new, add it and run “Citations: reload the sources”.' : 'Check the spelling of the key. If the source is new, add it and run “Citations: reload the sources”.' });
-      }
-    } else {
-      const title = card.createDiv({ cls: 'wr-wiki-card-title', text: it.t || citeShort(it) }); title.setAttribute('dir', 'auto');
-      const names = (it.a || []).map((a) => a.f ? a.l + ', ' + a.f : a.l);
-      card.createDiv({ cls: 'wr-wiki-card-sub', text: (names.length ? names.join('; ') + (it.ed ? ' (ed.)' : '') + ' · ' : '') + (it.y || 'n.d.') }).setAttribute('dir', 'auto');
-      if (it.pub) card.createDiv({ cls: 'wr-wiki-card-desc', text: it.pub }).setAttribute('dir', 'auto');
-      const bib = card.createDiv({ cls: 'wr-wiki-card-body wr-cite-bib' });
-      const style = this.citeStyleFor(this.app.workspace.getActiveFile());
-      if (it.lib === 'file') {
-        // From the reference file: the entry as it will appear in the reference list (titles in italics).
-        const md = refFormat(it, style).bib, re = /\\([*_\\[\]])|\*|[^*\\]+|\\/g;
-        let em = false, m;
-        while ((m = re.exec(md))) { if (m[0] === '*') em = !em; else (em ? bib.createEl('i') : bib.createSpan()).appendText(m[1] || m[0]); }
-        const foot = card.createDiv({ cls: 'wr-wiki-card-foot' });
-        foot.createSpan({ text: '@' + key + ' · from ' + String(this.settings.cite.file).split('/').pop() });
-      } else {
-        this.zotGet(it.lib + '/items/' + it.k + '?format=bib&style=' + encodeURIComponent(style)).then((r) => {
-          if (this._chCard !== card || !r.text) return;
-          bib.empty(); bib.appendChild(sanitizeHTMLToDom(r.text));
-        }).catch(() => { /* Zotero closed: the plain details above are enough */ });
-        const foot = card.createDiv({ cls: 'wr-wiki-card-foot' });
-        foot.createSpan({ text: '@' + key + ' · ' });
-        const open = foot.createEl('a', { text: 'Show in Zotero', href: '#' });
-        open.addEventListener('click', (e) => {
-          e.preventDefault(); this.hideCiteCard();
-          window.open(it.lib === 'users/0' ? 'zotero://select/library/items/' + it.k : 'zotero://select/groups/' + it.lib.split('/')[1] + '/items/' + it.k);
-        });
-      }
-    }
-    const r = el.getBoundingClientRect(), cw = Math.min(card.offsetWidth || 380, window.innerWidth - 16), ch = card.offsetHeight;
-    const left = Math.max(8, Math.min(r.left, window.innerWidth - cw - 8));
-    let top = r.bottom + 6;
-    if (top + ch > window.innerHeight - 8) top = Math.max(8, r.top - ch - 6);
-    card.style.left = left + 'px'; card.style.top = top + 'px';
-    card.addClass('is-shown');
-  }
-  hideCiteCard() {
-    window.clearTimeout(this._chT); this.citeKeepCard();
-    this._chFor = null;
-    if (this._chCard) { this._chCard.remove(); this._chCard = null; }
-  }
+  // The hover cards (wiki entry, citation) live in the core (ui/hover-cards.js).
+  citeHoverAt(el) { this.cards.citeHoverAt(el); }
+  hideCiteCard() { this.cards.hideCiteCard(); }
+  hideWikiCard() { this.cards.hideWikiCard(); }
   async openCorkboard() {
     const ws = this.app.workspace;
     let leaf = ws.getLeavesOfType(CB_VIEW)[0];
