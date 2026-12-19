@@ -174,3 +174,25 @@ test('revealPassage selects a saved passage inside the chapter that holds it, an
   assert.equal(ui.revealPassage('Book/Ch2.md', 'not in there'), false);
   assert.equal(ui.revealPassage('Book/Elsewhere.md', 'four'), false);
 });
+
+test('a comment or task made in a chapter goes to the Notepad and is highlighted; the chapter text stays clean', async () => {
+  const { host, ui } = await open();
+  const ch = ui.chs[1];
+  ch.ta.value = ch.body; ch.ta.selectionStart = 5; ch.ta.selectionEnd = 9;
+  host.today = () => '2026-03-15';
+  ui.maybeTip(ch, ch.ta, null);
+  await new Promise((r) => setTimeout(r, 5));
+  const tip = ui.tip; assert.ok(tip, 'the selection menu shows');
+  assert.deepEqual(tip.all().filter((e) => e.cls === 'wr-ms-tipb').map((b) => b.textAll().trim()), ['Notepad', 'Comment', 'Task']);
+});
+
+test('the highlight for a Notepad comment is painted behind the chapter text, without touching the text', async () => {
+  const { host, ui } = await open();
+  await host.notepad.update((m) => { m.comments.push({ path: 'Book/Ch2.md', date: '2026-03-15', kind: 'comment', passage: 'Four five', text: 'check' }); });
+  await ui.loadMarks();
+  const before = text(host, 'Book/Ch2.md');
+  ui.paintCites(ui.chs[1].ta);
+  const hl = ui.chs[1].ta._back.byClass('wr-cm-hl-comment');
+  assert.deepEqual(hl.map((s) => s.text), ['Four five']);
+  assert.equal(text(host, 'Book/Ch2.md'), before);
+});

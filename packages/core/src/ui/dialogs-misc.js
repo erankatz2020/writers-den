@@ -123,16 +123,17 @@ function msAddDialog(host, files, onDone) {
 }
 
 // Write a comment on a quote in a manuscript. onDone gets the comment text.
-function msCommentDialog(host, quote, onDone) {
+function msCommentDialog(host, quote, onDone, kind) {
+  const task = kind === 'task';
   host.ui.dialog({
-    title: 'Add comment',
+    title: task ? 'Add task' : 'Add comment',
     build(c, ctl) {
       c.empty();
       c.createDiv({ cls: 'wr-ms-cm-q', text: quote.length > 140 ? quote.slice(0, 140) + '…' : quote });
-      const ta = c.createEl('textarea', { cls: 'wr-ms-cm-new', attr: { rows: '7', placeholder: 'Write your comment…', dir: 'auto' } });
+      const ta = c.createEl('textarea', { cls: 'wr-ms-cm-new', attr: { rows: '7', placeholder: task ? 'What needs doing?' : 'Write your comment…', dir: 'auto' } });
       const foot = c.createDiv({ cls: 'modal-button-container' });
       foot.createEl('button', { text: 'Cancel' }).addEventListener('click', () => ctl.close());
-      const ok = foot.createEl('button', { text: 'Comment (' + sendKey(c) + ')', cls: 'mod-cta' });
+      const ok = foot.createEl('button', { text: (task ? 'Add task (' : 'Comment (') + sendKey(c) + ')', cls: 'mod-cta' });
       const go = () => { const v = ta.value; ctl.close(); onDone(v); };
       ok.addEventListener('click', go);
       ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } });
