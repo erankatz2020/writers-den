@@ -6,6 +6,9 @@
 // src/plugin.js (phase 6): it asks a Host (see ../host.js) instead of the plugin class and Obsidian.
 const { chNumber } = require('../logic/chapters');
 const { parseLog } = require('../logic/log');
+const { parseOutline } = require('../logic/outline');
+const { parseManuscript } = require('../logic/manuscript');
+const { parseCards } = require('../logic/cards');
 const { TYPE_ICONS } = require('../logic/shelf');
 const { DESK_RAIL } = require('../logic/desk');
 const { Menu } = require('./menu');
@@ -42,6 +45,7 @@ class HomeUI {
   projectTo(path) {
     this.projectPath = path;
     this.deskSel = null;
+    this.bookTab = 'contents';
     this.tab.retitle();
     this.draw();
   }
@@ -185,8 +189,24 @@ class HomeUI {
       for (const k of kids) { if (k.children) await walk(k); else if (this.isFile(k) && k.extension === 'md' && this.isChapter(k)) out.push(k); }
     };
     await walk(host.outline.chapterHome(folder));
+    // The outline is the book's order: its chapters first, in its order. Chapters it does not list follow, marked.
+    this.offOutline = new Set();
+    const ol = host.outline.find(folder)[0];
+    const listed = [];
+    if (ol) {
+      try {
+        for (const a of parseOutline(await host.files.read(ol)).acts) for (const ch of a.chapters) {
+          if (!ch.link) continue;
+          const f = host.files.resolveLink(ch.link.target, ol.path);
+          if (this.isFile(f) && f.extension === 'md' && this.isChapter(f) && !listed.includes(f)) listed.push(f);
+        }
+      } catch { /* an outline that cannot be read: use the folder */ }
+    }
     // the `chapter` property wins: Burn Notice with chapter: 16 is chapter 16, wherever its file sits
-    return host.project.byChapterNumber(out);
+    if (!listed.length) return host.project.byChapterNumber(out);
+    const rest = host.project.byChapterNumber(out.filter((f) => !listed.includes(f)));
+    for (const f of rest) this.offOutline.add(f.path);
+    return listed.concat(rest);
   }
   // The number shown for a chapter: its `chapter` property, else its place in the list.
   chapterLabel(f, chapters) {
@@ -207,6 +227,101 @@ class HomeUI {
       else if (k === 'manuscript') await host.shelf.openManuscript(f);
       else await this.openFile(f);
     }, k, true);
+  }
+  // The project's other things, sorted into what the Materials page shows: manuscripts, cards, canvases, and the rest.
+  materials(path, chapterSet) {
+    const g = { manuscript: [], cards: [], canvas: [], other: [] };
+    for (const f of this.files(path)) {
+      if (chapterSet.has(f.path) || f.path.startsWith(path + '/Wiki/')) continue;
+      const t = this.fmType(f);
+      if (f.extension === 'canvas') g.canvas.push(f);
+      else if (t === 'manuscript') g.manuscript.push(f);
+      else if (t === 'cards') g.cards.push(f);
+      else if (['outline', 'order', 'wiki', 'project'].includes(t)) continue;
+      else g.other.push(f);
+    }
+    for (const k of Object.keys(g)) g[k] = this.newest(g[k]);
+    return g;
+  }
+  // The right page turned to Materials: every manuscript, card stack and canvas of the project, each with a way to make another.
+  async drawMaterials(rp, g, folder, path) {
+    const host = this.host;
+    rp.createDiv({ cls: 'wr-np-eyebrow', text: 'MATERIALS' });
+    rp.createEl('h2', { cls: 'wr-np-ctitle', text: 'Everything else in this project' });
+    rp.createDiv({ cls: 'wr-hm-sub', text: 'Things you can have more than one of. Click one to open it.' });
+    const hasOutline = host.outline.find(folder).length > 0;
+    const group = async (label, files, newKind, icon, info, open) => {
+      const box = rp.createDiv({ cls: 'wr-mt-group' });
+      const h = box.createDiv({ cls: 'wr-mt-head' });
+      h.createEl('h3', { text: label });
+      h.createSpan({ cls: 'wr-mt-count', text: String(files.length) });
+      if (newKind) h.createEl('button', { cls: 'wr-mt-add', text: '+ New' }).addEventListener('click', () => this.createKind(newKind, folder, path));
+      if (!files.length) box.createDiv({ cls: 'wr-mt-none', text: 'None yet.' });
+      for (const f of files) {
+        const r = box.createEl('button', { cls: 'wr-mt-item', attr: { 'aria-label': f.basename } });
+        host.ui.icon(r.createSpan({ cls: 'wr-mt-icon' }), icon(f));
+        const nm = r.createSpan({ cls: 'wr-mt-name' }); nm.setText(f.basename); nm.setAttribute('dir', 'auto');
+        const sub = r.createSpan({ cls: 'wr-mt-sub' });
+        r.addEventListener('click', () => open(f));
+        let text = '';
+        try { text = await info(f, nm); } catch { /* unreadable: show only the date */ }
+        sub.setText((text ? text + ' · ' : '') + 'edited ' + this.when(f.stat.mtime));
+      }
+    };
+    await group('Manuscripts', g.manuscript, 'manuscript', () => 'book-open', async (f, nm) => {
+      const m = parseManuscript(await host.files.cachedRead(f));
+      const picks = m.pre.some((l) => /^chapters:\s*picked\s*$/.test(l));
+      if (hasOutline && !picks) nm.createSpan({ cls: 'wr-mt-badge', text: 'follows the outline' });
+      return hasOutline && !picks ? '' : m.items.length + (m.items.length === 1 ? ' chapter' : ' chapters');
+    }, (f) => host.shelf.openManuscript(f));
+    await group('Cards', g.cards, 'cards', () => 'layout-grid', async (f) => {
+      const m = parseCards(await host.files.cachedRead(f));
+      const cards = m.sections.reduce((n, s) => n + s.cards.length, 0);
+      return m.sections.length + (m.sections.length === 1 ? ' section · ' : ' sections · ') + cards + (cards === 1 ? ' card' : ' cards');
+    }, (f) => host.shelf.openCardstack(f));
+    await group('Canvases', g.canvas, 'grid', () => 'layout-dashboard', async (f) => {
+      const n = (JSON.parse(await host.files.cachedRead(f)).nodes || []).length;
+      return n ? n + (n === 1 ? ' item' : ' items') : 'empty';
+    }, (f) => this.openFile(f));
+    if (g.other.length) await group('Other files', g.other, null, (f) => this.iconOf(f), async (f) => (this.fmType(f) || f.extension), (f) => this.openFile(f));
+  }
+  // Today's words, minutes and the run of days in a row, from the writing log's rows (date to { words, added, mins }).
+  progressFigures(rows) {
+    const host = this.host, today = host.today();
+    const day = (iso) => rows.get(iso);
+    const active = (r) => !!r && (r.added > 0 || r.words > 0 || r.mins > 0);
+    const back = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const t = day(today);
+    let streak = 0, i = active(t) ? 0 : 1;
+    while (active(day(back(today, i)))) { streak++; i++; }
+    return { words: t ? Math.max(t.added, t.words, 0) : 0, mins: t ? t.mins : 0, streak, back: (n) => back(today, n), day };
+  }
+  // The right page turned to Progress: today, the streak and the last two weeks.
+  drawProgress(rp, rows, words) {
+    const host = this.host, p = this.progressFigures(rows);
+    rp.createDiv({ cls: 'wr-np-eyebrow', text: 'PROGRESS' });
+    rp.createEl('h2', { cls: 'wr-np-ctitle', text: 'Your writing log' });
+    const stats = rp.createDiv({ cls: 'wr-pg-stats' });
+    const stat = (big, small) => { const s = stats.createDiv({ cls: 'wr-pg-stat' }); s.createEl('b', { text: big }); s.createSpan({ text: small }); };
+    stat(p.words.toLocaleString(), 'words today');
+    stat(p.streak + (p.streak === 1 ? ' day' : ' days'), 'in a row');
+    stat(this.mins(p.mins), 'at the desk today');
+    rp.createDiv({ cls: 'wr-np-eyebrow', text: 'LAST 14 DAYS' });
+    const vals = [];
+    for (let i = 13; i >= 0; i--) { const r = p.day(p.back(i)); vals.push(r ? Math.max(r.added, r.words, 0) : 0); }
+    const top = Math.max(1, ...vals);
+    const chart = rp.createDiv({ cls: 'wr-pg-chart' });
+    vals.forEach((v, i) => {
+      const bar = chart.createDiv({ cls: 'wr-pg-bar' + (i === 13 ? ' is-today' : ''), attr: { 'aria-label': p.back(13 - i) + ': ' + v + ' words' } });
+      bar.style.height = Math.max(v ? 4 : 0, Math.round((v / top) * 100)) + '%';
+    });
+    const ax = rp.createDiv({ cls: 'wr-pg-axis' });
+    ax.createSpan({ text: this.when(new Date(p.back(13) + 'T12:00:00').getTime()) });
+    ax.createSpan({ text: this.when(new Date(p.back(0) + 'T12:00:00').getTime()) });
+    let days = 0, mins = 0;
+    for (const r of rows.values()) { if (r.mins > 0 || r.added > 0) days++; mins += r.mins; }
+    rp.createDiv({ cls: 'wr-hm-sub', text: words.toLocaleString() + ' words in the book so far' + (days ? ' · ' + days + (days === 1 ? ' day' : ' days') + ' written · ' + this.mins(mins) + ' at the desk' : '') });
+    rp.createEl('button', { cls: 'wr-dk-link', text: 'Open the full writing log ›' }).addEventListener('click', () => host.openHistory());
   }
   // Open a chapter and put the cursor at its very end, ready to carry on.
   async pickUp(f) { await this.tab.pickUp(f, this.isChapter(f)); }
@@ -253,21 +368,41 @@ class HomeUI {
       for (const [k, label] of [['grid', 'Blank canvas']]) m.addItem((i) => i.setTitle(label).setIcon('layout-dashboard').onClick(() => this.createKind(k, folder, path)));
       m.showAtMouseEvent(ev);
     }).addClass('is-new');
-    // the open book: contents on the left page, the last lines of the selected chapter on the right
+    // the open book: contents on the left page; the right page turns between the chapter preview, Materials and Progress
+    const academic = (host.files.frontmatter(marker) || {}).kind === 'academic';
+    const unit = academic ? 'section' : 'chapter', UNIT = unit.toUpperCase();
+    const chSet = new Set(chapters.map((f) => f.path));
+    const mats = this.materials(path, chSet);
+    const matCount = mats.manuscript.length + mats.cards.length + mats.canvas.length + mats.other.length;
+    let rows = new Map();
+    try { await host.home.flushLog(); const lf = host.files.get(host.files.normalizePath(path + '/_writing-log.md')); if (this.isFile(lf)) rows = parseLog(await host.files.read(lf)); } catch (e) { console.error(e); }
+    const tabName = ['contents', 'materials', 'progress'].includes(this.bookTab) ? this.bookTab : 'contents';
     const mid = desk.createDiv({ cls: 'wr-dk-mid' });
+    const tabs = mid.createDiv({ cls: 'wr-bk-tabs', attr: { role: 'tablist' } });
+    const tab = (key, icon, label, count) => {
+      const b = tabs.createEl('button', { cls: 'wr-bk-tab' + (key === tabName ? ' is-on' : ''), attr: { role: 'tab', 'aria-selected': String(key === tabName) } });
+      host.ui.icon(b.createSpan({ cls: 'wr-bk-ticon' }), icon);
+      b.createSpan({ text: label });
+      if (count) b.createSpan({ cls: 'wr-bk-count', text: String(count) });
+      b.addEventListener('click', () => { if (this.bookTab !== key) { this.bookTab = key; this.draw(); } });
+    };
+    tab('contents', academic ? 'list-ordered' : 'list', academic ? 'Sections' : 'Contents');
+    tab('materials', 'library', 'Materials', matCount);
+    tab('progress', 'trending-up', 'Progress');
     const book = mid.createDiv({ cls: 'wr-np-book' });
     const lp = book.createDiv({ cls: 'wr-np-page wr-np-left' });
     const rp = book.createDiv({ cls: 'wr-np-page wr-np-right' });
     const wc = new Map(); let words = 0;
     for (const f of chapters) { let n = 0; try { n = host.project.countWords(await host.files.cachedRead(f)); } catch { /* skip */ } wc.set(f.path, n); words += n; }
-    lp.createDiv({ cls: 'wr-np-eyebrow', text: 'CONTENTS' });
+    lp.createDiv({ cls: 'wr-np-eyebrow', text: academic ? 'SECTIONS' : 'CONTENTS' });
     lp.createEl('h1', { cls: 'wr-np-title', text: name }).setAttribute('dir', 'auto');
-    if (!chapters.length) lp.createDiv({ cls: 'wr-hm-sub', text: 'No chapters yet.' });
+    if (!chapters.length) lp.createDiv({ cls: 'wr-hm-sub', text: 'No ' + unit + 's yet.' });
     chapters.forEach((f) => {
       const r = lp.createDiv({ cls: 'wr-np-ch' + (f === sel ? ' is-sel' : ''), attr: { role: 'button', tabindex: '0' } });
       r.createSpan({ cls: 'wr-np-num', text: String(this.chapterLabel(f, chapters)).padStart(2, '0') });
       r.createSpan({ cls: 'wr-np-chname', text: f.basename }).setAttribute('dir', 'auto');
       if (f === latest) host.ui.icon(r.createSpan({ cls: 'wr-np-here', attr: { 'aria-label': 'Last edited' } }), 'bookmark');
+      if (this.offOutline && this.offOutline.has(f.path)) r.createSpan({ cls: 'wr-np-off', text: 'not in the outline' });
       r.createSpan({ cls: 'wr-np-dots' });
       r.createSpan({ cls: 'wr-np-words', text: (wc.get(f.path) || 0).toLocaleString() });
       r.addEventListener('click', () => show(f));
@@ -275,55 +410,46 @@ class HomeUI {
       r.addEventListener('contextmenu', (e) => { e.preventDefault(); const m = new Menu(host); m.addItem((i) => i.setTitle('Open').setIcon('file-text').onClick(() => this.openFile(f))); m.addSeparator(); m.addItem((i) => i.setTitle('Delete…').setIcon('trash-2').onClick(() => host.nt.askDelete([f]))); m.showAtMouseEvent(e); });
       r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(f); } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); host.nt.askDelete([f]); } });
     });
-    const nc = lp.createEl('button', { cls: 'wr-np-new', text: '+ New chapter' });
+    const nc = lp.createEl('button', { cls: 'wr-np-new', text: '+ New ' + unit });
     nc.addEventListener('click', () => this.createKind('text', folder, path));
-    if (!sel) {
-      rp.createDiv({ cls: 'wr-np-eyebrow', text: 'CHAPTER 1' });
-      rp.createDiv({ cls: 'wr-dk-empty', text: 'Nothing written here yet.' });
-      rp.createEl('button', { cls: 'mod-cta', text: 'Start the first chapter' }).addEventListener('click', () => this.createKind('text', folder, path));
-    } else {
-      rp.createDiv({ cls: 'wr-np-ribbon' });
-      rp.createDiv({ cls: 'wr-np-eyebrow', text: 'CHAPTER ' + this.chapterLabel(sel, chapters) });
-      rp.createEl('h2', { cls: 'wr-np-ctitle', text: sel.basename }).setAttribute('dir', 'auto');
-      let raw = '';
-      try { raw = await host.files.cachedRead(sel); } catch { /* unreadable */ }
-      const paras = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean).slice(-3);
-      this.endRender('_spComp');
-      this._spComp = host.render.session();
-      const act = rp.createDiv({ cls: 'wr-np-actions' });
-      act.createEl('button', { cls: 'mod-cta', text: 'Pick up here' }).addEventListener('click', () => this.pickUp(sel));
-      act.createEl('button', { cls: 'wr-dk-link', text: 'Open full chapter' }).addEventListener('click', () => this.openFile(sel));
-      const lines = rp.createDiv({ cls: 'wr-dk-lines wr-np-lines markdown-rendered' });
-      if (!paras.length) lines.createDiv({ cls: 'wr-dk-empty', text: 'Empty so far. Pick up here to begin.' });
-      for (let i2 = 0; i2 < paras.length; i2++) {
-        const fade = paras.length - 1 - i2;
-        const el = lines.createDiv({ cls: 'wr-dk-p' + (fade === 2 ? ' is-far' : fade === 1 ? ' is-near' : '') });
-        el.setAttribute('dir', 'auto');
-        const t = paras[i2];
-        try { await this._spComp.markdown(t.length > 900 ? t.slice(-900).replace(/^\S*\s/, '') : t, el, sel.path); } catch { el.setText(t); }
-        if (fade === 0) (el.lastElementChild || el).createSpan({ cls: 'wr-dk-caret' });
+    if (tabName === 'materials') await this.drawMaterials(rp, mats, folder, path);
+    else if (tabName === 'progress') this.drawProgress(rp, rows, words);
+    else {
+      if (!sel) {
+        rp.createDiv({ cls: 'wr-np-eyebrow', text: UNIT + ' 1' });
+        rp.createDiv({ cls: 'wr-dk-empty', text: 'Nothing written here yet.' });
+        rp.createEl('button', { cls: 'mod-cta', text: 'Start the first ' + unit }).addEventListener('click', () => this.createKind('text', folder, path));
+      } else {
+        rp.createDiv({ cls: 'wr-np-ribbon' });
+        rp.createDiv({ cls: 'wr-np-eyebrow', text: UNIT + ' ' + this.chapterLabel(sel, chapters) });
+        rp.createEl('h2', { cls: 'wr-np-ctitle', text: sel.basename }).setAttribute('dir', 'auto');
+        let raw = '';
+        try { raw = await host.files.cachedRead(sel); } catch { /* unreadable */ }
+        const paras = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean).slice(-3);
+        this.endRender('_spComp');
+        this._spComp = host.render.session();
+        const act = rp.createDiv({ cls: 'wr-np-actions' });
+        act.createEl('button', { cls: 'mod-cta', text: 'Pick up here' }).addEventListener('click', () => this.pickUp(sel));
+        act.createEl('button', { cls: 'wr-dk-link', text: 'Open full ' + unit }).addEventListener('click', () => this.openFile(sel));
+        const lines = rp.createDiv({ cls: 'wr-dk-lines wr-np-lines markdown-rendered' });
+        if (!paras.length) lines.createDiv({ cls: 'wr-dk-empty', text: 'Empty so far. Pick up here to begin.' });
+        for (let i2 = 0; i2 < paras.length; i2++) {
+          const fade = paras.length - 1 - i2;
+          const el = lines.createDiv({ cls: 'wr-dk-p' + (fade === 2 ? ' is-far' : fade === 1 ? ' is-near' : '') });
+          el.setAttribute('dir', 'auto');
+          const t = paras[i2];
+          try { await this._spComp.markdown(t.length > 900 ? t.slice(-900).replace(/^\S*\s/, '') : t, el, sel.path); } catch { el.setText(t); }
+          if (fade === 0) (el.lastElementChild || el).createSpan({ cls: 'wr-dk-caret' });
+        }
       }
-    }
-    // under the book: progress as one italic line, the writing log, other files
-    let rows = new Map();
-    try { await host.home.flushLog(); const lf = host.files.get(host.files.normalizePath(path + '/_writing-log.md')); if (this.isFile(lf)) rows = parseLog(await host.files.read(lf)); } catch (e) { console.error(e); }
-    let days = 0, mins = 0;
-    for (const r of rows.values()) { if (r.mins > 0 || r.added > 0) days++; mins += r.mins; }
+      }
+    // under the book: today and the streak as one italic line, and the way into Progress
+    const today = this.progressFigures(rows);
     const foot = mid.createDiv({ cls: 'wr-np-foot' });
     foot.createSpan({ text: words.toLocaleString() + ' words so far' });
-    if (days) { foot.createSpan({ text: days + (days === 1 ? ' day' : ' days') + ' written' }); foot.createSpan({ text: this.mins(mins) + ' at the desk' }); }
-    foot.createEl('button', { cls: 'wr-dk-link', text: 'Writing log ›' }).addEventListener('click', () => host.openHistory());
-    const chSet = new Set(chapters.map((f) => f.path));
-    const others = this.newest(this.files(path).filter((f) => !chSet.has(f.path))).slice(0, 4);
-    if (others.length) {
-      const al = mid.createDiv({ cls: 'wr-np-foot wr-np-also' });
-            for (const f of others) {
-        const b = al.createEl('button', { cls: 'wr-np-alsob', attr: { 'aria-label': f.basename } });
-        host.ui.icon(b.createSpan({ cls: 'wr-np-alsoi' }), this.iconOf(f));
-        b.createSpan({ text: f.basename }).setAttribute('dir', 'auto');
-        b.addEventListener('click', () => this.openFile(f));
-      }
-    }
+    foot.createSpan({ text: 'Today ' + today.words.toLocaleString() + ' words' });
+    if (today.streak > 1) foot.createSpan({ text: today.streak + '-day streak' });
+    foot.createEl('button', { cls: 'wr-dk-link', text: 'Progress ›' }).addEventListener('click', () => { this.bookTab = 'progress'; this.draw(); });
     // An older project with its chapters loose at the top: offer to move them into a Chapters folder.
     if (!host.outline.chaptersFolder(folder) && host.project.chapterMoveCandidates(folder).length) {
       const mv = mid.createDiv({ cls: 'wr-np-foot wr-np-move' });
@@ -331,6 +457,7 @@ class HomeUI {
       mv.createEl('button', { cls: 'wr-dk-link', text: 'Move the chapters into a Chapters folder…' }).addEventListener('click', () => chapterMoveDialog(host, folder, () => this.draw()));
     }
   }
+
 }
 
 module.exports = { HomeUI };
