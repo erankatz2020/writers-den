@@ -40,6 +40,7 @@
  * @property {HostProjectCreate} pc   Making a new project, the template for a new wiki note, and linking a wiki event to the timeline (packages/core/src/ui/project-create.js).
  * @property {HostNoteTrash} nt   Deleting notes with a question, the project's trash and an Undo (packages/core/src/ui/note-trash.js).
  * @property {HostProjectFiles} pf   A project's files: its chapters folder, the Shelf's order, chapter numbers (packages/core/src/ui/project.js).
+ * @property {{histories:() => Map<string, {undo:string[], redo:string[]}>}} cards   The cardstack's undo and redo lists per note, kept for the session.
  * @property {HostHome} home   What the Writing Projects screen needs from the plugin (packages/core/src/ui/home.js).
  * @property {HostReplace} replace
  * @property {HostCite} cite

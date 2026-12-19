@@ -213,6 +213,10 @@ function createHost(plugin) {
       openCompile: (folder) => plugin.openCompile(folder),
     },
 
+    cards: {
+      histories: () => plugin.csHist || (plugin.csHist = new Map()),
+    },
+
     // The Writing Projects screen: the other screens it opens, and a few things it asks the plugin to do.
     home: {
       setContext: (marker) => { plugin.ctxFile = marker; plugin.checkNotepadContext(); plugin.followShelf(); },

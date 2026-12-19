@@ -33,6 +33,8 @@ const { newFileDialog, newProjectDialog, compileDialog, chapterMoveDialog, canva
 const { KINDS } = require('../packages/core/src/logic/project');
 const { askName, editText, askKind, askDeleteEvent, pickNote, askFolder, pickChapterFile } = require('../packages/core/src/ui/dialogs');
 const { HomeUI } = require('../packages/core/src/ui/home');
+const { CardstackUI } = require('../packages/core/src/ui/cardstack');
+const { writeIfUnchanged } = require('../packages/core/src/logic/write');
 const { trimEnd, makeChapter, parseOutline, serializeOutline } = require('../packages/core/src/logic/outline');
 const { createHost } = require('./host-obsidian');
 const { exEpub, exBlocksHtml, exBook, exDocx, exFnCtx, exFootnotes, exHtmlDoc, exInline, exIsRtl, exMarkdown, exNotes, exNotesHtml, exPlain, exStrip } = require('../packages/core/src/logic/export');
@@ -425,243 +427,32 @@ class CorkboardView extends OrganizerView {
 const OL_VIEW = 'writing-den-outline';
 
 // ---------------------------------------------------------------------------------------------
-// Cardstack: a note with type: cards.   ## Section   ### Card   card text.
-// Optional hidden metadata lines: <!-- wd size=3 --> under a section, <!-- wd color=yellow --> under a card.
+// Cardstack: a note with type: cards. The screen is CardstackUI (packages/core/src/ui/cardstack.js); this view keeps the
+// tab's state and the vault's events.
 // ---------------------------------------------------------------------------------------------
 const CS_VIEW = 'writing-den-cardstack';
-const CS_COLORS = { yellow: '#f1e3a0', green: '#cde6c9', blue: '#cbdff2', pink: '#f2d0d8', orange: '#f4d9bb' };
-const CS_WIDTHS = [150, 190, 240, 300, 370];
-const CS_META = /^<!--\s*wd\s+(.*?)\s*-->$/;
-function csMeta(ln, into) { const k = CS_META.exec(ln.trim()); if (!k) return false; k[1].split(/\s+/).forEach((kv) => { const [a, b] = kv.split('='); into[a] = b; }); return true; }
-function parseCards(text) {
-  const lines = String(text).split('\n');
-  const m = { pre: [], sections: [] };
-  let i = 0;
-  if (lines[0] === '---') { let j = 1; while (j < lines.length && lines[j] !== '---') j++; if (j < lines.length) { m.pre = lines.slice(0, j + 1); i = j + 1; } }
-  let sec = null, card = null;
-  for (; i < lines.length; i++) {
-    const ln = lines[i], h = /^(#{1,3})\s+(.*)$/.exec(ln);
-    if (h && h[1].length === 1 && !sec) { m.pre.push(ln); continue; }
-    if (h && h[1].length <= 2) { sec = { title: h[2].replace(/\u200B/g, ''), lvl: h[1].length, size: 3, notes: [], cards: [] }; m.sections.push(sec); card = null; }
-    else if (h && h[1].length === 3 && sec) { card = { title: h[2].replace(/\u200B/g, ''), color: '', lines: [] }; sec.cards.push(card); }
-    else if (card) { const o = {}; if (!card.lines.length && csMeta(ln, o)) { if (CS_COLORS[o.color]) card.color = o.color; } else card.lines.push(ln.replace(/^\\(#{1,3}\s)/, '$1')); }
-    else if (sec) { const o = {}; if (csMeta(ln, o)) { const n = parseInt(o.size, 10); if (n >= 1 && n <= 5) sec.size = n; } else sec.notes.push(ln); }
-    else m.pre.push(ln);
-  }
-  for (const s of m.sections) { s.notes = trimEnd(s.notes); for (const c of s.cards) { c.body = trimEnd(c.lines).join('\n'); delete c.lines; } }
-  m.pre = trimEnd(m.pre);
-  return m;
-}
-function serializeCards(m) {
-  const blocks = [];
-  if (m.pre.length) blocks.push(m.pre.join('\n'));
-  for (const s of m.sections) {
-    const head = ['#'.repeat(s.lvl || 2) + ' ' + (s.title || 'Untitled Section')];
-    if (s.size !== 3) head.push('<!-- wd size=' + s.size + ' -->');
-    blocks.push(head.concat(s.notes).join('\n'));
-    for (const c of s.cards) {
-      const b = ['### ' + (c.title || '​')];
-      if (c.color) b.push('<!-- wd color=' + c.color + ' -->');
-      if (c.body) b.push(c.body.split('\n').map((l) => (/^#{1,3}\s/.test(l) ? '\\' + l : l)).join('\n'));
-      blocks.push(b.join('\n'));
-    }
-  }
-  return blocks.join('\n\n') + '\n';
-}
-// Write a file a formatted view owns, but only if it still holds what the view last saw. If it changed elsewhere
-// (Sync, another pane) in the meantime, leave it alone instead of overwriting it. Returns false on such a clash.
-async function writeIfUnchanged(vault, file, expected, out) {
-  let clash = false;
-  await vault.process(file, (cur) => { if (cur !== expected) { clash = true; return cur; } return out; });
-  return !clash;
-}
-
 class CardstackView extends ItemView {
-  constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.filePath = null; this.file = null; this.model = null; this.last = ''; this.collapsed = new Set(); this.drag = null; }
+  constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.ui = new CardstackUI(plugin.host, this.contentEl, { retitle: () => { if (this.leaf.updateHeader) this.leaf.updateHeader(); } }); }
+  get filePath() { return this.ui.filePath; }
+  set filePath(v) { this.ui.filePath = v; }
+  get file() { return this.ui.file; }
   getViewType() { return CS_VIEW; }
-  getDisplayText() { return this.file ? this.file.basename : 'Cards'; }
+  getDisplayText() { return this.ui.file ? this.ui.file.basename : 'Cards'; }
   getIcon() { return 'layout-grid'; }
-  getState() { return { file: this.filePath }; }
+  getState() { return { file: this.ui.filePath }; }
   async setState(state, result) {
-    if (state && state.file) { this.filePath = state.file; await this.load(); }
+    if (state && state.file) { this.ui.filePath = state.file; await this.ui.load(); }
     await super.setState(state, result);
   }
   async onOpen() {
     this.contentEl.addClass('wr-cs-view');
-    this.registerEvent(this.app.vault.on('modify', (f) => {
-      if (!this.file || f.path !== this.file.path) return;
-      window.clearTimeout(this._t);
-      this._t = window.setTimeout(async () => {
-        const t = await this.app.vault.read(this.file);
-        if (t === this.last) return;
-        const a = document.activeElement;
-        if (a && this.contentEl.contains(a) && /INPUT|TEXTAREA/.test(a.tagName)) return;
-        this.load();
-      }, 400);
-    }));
-    this.registerEvent(this.app.vault.on('rename', (f) => { if (this.file && f === this.file) { this.filePath = f.path; this.leaf.updateHeader && this.leaf.updateHeader(); } }));
-    this.registerEvent(this.app.vault.on('delete', (f) => { if (this.file && f === this.file) this.leaf.detach(); }));
-    this.contentEl.addEventListener('keydown', (e) => {
-      if (/INPUT|TEXTAREA/.test((e.target || {}).tagName)) return;
-      const mod = e.metaKey || e.ctrlKey;
-      if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); this.step(e.shiftKey ? 1 : -1); }
-      else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); this.step(1); }
-    });
-    if (this.filePath && !this.model) await this.load();
+    this.registerEvent(this.app.vault.on('modify', (f) => this.ui.onModified(f)));
+    this.registerEvent(this.app.vault.on('rename', (f) => this.ui.onRenamed(f)));
+    this.registerEvent(this.app.vault.on('delete', (f) => { if (this.ui.file && f === this.ui.file) this.leaf.detach(); }));
+    this.ui.start();
+    if (this.ui.filePath && !this.ui.model) await this.ui.load();
   }
-  async onClose() { window.clearTimeout(this._t); window.clearTimeout(this._save); }
-  async load() {
-    const f = this.app.vault.getAbstractFileByPath(this.filePath || '');
-    if (!f || f.children) { this.contentEl.empty(); this.contentEl.createDiv({ cls: 'wr-og-empty', text: 'This card note no longer exists.' }); return; }
-    this.file = f;
-    this.last = await this.app.vault.read(f);
-    this.model = parseCards(this.last);
-    if (this.leaf.updateHeader) this.leaf.updateHeader();
-    this.render();
-  }
-  hist() {
-    const all = this.plugin.csHist || (this.plugin.csHist = new Map());
-    if (!all.has(this.file.path)) all.set(this.file.path, { undo: [], redo: [] });
-    return all.get(this.file.path);
-  }
-  // Commits run one after another, so each one compares against what the previous one wrote.
-  commit(redraw, typing) {
-    const run = () => this._commit(redraw, typing);
-    const p = (this._wq || Promise.resolve()).then(run, run);
-    this._wq = p.catch(() => {});
-    return p;
-  }
-  async _commit(redraw, typing) {
-    if (!this.file || !this.model) return;
-    const prev = this.last, out = serializeCards(this.model);
-    if (out === prev) return;
-    if (!(await writeIfUnchanged(this.app.vault, this.file, prev, out))) { this.conflict(); return; }
-    if (!(typing && Date.now() - (this._ht || 0) < 3000)) { const h = this.hist(); h.undo.push(prev); if (h.undo.length > 50) h.undo.shift(); h.redo.length = 0; }
-    if (typing) this._ht = Date.now();
-    this.last = out;
-    if (redraw) this.render();
-  }
-  conflict() { new Notice('This note changed elsewhere, so your last edit was not saved. Reloaded from disk.'); return this.load(); }
-  later() { window.clearTimeout(this._save); this._save = window.setTimeout(() => this.commit(false, true), 500); }
-  async flush() { window.clearTimeout(this._save); await this.commit(false, true); }
-  async step(dir) {
-    if (!this.file) return;
-    await this.flush();
-    const h = this.hist(), from = dir < 0 ? h.undo : h.redo, to = dir < 0 ? h.redo : h.undo;
-    if (!from.length) return;
-    const t = from.pop();
-    if (!(await writeIfUnchanged(this.app.vault, this.file, this.last, t))) { from.push(t); this.conflict(); return; }
-    to.push(this.last);
-    this.last = t; this.model = parseCards(t);
-    this.render();
-  }
-  btn(parent, icon, text, title, cb) {
-    const b = parent.createEl('button', { cls: 'wr-og-btn', attr: { 'aria-label': title || text } });
-    setIcon(b.createSpan({ cls: 'wr-og-bi' }), icon);
-    if (text) b.createSpan({ text });
-    b.addEventListener('click', cb);
-    return b;
-  }
-  render() {
-    const c = this.contentEl, m = this.model; if (!m) return;
-    const st = (c.querySelector('.wr-cs-wrap') || {}).scrollTop || 0;
-    c.empty();
-    const bar = c.createDiv({ cls: 'wr-og-bar wr-cs-bar' });
-    this.btn(bar, 'chevron-left', this.plugin.backLabel(((this.plugin.projectFolder(this.file) || {}).path || '')), 'Back to the project', () => this.plugin.goProject(this.plugin.leafOf(c), ((this.plugin.projectFolder(this.file) || {}).path || '')));
-    bar.createDiv({ cls: 'wr-cs-title', text: this.file.basename });
-    this.btn(bar, 'undo-2', '', 'Undo (Ctrl/Cmd+Z)', () => this.step(-1));
-    this.btn(bar, 'redo-2', '', 'Redo (Ctrl/Cmd+Shift+Z)', () => this.step(1));
-    this.btn(bar, 'plus', 'Section', 'Add a section', () => this.addSection());
-    this.btn(bar, 'file-text', '', 'Open the note as text', () => this.plugin.openRaw(this.file));
-    const wrap = c.createDiv({ cls: 'wr-cs-wrap' });
-    if (!m.sections.length) {
-      const es = wrap.createDiv({ cls: 'wr-ol-empty' });
-      setIcon(es.createDiv({ cls: 'wr-ol-empty-ic' }), 'layout-grid');
-      es.createDiv({ cls: 'wr-ol-empty-t', text: 'Start your cardstack' });
-      es.createDiv({ cls: 'wr-ol-empty-s', text: 'Sections hold cards: ideas, scenes, quotes, anything you want to arrange.' });
-      es.createEl('button', { text: 'Add your first section', cls: 'mod-cta' }).addEventListener('click', () => this.addSection());
-    }
-    m.sections.forEach((s, si) => this.drawSection(wrap, s, si));
-    let words = 0; for (const s of m.sections) for (const k of s.cards) words += this.plugin.countWords(k.title + ' ' + k.body);
-    c.createDiv({ cls: 'wr-cs-foot', text: fmtN(words) + ' words' });
-    wrap.scrollTop = st;
-  }
-  addSection() { this.model.sections.push({ title: 'Untitled Section', lvl: 2, size: 3, notes: [], cards: [] }); this.commit(true); }
-  async addCard(si, at) {
-    const s = this.model.sections[si]; const i = at == null ? s.cards.length : at;
-    s.cards.splice(i, 0, { title: '', color: '', body: '' });
-    this.collapsed.delete(si);
-    await this.commit(true);
-    const el = this.contentEl.querySelector('.wr-cs-card[data-s="' + si + '"][data-c="' + i + '"] input'); if (el) el.focus();
-  }
-  moveCard(d, si, idx) {
-    const [x] = this.model.sections[d.s].cards.splice(d.c, 1);
-    if (d.s === si && d.c < idx) idx--;
-    this.model.sections[si].cards.splice(idx, 0, x);
-    this.commit(true);
-  }
-  clearDrop() { this.contentEl.querySelectorAll('.is-drop-before, .is-drop-after, .is-drop-into').forEach((x) => x.removeClasses(['is-drop-before', 'is-drop-after', 'is-drop-into'])); }
-  drawSection(wrap, s, si) {
-    const m = this.model, closed = this.collapsed.has(si);
-    const box = wrap.createDiv({ cls: 'wr-cs-sec' });
-    const h = box.createDiv({ cls: 'wr-cs-sech' });
-    const chev = h.createSpan({ cls: 'wr-og-chev' }); setIcon(chev, closed ? 'chevron-right' : 'chevron-down');
-    chev.addEventListener('click', () => { if (closed) this.collapsed.delete(si); else this.collapsed.add(si); this.render(); });
-    const mv = (icon, label, dis, fn) => { const b = h.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': label } }); setIcon(b, icon); if (dis) b.disabled = true; else b.addEventListener('click', fn); };
-    mv('arrow-up', 'Move section up', si === 0, () => { const [x] = m.sections.splice(si, 1); m.sections.splice(si - 1, 0, x); this.commit(true); });
-    mv('arrow-down', 'Move section down', si === m.sections.length - 1, () => { const [x] = m.sections.splice(si, 1); m.sections.splice(si + 1, 0, x); this.commit(true); });
-    const ti = h.createEl('input', { cls: 'wr-cs-sect', attr: { type: 'text', placeholder: 'Untitled Section', dir: 'auto' } });
-    ti.value = s.title;
-    ti.addEventListener('input', () => { s.title = ti.value; this.later(); });
-    ti.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ti.blur(); } });
-    ti.addEventListener('blur', () => this.flush());
-    h.createDiv({ cls: 'wr-cs-sp' });
-    const add = h.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': 'Add a card' } }); setIcon(add, 'copy-plus');
-    add.addEventListener('click', () => this.addCard(si));
-    const sz = h.createDiv({ cls: 'wr-cs-size' });
-    const sb = (icon, label, delta) => { const b = sz.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': label } }); setIcon(b, icon); b.addEventListener('click', () => { const n = Math.max(1, Math.min(5, s.size + delta)); if (n !== s.size) { s.size = n; this.commit(true); } }); };
-    sb('minus', 'Smaller cards', -1);
-    sz.createSpan({ cls: 'wr-cs-dots', text: '▪'.repeat(s.size) });
-    sb('plus', 'Larger cards', 1);
-    const del = h.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': 'Delete section' } }); setIcon(del, 'trash-2');
-    del.addEventListener('click', () => { m.sections.splice(si, 1); this.commit(true); });
-    if (closed) return;
-    const grid = box.createDiv({ cls: 'wr-cs-grid' });
-    grid.style.setProperty('--cs-w', CS_WIDTHS[s.size - 1] + 'px');
-    s.cards.forEach((k, ci) => this.drawCard(grid, s, si, k, ci));
-    if (!s.cards.length) grid.createDiv({ cls: 'wr-cs-hint', text: 'Drag cards here or use the + button to create new cards' });
-    box.addEventListener('dragover', (e) => { if (!this.drag) return; e.preventDefault(); this.clearDrop(); grid.addClass('is-drop-into'); });
-    box.addEventListener('drop', (e) => { if (!this.drag) return; e.preventDefault(); const d = this.drag; this.drag = null; this.clearDrop(); this.moveCard(d, si, s.cards.length); });
-  }
-  drawCard(grid, s, si, k, ci) {
-    const card = grid.createDiv({ cls: 'wr-cs-card', attr: { 'data-s': String(si), 'data-c': String(ci) } });
-    if (k.color) card.style.background = CS_COLORS[k.color];
-    const tb = card.createDiv({ cls: 'wr-cs-tools' });
-    const tool = (icon, label, fn) => { const b = tb.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': label } }); setIcon(b, icon); b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); }); return b; };
-    const pal = tb.createDiv({ cls: 'wr-cs-pal' });
-    for (const col of ['', ...Object.keys(CS_COLORS)]) {
-      const sw = pal.createEl('button', { cls: 'wr-cs-sw' + (k.color === col ? ' is-on' : ''), attr: { 'aria-label': col || 'No colour' } });
-      sw.style.background = col ? CS_COLORS[col] : 'var(--wd-background-primary)';
-      sw.addEventListener('click', (e) => { e.stopPropagation(); k.color = col; this.commit(true); });
-    }
-    tool('palette', 'Colour', () => pal.toggleClass('is-open', !pal.hasClass('is-open')));
-    tool('copy-plus', 'Duplicate', () => { s.cards.splice(ci + 1, 0, { title: k.title, color: k.color, body: k.body }); this.commit(true); });
-    tool('clipboard', 'Copy text', () => { navigator.clipboard.writeText((k.title ? k.title + '\n\n' : '') + k.body); new Notice('Card copied'); });
-    tool('trash-2', 'Delete card', () => { s.cards.splice(ci, 1); this.commit(true); });
-    const grip = card.createDiv({ cls: 'wr-cs-grip', attr: { 'aria-label': 'Drag to move' } }); setIcon(grip, 'grip-horizontal');
-    grip.addEventListener('mousedown', () => { card.draggable = true; });
-    document.addEventListener('mouseup', () => { card.draggable = false; }, { once: true });
-    const ti = card.createEl('input', { cls: 'wr-cs-ct', attr: { type: 'text', placeholder: 'Title', dir: 'auto' } }); ti.value = k.title;
-    const ta = card.createEl('textarea', { cls: 'wr-cs-cb', attr: { placeholder: 'Content', dir: 'auto' } }); ta.value = k.body;
-    ti.addEventListener('input', () => { k.title = ti.value; this.later(); });
-    ta.addEventListener('input', () => { k.body = ta.value; this.later(); });
-    ti.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ta.focus(); } });
-    ti.addEventListener('blur', () => this.flush()); ta.addEventListener('blur', () => this.flush());
-    card.addEventListener('dragstart', (e) => { this.drag = { s: si, c: ci }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', k.title); window.setTimeout(() => card.addClass('is-dragging'), 0); });
-    card.addEventListener('dragend', () => { this.drag = null; card.draggable = false; card.removeClass('is-dragging'); this.clearDrop(); });
-    card.addEventListener('dragover', (e) => { if (!this.drag) return; e.preventDefault(); e.stopPropagation(); const r = card.getBoundingClientRect(); this.clearDrop(); card.addClass(e.clientX > r.left + r.width / 2 ? 'is-drop-after' : 'is-drop-before'); });
-    card.addEventListener('drop', (e) => { if (!this.drag) return; e.preventDefault(); e.stopPropagation(); const r = card.getBoundingClientRect(), after = e.clientX > r.left + r.width / 2, d = this.drag; this.drag = null; this.clearDrop(); this.moveCard(d, si, ci + (after ? 1 : 0)); });
-  }
+  async onClose() { this.ui.close(); }
 }
 
 // ---------------------------------------------------------------------------------------------
