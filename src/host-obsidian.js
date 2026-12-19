@@ -31,6 +31,7 @@ function createHost(plugin) {
       icon: (el, name) => setIcon(el, name),
       // text can be a document fragment; ms is how long it stays. Returns the notice, which has hide().
       notice: (text, ms) => new Notice(text, ms),
+      html: (el, html) => { el.appendChild(sanitizeHTMLToDom(html)); },
       // A window the core fills in (spec: { title?, cls?, build(el, ctl), onClose? }) and a search list (spec: { placeholder, items, text, onChoose, onDone? }).
       folderSuggest: (input) => plugin.attachFolderSuggest(input),
       dialog: (spec) => plugin.openDialog(spec),
@@ -136,6 +137,7 @@ function createHost(plugin) {
     workspace: {
       currentFile: () => plugin.contextFile(),
       openFile: (file) => app.workspace.getLeaf('tab').openFile(file),
+      openRaw: (file) => plugin.openRaw(file),
       // Open a note in an editor tab: reuse an open one unless a new tab is wanted.
       openInEditor: async (file, newTab) => {
         const ws = app.workspace;
@@ -210,7 +212,7 @@ function createHost(plugin) {
       openOutline: (file) => plugin.openOutline(file),
       openCardstack: (file) => plugin.openCardstack(file),
       openManuscript: (file) => plugin.openManuscript(file),
-      openCompile: (folder) => plugin.openCompile(folder),
+      openCompile: (folder, only) => plugin.openCompile(folder, only),
     },
 
     cards: {
@@ -261,6 +263,11 @@ function createHost(plugin) {
       openFromActive: () => { const ae = app.workspace.activeEditor; return plugin.openCite((ae && ae.editor) || null); },
       styleFor: (pf) => plugin.citeStyleFor(pf),
       setStyle: (pf, id) => plugin.setCiteStyle(pf, id),
+      reload: (quiet) => plugin.citeReload(quiet),
+      target: () => plugin.citeTarget(null),
+      projectFile: (file) => plugin.citeProjectFile(file),
+      ranges: (text) => plugin.citeRanges(text),
+      hoverAt: (el) => plugin.citeHoverAt(el),
     },
 
     // The project's outline note and what it drives (chapter order and numbers).
@@ -288,6 +295,7 @@ function createHost(plugin) {
       insertIntoNote: (text) => plugin.insertIntoNote(text),
       overlay: () => plugin.spOverlay,
       renderAll: () => plugin.notepadUIs().forEach((u) => u.render()),
+      send: (text) => plugin.sendToNotepad(text),
       scrollMemory: () => { if (!plugin.rsScroll) plugin.rsScroll = {}; return plugin.rsScroll; },
     },
   };

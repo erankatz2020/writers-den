@@ -22,6 +22,7 @@ function fakeHost(over = {}) {
     goProject: (el, path) => { calls.push('goProject:' + path); },
     ui: {
       icon: (el, name) => { calls.push('icon:' + name); },
+      html: (el, html) => { calls.push('html'); el.createDiv({ text: String(html).replace(/<[^>]*>/g, ' ') }); },
       notice: (text, ms) => { calls.push('notice:' + (typeof text === 'string' ? text : '[fragment]')); const n = { hide() { calls.push('notice.hide'); }, text, ms }; state.lastNotice = n; return n; },
       // The core's own dialogs run for real against a fake element; the test reads state.dialog and clicks in it.
       folderSuggest: (input) => { calls.push('folderSuggest'); },
@@ -98,6 +99,7 @@ function fakeHost(over = {}) {
       openOrFocus: (f) => { calls.push('openOrFocus:' + f.path); },
       openInDen: async (f) => { calls.push('openInDen:' + f.path); },
       openFile: (file) => { calls.push('openFile:' + file.path); },
+      openRaw: (file) => { calls.push('workspace.openRaw:' + file.path); },
       openInEditor: async (file, newTab) => { calls.push('openInEditor:' + file.path + ':' + !!newTab); },
       openLink: (link, source, newTab) => { calls.push('openLink:' + link + ':' + source + ':' + !!newTab); },
       noteFromDrag: () => null,
@@ -117,7 +119,7 @@ function fakeHost(over = {}) {
       openOutline: (f) => { calls.push('openOutline:' + f.path); },
       openCardstack: (f) => { calls.push('openCardstack:' + f.path); },
       openManuscript: (f) => { calls.push('openManuscript:' + f.path); },
-      openCompile: () => { calls.push('openCompile'); },
+      openCompile: (folder, only) => { calls.push('openCompile' + (only ? ':' + only.map((c) => c.name).join(',') : '')); },
     },
     wiki: {
       extraCats: () => state.extraCats || [],
@@ -144,6 +146,12 @@ function fakeHost(over = {}) {
       openFromActive: async () => { calls.push('cite.openFromActive'); },
       styleFor: () => state.citeStyle || 'apa',
       setStyle: async (pf, id) => { calls.push('cite.setStyle:' + (pf ? pf.path : 'default') + ':' + id); },
+      loaded: () => !!state.citeLoaded,
+      reload: async () => { calls.push('cite.reload'); },
+      target: () => state.citeTarget || null,
+      projectFile: () => state.citeProjectFile || null,
+      ranges: (text) => (state.citeRanges ? state.citeRanges(text) : []),
+      hoverAt: (el) => { calls.push('cite.hoverAt:' + (el ? 'on' : 'off')); },
     },
     replace: {
       open: (folder, init) => { calls.push('replace.open:' + init.find + '>' + init.replace); state.replaceInit = init; },
@@ -194,7 +202,13 @@ function fakeHost(over = {}) {
     nt: {
       askDelete: (files) => { calls.push('nt.askDelete:' + files.map((f) => f.path).join(',')); },
     },
+    cb: {
+      citeBook: async () => state.citeBook || null,
+      citeBookNote: () => '',
+      citeRefsChapter: () => null,
+    },
     notepad: {
+      send: (text) => { calls.push('notepad.send:' + text); },
       read: async () => state.notepadText,
       update: async (fn) => { const m = parseNotepad(state.notepadText); fn(m); state.notepadText = serializeNotepad(m); },
       file: async () => ({ path: '_notepad.md', name: '_notepad.md', basename: '_notepad', extension: 'md' }),
