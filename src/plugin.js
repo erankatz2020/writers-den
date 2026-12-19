@@ -13,7 +13,7 @@ const { countWords } = require('../packages/core/src/logic/words');
 const { EditorView, Decoration, ViewPlugin, WidgetType } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
 // Plain logic that works without Obsidian lives in packages/core/src/logic/ (bundled into main.js by esbuild).
-const { parseLog, parseLogFiles, serializeLog } = require('../packages/core/src/logic/log');
+const { parseLog, parseLogFiles } = require('../packages/core/src/logic/log');
 const { WritingLogUI } = require('../packages/core/src/ui/writing-log');
 const { HistoryUI } = require('../packages/core/src/ui/history');
 const { parseNotepad, serializeNotepad } = require('../packages/core/src/logic/notepad');
@@ -38,6 +38,7 @@ const { parseOutline } = require('../packages/core/src/logic/outline');
 const { createHost } = require('./host-obsidian');
 const { exEpub, exBook, exDocx, exFootnotes, exHtmlDoc, exIsRtl, exMarkdown, exNotes, exPlain } = require('../packages/core/src/logic/export');
 const { CiteStore } = require('../packages/core/src/ui/cite-store');
+const { WritingSessions } = require('../packages/core/src/ui/sessions');
 const { HoverCards } = require('../packages/core/src/ui/hover-cards');
 const { CITE_STYLES, citeMatches, citeParse, citeSearch, citeShort } = require('../packages/core/src/logic/cite');
 const { wikiRegexes, WK_CAT_PROP, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkKey, wkOptions, wkPlan, wkTemplateCats, wkYamlValue } = require('../packages/core/src/logic/wiki');
@@ -1575,52 +1576,9 @@ module.exports = class WritersDen extends Plugin {
 
   // ---- notepad: showing it ----
   // ---- writing log ----
-  logScopeFor(file) {
-    const proj = this.projectFolder(file);
-    return proj ? { path: normalizePath(proj.path + '/_writing-log.md'), name: proj.name } : { path: normalizePath(this.settings.logPath || 'Writing Log.md'), name: 'General' };
-  }
-  logTick(file, d) {
-    if (!this.settings.logEnabled) return;
-    if (!this.logBuf) this.logBuf = new Map();
-    const now = Date.now();
-    const gap = this._lastEdit ? now - this._lastEdit : 0;
-    this._lastEdit = now;
-    const secs = gap > 0 && gap < 60000 ? gap / 1000 : 0;   // time between edits counts, unless you paused for a minute
-    const sc = this.logScopeFor(file), date = this.today(), name = String(file.basename || '').replace(/[|\n]/g, ' '), key = sc.path + '|' + date + '|' + name;
-    const e = this.logBuf.get(key) || { path: sc.path, date, name, words: 0, added: 0, deleted: 0, secs: 0 };
-    e.words += d; if (d > 0) e.added += d; else e.deleted -= d; e.secs += secs;
-    this.logBuf.set(key, e);
-    if (!this._lt) this._lt = window.setTimeout(() => { this._lt = null; this.flushLog(); }, 3000);   // saves (and refreshes the log tab) every few seconds while you type
-  }
-  async flushLog() {
-    window.clearTimeout(this._lt); this._lt = null;
-    if (!this.logBuf || !this.logBuf.size) return;
-    const buf = [...this.logBuf.values()];
-    this.logBuf = new Map();
-    const byPath = new Map();
-    for (const e of buf) { if (!byPath.has(e.path)) byPath.set(e.path, []); byPath.get(e.path).push(e); }
-    for (const [path, es] of byPath) {
-      try {
-        const apply = (text) => {
-          const rows = parseLog(text), files = parseLogFiles(text);
-          for (const e of es) { const r = rows.get(e.date) || { words: 0, mins: 0, added: 0, deleted: 0 }; r.words += e.words; r.added += e.added; r.deleted += e.deleted; r.mins = Math.round((r.mins + e.secs / 60) * 10) / 10; rows.set(e.date, r); if (e.name) { const fk = e.date + '\t' + e.name, fr = files.get(fk) || { words: 0, mins: 0 }; fr.words += e.words; fr.mins = Math.round((fr.mins + e.secs / 60) * 10) / 10; files.set(fk, fr); } }
-          return serializeLog(rows, files);
-        };
-        const f = this.app.vault.getAbstractFileByPath(path);
-        if (f instanceof TFile) await this.app.vault.process(f, apply);
-        else {
-          const parts = path.split('/'); parts.pop();
-          let dir = '';
-          for (const q of parts) { dir = dir ? dir + '/' + q : q; if (!this.app.vault.getAbstractFileByPath(dir)) { try { await this.app.vault.createFolder(dir); } catch { /* exists */ } } }
-          await this.app.vault.create(path, apply(''));
-        }
-      } catch (err) {
-        console.error('Writer’s Den log', err);
-        for (const e of es) { const k = e.path + '|' + e.date + '|' + (e.name || ''); const cur = this.logBuf.get(k); if (cur) { cur.words += e.words; cur.added += e.added; cur.deleted += e.deleted; cur.secs += e.secs; } else this.logBuf.set(k, e); }
-      }
-    }
-    this.refreshLogViews();
-  }
+  // The writing log and the session (timer, goal, day's words) live in the core (ui/sessions.js).
+  logTick(file, d) { this.sessions.logTick(file, d); }
+  flushLog() { return this.sessions.flushLog(); }
   refreshLogViews() { for (const t of [LG_VIEW, HI_VIEW]) for (const l of this.app.workspace.getLeavesOfType(t)) if (l.view && l.view.ui) l.view.ui.draw(); }
   // ---- outline owns the chapter order ----
   findOutlines(folder) { return this.host.pf.findOutlines(folder); }
@@ -2538,10 +2496,11 @@ module.exports = class WritersDen extends Plugin {
   }
 
   // ---- writing sessions: a timer and a word-count goal ----
+  get ss() { return this.sessions.ss; }
   countWords(text) { return countWords(text); }
   today() { return new Date().toLocaleDateString('en-CA'); }
   initSessions() {
-    this.ss = { words: 0, last: new Map(), goalHit: false, timer: { running: false, startedAt: 0, elapsed: 0, duration: (this.settings.timerMinutes || 0) * 60000 } };
+    this.sessions = new WritingSessions(this.host, { changed: () => this.updateSessionUI(), logSaved: () => this.refreshLogViews(), chime: () => this.chime(), wake: () => this.audio() });
     document.querySelectorAll('.wr-session-chip').forEach((n) => n.remove());   // leftovers from earlier loads
     this.sessionEl = this.addStatusBarItem();
     this.sessionEl.addClass('wr-session-chip');
@@ -2549,7 +2508,7 @@ module.exports = class WritersDen extends Plugin {
     this.registerEvent(this.app.workspace.on('editor-change', (ed, info) => this.onWords(ed, info)));
     this.registerEvent(this.app.workspace.on('active-leaf-change', () => window.setTimeout(() => { this.seedWords(); this.refreshLogViews(); }, 250)));
     this.registerEvent(this.app.workspace.on('file-open', () => window.setTimeout(() => { this.seedWords(); this.refreshLogViews(); }, 250)));
-    this.registerEvent(this.app.vault.on('rename', (f, old) => { if (this.ss.last.has(old)) { this.ss.last.set(f.path, this.ss.last.get(old)); this.ss.last.delete(old); } }));
+    this.registerEvent(this.app.vault.on('rename', (f, old) => this.sessions.renamed(f, old)));
     this.registerInterval(window.setInterval(() => this.tickSession(), 1000));
     this.app.workspace.onLayoutReady(() => { this.seedWords(); this.updateSessionUI(); });
     this.addCommand({ id: 'corkboard-open', name: 'Corkboard: open in a tab', callback: () => this.openCorkboard() });
@@ -2563,84 +2522,16 @@ module.exports = class WritersDen extends Plugin {
   }
   seedWords() {
     const v = this.app.workspace.getActiveViewOfType(MarkdownView);
-    if (v && v.file && v.editor && !this.ss.last.has(v.file.path)) this.ss.last.set(v.file.path, this.countWords(v.editor.getValue()));
+    if (v && v.file && v.editor) this.sessions.seed(v.file, v.editor.getValue());
   }
-  // Words count (session, daily goal, writing log) only in real chapters: not wiki entries, the notepad, outlines and other helper notes.
-  countsAsWriting(f) {
-    if (f.extension !== 'md' || f.name.startsWith('_')) return false;
-    const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter, t = fm && fm.type ? String(fm.type) : '';
-    return ['', 'chapter', 'scene'].includes(t);
-  }
-  onWords(ed, info) {
-    const f = info && info.file;
-    if (!f || !this.projectFolder(f) || !this.countsAsWriting(f)) return;   // only chapters inside a Writer’s Den project are counted or logged
-    this._ew = { ed, f };
-    window.clearTimeout(this._wt);
-    this._wt = window.setTimeout(() => {
-      const { ed: e, f: file } = this._ew;
-      const n = this.countWords(e.getValue());
-      const prev = this.ss.last.get(file.path);
-      this.ss.last.set(file.path, n);
-      if (prev === undefined) return;
-      const d = n - prev;
-      this.logTick(file, d);
-      if (!d) return;
-      this.ss.words += d;
-      this.addDay(d);
-      this.updateSessionUI();
-      this.checkGoal();
-    }, 250);
-  }
-  addDay(d) {
-    const s = this.settings;
-    if (!s.daily || s.daily.date !== this.today()) s.daily = { date: this.today(), words: 0 };
-    s.daily.words = Math.max(0, s.daily.words + d);
-    window.clearTimeout(this._sv);
-    this._sv = window.setTimeout(() => this.saveSettings(), 3000);
-  }
-  dayWords() { const d = this.settings.daily; return d && d.date === this.today() ? d.words : 0; }
-  goalValue() { return this.settings.goalScope === 'session' ? this.ss.words : this.dayWords(); }
-  checkGoal() {
-    const g = this.settings.goalWords;
-    if (!g) { this.ss.goalHit = false; return; }
-    const v = this.goalValue();
-    if (v >= g && !this.ss.goalHit) { this.ss.goalHit = true; new Notice('Word goal reached: ' + g + ' words'); this.chime(); }
-    else if (v < g) this.ss.goalHit = false;
-  }
-  timerMs() { const t = this.ss.timer; return t.elapsed + (t.running ? Date.now() - t.startedAt : 0); }
-  timerText() {
-    const t = this.ss.timer;
-    let ms = t.duration ? Math.max(0, t.duration - this.timerMs()) : this.timerMs();
-    const sec = Math.floor(ms / 1000), h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-    const p = (n) => String(n).padStart(2, '0');
-    return h ? h + ':' + p(m) + ':' + p(s) : p(m) + ':' + p(s);
-  }
-  timerToggle() {
-    const t = this.ss.timer;
-    if (t.running) { t.elapsed += Date.now() - t.startedAt; t.running = false; }
-    else {
-      if (t.duration && t.elapsed >= t.duration) t.elapsed = 0;
-      t.running = true; t.startedAt = Date.now();
-      this.audio();   // wake the sound engine now (you just clicked), so the chime can play later
-    }
-    this.updateSessionUI();
-  }
-  newSession() {
-    const t = this.ss.timer;
-    t.running = false; t.elapsed = 0;
-    this.ss.words = 0; this.ss.goalHit = false;
-    this.updateSessionUI();
-    new Notice('New writing session');
-  }
-  tickSession() {
-    const t = this.ss.timer;
-    if (t.running && t.duration && this.timerMs() >= t.duration) {
-      t.elapsed = t.duration; t.running = false;
-      new Notice('Timer finished');
-      this.chime();
-    }
-    if (t.running || t.elapsed === t.duration) this.updateSessionUI();
-  }
+  onWords(ed, info) { const f = info && info.file; if (f) this.sessions.edited(f, () => ed.getValue()); }
+  dayWords() { return this.sessions.dayWords(); }
+  goalValue() { return this.sessions.goalValue(); }
+  timerMs() { return this.sessions.timerMs(); }
+  timerText() { return this.sessions.timerText(); }
+  timerToggle() { this.sessions.timerToggle(); }
+  newSession() { this.sessions.newSession(); }
+  tickSession() { this.sessions.tickSession(); }
   chime() {
     const ac = this.audio();
     if (!ac) return;

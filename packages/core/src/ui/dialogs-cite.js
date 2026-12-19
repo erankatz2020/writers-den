@@ -40,7 +40,6 @@ function citeDialog(host, target, narrative) {
       x.addEventListener('click', () => { const i = picked.indexOf(p); if (i >= 0) picked.splice(i, 1); drawBasket(); ctl.reset(); });
     }
   };
-  const hay = (it) => it._h || (it._h = [(it.a || []).map((a) => a.l + ' ' + (a.f || '')).join(' '), it.y, it.t, it.pub, host.cite.keyOf(it)].join(' ').toLowerCase());
   host.ui.suggest({
     placeholder: 'Search your sources: author, year or title…',
     instructions: [
