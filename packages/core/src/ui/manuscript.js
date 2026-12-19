@@ -298,15 +298,17 @@ class ManuscriptUI {
     const h = box.createDiv({ cls: 'wr-ms-chh' });
     h.createDiv({ cls: 'wr-ms-cht', text: ch.file ? ch.file.basename : ch.name });
     ch.wEl = h.createSpan({ cls: 'wr-ms-ol-w' });
-    const more = h.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': 'More' } }); this.host.ui.icon(more, 'more-horizontal');
-    more.addEventListener('click', (e) => {
-      const mn = new Menu(this.host);
-      if (ch.file) mn.addItem((it) => it.setTitle('Open note').setIcon('file-text').onClick(() => this.host.workspace.openFile(ch.file)));
-      if (i > 0) mn.addItem((it) => it.setTitle('Move up').setIcon('arrow-up').onClick(async () => { const a = this.model.items; [a[i - 1], a[i]] = [a[i], a[i - 1]]; await this.commit(true); }));
-      if (i < this.chs.length - 1) mn.addItem((it) => it.setTitle('Move down').setIcon('arrow-down').onClick(async () => { const a = this.model.items; [a[i + 1], a[i]] = [a[i], a[i + 1]]; await this.commit(true); }));
-      mn.addItem((it) => it.setTitle('Remove from manuscript').setIcon('trash').onClick(async () => { if (this.outlineFile()) { this.host.ui.notice('This manuscript follows the outline. Remove the chapter from the outline instead.'); return; } this.model.items.splice(i, 1); await this.commit(true); }));
-      mn.showAtMouseEvent(e);
-    });
+    // Small buttons on the chapter: open it as a note, move it up or down, take it out of the manuscript.
+    const sq = (icon, title, fn, off) => {
+      const b = h.createEl('button', { cls: 'wr-cs-sq' + (off ? ' is-off' : ''), attr: { 'aria-label': title } }); this.host.ui.icon(b, icon);
+      if (!off) b.addEventListener('click', fn);
+      else b.setAttribute('disabled', 'true');
+      return b;
+    };
+    if (ch.file) sq('file-text', 'Open note', () => this.host.workspace.openFile(ch.file));
+    sq('arrow-up', 'Move up', async () => { const a = this.model.items; [a[i - 1], a[i]] = [a[i], a[i - 1]]; await this.commit(true); }, i === 0);
+    sq('arrow-down', 'Move down', async () => { const a = this.model.items; [a[i + 1], a[i]] = [a[i], a[i + 1]]; await this.commit(true); }, i >= this.chs.length - 1);
+    sq('trash', 'Remove from manuscript', async () => { if (this.outlineFile()) { this.host.ui.notice('This manuscript follows the outline. Remove the chapter from the outline instead.'); return; } this.model.items.splice(i, 1); await this.commit(true); });
     if (!ch.file) { box.createDiv({ cls: 'wr-cs-hint', text: 'This link has no file.' }); return; }
     const tw = box.createDiv({ cls: 'wr-ms-tawrap' });
     const back = tw.createDiv({ cls: 'wr-ms-back', attr: { dir: 'auto', 'aria-hidden': 'true' } });
