@@ -9,10 +9,18 @@ const { tlParse } = require('../src/logic/timeline');
 
 function fakeHost(over = {}) {
   const calls = [];
-  const state = { notepadText: '# Notepad\n', settings: {}, scroll: {}, files: new Map(), vault: fakeVault({}), orgCache: new Map(), descs: {}, opened: [], research: null, overlay: null, uis: [] };
+  const state = { notepadText: '# Notepad\n', settings: {}, scroll: {}, files: new Map(), vault: fakeVault({}), orgCache: new Map(), descs: {}, opened: [], research: null, overlay: null, uis: [], raw: new Map(), http: () => new Error('offline') };
   const host = {
     calls, state,
     today: () => '2026-03-15',
+    raw: {
+      normalize: (p) => String(p).replace(/\/+/g, '/'),
+      exists: async (p) => state.raw.has(p),
+      read: async (p) => { if (!state.raw.has(p)) throw new Error('missing'); return state.raw.get(p); },
+      write: async (p, text) => { state.raw.set(p, text); },
+    },
+    pluginDir: () => '.plugin',
+    http: { get: async (url, headers) => { calls.push('http:' + url); const r = state.http(url, headers); if (r instanceof Error) throw r; return r; } },
     currentProjectPath: () => null,
     allProjects: () => [],
     logSources: async () => [],

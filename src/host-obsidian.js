@@ -9,13 +9,23 @@ const { createCiteBook } = require('../packages/core/src/ui/cite-book');
 const { createProjectCreate } = require('../packages/core/src/ui/project-create');
 const { createReplace } = require('../packages/core/src/ui/replace');
 const { pdfToMarkdown } = require('../packages/core/src/logic/import');
-const { Component, MarkdownRenderer, MarkdownView, Menu, Notice, TFile, getAllTags, loadPdfJs, normalizePath, sanitizeHTMLToDom, setIcon } = require('obsidian');
+const { requestUrl, Component, MarkdownRenderer, MarkdownView, Menu, Notice, TFile, getAllTags, loadPdfJs, normalizePath, sanitizeHTMLToDom, setIcon } = require('obsidian');
 
 /** @param {any} plugin The Writer's Den plugin. @returns {import('../packages/core/src/host').Host} */
 function createHost(plugin) {
   const app = plugin.app;
   const host = {
     today: () => plugin.today(),
+    // Reading and writing a file by its path inside the vault folder, even a hidden one (the plugin's own folder).
+    raw: {
+      normalize: (p) => normalizePath(p),
+      exists: (p) => app.vault.adapter.exists(p),
+      read: (p) => app.vault.adapter.read(p),
+      write: (p, text) => app.vault.adapter.write(p, text),
+    },
+    pluginDir: () => plugin.manifest.dir || app.vault.configDir + '/plugins/' + plugin.manifest.id,
+    // A web request: { status, json, text, headers }. It rejects when the address cannot be reached.
+    http: { get: async (url, headers) => { const r = await requestUrl({ url, method: 'GET', headers, throw: false }); return { status: r.status, json: r.json, text: r.text, headers: r.headers }; } },
     currentProjectPath: () => {
       const pf = plugin.projectFolder(plugin.contextFile());
       return pf ? pf.path : null;
