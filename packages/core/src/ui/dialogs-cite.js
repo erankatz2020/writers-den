@@ -3,6 +3,7 @@
 // reference-style choice. Moved out of src/plugin.js (phase 4 of the shared core split): each asks the Host for its window
 // (host.ui.dialog, host.ui.suggest) and for everything else it needs (host.cite). Nothing looks or works differently.
 const { CITE_STYLES, citeShort, citeLocator, citeParse, citeRebuild } = require('../logic/cite');
+const { REF_EXTS } = require('../logic/refs');
 
 const CITE_GO = { go: true };   // the "Insert" row that appears once something is picked
 
@@ -213,6 +214,92 @@ function citeStyleDialog(host, pf, onDone) {
   });
 }
 
+// Where the writer's sources come from. They belong to the whole vault, not to one project: Zotero, a reference file in the
+// vault (BibTeX, CSL JSON or RIS), or both. One window chooses, reads and updates them. onDone runs when it closes.
+function sourcesDialog(host, onDone) {
+  host.ui.dialog({
+    title: 'Sources',
+    onClose: () => { if (onDone) onDone(); },
+    build(c, ctl) {
+      let busy = false;
+      const draw = () => {
+        c.empty();
+        const cfg = host.cite.config();
+        const useZ = cfg.source !== 'file', useF = cfg.source !== 'zotero';
+        c.createEl('p', { cls: 'setting-item-description', text: 'Your sources are shared by every project in this vault. Use your Zotero library, a reference file exported from Mendeley, EndNote or JabRef, or both.' });
+        const tick = (parent, label, on, fn) => {
+          const lb = parent.createEl('label', { cls: 'wr-src-use' });
+          const box = lb.createEl('input', { attr: { type: 'checkbox' } }); box.checked = on;
+          lb.createSpan({ text: ' ' + label });
+          box.addEventListener('change', () => fn(box.checked));
+          return box;
+        };
+        const choose = async (z, f) => {
+          if (!z && !f) { host.ui.notice('Keep at least one of the two on.'); draw(); return; }
+          await host.cite.setSource(z && f ? 'both' : z ? 'zotero' : 'file');
+          draw();
+        };
+        const run = async (fn) => { if (busy) return; busy = true; try { await fn(); } finally { busy = false; draw(); } };
+        // Zotero
+        const z = settingRow(c, 'Zotero', useZ ? (cfg.zotero ? 'Read: ' + cfg.zotero + ' sources. A copy is kept, so citations still work while Zotero is closed.' : 'Not read yet. Open Zotero (version 7 or later, with “Allow other applications on this computer to communicate with Zotero” ticked in its Advanced settings), then press Read now.') : 'Off.');
+        tick(z.control, 'Use', useZ, (on) => choose(on, useF));
+        if (useZ) {
+          const b = z.control.createEl('button', { text: 'Read now' });
+          b.addEventListener('click', () => run(async () => {
+            const r = await host.cite.sync(true);
+            host.ui.notice(r.ok ? 'Connected. Your Zotero library has ' + host.cite.config().zotero + ' sources.' : host.cite.errorText(r.error), r.ok ? 5000 : 10000);
+          }));
+        }
+        // Reference file
+        const fileDesc = !useF ? 'Off.' : cfg.file ? cfg.file + (cfg.fileCount ? ' · ' + cfg.fileCount + ' sources' : ' · no sources read yet') : 'No file chosen. Export your library from your reference manager into this vault, then choose it here.';
+        const f = settingRow(c, 'Reference file', fileDesc);
+        tick(f.control, 'Use', useF, (on) => choose(useZ, on));
+        if (useF) {
+          const pick = f.control.createEl('button', { text: cfg.file ? 'Change…' : 'Choose…' });
+          pick.addEventListener('click', () => host.ui.pick({
+            placeholder: 'Pick a .bib, .json or .ris file from this vault',
+            items: () => host.files.all().filter((x) => !x.children && REF_EXTS.includes(x.extension) && !x.path.startsWith('.')).sort((a, b) => a.path.localeCompare(b.path)),
+            text: (x) => x.path,
+            onChoose: (x) => run(async () => {
+              await host.cite.setFile(x.path);
+              const r = await host.cite.loadFile();
+              host.ui.notice(r.ok ? (r.n ? 'Reference file: ' + r.n + ' sources.' : 'No sources found in that file.') : r.error, r.ok ? 5000 : 10000);
+            }),
+          }));
+          if (cfg.file) {
+            const re = f.control.createEl('button', { text: 'Reload' });
+            re.addEventListener('click', () => run(async () => {
+              const r = await host.cite.loadFile();
+              host.ui.notice(r.ok ? 'Reference file: ' + r.n + ' sources.' : r.error, r.ok ? 5000 : 10000);
+            }));
+          }
+        }
+        // A reference file that sits inside one project looks like that project's own: offer to move it out.
+        const file = useF && cfg.file ? host.files.get(cfg.file) : null;
+        const proj = file ? host.project.folderOf(file) : null;
+        if (file && proj) {
+          const m = settingRow(c, 'This file is inside the project “' + proj.name + '”', 'Sources belong to the whole vault, so it is clearer to keep the file outside any project. Writer’s Den can move it to a References folder at the top of the vault and keep using it from there.');
+          const go = m.control.createEl('button', { text: 'Move to References' });
+          go.addEventListener('click', () => run(async () => {
+            const dest = 'References/' + file.name;
+            if (host.files.get(dest)) { host.ui.notice('There is already a file called ' + dest + '. Rename one of them first.', 10000); return; }
+            if (!host.files.get('References')) await host.files.createFolder('References');
+            await host.files.move(file, dest);
+            await host.cite.setFile(dest);
+            host.ui.notice('Moved to ' + dest + '.');
+          }));
+        }
+        const foot = settingRow(c).control;
+        const upd = foot.createEl('button', { text: 'Update all sources' });
+        upd.addEventListener('click', () => run(async () => { await host.cite.reload(false); }));
+        const done = foot.createEl('button', { cls: 'mod-cta', text: 'Done' });
+        done.addEventListener('click', () => ctl.close());
+      };
+      draw();
+    },
+  });
+}
+
 // "Show library": every source the writer can cite, with a search box. Click a source to see its details (and, when
 // onInsert is given, an Insert button that puts it in the text as a citation).
 const LIB_SHOW = 200;
@@ -271,4 +358,4 @@ function libraryDialog(host, onInsert) {
   });
 }
 
-module.exports = { citeDialog, citeEditDialog, citeStyleDialog, libraryDialog };
+module.exports = { citeDialog, citeEditDialog, citeStyleDialog, libraryDialog, sourcesDialog };

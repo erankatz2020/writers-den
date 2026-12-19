@@ -270,3 +270,61 @@ test('library window: without an insert target there is no Insert button; an emp
   D.libraryDialog(h2, null);
   assert.match(h2.state.dialog.el.textAll(), /No sources yet/);
 });
+
+test('Sources: shows what is on, switches Zotero and the reference file on and off, and keeps at least one', async () => {
+  const h = host(); h.state.citeSource = 'zotero';
+  D.sourcesDialog(h, null);
+  const el = () => h.state.dialog.el;
+  assert.equal(h.state.dialog.spec.title, 'Sources');
+  const rows = () => el().byClass('setting-item');
+  assert.match(rows()[0].textAll(), /Zotero/);
+  assert.match(rows()[1].textAll(), /Off/);
+  const boxes = () => el().all().filter((e) => e.tag === 'input' && e.attr.type === 'checkbox');
+  boxes()[1].checked = true; boxes()[1].dispatchEvent({ type: 'change' }); await tick(); await tick();
+  assert.ok(h.calls.includes('cite.setSource:both'));
+  boxes()[0].checked = false; boxes()[0].dispatchEvent({ type: 'change' }); await tick(); await tick();
+  assert.ok(h.calls.includes('cite.setSource:file'));
+  boxes()[1].checked = false; boxes()[1].dispatchEvent({ type: 'change' }); await tick(); await tick();
+  assert.ok(h.calls.includes('notice:Keep at least one of the two on.'));
+  assert.equal(h.state.citeSource, 'file', 'the last one stays on');
+});
+
+test('Sources: choosing a reference file lists only .bib, .json and .ris files, saves the choice and reads it', async () => {
+  const h = host(); h.state.citeSource = 'file';
+  const { fakeVault } = require('./fake-vault');
+  h.state.vault = fakeVault({ 'References/a.bib': '@book{}', 'Notes/x.md': 'hi', 'Book/b.ris': 'TY', 'c.json': '[]' });
+  D.sourcesDialog(h, null);
+  btn(h.state.dialog.el, 'Choose…').click();
+  assert.deepEqual(h.state.pick.texts, ['Book/b.ris', 'c.json', 'References/a.bib']);
+  h.state.pick.spec.onChoose(h.state.pick.items[2]);
+  await tick(); await tick();
+  assert.ok(h.calls.includes('cite.setFile:References/a.bib'));
+  assert.ok(h.calls.includes('cite.loadFile'));
+  assert.ok(h.calls.includes('notice:Reference file: 3 sources.'));
+});
+
+test('Sources: a reference file inside a project can be moved to a References folder, and the choice follows it', async () => {
+  const h = host(); h.state.citeSource = 'file'; h.state.citeFile = 'Book/Refs/lib.bib';
+  const { fakeVault } = require('./fake-vault');
+  h.state.vault = fakeVault({ 'Book/Refs/lib.bib': '@book{}' });
+  h.state.projectFolder = { path: 'Book', name: 'Book' };
+  h.project.folderOf = () => h.state.projectFolder;
+  D.sourcesDialog(h, null);
+  assert.match(h.state.dialog.el.textAll(), /inside the project “Book”/);
+  btn(h.state.dialog.el, 'Move to References').click();
+  await tick(); await tick(); await tick();
+  assert.ok(h.calls.includes('move:Book/Refs/lib.bib:References/lib.bib'));
+  assert.ok(h.calls.includes('cite.setFile:References/lib.bib'));
+});
+
+test('Sources: Read now and Update all sources read again; Done closes the window and runs onDone', async () => {
+  const h = host(); h.state.citeSource = 'both';
+  let done = 0;
+  D.sourcesDialog(h, () => done++);
+  btn(h.state.dialog.el, 'Read now').click(); await tick(); await tick();
+  assert.ok(h.calls.includes('cite.sync:true'));
+  btn(h.state.dialog.el, 'Update all sources').click(); await tick(); await tick();
+  assert.ok(h.calls.includes('cite.reload'));
+  btn(h.state.dialog.el, 'Done').click();
+  assert.equal(h.state.dialog.closed(), 1);
+});

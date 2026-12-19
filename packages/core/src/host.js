@@ -206,6 +206,11 @@
  * @property {(pf:(FileRef|null)) => string} styleFor   The reference style of a project (or the default).
  * @property {(pf:(FileRef|null), id:string) => Promise<any>} setStyle   Change that style.
  * @property {(quiet?:boolean) => Promise<any>} reload   Read the sources again.
+ * @property {() => {source:string, file:string, zotero:number, fileCount:number}} config   Where the sources come from ('zotero', 'file' or 'both'), the reference file's path, and how many sources each has.
+ * @property {(v:string) => Promise<any>} setSource   Choose 'zotero', 'file' or 'both'.
+ * @property {(path:string) => Promise<any>} setFile   Choose the reference file.
+ * @property {() => Promise<{ok:boolean, n?:number, error?:string}>} loadFile   Read the reference file.
+ * @property {(err:any) => string} errorText   Words for a Zotero problem.
  * @property {() => (any|null)} target   Where a citation goes: the note being edited, or the chapter box last typed in on a Manuscript page.
  * @property {(file:FileRef) => (FileRef|null)} projectFile   The project note (_project.md) that holds a file's reference style.
  * @property {(text:string) => {from:number, to:number, cls:string, attrs:object}[]} ranges   The pieces of a plain text to colour as citations.

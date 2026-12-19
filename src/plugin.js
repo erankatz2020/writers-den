@@ -27,7 +27,7 @@ const { ShelfUI } = require('../packages/core/src/ui/shelf');
 const { MS_FM, MS_LINK } = require('../packages/core/src/logic/shelf');
 const { ManuscriptUI, msCollect } = require('../packages/core/src/ui/manuscript');
 const { deleteProjectDialog, commentDialog, proseLegendDialog, writingLogDialog } = require('../packages/core/src/ui/dialogs-misc');
-const { citeDialog, citeEditDialog, citeStyleDialog } = require('../packages/core/src/ui/dialogs-cite');
+const { citeDialog, citeEditDialog, citeStyleDialog, sourcesDialog } = require('../packages/core/src/ui/dialogs-cite');
 const { wikiCategoryDialog, wikiMentionsDialog, wikiSpellingDialog } = require('../packages/core/src/ui/dialogs-wiki');
 const { newFileDialog, newProjectDialog, compileDialog, chapterMoveDialog, canvasChaptersDialog } = require('../packages/core/src/ui/dialogs-project');
 const { KINDS } = require('../packages/core/src/logic/project');
@@ -37,7 +37,7 @@ const { CardstackUI } = require('../packages/core/src/ui/cardstack');
 const { parseOutline } = require('../packages/core/src/logic/outline');
 const { createHost } = require('./host-obsidian');
 const { exEpub, exBook, exDocx, exFootnotes, exHtmlDoc, exIsRtl, exMarkdown, exNotes, exPlain } = require('../packages/core/src/logic/export');
-const { REF_EXTS, refFormat, refParse, refPlain } = require('../packages/core/src/logic/refs');
+const { refFormat, refParse, refPlain } = require('../packages/core/src/logic/refs');
 const { CITE_STYLES, citeIsNoteStyle, citeJoin, citeLocator, citeMakeKey, citeMatches, citeNotePage, citeParse, citeShort, citeText, zotCompact } = require('../packages/core/src/logic/cite');
 const { wikiRegexes, WK_CAT_PROP, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkKey, wkOptions, wkPlan, wkTemplateCats, wkYamlValue } = require('../packages/core/src/logic/wiki');
 const { TL_FILE, TL_RES, tlChapterLinks, tlColorOf, tlForgetPath, tlParse, tlRemapPath, tlSerialize } = require('../packages/core/src/logic/timeline');
@@ -233,16 +233,6 @@ const FolderSuggest = AbstractInputSuggest ? class extends AbstractInputSuggest 
   }
   renderSuggestion(f, el) { el.setText(f.path); }
   selectSuggestion(f) { this.inputEl.value = f.path; this.inputEl.dispatchEvent(new Event('input')); this.close(); }
-} : null;
-// Reference files in the vault (.bib, .json, .ris) while typing the path.
-const RefFileSuggest = AbstractInputSuggest ? class extends AbstractInputSuggest {
-  constructor(app, inputEl, onPick) { super(app, inputEl); this.inputEl = inputEl; this.onPick = onPick; }
-  getSuggestions(q) {
-    const l = String(q).toLowerCase();
-    return this.app.vault.getFiles().filter((f) => REF_EXTS.includes(f.extension) && !f.path.startsWith('.') && f.path.toLowerCase().includes(l)).sort((a, b) => a.path.localeCompare(b.path)).slice(0, 60);
-  }
-  renderSuggestion(f, el) { el.setText(f.path); }
-  selectSuggestion(f) { this.inputEl.value = f.path; this.close(); if (this.onPick) this.onPick(f.path); }
 } : null;
 // New project wizard: asks a few questions, then scaffolds a folder with everything the Den tools need
 // (_project.md, Outline, _order.md, first chapter and the extras you tick).
@@ -2197,6 +2187,7 @@ module.exports = class WritersDen extends Plugin {
     this.addCommand({ id: 'cite-insert', name: 'Insert citation', callback: () => this.openCite() });
     this.addCommand({ id: 'cite-insert-narrative', name: 'Insert citation with the author in the sentence: Smith (2020)', callback: () => this.openCite(null, true) });
     this.addCommand({ id: 'cite-style', name: 'Citations: reference style for this project (APA, MLA, Chicago…)', callback: () => this.citeAskStyle(this.app.workspace.getActiveFile()) });
+    this.addCommand({ id: 'cite-sources', name: 'Citations: choose and update your sources (Zotero, reference file)…', callback: () => sourcesDialog(this.host) });
     this.addCommand({ id: 'cite-refresh', name: 'Citations: reload the sources', callback: () => this.citeReload() });
     this.addCommand({ id: 'cite-colour-toggle', name: 'Citations: colour and hover card on/off', callback: async () => {
       this.settings.cite.on = !this.settings.cite.on; await this.saveSettings(); this.refreshCite(); this.updateStatus();
@@ -2356,10 +2347,10 @@ module.exports = class WritersDen extends Plugin {
     const target = this.citeTarget(editor);
     if (!target) { new Notice('Put the cursor in a note first, where the citation should go.'); return; }
     if (!this.zot.loaded) {
-      if (!this.citeUsesZotero()) { new Notice('No sources yet. Choose your reference file (.bib, .json or .ris) in Settings, Citations.', 10000); return; }
+      if (!this.citeUsesZotero()) { new Notice('No sources yet. Choose where they come from.'); sourcesDialog(this.host); return; }
       new Notice('Reading your Zotero library…');
       const r = await this.zotSync(true);
-      if (!r.ok) { new Notice(this.zotErrorText(r.error) + ' (No Zotero? In Settings, Citations, set “Sources” to a reference file from Mendeley, EndNote or JabRef.)', 12000); return; }
+      if (!r.ok) { new Notice(this.zotErrorText(r.error) + ' (No Zotero? Use a reference file from Mendeley, EndNote or JabRef instead.)', 12000); sourcesDialog(this.host); return; }
       if (!this.citeAll().length) { new Notice('Your Zotero library is empty.'); return; }
     } else if (this.citeUsesZotero() && this.zot.items.length && Date.now() - this.zot.when > 60 * 1000) {
       void this.zotSync(false);
@@ -3924,32 +3915,9 @@ class WritersDenSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Weeks start on Monday').setDesc('On: weeks begin on Monday. Off: they begin on Sunday. This sets where the week marks fall in the Timeline’s Weeks scale.')
       .addToggle((t) => t.setValue(s.timelineWeekStart !== 0).onChange(async (v) => { s.timelineWeekStart = v ? 1 : 0; await p.saveSettings(); p.refreshTimelines(); }));
     new Setting(containerEl).setName('Citations').setHeading();
-    const src = p.citeSrc();
-    const counts = () => [p.citeUsesZotero() ? 'Zotero: ' + p.zot.items.length : '', p.citeUsesFile() ? 'reference file: ' + p.zot.file.length : ''].filter(Boolean).join(', ');
-    new Setting(containerEl).setName('Sources').setDesc('Where the citation picker finds your sources. Zotero: your Zotero library (a copy is kept, so citations still work while Zotero is closed). Reference file: a library exported from Mendeley, EndNote, JabRef or another reference manager. Both: the two together. Now in use: ' + counts() + '.')
-      .addDropdown((d) => d.addOption('zotero', 'Zotero').addOption('file', 'Reference file').addOption('both', 'Zotero and a reference file').setValue(src)
-        .onChange(async (v) => { s.cite.source = v; await p.saveSettings(); p.zotIndex(); p.updateStatus(); this.display(); }));
-    if (src !== 'file') new Setting(containerEl).setName('Connect to Zotero').setDesc('Zotero 7 or later must be open, with Settings, Advanced, “Allow other applications on this computer to communicate with Zotero” ticked. Then use the command “Insert citation” (or the Cite button) to put a tag like [@smith2020] in your text. Add a page by typing it inside the brackets: [@smith2020, p. 12]. Writer’s Den only talks to Zotero on this computer; nothing goes online.')
-      .addButton((b) => b.setButtonText('Test and read library').onClick(async () => {
-        b.setDisabled(true); b.setButtonText('Reading…');
-        const r = await p.zotSync(true);
-        b.setDisabled(false); b.setButtonText('Test and read library');
-        new Notice(r.ok ? 'Connected. Your Zotero library has ' + p.zot.items.length + ' sources.' : p.zotErrorText(r.error), r.ok ? 5000 : 10000);
-        p.updateStatus();
-      }));
-    if (src !== 'zotero') {
-      const load = async () => {
-        const r = await p.refLoad();
-        new Notice(r.ok ? (r.n ? 'Reference file: ' + r.n + ' sources.' : 'No reference file is chosen.') : r.error, r.ok ? 5000 : 10000);
-        p.updateStatus();
-      };
-      new Setting(containerEl).setName('Reference file').setDesc('Export your library into this vault as BibTeX (.bib), CSL JSON (.json) or RIS (.ris), then start typing its name here and pick it. Writer’s Den formats these sources itself in the project’s style (APA, MLA, Chicago, Harvard, IEEE, AMA…). The file is read again whenever it changes, so just export again after adding sources. Then use the command “Insert citation” (or the Cite button).')
-        .addText((t) => {
-          t.setPlaceholder('References/library.bib').setValue(s.cite.file || '').onChange(async (v) => { s.cite.file = v.trim(); await p.saveSettings(); });
-          if (RefFileSuggest) new RefFileSuggest(p.app, t.inputEl, async (path) => { s.cite.file = path; await p.saveSettings(); await load(); });
-        })
-        .addButton((b) => b.setButtonText('Load').onClick(() => load()));
-    }
+    const counts = () => [p.citeUsesZotero() ? 'Zotero: ' + p.zot.items.length + ' sources' : '', p.citeUsesFile() ? 'reference file ' + (s.cite.file ? s.cite.file + ': ' + p.zot.file.length + ' sources' : '(none chosen)') : ''].filter(Boolean).join(' · ');
+    new Setting(containerEl).setName('Sources').setDesc('Where the citation picker finds your sources, for every project in this vault: ' + counts() + '. Choose Zotero, a reference file from Mendeley, EndNote or JabRef, or both, and update them from the same window.')
+      .addButton((b) => b.setButtonText('Manage sources…').onClick(() => sourcesDialog(p.host, () => this.display())));
     new Setting(containerEl).setName('Colour citations in the text').setDesc('Tags like [@smith2020] get their own colour; a key that is not in your library gets a red wavy underline. Rest the mouse on a tag to see the source.')
       .addToggle((t) => t.setValue(s.cite.on).onChange(async (v) => { s.cite.on = v; await p.saveSettings(); p.refreshCite(); p.updateStatus(); }));
     new Setting(containerEl).setName('Citation colour').setDesc('Empty = your theme’s accent colour.')
