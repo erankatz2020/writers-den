@@ -134,13 +134,25 @@ test('Open as text asks the host to open the note raw; the back button goes to t
   assert.ok(host.calls.includes('goProject:Book'));
 });
 
-test('a chapter\'s "…" menu opens with its entries, and Move down rewrites the order', async () => {
+test('each chapter has Open, Up, Down and Remove buttons; the first cannot go up and the last cannot go down', async () => {
   const { host, el, ui } = await open();
-  label(el, 'More')[0].click();
-  assert.deepEqual(host.state.menu.map((x) => x.title), ['Open note', 'Move down', 'Remove from manuscript']);
-  host.state.menu.find((x) => x.title === 'Move down').onClick();
+  assert.equal(label(el, 'Move up').length, 2);
+  assert.equal(label(el, 'Move up')[0].attr.disabled, 'true');
+  assert.equal(label(el, 'Move down')[1].attr.disabled, 'true');
+  label(el, 'Open note')[0].click();
+  assert.ok(host.calls.includes('openFile:Book/Ch1.md'));
+  label(el, 'Move down')[0].click();
   await tick();
   assert.deepEqual(ui.model.items, ['Ch2', 'Ch1']);
+});
+
+test('Remove takes a chapter out of a manuscript that lists its own chapters', async () => {
+  const files = FILES(); files['Book/Manuscript.md'] = files['Book/Manuscript.md'].replace('type: manuscript', 'type: manuscript\nchapters: picked');
+  const { host, el, ui } = await open(files);
+  label(el, 'Remove from manuscript')[1].click();
+  await tick(); await tick();
+  assert.deepEqual(ui.model.items, ['Ch1']);
+  assert.ok(!text(host, 'Book/Manuscript.md').includes('Ch2'));
 });
 
 test('the References menu opens once Zotero has been read, with its four entries', async () => {
