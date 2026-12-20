@@ -18,6 +18,9 @@ function fakeHost(over = {}) {
       exists: async (p) => state.raw.has(p),
       read: async (p) => { if (!state.raw.has(p)) throw new Error('missing'); return state.raw.get(p); },
       write: async (p, text) => { state.raw.set(p, text); },
+      mkdir: async (p) => { calls.push('mkdir:' + p); state.raw.set(p + '/', ''); },
+      writeBinary: async (p, data) => { calls.push('writeBinary:' + p); state.raw.set(p, data); },
+      remove: async (p) => { calls.push('remove:' + p); state.raw.delete(p); },
     },
     pluginDir: () => '.plugin',
     http: { get: async (url, headers) => { calls.push('http:' + url); const r = state.http(url, headers); if (r instanceof Error) throw r; return r; } },
@@ -88,6 +91,7 @@ function fakeHost(over = {}) {
     project: {
       folderOf: () => state.projectFolder || null,
       create: async (o) => { calls.push('project.create:' + o.name); state.created = o; return true; },
+      notepadPath: (folderPath) => folderPath + '/_notepad.md',
       chapterMoveCandidates: (folder) => state.moveCandidates || [],
       moveChaptersToFolder: async (folder, dir, names) => { calls.push('moveChapters:' + dir + ':' + names.join(',')); return { moved: names.length, skipped: [] }; },
       compile: async (folder, chosen, o) => { calls.push('compile:' + chosen.length + ':' + o.format); state.compiled = o; return { path: folder.path + '/_export/' + o.title + '.' + o.format }; },

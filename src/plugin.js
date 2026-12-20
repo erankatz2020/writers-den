@@ -34,8 +34,8 @@ const { askName, editText, askKind, askDeleteEvent, pickNote, askFolder, pickCha
 const { HomeUI } = require('../packages/core/src/ui/home');
 const { CardstackUI } = require('../packages/core/src/ui/cardstack');
 const { createHost } = require('./host-obsidian');
-const { exEpub, exBook, exDocx, exFootnotes, exHtmlDoc, exIsRtl, exMarkdown, exNotes, exPlain } = require('../packages/core/src/logic/export');
 const { CiteStore } = require('../packages/core/src/ui/cite-store');
+const { CompileBook } = require('../packages/core/src/ui/compile-book');
 const { ProjectBookkeeping } = require('../packages/core/src/ui/project-bookkeeping');
 const { WikiTools } = require('../packages/core/src/ui/wiki-tools');
 const { WritingSessions } = require('../packages/core/src/ui/sessions');
@@ -605,6 +605,7 @@ module.exports = class WritersDen extends Plugin {
   async onload() {
     this.host = createHost(this);
     this.wk = new WikiTools(this.host);
+    this.cbook = new CompileBook(this.host, { pdf: (htmlPath, pageNumbers) => this.exPdf(htmlPath, pageNumbers) });
     this.pbk = new ProjectBookkeeping(this.host, {
       timelineTab: (path) => { for (const leaf of this.app.workspace.getLeavesOfType(TL_VIEW)) { const v = leaf.view; if (v instanceof TimelineView && v.projectPath === path && v.data) return v; } return null; },
       timelineSaved: (path, data) => { if (this.tlSetLinks(path, data)) this.tlRedrawShelves(); },
@@ -2231,45 +2232,9 @@ module.exports = class WritersDen extends Plugin {
     });
   }
   // ---- compile / export ----
-  // Everything in the canvas's project that can go on it, grouped: chapters, wiki entries, other files.
-  async canvasItems(canvasFile) {
-    const folder = this.projectFolder(canvasFile) || canvasFile.parent;
-    let on = new Set();
-    try { const d = JSON.parse((await this.app.vault.read(canvasFile)) || '{}'); on = new Set((d.nodes || []).filter((n) => n.type === 'file').map((n) => n.file)); } catch { /* unreadable canvas: treat as empty */ }
-    const mk = (f, name) => ({ file: f, name, onCanvas: on.has(f.path) });
-    const chapters = (await this.exCollect(folder)).map((c) => mk(c.file, c.name));
-    const inChapters = new Set(chapters.map((c) => c.file.path));
-    const prefix = folder.path && folder.path !== '/' ? folder.path + '/' : '';
-    const files = this.app.vault.getFiles()
-      .filter((f) => f.path.startsWith(prefix) && f.path !== canvasFile.path && !f.path.slice(prefix.length).split('/').some((x) => x.startsWith('_') || x.startsWith('.')))
-      .sort((a, b) => a.path.localeCompare(b.path));
-    const wiki = [], other = [];
-    for (const f of files) {
-      if (inChapters.has(f.path)) continue;
-      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {};
-      if (f.extension === 'md' && String(fm.type || '').toLowerCase() === 'wiki') wiki.push(mk(f, f.basename));
-      else other.push(mk(f, f.name));
-    }
-    return [{ label: 'Chapters', items: chapters }, { label: 'Wiki entries', items: wiki }, { label: 'Other files', items: other }].filter((g) => g.items.length);
-  }
-  // Adds a card for each chosen chapter below the cards already there; nothing that is there moves.
-  async addChaptersToCanvas(canvasFile, paths) {
-    let added = 0;
-    await this.app.vault.process(canvasFile, (text) => {
-      let d; try { d = JSON.parse(text || '{}'); } catch { return text; }
-      d.nodes = d.nodes || []; d.edges = d.edges || [];
-      const have = new Set(d.nodes.filter((n) => n.type === 'file').map((n) => n.file));
-      const todo = paths.filter((p) => !have.has(p));
-      if (!todo.length) return text;
-      const W = 320, H = 260, G = 40, per = 4;
-      const y0 = d.nodes.length ? Math.max(...d.nodes.map((n) => (n.y || 0) + (n.height || 0))) + 60 : 0;
-      const x0 = d.nodes.length ? Math.min(...d.nodes.map((n) => n.x || 0)) : 0;
-      todo.forEach((p, i) => d.nodes.push({ id: Math.random().toString(16).slice(2, 10) + Math.random().toString(16).slice(2, 10), type: 'file', file: p, x: x0 + (i % per) * (W + G), y: y0 + Math.floor(i / per) * (H + G), width: W, height: H }));
-      added = todo.length;
-      return JSON.stringify(d, null, 2);
-    });
-    return added;
-  }
+  // The canvas helpers and compileBook live in the core (ui/compile-book.js).
+  async canvasItems(canvasFile) { return this.cbook.canvasItems(canvasFile); }
+  async addChaptersToCanvas(canvasFile, paths) { return this.cbook.addChaptersToCanvas(canvasFile, paths); }
   async openCanvasChapters(file) {
     const groups = await this.canvasItems(file);
     if (!groups.length) { new Notice('Nothing in this project to add yet.'); return; }
@@ -2302,50 +2267,7 @@ module.exports = class WritersDen extends Plugin {
       return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
     } finally { try { win.destroy(); } catch { /* already gone */ } }
   }
-  async compileBook(folder, chosen, o) {
-    const ad = this.app.vault.adapter;
-    let notepad = null;
-    if (o.comments || o.tasks) {
-      const sf = this.app.vault.getAbstractFileByPath(this.projectNotepadPath(folder.path));
-      if (sf instanceof TFile) notepad = parseNotepad(await this.app.vault.read(sf));
-    }
-    const chapters = [];
-    const pf = this.app.vault.getAbstractFileByPath(normalizePath(folder.path + '/_project.md'));
-    const style = this.citeStyleFor(pf instanceof TFile ? pf : null);
-    const raw = [];
-    const notes = [];
-    for (const ch of chosen) raw.push(exFootnotes(await this.app.vault.read(ch.file), notes));
-    const cb = this.settings.cite.on !== false ? await this.citeBook(raw, style, { fields: o.format === 'docx', notes }) : null;
-    for (const [ci, ch] of chosen.entries()) {
-      const text = cb ? cb.texts[ci] : raw[ci];
-      const entries = notepad ? notepad.comments.filter((c) => c.path === ch.file.path) : [];
-      chapters.push({ name: ch.name, text, notes: exNotes(entries, o) });
-    }
-    const book = exBook(chapters, o);
-    if (o.tasks && notepad && notepad.tasks.length) {
-      const blocks = notepad.tasks.map((t) => ({ t: 'p', runs: [{ text: (t.done ? '☑ ' : '☐ ') + t.text, b: false, i: false }], rtl: exIsRtl(t.text), note: true }));
-      book.chapters.push({ title: 'Open tasks', blocks, rtl: false });
-    }
-    const refs = this.citeRefsChapter(cb, style, book.rtl);
-    if (refs) book.chapters.push(refs);
-    book.notes = notes;
-    if (cb && cb.fields) { book.fields = cb.fields; book.zoteroStyle = style; book.noteStyle = cb.noteStyle; if (refs) refs.bibField = true; }
-    const cnote = this.citeBookNote(cb);
-    const done = (r) => { if (cnote) r.note = (r.note ? r.note + ' ' : 'Exported to ' + r.path + '. ') + cnote; return r; };
-    const dir = normalizePath(folder.path + '/_export');
-    if (!(await ad.exists(dir))) await ad.mkdir(dir);
-    const base = (o.title.replace(/[\\/:*?"<>|]/g, '-').trim() || 'Book');
-    const path = (ext) => dir + '/' + base + '.' + ext;
-    const f = o.format;
-    if (f === 'docx') { const p = path('docx'); await ad.writeBinary(p, exDocx(book).buffer); return done({ path: p }); }
-    if (f === 'epub') { const p = path('epub'); await ad.writeBinary(p, exEpub(book, window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : '').buffer); return done({ path: p }); }
-    if (f === 'md') { const p = path('md'); await ad.write(p, exMarkdown(book)); return done({ path: p }); }
-    if (f === 'txt') { const p = path('txt'); await ad.write(p, exPlain(book)); return done({ path: p }); }
-    const hp = path('html'); await ad.write(hp, exHtmlDoc(book));
-    let pdf = null; try { pdf = await this.exPdf(hp, o.pageNumbers); } catch (e) { console.error('PDF', e); }
-    if (pdf) { const p = path('pdf'); await ad.writeBinary(p, pdf); try { await ad.remove(hp); } catch { /* keep it */ } return done({ path: p }); }
-    return done({ path: hp, note: 'Could not make the PDF directly here, so I saved a web page instead: ' + hp + '. Open it in a browser and print to PDF.' });
-  }
+  async compileBook(folder, chosen, o) { return this.cbook.compileBook(folder, chosen, o); }
   applyZenBar() { for (const m of ['hover', 'show', 'hide']) document.body.classList.toggle('wr-zenbar-' + m, this.settings.zenBar === m); }
   updateZenCount() {
     let el = this.zenCountEl;

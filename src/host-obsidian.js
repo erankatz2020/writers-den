@@ -22,6 +22,9 @@ function createHost(plugin) {
       exists: (p) => app.vault.adapter.exists(p),
       read: (p) => app.vault.adapter.read(p),
       write: (p, text) => app.vault.adapter.write(p, text),
+      mkdir: (p) => app.vault.adapter.mkdir(p),
+      writeBinary: (p, data) => app.vault.adapter.writeBinary(p, data),
+      remove: (p) => app.vault.adapter.remove(p),
     },
     pluginDir: () => plugin.manifest.dir || app.vault.configDir + '/plugins/' + plugin.manifest.id,
     // A web request: { status, json, text, headers }. It rejects when the address cannot be reached.
@@ -132,6 +135,7 @@ function createHost(plugin) {
     project: {
       folderOf: (file) => plugin.projectFolder(file),
       create: (o) => plugin.createProject(o),
+      notepadPath: (folderPath) => plugin.projectNotepadPath(folderPath),
       chapterMoveCandidates: (folder) => plugin.chapterMoveCandidates(folder),
       moveChaptersToFolder: (folder, dir, names) => plugin.moveChaptersToFolder(folder, dir, names),
       compile: (folder, chosen, o) => plugin.compileBook(folder, chosen, o),
