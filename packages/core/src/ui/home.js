@@ -225,7 +225,8 @@ class HomeUI {
       else if (k === 'outline') await host.shelf.openOutline(f);
       else if (k === 'cards') await host.shelf.openCardstack(f);
       else if (k === 'manuscript') await host.shelf.openManuscript(f);
-      else await this.openFile(f);
+      else if (k === 'text') await this.openFile(f);
+      else await host.workspace.openFile(f);   // a canvas and the rest open in a new tab, like the Materials page
     }, k, true);
   }
   // The project's other things, sorted into what the Materials page shows: manuscripts, cards, canvases, and the rest.
