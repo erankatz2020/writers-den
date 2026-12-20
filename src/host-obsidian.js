@@ -25,6 +25,8 @@ function createHost(plugin) {
       mkdir: (p) => app.vault.adapter.mkdir(p),
       writeBinary: (p, data) => app.vault.adapter.writeBinary(p, data),
       remove: (p) => app.vault.adapter.remove(p),
+      list: (p) => app.vault.adapter.list(p),
+      readBinary: (p) => app.vault.adapter.readBinary(p),
     },
     pluginDir: () => plugin.manifest.dir || app.vault.configDir + '/plugins/' + plugin.manifest.id,
     // A web request: { status, json, text, headers }. It rejects when the address cannot be reached.
