@@ -21,6 +21,8 @@ function fakeHost(over = {}) {
       mkdir: async (p) => { calls.push('mkdir:' + p); state.raw.set(p + '/', ''); },
       writeBinary: async (p, data) => { calls.push('writeBinary:' + p); state.raw.set(p, data); },
       remove: async (p) => { calls.push('remove:' + p); state.raw.delete(p); },
+      list: async (dir) => { const files = [], folders = new Set(); for (const k of state.raw.keys()) { if (!k.startsWith(dir + '/')) continue; const rest = k.slice(dir.length + 1); if (rest.includes('/')) folders.add(dir + '/' + rest.split('/')[0]); else if (rest) files.push(k); } return { files, folders: [...folders] }; },
+      readBinary: async (p) => { if (!state.raw.has(p)) throw new Error('missing'); return state.raw.get(p); },
     },
     pluginDir: () => '.plugin',
     http: { get: async (url, headers) => { calls.push('http:' + url); const r = state.http(url, headers); if (r instanceof Error) throw r; return r; } },
