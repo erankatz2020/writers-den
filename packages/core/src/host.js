@@ -20,7 +20,7 @@
 /**
  * @typedef {object} Host
  * @property {() => string} today                        Today's date as 'YYYY-MM-DD', in the writer's own time zone.
- * @property {{normalize:(p:string)=>string, exists:(p:string)=>Promise<boolean>, read:(p:string)=>Promise<string>, write:(p:string, text:string)=>Promise<void>}} raw   A file by its path inside the vault folder, even a hidden one (the plugin's own folder).
+ * @property {{normalize:(p:string)=>string, exists:(p:string)=>Promise<boolean>, read:(p:string)=>Promise<string>, write:(p:string, text:string)=>Promise<void>, mkdir:(p:string)=>Promise<void>, writeBinary:(p:string, data:ArrayBuffer)=>Promise<void>, remove:(p:string)=>Promise<void>}} raw   A file by its path inside the vault folder, even a hidden one (the plugin's own folder).
  * @property {() => string} pluginDir                    The folder the app keeps its own files in (the Zotero copy lives there).
  * @property {{get:(url:string, headers?:object)=>Promise<{status:number, json:any, text:string, headers:object}>}} http   A web request; rejects when the address cannot be reached.
  * @property {() => (string|null)} currentProjectPath   The folder path of the project the open note belongs to, or null.
@@ -119,6 +119,7 @@
  * @property {(text:string) => number} countWords
  * @property {(folder:FileRef, names:string[]) => Promise<void>} renumberFromOrder   Renumber a folder's chapters after a manual reorder.
  * @property {(o:any) => Promise<boolean>} create   Make a new project from what the New Project box collected.
+ * @property {(folderPath:string) => string} notepadPath   The path of a project's notepad file (_notepad.md, or an older _scratchpad.md that is already there).
  * @property {(folder:FileRef) => {name:string, tick:boolean}[]} chapterMoveCandidates   The notes at the top of a project that could move into a chapters folder.
  * @property {(folder:FileRef, dir:string, names:string[]) => Promise<{moved:number, skipped:string[]}>} moveChaptersToFolder   Move those notes into a folder of that name.
  * @property {(file:FileRef) => (FileRef|null)} folderOf   The project a note belongs to.
