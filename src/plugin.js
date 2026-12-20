@@ -16,7 +16,7 @@ const { Prec } = require('@codemirror/state');
 const { parseLog, parseLogFiles } = require('../packages/core/src/logic/log');
 const { WritingLogUI } = require('../packages/core/src/ui/writing-log');
 const { HistoryUI } = require('../packages/core/src/ui/history');
-const { parseNotepad, serializeNotepad } = require('../packages/core/src/logic/notepad');
+const { parseNotepad } = require('../packages/core/src/logic/notepad');
 const { NotepadUI } = require('../packages/core/src/ui/notepad');
 const { OrganizerUI } = require('../packages/core/src/ui/organizer');
 const { CorkboardUI } = require('../packages/core/src/ui/corkboard');
@@ -26,7 +26,7 @@ const { WikiUI } = require('../packages/core/src/ui/wiki');
 const { ShelfUI } = require('../packages/core/src/ui/shelf');
 const { MS_FM, MS_LINK } = require('../packages/core/src/logic/shelf');
 const { ManuscriptUI, msCollect } = require('../packages/core/src/ui/manuscript');
-const { deleteProjectDialog, commentDialog, proseLegendDialog, writingLogDialog } = require('../packages/core/src/ui/dialogs-misc');
+const { commentDialog, proseLegendDialog, writingLogDialog } = require('../packages/core/src/ui/dialogs-misc');
 const { citeDialog, citeEditDialog, citeStyleDialog, sourcesDialog } = require('../packages/core/src/ui/dialogs-cite');
 const { wikiCategoryDialog, wikiMentionsDialog, wikiSpellingDialog } = require('../packages/core/src/ui/dialogs-wiki');
 const { newFileDialog, newProjectDialog, compileDialog, chapterMoveDialog, canvasChaptersDialog } = require('../packages/core/src/ui/dialogs-project');
@@ -36,12 +36,13 @@ const { CardstackUI } = require('../packages/core/src/ui/cardstack');
 const { createHost } = require('./host-obsidian');
 const { exEpub, exBook, exDocx, exFootnotes, exHtmlDoc, exIsRtl, exMarkdown, exNotes, exPlain } = require('../packages/core/src/logic/export');
 const { CiteStore } = require('../packages/core/src/ui/cite-store');
+const { ProjectBookkeeping } = require('../packages/core/src/ui/project-bookkeeping');
 const { WikiTools } = require('../packages/core/src/ui/wiki-tools');
 const { WritingSessions } = require('../packages/core/src/ui/sessions');
 const { HoverCards } = require('../packages/core/src/ui/hover-cards');
 const { CITE_STYLES, citeMatches, citeParse, citeSearch, citeShort } = require('../packages/core/src/logic/cite');
 const { wikiRegexes, wkCatColor, wkCategoryOf, wkKey, wkTemplateCats } = require('../packages/core/src/logic/wiki');
-const { TL_FILE, TL_RES, tlChapterLinks, tlColorOf, tlForgetPath, tlParse, tlRemapPath, tlSerialize } = require('../packages/core/src/logic/timeline');
+const { TL_FILE, TL_RES, tlChapterLinks, tlColorOf, tlForgetPath, tlRemapPath } = require('../packages/core/src/logic/timeline');
 
 const DEFAULTS = {
   bubble: true,                   // selection bubble (comment, task, notepad, link, highlight)
@@ -604,6 +605,22 @@ module.exports = class WritersDen extends Plugin {
   async onload() {
     this.host = createHost(this);
     this.wk = new WikiTools(this.host);
+    this.pbk = new ProjectBookkeeping(this.host, {
+      timelineTab: (path) => { for (const leaf of this.app.workspace.getLeavesOfType(TL_VIEW)) { const v = leaf.view; if (v instanceof TimelineView && v.projectPath === path && v.data) return v; } return null; },
+      timelineSaved: (path, data) => { if (this.tlSetLinks(path, data)) this.tlRedrawShelves(); },
+      closeViews: (inside) => {
+        const gone = [];
+        this.app.workspace.iterateAllLeaves((l) => {
+          const view = l.view;
+          if (!view || view.getViewType() === HM_VIEW) return;
+          const st = (l.getViewState() || {}).state || {};
+          if ((view.file && inside(view.file.path)) || Object.values(st).some(inside)) gone.push(l);
+        });
+        gone.forEach((l) => l.detach());
+      },
+      contextChanged: () => this.checkNotepadContext(),
+      openHome: (path) => this.openHome(path),
+    });
     // A document with "PDF" on it, for PDF files on the Shelf (Obsidian's icon set has none).
     addIcon('wd-pdf', '<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M26 10 H60 L80 30 V88 Q80 92 76 92 H30 Q26 92 26 88 Z"/><path d="M60 10 V30 H80"/><path d="M34 76 V55 H40 A5.5 5.5 0 0 1 40 66 H34"/><path d="M48 55 V76 M48 55 H51 A10.5 10.5 0 0 1 51 76 H48"/><path d="M64 76 V55 H73 M64 65.5 H71"/></g>');
     addIcon('wd-doc', '<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M26 10 H60 L80 30 V88 Q80 92 76 92 H30 Q26 92 26 88 Z"/><path d="M60 10 V30 H80"/><path d="M32 55 V76 M32 55 H35 A6 10.5 0 0 1 35 76 H32"/><path d="M46 65.5 A5 10.5 0 1 0 56 65.5 A5 10.5 0 1 0 46 65.5"/><path d="M72 57 H68 A4.5 9 0 0 0 68 74 H72"/></g>');
@@ -1246,50 +1263,18 @@ module.exports = class WritersDen extends Plugin {
   }
   // Open panes and hotkeys saved under the old Drawer / Scratchpad names carry over to the Shelf and the Notepad.
   // Descriptions of files that cannot hold frontmatter (PDFs, images, ...) live in _descriptions.json in their folder, keyed by file name.
-  descFilePath(folder) { return (folder.path && folder.path !== '/' ? folder.path + '/' : '') + '_descriptions.json'; }
-  async readDescs(folder) {
-    const f = this.app.vault.getAbstractFileByPath(this.descFilePath(folder));
-    if (!(f instanceof TFile)) return {};
-    try { return JSON.parse(await this.app.vault.read(f)) || {}; } catch { return {}; }
-  }
-  async writeDescs(folder, map) {
-    const p = this.descFilePath(folder), out = JSON.stringify(map, null, 2) + '\n';
-    const ex = this.app.vault.getAbstractFileByPath(p);
-    if (ex instanceof TFile) await this.app.vault.process(ex, () => out); else await this.app.vault.create(p, out);
-  }
+  descFilePath(folder) { return this.pbk.descFilePath(folder); }
+  async readDescs(folder) { return this.pbk.readDescs(folder); }
+  async writeDescs(folder, map) { return this.pbk.writeDescs(folder, map); }
   // The project's _timeline.json: { data, error, readOnly, exists }. A file that cannot be read or comes from a newer version is never overwritten.
-  timelinePath(folder) { return normalizePath((folder.path && folder.path !== '/' ? folder.path + '/' : '') + TL_FILE); }
+  timelinePath(folder) { return this.pbk.timelinePath(folder); }
   // The project (folder with a _timeline.json) that holds this path, or null.
-  tlProjectOf(path) {
-    let p = String(path);
-    for (;;) {
-      if (this.app.vault.getAbstractFileByPath(normalizePath(p + '/' + TL_FILE))) return p;
-      const i = p.lastIndexOf('/');
-      if (i <= 0) return null;
-      p = p.slice(0, i);
-    }
-  }
+  tlProjectOf(path) { return this.pbk.tlProjectOf(path); }
   // Runs an edit (fn returns true when it changed something) on a project's timeline wherever it lives: in an open
   // Timeline tab, so its unsaved edits are not lost, or else in the file.
-  async tlEdit(projectPath, fn, create) {   // create: make _timeline.json if the project has none yet
-    for (const leaf of this.app.workspace.getLeavesOfType(TL_VIEW)) {
-      const v = leaf.view;
-      if (v instanceof TimelineView && v.projectPath === projectPath && v.data && !v.error && !v.readOnly) { if (fn(v.data)) v.changed(); return true; }
-    }
-    const fo = this.app.vault.getAbstractFileByPath(projectPath);
-    if (!fo || !fo.children) return false;
-    const r = await this.readTimeline(fo);
-    if ((!r.exists && !create) || !r.data || r.error || r.readOnly) return false;
-    if (fn(r.data)) return this.writeTimeline(fo, r.data);
-    return true;
-  }
+  async tlEdit(projectPath, fn, create) { return this.pbk.tlEdit(projectPath, fn, create); }
   // A project's timeline as it is now: an open Timeline tab's data (with its unsaved edits) or the file. Same shape as readTimeline.
-  async tlDataFor(projectPath) {
-    for (const leaf of this.app.workspace.getLeavesOfType(TL_VIEW)) { const v = leaf.view; if (v instanceof TimelineView && v.projectPath === projectPath && v.data) return { data: v.data, error: v.error || '', readOnly: !!v.readOnly, exists: true }; }
-    const fo = this.app.vault.getAbstractFileByPath(projectPath);
-    if (!fo || !fo.children) return { data: null, error: 'missing', readOnly: true, exists: false };
-    return this.readTimeline(fo);
-  }
+  async tlDataFor(projectPath) { return this.pbk.tlDataFor(projectPath); }
   // The timeline event a wiki note is linked to by its timeline-id, or null. Reads an open Timeline tab first, so unsaved edits count.
   async wikiEventOf(f) {
     const pf = this.projectFolder(f), fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
@@ -1339,15 +1324,7 @@ module.exports = class WritersDen extends Plugin {
     if (any) this.tlRedrawShelves();
   }
   // Event notes by the timeline-id in their properties: Map of event id to note path.
-  tlNoteIds(projectPath) {
-    const out = new Map(), p = projectPath + '/';
-    for (const f of this.app.vault.getMarkdownFiles()) {
-      if (!f.path.startsWith(p)) continue;
-      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
-      if (fm && fm.type === 'wiki' && fm['timeline-id'] != null && !out.has(String(fm['timeline-id']))) out.set(String(fm['timeline-id']), f.path);
-    }
-    return out;
-  }
+  tlNoteIds(projectPath) { return this.pbk.tlNoteIds(projectPath); }
   // The notes of a project that count as chapters, in name order: [TFile].
   projectChapters(projectPath) {
     const p = projectPath + '/';
@@ -1368,43 +1345,12 @@ module.exports = class WritersDen extends Plugin {
     const view = await this.openTimeline(pf.path);
     if (view) view.addEventForChapter(f.path, sel);
   }
-  async readTimeline(folder) {
-    const f = this.app.vault.getAbstractFileByPath(this.timelinePath(folder));
-    if (!(f instanceof TFile)) { const r = tlParse(''), st = this.settings; Object.assign(r.data.view, { orient: st.timelineOrient === 'v' ? 'v' : 'h', res: TL_RES.includes(st.timelineRes) ? st.timelineRes : 'years', arcSpacing: st.timelineArcSpacing === 'scale' ? 'scale' : 'even' }); return Object.assign(r, { exists: false }); }   // a new timeline starts the way the settings say
-    let text = '';
-    try { text = await this.app.vault.read(f); } catch (e) { return { data: null, error: 'could not be read (' + (e && e.message ? e.message : e) + ')', readOnly: false, exists: true }; }
-    return Object.assign(tlParse(text), { exists: true });
-  }
+  async readTimeline(folder) { return this.pbk.readTimeline(folder); }
   // Saves the data read by readTimeline. Returns false (and says why) when the file must be left alone.
-  async writeTimeline(folder, data) {
-    const cur = await this.readTimeline(folder);
-    if (cur.error) { new Notice('Timeline not saved: _timeline.json is ' + cur.error + '. Fix or remove the file first.'); return false; }
-    if (cur.readOnly) { new Notice('Timeline not saved: _timeline.json was made by a newer Writer’s Den. Update the plugin.'); return false; }
-    const path = this.timelinePath(folder), out = tlSerialize(data), ex = this.app.vault.getAbstractFileByPath(path);
-    if (ex instanceof TFile) await this.app.vault.process(ex, () => out); else await this.app.vault.create(path, out);
-    if (this.tlSetLinks(folder.path, data)) this.tlRedrawShelves();
-    return true;
-  }
-  async writeDescFile(f, text) {
-    const folder = f.parent || this.app.vault.getRoot();
-    const map = await this.readDescs(folder);
-    if (text) map[f.name] = text; else delete map[f.name];
-    await this.writeDescs(folder, map);
-  }
+  async writeTimeline(folder, data) { return this.pbk.writeTimeline(folder, data); }
+  async writeDescFile(f, text) { return this.pbk.writeDescFile(f, text); }
   // A renamed or moved file keeps its description.
-  async followDescFile(oldPath, newFile) {
-    const oi = oldPath.lastIndexOf('/');
-    const oldDir = oi < 0 ? '' : oldPath.slice(0, oi), oldName = oldPath.slice(oi + 1);
-    const od = oldDir ? this.app.vault.getAbstractFileByPath(oldDir) : this.app.vault.getRoot();
-    if (!od || !od.children) return;
-    const om = await this.readDescs(od);
-    if (om[oldName] === undefined) return;
-    const text = om[oldName]; delete om[oldName];
-    await this.writeDescs(od, om);
-    const nf = newFile.parent || this.app.vault.getRoot();
-    const nm = await this.readDescs(nf); nm[newFile.name] = text;
-    await this.writeDescs(nf, nm);
-  }
+  async followDescFile(oldPath, newFile) { return this.pbk.followDescFile(oldPath, newFile); }
   migrateRenames() {
     const views = { 'writing-den-drawer': SH_VIEW, 'writing-den-scratchpad': NP_VIEW };
     try {
@@ -1424,12 +1370,7 @@ module.exports = class WritersDen extends Plugin {
     } catch (e) { console.error('Writer’s Den hotkey migration', e); }
   }
   // A project's notepad is _notepad.md; projects made before the rename keep their existing _scratchpad.md.
-  projectNotepadPath(folderPath) {
-    const np = normalizePath(folderPath + '/_notepad.md');
-    if (this.app.vault.getAbstractFileByPath(np)) return np;
-    const old = normalizePath(folderPath + '/_scratchpad.md');
-    return this.app.vault.getAbstractFileByPath(old) ? old : np;
-  }
+  projectNotepadPath(folderPath) { return this.pbk.projectNotepadPath(folderPath); }
   notepadPath() {
     const proj = this.projectFolder(this.contextFile());
     return proj ? this.projectNotepadPath(proj.path) : normalizePath(this.settings.notepadPath || 'Notepad.md');
@@ -1453,83 +1394,14 @@ module.exports = class WritersDen extends Plugin {
     });
   }
   // Delete a project: the whole folder to the trash, after asking. Refuses the vault root and any folder that is not a project.
-  askDeleteProject(path) {
-    const v = this.app.vault, folder = v.getAbstractFileByPath(path);
-    if (!folder || !folder.children || !path || path === '/' || !(v.getAbstractFileByPath(normalizePath(path + '/_project.md')) instanceof TFile)) { new Notice('That is not a project folder, so it was not deleted.'); return; }
-    const notes = v.getMarkdownFiles().filter((f) => f.path.startsWith(path + '/'));
-    const wiki = notes.filter((f) => { const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter; return fm && fm.type === 'wiki'; }).length;
-    deleteProjectDialog(this.host, folder.name, { notes: notes.length, wiki }, () => this.deleteProject(path));
-  }
-  async deleteProject(path) {
-    const v = this.app.vault, folder = v.getAbstractFileByPath(path);
-    if (!folder || !folder.children || !path || path === '/' || !(v.getAbstractFileByPath(normalizePath(path + '/_project.md')) instanceof TFile)) return;
-    const inside = (s) => typeof s === 'string' && (s === path || s.startsWith(path + '/'));
-    // close what is open on this project: notes in it, and views (wiki, timeline, manuscripts…) whose state names it
-    const gone = [];
-    this.app.workspace.iterateAllLeaves((l) => {
-      const view = l.view;
-      if (!view || view.getViewType() === HM_VIEW) return;
-      const st = (l.getViewState() || {}).state || {};
-      if ((view.file && inside(view.file.path)) || Object.values(st).some(inside)) gone.push(l);
-    });
-    gone.forEach((l) => l.detach());
-    // Keep a copy in memory for a minute, so Undo can put it back exactly (a trashed folder can't be restored from here).
-    const keep = [];
-    const walk = async (fo) => {
-      keep.push({ path: fo.path, folder: true });
-      for (const c of fo.children.slice()) {
-        if (c.children) await walk(c);
-        else if (c instanceof TFile) { try { keep.push({ path: c.path, data: await v.readBinary(c) }); } catch { /* unreadable: left out */ } }
-      }
-    };
-    await walk(folder);
-    const name = folder.name;
-    await this.app.fileManager.trashFile(folder);
-    this.checkNotepadContext();
-    const frag = activeDocument.createDocumentFragment();
-    const row = createDiv({ cls: 'wr-undo-note' });
-    row.createSpan({ text: 'Project “' + name + '” moved to the trash. ' });
-    const undo = row.createEl('button', { cls: 'mod-cta', text: 'Undo' });
-    frag.appendChild(row);
-    const n = new Notice(frag, 60000);
-    undo.addEventListener('click', async () => {
-      n.hide();
-      if (v.getAbstractFileByPath(path)) { new Notice('A folder named “' + path + '” exists now, so the project was not brought back.'); return; }
-      for (const e of keep) {
-        if (e.folder) { if (!v.getAbstractFileByPath(e.path)) await v.createFolder(e.path); } else await v.createBinary(e.path, e.data);
-      }
-      new Notice('Project “' + name + '” is back.');
-      await this.openHome(path);
-    });
-  }
-  async makeProject() {
-    const f = this.contextFile();
-    if (!f || !f.parent || (f.parent.isRoot && f.parent.isRoot())) { new Notice('Open a note that is inside a folder first.'); return; }
-    const path = normalizePath(f.parent.path + '/_project.md');
-    if (this.app.vault.getAbstractFileByPath(path)) { new Notice(f.parent.name + ' is already a project.'); return; }
-    await this.app.vault.create(path, '---\ntype: project\n---\n\nThis file marks the folder as a project. Its notepad is _notepad.md.\n');
-    new Notice(f.parent.name + ' is now a project with its own notepad.');
-    this.checkNotepadContext();
-  }
+  askDeleteProject(path) { return this.pbk.askDeleteProject(path); }
+  async deleteProject(path) { return this.pbk.deleteProject(path); }
+  async makeProject() { return this.pbk.makeProject(this.contextFile()); }
 
   // ---- notepad: the file ----
-  async notepadFile() {
-    const path = this.notepadPath();
-    const found = this.app.vault.getAbstractFileByPath(path);
-    if (found instanceof TFile) return found;
-    const parts = path.split('/'); parts.pop();
-    let dir = '';
-    for (const p of parts) {
-      dir = dir ? dir + '/' + p : p;
-      if (!this.app.vault.getAbstractFileByPath(dir)) { try { await this.app.vault.createFolder(dir); } catch { /* exists */ } }
-    }
-    return await this.app.vault.create(path, serializeNotepad(parseNotepad('# Notepad\n')));
-  }
-  async notepadRead() { return await this.app.vault.read(await this.notepadFile()); }
-  async notepadUpdate(fn) {
-    const f = await this.notepadFile();
-    await this.app.vault.process(f, (text) => { const m = parseNotepad(text); fn(m); return serializeNotepad(m); });
-  }
+  async notepadFile() { return this.pbk.notepadFileAt(this.notepadPath()); }
+  async notepadRead() { return this.pbk.notepadReadAt(this.notepadPath()); }
+  async notepadUpdate(fn) { return this.pbk.notepadUpdateAt(this.notepadPath(), fn); }
   async notepadAddNote(text, comment) {
     await this.notepadUpdate((m) => { m.notes.unshift({ text, comment: comment || '', pinned: false }); });
     new Notice('Sent to Notepad (' + this.notepadLabel() + ')');
