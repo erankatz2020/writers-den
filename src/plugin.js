@@ -1871,6 +1871,9 @@ module.exports = class WritersDen extends Plugin {
     return f;
   }
   async openWikiNote(f) {
+    // a note inside a project opens in the Wiki view, on that entry
+    const pf = this.projectFolder(f);
+    if (pf && (f.path.startsWith(pf.path + '/Wiki/') || this.wikiEntryList(pf.path).some((x) => x.file.path === f.path))) { await this.openWiki(pf.path, f.path); return; }
     const leaf = this.app.workspace.getLeaf('tab');
     await leaf.openFile(f);
     if (leaf.view instanceof MarkdownView) this.addToDen(leaf);
