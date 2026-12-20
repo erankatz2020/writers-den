@@ -53,7 +53,7 @@ class Sounds {
       const base = p.split('/').pop().toLowerCase();
       const ret = /return|carriage|enter|newline/.test(base);
       if (!ret && /typing|fast|slow|sequence|multiple|loop|ambien|roll|paper|rapid|series|long|bell|ding/.test(base)) continue;
-      let kind = ret ? 'enter' : /space/.test(base) ? 'space' : /back|delete/.test(base) ? 'back' : 'key';
+      let kind = ret ? 'enter' : /back|delete/.test(base) ? 'back' : /space/.test(base) ? 'space' : 'key';   // "backspace" is Backspace, not the space bar
       try {
         const buf = await ac.decodeAudioData(await ad.readBinary(p));
         if (kind === 'enter' ? buf.duration > 8 : buf.duration > 1.5) continue;
