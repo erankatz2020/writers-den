@@ -72,3 +72,5 @@ Citation sources move (phase 6 part 6): the Zotero reading, reference-file loadi
 Hover cards move (phase 6 part 7): the wiki card and the citation card (with its did-you-mean suggestions) are in ui/hover-cards.js (HoverCards(host); start() listens on the page, dispose() lets go). New Host member: cite.keyFixer(el). The plugin keeps thin delegates. 493 tests, 56 lint warnings.
 
 Sessions move (phase 6 part 8): the word count as you type, the day's words, the goal, the timer and the writing log (words, minutes, added, deleted; saved to _writing-log.md) are in ui/sessions.js (WritingSessions(host, hooks)). The status chip, the session panel and the editor events stay in the plugin. 500 tests, 56 lint warnings.
+
+Outline and wiki helpers move (phase 6 part 9): numbering chapters from the outline, making an outline, making a note of any New file kind, the wiki entry list, categories and the migration to the property, name-part aliases, the Wiki tab hints, and attaching a timeline character to its note are in ui/wiki-tools.js (WikiTools(host)). The plugin keeps same-name delegates. 506 tests, 56 lint warnings.
