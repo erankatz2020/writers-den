@@ -23,8 +23,9 @@ class Sounds {
     });
   }
   audio() {
+    if (this._ac && this._ac.state === 'closed') this._ac = null;   // a closed engine can play nothing: make a new one
     if (!this._ac) {
-      const AC = activeWindow.AudioContext || activeWindow.webkitAudioContext;
+      const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       this._ac = new AC();
       const len = Math.floor(this._ac.sampleRate * 0.08);

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { Sounds } = require('../src/ui/sounds');
 const { fakeHost } = require('./fake-host');
 
-if (typeof activeWindow === 'undefined') global.activeWindow = globalThis;
+if (typeof window === 'undefined') global.window = globalThis;
 function fakeAudio(log) {
   const node = (kind) => {
     const n = { kind, connect() { return n; }, start() { log.push('start:' + kind); }, stop() {}, frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, Q: { value: 0 }, playbackRate: { value: 1 } };
@@ -24,7 +24,7 @@ function fakeAudio(log) {
 }
 function make(settings) {
   const log = [];
-  activeWindow.AudioContext = fakeAudio(log);
+  window.AudioContext = fakeAudio(log);
   const host = fakeHost({});
   host.state.settings = Object.assign({ keySound: 'soft', keyVolume: 0.5, soundFolder: 'Typewriter sounds' }, settings);
   host.settings = { get: () => host.state.settings, save: async () => {} };
@@ -52,7 +52,7 @@ test('a soft key sound makes a short click, and each kind of key sounds a little
 
 test('no audio support means silence, not an error', () => {
   const { s } = make();
-  activeWindow.AudioContext = undefined; activeWindow.webkitAudioContext = undefined;
+  window.AudioContext = undefined; window.webkitAudioContext = undefined;
   assert.doesNotThrow(() => { s.chime(); s.playKey('key', 'soft'); });
   assert.equal(s.audio(), null);
 });
@@ -86,4 +86,15 @@ test('with the pack loaded a key plays a recording; a kind with none falls back 
   log.length = 0;
   s.playKey('enter', 'typewriter');
   assert.deepEqual(log.filter((x) => /^start/.test(x)), ['start:src'], 'no return recording: a key recording stands in');
+});
+
+test('an audio engine that was closed is replaced, so sound keeps working', () => {
+  const { log, s } = make();
+  const first = s.audio();
+  first.state = 'closed';
+  const second = s.audio();
+  assert.notEqual(second, first);
+  assert.equal(log.filter((x) => x === 'new').length, 2);
+  s.playKey('key', 'soft');
+  assert.ok(log.includes('start:src'));
 });
