@@ -1872,6 +1872,8 @@ module.exports = class WritersDen extends Plugin {
   }
   async openWikiNote(f) {
     // a note inside a project opens in the Wiki view, on that entry
+    // a note only just made may not be indexed yet: give Obsidian a moment, so the Wiki finds the entry
+    for (let i = 0; i < 25 && !((this.app.metadataCache.getFileCache(f) || {}).frontmatter); i++) await new Promise((r) => window.setTimeout(r, 80));
     const pf = this.projectFolder(f);
     if (pf && (f.path.startsWith(pf.path + '/Wiki/') || this.wikiEntryList(pf.path).some((x) => x.file.path === f.path))) { await this.openWiki(pf.path, f.path); return; }
     const leaf = this.app.workspace.getLeaf('tab');
