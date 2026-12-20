@@ -64,7 +64,7 @@ test('the Typewriter sound reads a vault folder: each file goes where its name s
   host.state.raw.set('Typewriter sounds/key2.wav', buf(0.3));
   host.state.raw.set('Typewriter sounds/space.wav', buf(0.4));
   host.state.raw.set('Typewriter sounds/return.wav', buf(2));
-  host.state.raw.set('Typewriter sounds/back.mp3', buf(0.2));
+  host.state.raw.set('Typewriter sounds/backspace.mp3', buf(0.2));
   host.state.raw.set('Typewriter sounds/bell.wav', buf(1));
   host.state.raw.set('Typewriter sounds/fast typing.wav', buf(1));
   host.state.raw.set('Typewriter sounds/long.wav', buf(5));

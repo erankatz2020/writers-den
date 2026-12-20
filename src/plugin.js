@@ -307,6 +307,8 @@ class HomeView extends ItemView {
 
 // The Wiki tab: the screen is WikiUI (packages/core/src/ui/wiki.js); this view keeps the tab's state and the
 // watching of the vault, and a few passthroughs the plugin uses.
+// Typing sounds are switched off for now (their setting, command and key handler are hidden) until there is a good set of sounds.
+const TYPING_SOUNDS = false;
 const WK_VIEW = 'writing-den-wiki';
 class WikiView extends ItemView {
   constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.ui = new WikiUI(plugin.host, this.contentEl); }
@@ -865,12 +867,14 @@ module.exports = class WritersDen extends Plugin {
     this.addCommand({ id: 'font-bigger', name: 'Text size: bigger (writing pane only)', callback: () => this.bumpFont(1) });
     this.addCommand({ id: 'font-smaller', name: 'Text size: smaller (writing pane only)', callback: () => this.bumpFont(-1) });
     this.addCommand({ id: 'font-reset', name: 'Text size: reset', callback: () => this.bumpFont(0) });
-    this.addCommand({ id: 'toggle-sounds', name: 'Typing sounds on/off', callback: async () => {
-      if (this.settings.keySound === 'off') this.settings.keySound = this.settings.keyLast || 'soft'; else { this.settings.keyLast = this.settings.keySound; this.settings.keySound = 'off'; }
-      await this.saveSettings();
-      new Notice('Typing sounds: ' + (this.settings.keySound === 'off' ? 'off' : this.settings.keySound));
-    } });
-    this.registerDomEvent(document, 'keydown', (e) => this.onKeySound(e), true);
+    if (TYPING_SOUNDS) {
+      this.addCommand({ id: 'toggle-sounds', name: 'Typing sounds on/off', callback: async () => {
+        if (this.settings.keySound === 'off') this.settings.keySound = this.settings.keyLast || 'soft'; else { this.settings.keyLast = this.settings.keySound; this.settings.keySound = 'off'; }
+        await this.saveSettings();
+        new Notice('Typing sounds: ' + (this.settings.keySound === 'off' ? 'off' : this.settings.keySound));
+      } });
+    }
+    if (TYPING_SOUNDS) this.registerDomEvent(document, 'keydown', (e) => this.onKeySound(e), true);
     this.addCommand({ id: 'notepad-slide', name: 'Notepad: slide in/out', callback: () => this.slideNotepad() });
     this.app.workspace.onLayoutReady(() => { if (this.settings.slideEdge) this.makeOverlay(); if (this.settings.shelfEdge) this.makeShelfOverlay(); this.ensurePanels(); });
     this.addCommand({ id: 'new-project', name: 'New Project', callback: () => newProjectDialog(this.host) });
@@ -2936,16 +2940,18 @@ class WritersDenSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Log file outside projects')
       .addText((t) => t.setPlaceholder('Writing Log.md').setValue(s.logPath).onChange(async (v) => { s.logPath = v.trim() || 'Writing Log.md'; await p.saveSettings(); }));
 
-    new Setting(containerEl).setName('Typing sounds').setHeading();
-    new Setting(containerEl).setName('Sound').setDesc('Plays while you type in a Writer’s Den pane. Soft: muted keyboard (a typewriter pack may come later). Quick toggle: command "Typing sounds on/off".')
-      .addDropdown((d) => d.addOption('off', 'Off').addOption('soft', 'Soft').addOption('typewriter', 'Typewriter (from your sound folder)').setValue(s.keySound)
-        .onChange(async (v) => { s.keySound = v; if (v !== 'off') s.keyLast = v; await p.saveSettings(); if (v !== 'off') p.playKey('key', v); }));
-    new Setting(containerEl).setName('Typewriter sound folder').setDesc('A folder in this vault with typewriter recordings (mp3, wav, ogg, m4a). Names decide the job: return or carriage = Enter, space = space bar, back or delete = Backspace, anything short = a key strike. Long typing clips and bells are skipped.')
-      .addText((t) => { t.setPlaceholder('Typewriter sounds').setValue(s.soundFolder).onChange(async (v) => { s.soundFolder = v.trim() || 'Typewriter sounds'; await p.saveSettings(); }); if (FolderSuggest) new FolderSuggest(p.app, t.inputEl); })
-      .addButton((b) => b.setButtonText('Load sounds').onClick(async () => { await p.loadSoundPack(false); }));
-    new Setting(containerEl).setName('Volume')
-      .addSlider((sl) => sl.setLimits(0.05, 1, 0.05).setValue(s.keyVolume).setDynamicTooltip()
-        .onChange(async (v) => { s.keyVolume = v; await p.saveSettings(); }));
+    if (TYPING_SOUNDS) {   // hidden for now, until there is a good set of typing sounds
+      new Setting(containerEl).setName('Typing sounds').setHeading();
+      new Setting(containerEl).setName('Sound').setDesc('Plays while you type in a Writer’s Den pane. Soft: muted keyboard (a typewriter pack may come later). Quick toggle: command "Typing sounds on/off".')
+        .addDropdown((d) => d.addOption('off', 'Off').addOption('soft', 'Soft').addOption('typewriter', 'Typewriter (from your sound folder)').setValue(s.keySound)
+          .onChange(async (v) => { s.keySound = v; if (v !== 'off') s.keyLast = v; await p.saveSettings(); if (v !== 'off') p.playKey('key', v); }));
+      new Setting(containerEl).setName('Typewriter sound folder').setDesc('A folder in this vault with typewriter recordings (mp3, wav, ogg, m4a). Names decide the job: return or carriage = Enter, space = space bar, back or delete = Backspace, anything short = a key strike. Long typing clips and bells are skipped.')
+        .addText((t) => { t.setPlaceholder('Typewriter sounds').setValue(s.soundFolder).onChange(async (v) => { s.soundFolder = v.trim() || 'Typewriter sounds'; await p.saveSettings(); }); if (FolderSuggest) new FolderSuggest(p.app, t.inputEl); })
+        .addButton((b) => b.setButtonText('Load sounds').onClick(async () => { await p.loadSoundPack(false); }));
+      new Setting(containerEl).setName('Volume')
+        .addSlider((sl) => sl.setLimits(0.05, 1, 0.05).setValue(s.keyVolume).setDynamicTooltip()
+          .onChange(async (v) => { s.keyVolume = v; await p.saveSettings(); }));
+    }
     { const g = new Setting(containerEl).setName('Book and project').setDesc('New projects, the outline and the wiki.').setHeading(); g.settingEl.addClass('wr-set-group'); }
     new Setting(containerEl).setName('New projects').setHeading();
     new Setting(containerEl).setName('Default folder for new projects').setDesc('"New project" creates the project folder here. Leave empty for the vault root. You can pick another location each time.')
