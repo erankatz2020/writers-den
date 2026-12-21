@@ -98,6 +98,17 @@ class ManuscriptUI {
     if (this.outlineFile()) await this.pushOrderToOutline();
     if (redraw) await this.load();
   }
+  // The chapters for the Export window: the ones the screen shows, in the order it shows them (a manuscript that
+  // follows the outline has no chapter links of its own, so reading the note alone would find none).
+  async collect() {
+    const out = [];
+    for (const ch of this.chs) {
+      if (!ch.file) continue;
+      const fm = this.host.files.frontmatter(ch.file) || {};
+      out.push({ file: ch.file, name: ch.file.basename, words: this.host.project.countWords(exStrip(await this.host.files.cachedRead(ch.file))), flag: String(fm.flag || '').toLowerCase() });
+    }
+    return out;
+  }
   // The project's outline (the source of truth for chapter order), or null.
   // A manuscript marked `chapters: picked` has its own list; any other follows the project's outline when there is one.
   picksOwn() { return !!(this.model && this.model.pre.some((l) => /^chapters:\s*picked\s*$/.test(l))); }
@@ -275,7 +286,7 @@ class ManuscriptUI {
     this.btn(bar, this.preview ? 'pencil' : 'eye', this.preview ? 'Edit' : 'Preview', this.preview ? 'Back to editing' : 'See the manuscript as it will export: citations formatted, reference list at the end', () => { this.preview = !this.preview; this.render(); });
     this.btn(bar, 'download', 'Export', 'Export this manuscript (Word, PDF, ePub, Markdown, text)', async () => {
       for (const ch of this.chs) { window.clearTimeout(ch.timer); await this.saveChapter(ch); }
-      await this.host.shelf.openCompile(pfold, await msCollect(this.host, this.file));
+      await this.host.shelf.openCompile(pfold, await this.collect());
     });
     this.btn(bar, 'file-text', '', 'Open the note as text', () => this.host.workspace.openRaw(this.file));
     if (this.preview) { void this.drawPreview(c); return; }

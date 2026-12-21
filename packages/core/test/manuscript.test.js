@@ -112,6 +112,14 @@ test('a manuscript that follows the project outline takes its chapter order from
   assert.equal(ui.picksOwn(), false);
 });
 
+test('Export hands over the chapters of a manuscript that follows the outline and has no links of its own', async () => {
+  const files = { ...FILES(), 'Book/Manuscript.md': '---\ntype: manuscript\n---\n', 'Book/Outline.md': '---\ntype: outline\n---\n\n## Act\n\n## [[Ch2]]\n\n## [[Ch1]]\n' };
+  const { host, el } = await open(files);
+  label(el, 'Export this manuscript (Word, PDF, ePub, Markdown, text)')[0].click();
+  await tick();
+  assert.ok(host.calls.includes('openCompile:Ch2,Ch1'), host.calls.join(' '));
+});
+
 test('a change made elsewhere to a chapter shows in its box, but not while the cursor is in it', async () => {
   const { host, ui } = await open();
   const f = host.state.vault.get('Book/Ch1.md');
