@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.0
+
+The first full release. The plugin's inner workings now live in a shared core, ready for a desktop app, and the Manuscript gets better tools for comments and sources. Most of this is under the hood; what you will notice is listed first.
+
+- **Manuscript chapter buttons.** Up, Down, Open and Remove on each chapter.
+- **Comments and tasks live in the Notepad.** In the Manuscript they are highlighted in the chapter, and a Comments panel and the Notepad show the same list. A saved passage in the Notepad jumps to its place in the Manuscript.
+- **Sources window.** One place to choose and update your sources.
+- **Typing `[@`** lists your sources as you type, like `[[` does for notes.
+- **Project book tabs.** Contents, Materials and Progress.
+- **Wiki.** Cmd/Ctrl+click on an underlined name opens the entry in the Wiki view. A wiki note inside a project opens in the Wiki view too.
+- **Prose check.** Tooltips say why a word is marked.
+- **Comments.** A larger hover card, and tasks in light red.
+- **Cardstack.** Cmd+Z works after a click, and Home opens cards as cards.
+- **New canvases** and other files made from Home open in a new tab.
+- **Export fix.** A manuscript that follows the project's outline no longer says "no chapters yet".
+- **Typing sounds are hidden** for now, until a good set of sounds is found.
+- Under the hood: the editor, screens, styles, writing log, wiki and outline tools, project bookkeeping, compiling and sounds moved into the shared core. The plugin file is much smaller and everything is covered by automatic tests.
+
 ## 0.9.5
 
 You can now delete a project, and delete notes from more places. Plus a library view for your sources, and many small fixes to dialogs and menus.
