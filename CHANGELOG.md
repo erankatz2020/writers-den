@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Organizer: long descriptions wrap.** The table fits the window, a description shows up to four lines (hover to read it all), and double-clicking it opens a box as tall as the text.
+
 ## 1.0.0
 
 The first full release. The plugin's inner workings now live in a shared core, ready for a desktop app, and the Manuscript gets better tools for comments and sources. Most of this is under the hood; what you will notice is listed first.

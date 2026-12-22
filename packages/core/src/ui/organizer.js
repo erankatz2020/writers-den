@@ -255,7 +255,13 @@ class OrganizerUI {
         c.addClass('is-num');
         break;
       }
-      case 'synopsis': c.createSpan({ cls: 'wr-og-txt', text: fm.description ? String(fm.description) : '', attr: { dir: 'auto' } }); break;
+      case 'synopsis': {
+        // The cell shows the first lines (see 05-organizer.css); the tooltip has the whole text.
+        const d = fm.description ? String(fm.description) : '';
+        c.createSpan({ cls: 'wr-og-txt', text: d, attr: { dir: 'auto' } });
+        if (d) c.setAttr('title', d);
+        break;
+      }
       case 'tags': c.createSpan({ cls: 'wr-og-txt', text: md ? this.tagsOf(f).map((x) => '#' + x).join(' ') : '' }); break;
       case 'type': c.createSpan({ cls: 'wr-og-txt', text: md ? String(fm.type || '') : '' }); break;
       case 'paras': if (md || n.isFolder) c.setText(fmtN(a.paras)); c.addClass('is-num'); break;
@@ -427,8 +433,14 @@ class OrganizerUI {
     const f = n.f, key = id === 'synopsis' ? 'description' : id.startsWith('fm:') ? id.slice(3) : id;
     const cur = this.fmOf(f)[key], curS = cur === undefined || cur === null ? '' : Array.isArray(cur) ? cur.join(', ') : String(cur);
     cell.empty();
-    const inp = cell.createEl('input', { cls: 'wr-og-edit', attr: { type: 'text', dir: 'auto' } });
+    // A description can be long, so it gets a box as tall as its text; Enter still saves.
+    const long = id === 'synopsis';
+    const inp = long ? cell.createEl('textarea', { cls: 'wr-og-edit is-long', attr: { rows: '1', dir: 'auto' } }) : cell.createEl('input', { cls: 'wr-og-edit', attr: { type: 'text', dir: 'auto' } });
     inp.value = curS; inp.focus(); inp.select();
+    if (long) {
+      const fit = () => { inp.style.removeProperty('height'); inp.style.height = (inp.scrollHeight + 2) + 'px'; };
+      fit(); inp.addEventListener('input', fit);
+    }
     let done = false;
     const finish = async (ok) => {
       if (done) return; done = true;
@@ -451,7 +463,7 @@ class OrganizerUI {
   // ---- keyboard ----
   start() {
     this.contentEl.addEventListener('keydown', (e) => {
-      if (e.target && e.target.tagName === 'INPUT') return;
+      if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
       const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
       if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) this.doRedo(); else this.doUndo(); }
       else if (mod && k === 'y') { e.preventDefault(); this.doRedo(); }

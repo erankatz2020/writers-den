@@ -223,3 +223,18 @@ test('a custom property column can be moved like any other', async () => {
   await tick(); await tick();
   assert.deepEqual(host.state.settings.orgCols, ['fm:mood', 'flag', 'words']);
 });
+
+test('a long description keeps its whole text in the tooltip and is edited in a tall box', async () => {
+  const text = 'A long description. '.repeat(40).trim();
+  const { host, el } = await open(undefined, Object.assign({}, FILES, { 'Book/Ch1.md': '---\ndescription: ' + text + '\n---\nword' }));
+  const cell = rowFor(el, 'Book/Ch1.md').byClass('wr-og-c-synopsis')[0];
+  assert.equal(cell.attr.title, text);
+  for (const fn of cell.listeners.dblclick) fn({ stopPropagation() {} });
+  const box = cell.byClass('wr-og-edit')[0];
+  assert.equal(box.tag, 'textarea');
+  assert.equal(box.value, text);
+  box.value = 'Shorter';
+  for (const fn of box.listeners.keydown) fn({ key: 'Enter', stopPropagation() {}, preventDefault() {} });
+  await settle();
+  assert.equal(host.files.frontmatter(host.files.get('Book/Ch1.md')).description, 'Shorter');
+});
