@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
+
+Write in any language, left-to-right or right-to-left.
 
 - **Any language, left-to-right or right-to-left.** Writer's Den no longer checks only for Hebrew. Each paragraph, title and cell goes by its own first letter, and a project in Arabic, Hebrew, Persian or Urdu gets mirrored screens, Timeline and relationship graph included.
 - **Text direction of a project.** A new button on a project's Home: Automatic, Always left to right, or Always right to left. Also in New Project.
