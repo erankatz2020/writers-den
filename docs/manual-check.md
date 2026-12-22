@@ -180,3 +180,14 @@ Write the date, version and anything that failed at the bottom of each run:
 - [ ] A chapter with one Arabic and one English paragraph: each goes its own way, in the editor, the reading view, the Manuscript and Home's preview.
 - [ ] Home > Text direction: Always left to right turns everything, Automatic turns it back. An English project looks as before.
 - [ ] Export that project to Word and ePub: right-to-left paragraphs, headings in its language.
+
+## Shared wikis
+
+- [ ] Wiki tab, Shared wikis: make one for two chosen projects, with "Move the N entries" ticked. The entries show in both projects' Wiki tabs with a mark, and links and timelines still open them.
+- [ ] A chapter of each project underlines the shared names; Cmd/Ctrl+click opens the entry in that project's Wiki; the hover card names the shared wiki.
+- [ ] Untick a project: the names are no longer underlined there. Tick it again: they are back.
+- [ ] Switch to "Every project, new ones too", then make a new project: it sees the entries at once.
+- [ ] New entry asks "Belongs to" and remembers it. "Belongs to" on an entry, and right-click on an entry or category, move entries both ways.
+- [ ] A shared Event: its date is set per project, on each project's timeline.
+- [ ] Rename a shared character that both projects mention: the question covers both; Replace lists the notes of both.
+- [ ] Open (in the window) shows the shared wiki by itself; Rename keeps its projects.

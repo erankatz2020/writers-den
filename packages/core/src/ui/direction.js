@@ -2,6 +2,7 @@
 // Which way a project's screens run. The project says so (text-direction in _project.md), or its own names do: see
 // logic/direction.js. applyDir puts it on a screen's element; the styles (20-direction.css) do the rest.
 const { DIR_PROP, dirMode, projectDir } = require('../logic/direction');
+const { SW_FILE } = require('../logic/shared-wiki');
 // Names the plugin gives itself, in English, in every project: they say nothing about the writer's language.
 const OWN_NAMES = new Set(['outline', 'wiki', 'references', 'manuscript', 'notepad', 'chapters', 'sections', 'main character']);
 
@@ -21,7 +22,7 @@ function projectNames(folder) {
 }
 // { mode: 'auto' | 'ltr' | 'rtl' (what the project asks for), dir: 'ltr' | 'rtl' (how its screens run) }, or null for no project.
 function projectDirection(host, path) {
-  const folder = path ? host.files.get(path) : null, marker = folder && folder.children ? host.files.get(host.files.normalizePath(path + '/_project.md')) : null;
+  const folder = path ? host.files.get(path) : null, marker = folder && folder.children ? host.files.get(host.files.normalizePath(path + '/_project.md')) || host.files.get(host.files.normalizePath(path + '/' + SW_FILE)) : null;   // a shared wiki on its own goes by its names too
   if (!marker) return null;
   const fm = host.files.frontmatter(marker);
   return { mode: dirMode(fm), dir: projectDir(fm, folder.name, projectNames(folder)) };

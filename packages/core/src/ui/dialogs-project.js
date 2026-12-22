@@ -19,7 +19,8 @@ const say = (el, text) => { el.setText(text); el.removeClass('is-warn'); };
 const later = (el, fn, ms) => el.ownerDocument.defaultView.setTimeout(fn, ms || 0);
 
 // New file: choose a kind, name it, add a description and tags. Kinds other than "Text" get a frontmatter type.
-// opts (for wiki entries): { cats: [[key, label]], cat: the one chosen to start with, where(key): the folder path an entry of that category goes in }
+// opts (for wiki entries): { cats: [[key, label]], cat: the one chosen to start with, where(key, wiki): the folder path an entry of that category goes in,
+// wikis: [[id, label]] when the project uses shared wikis ('' is its own), wiki: the one chosen to start with, noDate: no timeline to date an event on }
 function newFileDialog(host, folder, onCreate, kind0, locked0, opts) {
   host.ui.dialog({
     build(c, ctl) {
@@ -41,11 +42,17 @@ function newFileDialog(host, folder, onCreate, kind0, locked0, opts) {
       };
       draw();
       const where = c.createDiv({ cls: 'wr-np-hint', text: 'Creating in: ' + (folder.path === '/' ? 'Main' : folder.path) });
-      let catSel = null, catNew = null, dateBoxes = null, endBoxes = null, dateWrap = null;
+      let wikiSel = null, catSel = null, catNew = null, dateBoxes = null, endBoxes = null, dateWrap = null;
       const chosen = () => (catSel ? (catSel.value === '__new__' ? wkKey(catNew.value) : catSel.value) : '');
       if (o && o.cats) {
         const catWrap = c.createDiv();
         showCat = () => catWrap.toggleClass('wr-hidden', kind !== 'wiki');
+        if (o.wikis) {
+          catWrap.createDiv({ cls: 'wr-np-hint', text: 'Belongs to' });
+          wikiSel = catWrap.createEl('select', { cls: 'wr-sh-name', attr: { 'aria-label': 'Which wiki it belongs to' } });
+          for (const [k, l] of o.wikis) { const op = wikiSel.createEl('option', { text: l, value: k }); if (k === (o.wiki || '')) op.selected = true; }
+          wikiSel.value = o.wiki || '';
+        }
         catWrap.createDiv({ cls: 'wr-np-hint', text: 'Category' });
         catSel = catWrap.createEl('select', { cls: 'wr-sh-name', attr: { 'aria-label': 'Category' } });
         for (const [k, l] of [['', 'None']].concat(o.cats, [['__new__', 'New category…']])) { const op = catSel.createEl('option', { text: l, value: k }); if (k === (o.cat || '')) op.selected = true; }
@@ -57,7 +64,8 @@ function newFileDialog(host, folder, onCreate, kind0, locked0, opts) {
         // an event that lasts a while ("works in Singapore, March 2022 to June 2022") also has an end; the timeline draws it as a bar
         dateWrap.createDiv({ cls: 'wr-np-hint', text: 'Ends (optional, for an event that lasts a while)' });
         endBoxes = tlDateBoxes(dateWrap, null, null, false, { end: true, check: (end) => tlEndProblem(dateBoxes.date(), end) });
-        const sync = () => { catNew.toggleClass('wr-hidden', catSel.value !== '__new__'); dateWrap.toggleClass('wr-hidden', chosen() !== 'event'); if (o.where) where.setText('Creating in: ' + o.where(chosen())); };
+        const sync = () => { catNew.toggleClass('wr-hidden', catSel.value !== '__new__'); dateWrap.toggleClass('wr-hidden', chosen() !== 'event' || !!o.noDate); if (o.where) where.setText('Creating in: ' + o.where(chosen(), wikiSel ? wikiSel.value : '')); };
+        if (wikiSel) wikiSel.addEventListener('change', sync);
         catSel.addEventListener('change', sync); catNew.addEventListener('input', sync); sync(); showCat();
       }
       const name = c.createEl('input', { cls: 'wr-sh-name', attr: { type: 'text', placeholder: 'Name', dir: 'auto' } });
@@ -71,11 +79,11 @@ function newFileDialog(host, folder, onCreate, kind0, locked0, opts) {
       const go = () => {
         const n = name.value.trim();
         if (!n) { name.focus(); return; }
-        const cat = kind === 'wiki' ? chosen() : '', isEvent = cat === 'event' && dateBoxes;
+        const cat = kind === 'wiki' ? chosen() : '', isEvent = cat === 'event' && dateBoxes && !(o && o.noDate);
         if (isEvent && dateBoxes.problem()) { host.ui.notice('Check the date: ' + dateBoxes.problem() + '.'); dateBoxes.els[0].focus(); return; }
         if (isEvent && endBoxes.problem()) { host.ui.notice('Check the end date: ' + endBoxes.problem() + '.'); endBoxes.els[0].focus(); return; }
         ctl.close();
-        onCreate({ kind, cat, date: isEvent ? dateBoxes.date() : undefined, end: isEvent ? endBoxes.date() || undefined : undefined, name: n, desc: desc.value.trim(), tags: tags.value.split(/[,\s]+/).map((x) => x.replace(/^#/, '').trim()).filter(Boolean) });
+        onCreate(Object.assign({ kind, cat, date: isEvent ? dateBoxes.date() : undefined, end: isEvent ? endBoxes.date() || undefined : undefined, name: n, desc: desc.value.trim(), tags: tags.value.split(/[,\s]+/).map((x) => x.replace(/^#/, '').trim()).filter(Boolean) }, wikiSel ? { wiki: wikiSel.value } : {}));
       };
       b.addEventListener('click', go);
       for (const i of [name, desc, tags].concat(dateBoxes ? [dateBoxes.els[0], dateBoxes.els[2], endBoxes.els[0], endBoxes.els[2]] : [])) i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (i !== desc || e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } });

@@ -5,7 +5,7 @@
 // Moved out of src/plugin.js (phase 6). The plugin keeps thin delegates with the same names.
 const { KINDS } = require('../logic/project');
 const { parseOutline } = require('../logic/outline');
-const { WK_CAT_PROP, wkAliasesToAdd, wkCategoryOf, wkFindNames, wkKey, wkOptions, wkPlan, wkYamlValue } = require('../logic/wiki');
+const { WK_CAT_PROP, wkAliasesToAdd, wkFindNames, wkKey, wkOptions, wkPlan, wkYamlValue } = require('../logic/wiki');
 const { TL_FILE } = require('../logic/timeline');
 const { newFileDialog } = require('./dialogs-project');
 
@@ -55,6 +55,7 @@ class WikiTools {
     return await this.host.files.create(path, text);
   }
   // Create a file of a New file kind (text, outline, wiki, cards, canvases) in a folder; returns it.
+  // o.project: the project whose timeline a new event goes on, when the note itself goes in a shared wiki.
   async createKindFile(folder, o) {
     const dir = folder.path && folder.path !== '/' ? folder.path + '/' : '';
     const ext = o.kind === 'grid' ? 'canvas' : 'md';
@@ -75,20 +76,14 @@ class WikiTools {
       f = await this.host.files.create(path, text);
       // a new event entry goes on the project's timeline at once, with its date, and the note gets its timeline-id
       const linked = (o.fm || []).some((l) => /^timeline-id:/.test(l));
-      if (f && o.kind === 'wiki' && o.cat === 'event' && !linked) await this.host.pc.wikiLinkEvent(f, { date: o.date || null, end: o.end || undefined, summary: o.desc || '' });
+      if (f && o.kind === 'wiki' && o.cat === 'event' && !linked) await this.host.pc.wikiLinkEvent(f, { date: o.date || null, end: o.end || undefined, summary: o.desc || '' }, o.project);
     }
     return f;
   }
-  // The project's wiki entries (notes with type: wiki) with their category: [{ file, key, source }].
+  // The wiki entries a project sees, its own and those of the shared wikis it uses, with their category: [{ file, key, source, shared }].
+  // A shared wiki's folder in place of the project's gives that wiki alone.
   wikiEntryList(projectPath) {
-    const p = projectPath + '/', out = [];
-    for (const f of this.host.files.markdown()) {
-      if (!f.path.startsWith(p) || f.name.startsWith('_')) continue;
-      const fm = this.host.files.frontmatter(f);
-      if (!fm || fm.type !== 'wiki') continue;
-      out.push(Object.assign({ file: f }, wkCategoryOf(fm, projectPath, f.path)));
-    }
-    return out;
+    return this.host.sw.entries(projectPath).map((x) => Object.assign(x, this.host.sw.category(x.file, projectPath)));
   }
   // Wiki entries of one category (character, location, ...): [{ name, path }].
   tlWikiEntries(projectPath, cat) {
@@ -118,35 +113,46 @@ class WikiTools {
     }
     return n;
   }
-  // A new wiki entry: asks for its name and category, then makes the note in the project's Wiki folder (or the folder an older wiki kept that category in).
+  // The folder a wiki's notes are under: a shared wiki's own folder, else the project's Wiki folder.
+  wikiRoot(projectPath, sharedId) {
+    const w = this.host.sw.at(projectPath) || (sharedId ? this.host.sw.of(projectPath).find((x) => x.id === sharedId) : null);
+    return w ? w.path : projectPath + '/Wiki';
+  }
+  // A new wiki entry: asks for its name and category, and where it goes when the project uses a shared wiki, then makes the
+  // note in the project's Wiki folder or the shared one (or the folder an older wiki kept that category in).
   newWikiEntry(projectPath, cat, done) {
-    const root = projectPath + '/Wiki';
-    const place = (key) => this.wikiFolderFor(projectPath, key);
-    newFileDialog(this.host, { path: root }, async (o) => {
+    const place = (key, id) => this.wikiFolderFor(projectPath, key, id), alone = !!this.host.sw.at(projectPath), shared = alone ? [] : this.host.sw.of(projectPath);
+    const wikis = shared.length ? [['', 'Only this project']].concat(shared.map((w) => [w.id, w.name + ' (shared)'])) : null;
+    newFileDialog(this.host, { path: this.wikiRoot(projectPath) }, async (o) => {
+      const root = this.wikiRoot(projectPath, o.wiki);
+      if (wikis) await this.host.sw.setNewIn(projectPath, o.wiki);
       if (!this.host.files.get(root)) await this.host.files.createFolder(root);
-      const f = await this.createKindFile(this.host.files.get(place(o.cat)), o);
+      const f = await this.createKindFile(this.host.files.get(place(o.cat, o.wiki)), Object.assign({}, o, { project: alone ? undefined : projectPath }));
       if (f && o.kind === 'wiki' && o.cat === 'character') await this.wikiAddNameAliases(f, 'character');
       if (done) await done(f);
-    }, 'wiki', true, { cats: this.wikiCatOptions(projectPath), cat: cat || '', where: place });
+    }, 'wiki', true, { cats: this.wikiCatOptions(projectPath), cat: cat || '', where: place, wikis, wiki: this.host.sw.newIn(projectPath), noDate: alone });
   }
-  // Names and aliases (lower case) of the project's wiki entries other than this one.
+  // Names and aliases (lower case) of the wiki entries a project sees (or a shared wiki has), other than this one.
   wikiTakenNames(projectPath, exceptPath) {
     const out = new Set();
-    for (const x of this.wikiEntryList(projectPath)) if (x.file.path !== exceptPath) for (const n of this.namesOf(x.file)) out.add(n.toLowerCase());
+    for (const x of this.host.sw.entries(projectPath)) if (x.file.path !== exceptPath) for (const n of this.namesOf(x.file)) out.add(n.toLowerCase());
     return out;
   }
   // A character's first and last names go into its aliases (kept apart from other entries' names). cat: the category when the
   // note was only just made and the cache has not caught up. Returns the aliases added.
   async wikiAddNameAliases(f, cat) {
     if (this.host.settings.get().wiki.nameAliases === false || !((f && !f.children)) || f.extension !== 'md') return [];
-    const pf = this.host.project.folderOf(f);
-    if (!pf) return [];
+    // an entry in a shared wiki must not clash in any project that uses it
+    const w = this.host.sw.ofPath(f.path), pf = w ? null : this.host.project.folderOf(f);
+    if (!w && !pf) return [];
+    const base = w ? w.path : pf.path;
     const fm0 = this.host.files.frontmatter(f);
     if (!cat && (!fm0 || fm0.type !== 'wiki')) return [];
-    const taken = this.wikiTakenNames(pf.path, f.path), added = [];
+    const taken = this.wikiTakenNames(base, f.path), added = [];
+    if (w) for (const p of this.host.sw.projects(w)) for (const n of this.wikiTakenNames(p.path, f.path)) taken.add(n);
     await this.host.files.processFrontMatter(f, (fm) => {
       if (cat ? false : fm.type !== 'wiki') return;
-      if ((cat || wkCategoryOf(fm, pf.path, f.path).key) !== 'character') return;
+      if ((cat || this.host.sw.category(f, base).key) !== 'character') return;
       let have = fm.aliases || fm.alias || [];
       if (typeof have === 'string') have = have.split(',');
       have = have.map((x) => String(x).trim()).filter(Boolean);
@@ -174,8 +180,9 @@ class WikiTools {
     return aliases;
   }
   // The folder a new entry of this category goes in: a folder an older wiki kept that category in, else the project's Wiki folder.
-  wikiFolderFor(projectPath, key) {
-    const root = projectPath + '/Wiki', rf = this.host.files.get(root);
+  // sharedId: the shared wiki it goes in, if any.
+  wikiFolderFor(projectPath, key, sharedId) {
+    const root = this.wikiRoot(projectPath, sharedId), rf = this.host.files.get(root);
     if (key && rf && rf.children) for (const ch of rf.children) if (ch.children && !ch.name.startsWith('_') && !ch.name.startsWith('.') && wkKey(ch.name) === key) return ch.path;
     return root;
   }
@@ -184,7 +191,7 @@ class WikiTools {
   // { text: [{ name, count }], timeline: { character: [{ id, name }], location: [{ id, name }] } }; the hidden ones are left out.
   async wikiHints(projectPath) {
     const none = { text: [], timeline: { character: [], location: [] } };
-    if (this.host.settings.get().wiki.hints === false) return none;
+    if (this.host.settings.get().wiki.hints === false || this.host.sw.at(projectPath)) return none;   // a shared wiki on its own has no chapters
     const entries = this.wikiEntryList(projectPath), names = new Set();
     for (const x of entries) for (const n of this.namesOf(x.file)) names.add(n.toLowerCase());
     const hidden = new Set(((this.host.settings.get().wiki.ignored || {})[projectPath] || []).map((x) => String(x).toLowerCase()));
@@ -222,10 +229,12 @@ class WikiTools {
   async tlAttachNote(projectPath, kind, id, path) {
     return this.host.timeline.edit(projectPath, (d) => { const x = (kind === 'location' ? d.locations : d.characters).find((y) => y.id === id); if (!x || x.note === path) return false; x.note = path; return true; });
   }
+  // It goes where the project's last new entry went, its own wiki or a shared one; an event made from the timeline belongs to
+  // this project's story, so it always goes in its own.
   async createWikiNote(projectPath, o) {
-    const root = projectPath + '/Wiki';
+    const id = o.cat === 'event' ? '' : this.host.sw.newIn(projectPath), root = this.wikiRoot(projectPath, id);
     if (!this.host.files.get(root)) await this.host.files.createFolder(root);
-    const f = await this.createKindFile(this.host.files.get(this.wikiFolderFor(projectPath, o.cat)), Object.assign({ kind: 'wiki', desc: '', tags: [] }, o));
+    const f = await this.createKindFile(this.host.files.get(this.wikiFolderFor(projectPath, o.cat, id)), Object.assign({ kind: 'wiki', desc: '', tags: [], project: projectPath }, o));
     if (f && o.cat === 'character') await this.wikiAddNameAliases(f, 'character');
     return f;
   }

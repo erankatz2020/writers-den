@@ -3,6 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createReplace } = require('../src/ui/replace');
+const { createSharedWikis } = require('../src/ui/shared-wikis');
 const R = require('../src/logic/replace');   // the search, preview and undo pieces
 
 const find = (text, word, opt) => R.rpFind(text, R.rpRegex(word, opt)).map((m) => m.text);
@@ -98,6 +99,7 @@ function project(files) {
       },
     },
   };
+  host.sw = createSharedWikis(host);
   const p = createReplace(host);
   host.replace = p;
   return { p, host, store, folder: { path: 'Book', name: 'Book' }, file: (path) => fileOf.get(path) };

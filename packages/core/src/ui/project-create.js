@@ -15,14 +15,17 @@ function createProjectCreate(host) {
   // The template for a new wiki note of this category (the user's own from the settings, or the built-in one).
   function wikiTemplate(cat) { return wkTemplateText(((host.settings.get().wiki || {}).templates || {})[wkKey(cat || '')]); }
 
-  async function wikiLinkEvent(f, o) {
-    const pf = host.project.folderOf(f);
+  // project: the project whose timeline is meant. An entry in a shared wiki can be an event on several timelines, so there the
+  // event is found by its note, and no timeline-id is written.
+  async function wikiLinkEvent(f, o, project) {
+    const shared = host.sw.ofPath(f.path), pf = shared ? (project ? { path: project } : null) : host.project.folderOf(f);
     if (!pf) return '';
     const fm = host.files.frontmatter(f);
-    let id = o.id || (fm && fm['timeline-id'] != null ? String(fm['timeline-id']) : ''), made = false;
+    let id = shared ? '' : o.id || (fm && fm['timeline-id'] != null ? String(fm['timeline-id']) : ''), made = false;
     const ok = await host.timeline.edit(pf.path, (d) => {
-      const ev = id && d.events.find((e) => e.id === id);
+      const ev = (id && d.events.find((e) => e.id === id)) || d.events.find((e) => e.note === f.path);
       if (ev) {
+        if (id !== ev.id) { id = ev.id; made = true; }   // found by its note: the note gets its timeline-id back
         let ch = false;
         if (o.date !== undefined && JSON.stringify(ev.date) !== JSON.stringify(o.date)) { ev.date = o.date; ch = true; }
         if (o.end !== undefined && JSON.stringify(ev.end || null) !== JSON.stringify(o.end)) { if (o.end) ev.end = o.end; else delete ev.end; ch = true; }
@@ -34,7 +37,7 @@ function createProjectCreate(host) {
       return true;
     }, true);
     if (!ok) { host.ui.notice('“' + f.basename + '” could not be added to the timeline: its _timeline.json can’t be changed right now.'); return ''; }
-    if (made) await host.files.processFrontMatter(f, (x) => { x['timeline-id'] = id; });
+    if (made && !shared) await host.files.processFrontMatter(f, (x) => { x['timeline-id'] = id; });
     return id;
   }
 

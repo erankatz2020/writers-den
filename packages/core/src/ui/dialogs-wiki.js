@@ -47,8 +47,8 @@ function wikiMentionsDialog(host, file) {
       c.createEl('p', { cls: 'wr-np-hint', text: 'Searching for: ' + names.join(', ') });
       const list = c.createDiv({ cls: 'wr-wk-list' });
       list.createDiv({ cls: 'wr-og-empty', text: 'Looking…' });
-      const regs = wikiRegexes(names), proj = host.project.folderOf(file);
-      const files = host.files.markdown().filter((f) => f !== file && !f.name.startsWith('_') && (!proj || f.path.startsWith(proj.path + '/')));
+      const regs = wikiRegexes(names), paths = host.sw.bookPaths(file), many = !!paths && paths.length > 1;   // a shared entry is looked for in every project that uses it
+      const files = host.files.markdown().filter((f) => f !== file && !f.name.startsWith('_') && (!paths || paths.some((p) => f.path.startsWith(p + '/'))));
       (async () => {
         const found = [];
         for (const f of files) {
@@ -61,10 +61,10 @@ function wikiMentionsDialog(host, file) {
         }
         found.sort((a, b) => b.n - a.n);
         list.empty();
-        if (!found.length) list.createDiv({ cls: 'wr-og-empty', text: 'No mentions in this project yet.' });
+        if (!found.length) list.createDiv({ cls: 'wr-og-empty', text: host.sw.ofPath(file.path) ? 'No mentions yet in the projects that use this wiki.' : 'No mentions in this project yet.' });
         for (const x of found) {
           const row = list.createDiv({ cls: 'wr-wk-row' });
-          row.createDiv({ cls: 'wr-wk-t', text: x.f.basename + ' · ' + x.n + (x.n === 1 ? ' mention' : ' mentions') });
+          row.createDiv({ cls: 'wr-wk-t', text: (many ? paths.find((p) => x.f.path.startsWith(p + '/')).split('/').pop() + ' / ' : '') + x.f.basename + ' · ' + x.n + (x.n === 1 ? ' mention' : ' mentions') });
           row.createDiv({ cls: 'wr-wk-s', text: '…' + x.snip + '…', attr: { dir: 'auto' } });
           row.addEventListener('click', () => { ctl.close(); host.workspace.openFile(x.f); });
         }

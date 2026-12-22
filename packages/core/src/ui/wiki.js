@@ -5,10 +5,11 @@
 // class and Obsidian. The tab itself (its state and the file watching) stays a thin view in the plugin.
 const { applyDir } = require('./direction');
 const { TL_START, tlAddPhase, tlBase, tlCharOfNote, tlCharRels, tlColorOf, tlEmpty, tlEndProblem, tlEnsureChar, tlKindOfSelect, tlNoteName, tlPartsOfDate, tlPlayGraph, tlRemovePhase, tlResolveAll, tlShortName, tlStarPos, tlStepWhen } = require('../logic/timeline');
-const { WK_CAT_PROP, WK_RESERVED, wkCategoryOf, wkGroups, wkIsBuiltin, wkKey, wkLabel, wkOptions } = require('../logic/wiki');
+const { WK_CAT_PROP, WK_RESERVED, wkGroups, wkIsBuiltin, wkKey, wkLabel, wkOptions } = require('../logic/wiki');
 const { wikiMatches, wikiRegexes } = require('../logic/wiki');
 const { Menu } = require('./menu');
 const { wikiMentionsDialog } = require('./dialogs-wiki');
+const { sharedWikisDialog } = require('./dialogs-shared-wikis');
 const { tlDateBoxes, tlKindSelect } = require('./timeline-widgets');
 
 // A note, not a folder (a folder has children).
@@ -22,12 +23,14 @@ class WikiUI {
   refreshSoon() { window.clearTimeout(this._t); this._t = window.setTimeout(() => { if (this.contentEl.isConnected && !this.contentEl.querySelector('textarea:focus, input:focus')) this.draw(); }, 600); }
   async close() { window.clearTimeout(this._t); await this.flushBody(); }
   // ---- data ----
-  get root() { return this.projectPath + '/Wiki'; }
-  catOf(f) { return wkCategoryOf(this.fmOf(f), this.projectPath, f.path).key; }
+  // Set when the tab shows a shared wiki on its own, without a project (projectPath is then the shared wiki's folder).
+  get alone() { return this.host.sw.at(this.projectPath); }
+  sharedOf(f) { return this.host.sw.ofPath(f.path); }
+  catOf(f) { return this.host.sw.category(f, this.projectPath).key; }
   fmOf(f) { return this.host.files.frontmatter(f) || {}; }
+  // The project's own entries and those of the shared wikis it uses, by name.
   entries() {
-    const p = this.projectPath + '/';
-    return this.host.files.markdown().filter((f) => f.path.startsWith(p) && !f.name.startsWith('_') && this.fmOf(f).type === 'wiki').sort((a, b) => a.basename.localeCompare(b.basename));
+    return this.host.sw.entries(this.projectPath).map((x) => x.file).sort((a, b) => a.basename.localeCompare(b.basename));
   }
   aliasesOf(f) { let al = this.fmOf(f).aliases || this.fmOf(f).alias || []; if (typeof al === 'string') al = al.split(','); return al.map((x) => String(x).trim()).filter(Boolean); }
   groups(files) {
@@ -40,18 +43,40 @@ class WikiUI {
     const c = this.contentEl;
     c.empty(); applyDir(this.host, c, this.projectPath);
     if (!this.projectPath) { c.createDiv({ cls: 'wr-hm-empty', text: 'Open the wiki from a project (Writing Projects, then a project, then Wiki).' }); return; }
-    const host = this.host;
+    const host = this.host, alone = this.alone, up = alone ? null : this.projectPath;   // a shared wiki on its own goes back to the list of projects
     const top = c.createDiv({ cls: 'wr-hm-top' });
-    const back = top.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': 'Back to the project' } });
-    host.ui.icon(back.createSpan({ cls: 'wr-hm-btn-icon' }), 'chevron-left'); back.createSpan({ text: host.backLabel(this.projectPath) });
-    back.addEventListener('click', () => host.goProject(c, this.projectPath));
-    const h = top.createEl('h2'); const hl = h.createSpan({ cls: 'wr-hm-crumb is-link', text: this.projectPath.split('/').pop() + ' / ' }); hl.addEventListener('click', () => host.goProject(c, this.projectPath)); h.createSpan({ text: 'Wiki' });
+    const back = top.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': alone ? 'Back to Writing Projects' : 'Back to the project' } });
+    host.ui.icon(back.createSpan({ cls: 'wr-hm-btn-icon' }), 'chevron-left'); back.createSpan({ text: host.backLabel(up) });
+    back.addEventListener('click', () => host.goProject(c, up));
+    const h = top.createEl('h2'); const hl = h.createSpan({ cls: 'wr-hm-crumb is-link', text: this.projectPath.split('/').pop() + ' / ' }); hl.addEventListener('click', () => (alone ? this.shareWindow() : host.goProject(c, up))); h.createSpan({ text: alone ? 'Shared wiki' : 'Wiki' });
     const body = c.createDiv({ cls: 'wr-wk-body' });
     const side = body.createDiv({ cls: 'wr-wk-side' }), main = body.createDiv({ cls: 'wr-wk-main' });
     this.drawIndex(side); this.loadHints();
     const f = this.sel && this.host.files.get(this.sel);
-    if (isFile(f) && this.fmOf(f).type === 'wiki') await this.drawEntry(main, f);
+    if (isFile(f) && this.fmOf(f).type === 'wiki' && this.sees(f)) await this.drawEntry(main, f);
     else { this.sel = null; this.drawEmpty(main); }
+  }
+  // An entry of a shared wiki this project does not use (any more) is not shown here.
+  sees(f) { const w = this.sharedOf(f), a = this.alone; return !w || (a ? a.path === w.path : this.host.sw.of(this.projectPath).some((x) => x.path === w.path)); }
+  // The window that makes shared wikis and chooses their projects.
+  async shareWindow() {
+    await this.flushBody();
+    sharedWikisDialog(this.host, this.alone ? null : this.projectPath, () => { this.hints = null; this.draw(); }, (path) => this.host.home.openWiki(path));
+  }
+  // Moves entries to a shared wiki, or (null) to this project's own.
+  async moveTo(files, wiki) {
+    await this.flushBody();
+    const was = this.sel, wasFile = was && this.host.files.get(was), r = await this.host.sw.move(files, wiki, this.projectPath);
+    if (wasFile && files.includes(wasFile)) this.sel = wasFile.path;   // the open entry stays open at its new place
+    this.host.ui.notice(this.host.sw.moveText(r, wiki ? '“' + wiki.name + '”' : 'the wiki of “' + this.projectPath.split('/').pop() + '”'), 8000);
+    this.draw();
+  }
+  // The other wikis entries can go to: [{ wiki, title }] (wiki null: this project's own).
+  moveTargets(files) {
+    if (this.alone) return [];
+    const out = this.host.sw.of(this.projectPath).map((w) => ({ wiki: w, title: '“' + w.name + '” (shared)', files: files.filter((f) => { const x = this.sharedOf(f); return !x || x.path !== w.path; }) }));
+    out.push({ wiki: null, title: 'this project only', files: files.filter((f) => this.sharedOf(f)) });
+    return out.filter((t) => t.files.length);
   }
   drawEmpty(m) {
     const box = m.createDiv({ cls: 'wr-wk-empty' });
@@ -88,6 +113,7 @@ class WikiUI {
     const foot = side.createDiv({ cls: 'wr-wk-foot' });
     const ne = foot.createEl('button', { cls: 'wr-hm-btn' }); this.host.ui.icon(ne.createSpan({ cls: 'wr-hm-btn-icon' }), 'plus'); ne.createSpan({ text: 'New entry' }); ne.addEventListener('click', () => this.newEntry());
     const nc = foot.createEl('button', { cls: 'wr-hm-btn' }); this.host.ui.icon(nc.createSpan({ cls: 'wr-hm-btn-icon' }), 'tag'); nc.createSpan({ text: 'New category' }); nc.addEventListener('click', () => this.newCategory());
+    const sh = foot.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': 'One wiki for several projects: make one, or choose its projects' } }); this.host.ui.icon(sh.createSpan({ cls: 'wr-hm-btn-icon' }), 'library'); sh.createSpan({ text: 'Shared wikis' }); sh.addEventListener('click', () => this.shareWindow());
     const plan = this.host.wiki.migrationPlan(this.projectPath);
     if (plan.length) { const mb = foot.createEl('button', { cls: 'wr-hm-btn', text: 'Set categories from folders (' + plan.length + ')', attr: { 'aria-label': 'Write the category of ' + plan.length + ' entries that only have a folder as their category' } }); mb.addEventListener('click', () => this.host.ui.askWikiCategories(this.projectPath, () => this.draw())); }
   }
@@ -157,6 +183,8 @@ class WikiUI {
     row.addClass(depth ? 'wr-wk-e1' : 'wr-wk-e0');
     this.host.ui.icon(row.createSpan({ cls: 'wr-wk-ico' }), 'file-text');
     row.createSpan({ cls: 'wr-wk-name', text: f.basename }).setAttribute('dir', 'auto');
+    const w = this.alone ? null : this.sharedOf(f);
+    if (w) this.host.ui.icon(row.createSpan({ cls: 'wr-wk-ico wr-wk-shared', attr: { 'aria-label': 'From the shared wiki “' + w.name + '”' } }), 'library');
     row.setAttribute('draggable', 'true');
     row.addEventListener('click', async () => { await this.flushBody(); this.sel = f.path; this.curCat = this.catOf(f); this.draw(); });
     row.addEventListener('contextmenu', (e) => this.entryMenu(e, f));
@@ -174,7 +202,7 @@ class WikiUI {
   async setCategory(f, key) {
     await this.setFm(f, (y) => { y[WK_CAT_PROP] = key; });
     if (key === 'character') await this.host.wiki.addNameAliases(f, 'character');
-    if (key === 'event') await this.host.wiki.linkEvent(f, {});   // an entry that becomes an event goes on the timeline (its date is set below the category)
+    if (key === 'event' && !this.alone) await this.host.wiki.linkEvent(f, {}, this.projectPath);   // an entry that becomes an event goes on the timeline (its date is set below the category)
   }
   async dropOn(key) {
     const src = this.drag; this.drag = null;
@@ -186,7 +214,9 @@ class WikiUI {
     const m = new Menu(this.host);
     m.addItem((i) => i.setTitle('Open in editor').setIcon('file-text').onClick(() => this.openNote(f)));
     m.addItem((i) => i.setTitle('Where does it appear?').setIcon('search').onClick(() => wikiMentionsDialog(this.host, f)));
-    m.addItem((i) => i.setTitle('Delete').setIcon('trash').onClick(async () => { await this.host.files.trash(f); if (this.sel === f.path) this.sel = null; this.draw(); }));
+    for (const t of this.moveTargets([f])) m.addItem((i) => i.setTitle('Move to ' + t.title).setIcon(t.wiki ? 'library' : 'folder-input').onClick(() => this.moveTo(t.files, t.wiki)));
+    const w = this.sharedOf(f);
+    m.addItem((i) => i.setTitle(w ? 'Delete (from every project)' : 'Delete').setIcon('trash').onClick(async () => { await this.host.files.trash(f); if (this.sel === f.path) this.sel = null; this.draw(); }));
     m.showAtMouseEvent(e);
   }
   catMenu(e, g) {
@@ -198,6 +228,7 @@ class WikiUI {
     }));
     if (g.key) m.addItem((i) => i.setTitle('Remove this category from its entries').setIcon('x').onClick(async () => { for (const it of g.items) await this.setCategory(it.f, ''); this.draw(); }));
     if (g.key === 'character') m.addItem((i) => i.setTitle('Add first and last names as aliases').setIcon('tags').onClick(async () => { await this.host.wiki.addNameAliasesAll(this.projectPath); this.draw(); }));
+    for (const t of this.moveTargets(g.items.map((x) => x.f))) m.addItem((i) => i.setTitle('Move ' + (t.files.length === 1 ? '1 entry' : t.files.length + ' entries') + ' to ' + t.title).setIcon(t.wiki ? 'library' : 'folder-input').onClick(() => this.moveTo(t.files, t.wiki)));
     m.addItem((i) => i.setTitle('New entry in ' + g.label.toLowerCase()).setIcon('plus').onClick(() => this.newEntry(g.key)));
     m.showAtMouseEvent(e);
   }
@@ -211,7 +242,7 @@ class WikiUI {
     const row = m.createDiv({ cls: 'wr-wk-catrow wr-wk-daterow' });
     row.createSpan({ cls: 'wr-wk-lab', text: 'Date' });
     const erow = m.createDiv({ cls: 'wr-wk-catrow wr-wk-daterow' });   // the optional end, placed now so it sits right under the date
-    const ev = await this.host.wiki.eventOf(f), parts = tlPartsOfDate(ev ? ev.date : null);
+    const ev = await this.host.wiki.eventOf(f, this.projectPath), parts = tlPartsOfDate(ev ? ev.date : null);
     const tl = () => this.host.timeline.open(this.projectPath, ev ? ev.id : undefined);
     if (!parts) {   // relative to another event: only the timeline can edit that
       row.createSpan({ cls: 'wr-hm-sub', text: ev.date.n + ' ' + ev.date.unit + ' from another event. ' });
@@ -221,10 +252,10 @@ class WikiUI {
     }
     const boxes = row.createDiv({ cls: 'wr-wk-datebox' });
     let start = ev ? ev.date : null, endB = null;
-    tlDateBoxes(boxes, parts, async (date, problem) => { if (problem) return; start = date; if (endB) endB.recheck(); await this.host.wiki.linkEvent(f, { date }); });
+    tlDateBoxes(boxes, parts, async (date, problem) => { if (problem) return; start = date; if (endB) endB.recheck(); await this.host.wiki.linkEvent(f, { date }, this.projectPath); });
     // the optional end, for an event that lasts a while; the timeline draws it as a bar from start to end
     erow.createSpan({ cls: 'wr-wk-lab', text: 'Ends' });
-    endB = tlDateBoxes(erow.createDiv({ cls: 'wr-wk-datebox' }), tlPartsOfDate(ev && ev.end ? ev.end : null) || {}, async (end, problem) => { if (!problem) await this.host.wiki.linkEvent(f, { end: end || null }); }, false, { end: true, check: (end) => tlEndProblem(start, end) });
+    endB = tlDateBoxes(erow.createDiv({ cls: 'wr-wk-datebox' }), tlPartsOfDate(ev && ev.end ? ev.end : null) || {}, async (end, problem) => { if (!problem) await this.host.wiki.linkEvent(f, { end: end || null }, this.projectPath); }, false, { end: true, check: (end) => tlEndProblem(start, end) });
     if (ev) { const b = row.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': 'Show this event on the timeline' } }); this.host.ui.icon(b.createSpan({ cls: 'wr-hm-btn-icon' }), 'clock'); b.createSpan({ text: 'Timeline' }); b.addEventListener('click', tl); }
   }
   async drawEntry(m, f) {
@@ -240,7 +271,8 @@ class WikiUI {
       if (this.host.files.get(to)) { this.host.ui.notice('That name is taken.'); title.value = f.basename; return; }
       await this.flushBody(); await this.host.files.move(f, to); this.sel = to; this.draw();
     });
-    const rel = f.parent.path === this.projectPath || f.parent.path === this.root ? '' : f.parent.path.startsWith(this.root + '/') ? f.parent.path.slice(this.root.length + 1) : f.parent.path.slice(this.projectPath.length + 1);
+    const w = this.sharedOf(f), base = w ? w.path : this.projectPath, root = w ? w.path : this.projectPath + '/Wiki', dir = f.parent.path;
+    const rel = dir === base || dir === root ? '' : dir.startsWith(root + '/') ? dir.slice(root.length + 1) : dir.slice(base.length + 1);
     head.createDiv({ cls: 'wr-hm-sub', text: rel ? 'in ' + rel : 'top level' });
     const open = head.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': 'Open this note in the editor' } });
     this.host.ui.icon(open.createSpan({ cls: 'wr-hm-btn-icon' }), 'external-link'); open.createSpan({ text: 'Open in editor' });
@@ -257,8 +289,19 @@ class WikiUI {
       cs.value = cur;
       this.host.ui.askName('New category', '', (v) => { const key = wkKey(v); if (key) this.setCategory(f, key); });
     });
-    if (cur === 'event') this.drawEventDate(m, f).catch((e) => console.error('Writer’s Den event date', e));   // the row is placed at once; its boxes fill in when the timeline is read
-    const relBox = cur === 'character' ? m.createDiv({ cls: 'wr-wk-rel' }) : null;   // placed below the description once it exists, and filled in when the timeline is read
+    // which wiki the entry is in, when there is a choice
+    const seen = this.alone ? [] : this.host.sw.of(this.projectPath);
+    if (seen.length) {
+      const wr = m.createDiv({ cls: 'wr-wk-catrow' });
+      wr.createSpan({ cls: 'wr-wk-lab', text: 'Belongs to' });
+      const ws = wr.createEl('select', { cls: 'wr-wk-catsel', attr: { 'aria-label': 'Which wiki it belongs to' } }), now = w ? w.path : '';
+      for (const [k, l] of [['', 'Only this project']].concat(seen.map((x) => [x.path, x.name + ' (shared)']))) { const o = ws.createEl('option', { text: l, value: k }); if (k === now) o.selected = true; }
+      ws.value = now;
+      ws.addEventListener('change', () => this.moveTo([f], seen.find((x) => x.path === ws.value) || null));
+      if (w) { const n = this.host.sw.projects(w).length; wr.createSpan({ cls: 'wr-hm-sub', text: n === 1 ? 'Used by this project' : 'Used by ' + n + ' projects. A change here shows in all of them.' }); }
+    }
+    if (cur === 'event' && !this.alone) this.drawEventDate(m, f).catch((e) => console.error('Writer’s Den event date', e));   // the row is placed at once; its boxes fill in when the timeline is read
+    const relBox = cur === 'character' && !this.alone ? m.createDiv({ cls: 'wr-wk-rel' }) : null;   // placed below the description once it exists, and filled in when the timeline is read
     const desc = m.createEl('input', { cls: 'wr-wk-desc', attr: { type: 'text', dir: 'auto', placeholder: 'Description (optional)', maxlength: '200' } });
     desc.value = fm.description ? String(fm.description) : '';
     desc.addEventListener('change', () => this.setFm(f, (x) => { const v = desc.value.trim(); if (v) x.description = v; else delete x.description; }));
@@ -444,6 +487,7 @@ class WikiUI {
       for (const it of items) {
         const f = it.f || it, r = body.createDiv({ cls: 'wr-wk-ref' });
         r.createSpan({ text: f.basename }).setAttribute('dir', 'auto');
+        if (it.book) r.createSpan({ cls: 'wr-hm-sub', text: ' · ' + it.book });
         if (it.n) r.createSpan({ cls: 'wr-hm-sub', text: ' · ' + it.n + (it.n === 1 ? ' time' : ' times') });
         r.addEventListener('click', async () => { await this.host.workspace.openInDen(f); });
       }
@@ -452,14 +496,15 @@ class WikiUI {
     return { set };
   }
   async findMentions(f) {
-    const regs = wikiRegexes(this.host.wiki.namesOf(f)), out = [];
+    const regs = wikiRegexes(this.host.wiki.namesOf(f)), out = [], paths = this.host.sw.bookPaths(f) || [this.projectPath];   // a shared entry: every project that uses it
     if (!regs.length) return out;
     for (const c of this.host.files.markdown()) {
-      if (!c.path.startsWith(this.projectPath + '/') || c.name.startsWith('_') || c === f) continue;
+      const book = paths.find((p) => c.path.startsWith(p + '/'));
+      if (!book || c.name.startsWith('_') || c === f) continue;
       if (['wiki', 'outline', 'cards', 'project', 'order'].includes(this.fmOf(c).type)) continue;
       let text = ''; try { text = await this.host.files.cachedRead(c); } catch { continue; }
       const n = wikiMatches(text, regs).length;
-      if (n) out.push({ f: c, n });
+      if (n) out.push({ f: c, n, book: book === this.projectPath ? '' : book.split('/').pop() });
     }
     return out.sort((a, b) => b.n - a.n);
   }

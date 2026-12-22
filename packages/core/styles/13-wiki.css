@@ -57,6 +57,15 @@
 .wr-wk-ref:hover { background: var(--wd-background-modifier-hover); }
 .wr-wk-detect { display: block; margin-top: 16px; color: var(--wd-text-muted); font-size: var(--wd-font-ui-small); }
 
+/* Shared wikis: the mark on an entry, and the window */
+.wr-wk-shared { color: var(--wd-text-faint); }
+.wr-sw-box { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--wd-background-modifier-border); border-radius: 8px; }
+.wr-sw-head { display: flex; align-items: center; gap: 8px; }
+.wr-sw-head .wr-hm-sub { flex: 1; }
+.wr-sw-name { font-weight: 600; }
+.wr-sw-projects { max-height: 180px; overflow-y: auto; margin-inline-start: 74px; }
+.wr-sw-projects .wr-ex-chk { margin: 4px 0; }
+
 /* Wiki hover card */
 .wr-wiki-card { position: fixed; z-index: 1000; width: 380px; max-width: calc(100vw - 16px); max-height: 340px; overflow-y: auto; padding: 12px 14px; border-radius: 10px; background: var(--wd-background-primary); border: 1px solid var(--wd-background-modifier-border); box-shadow: 0 8px 28px rgba(0,0,0,.28); opacity: 0; transition: opacity .12s; }
 .wr-wiki-card.is-shown { opacity: 1; }

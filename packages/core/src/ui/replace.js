@@ -28,6 +28,8 @@ function replaceDialog(host, folder, init) {
       const chosen = () => plan.map((it) => ({ file: it.file, text: it.text, matches: it.matches.filter((m) => m.on) })).filter((it) => it.matches.length);
       const chosenWiki = () => (wiki || []).filter((h) => h.on && !rp.wikiProblem(h, o.replace));
       const remember = () => rp.setOpts({ wholeWord: o.wholeWord, matchCase: o.matchCase, wiki: o.wiki });
+      // An entry of a shared wiki changes for every project that uses it, but the replace only reads this one.
+      const sharedNote = (h) => (host.sw.ofPath(h.file.path) ? 'shared: other projects see the change, their text stays as it is' : '');
       const later = () => { window.clearTimeout(timer); timer = window.setTimeout(() => scan(), 250); };
       async function scan() {
         const my = ++run;
@@ -53,8 +55,8 @@ function replaceDialog(host, folder, init) {
           i.addEventListener('change', () => { h.on = i.checked; drawList(); });
           const to = o.replace.trim();
           l.createSpan({ text: h.kind === 'name'
-            ? 'Also rename the wiki entry “' + h.file.basename + '”' + (ok ? ' to “' + rpWikiTarget(h, to) + '” (links to it follow)' : '')
-            : 'Also change the alias “' + h.alias + '”' + (ok ? ' to “' + to + '”' : '') + ' in the wiki entry “' + h.file.basename + '”' });
+            ? 'Also rename the wiki entry “' + h.file.basename + '”' + (ok ? ' to “' + rpWikiTarget(h, to) + '” (links to it follow' + (sharedNote(h) ? '; ' + sharedNote(h) : '') + ')' : '')
+            : 'Also change the alias “' + h.alias + '”' + (ok ? ' to “' + to + '”' : '') + ' in the wiki entry “' + h.file.basename + '”' + (sharedNote(h) ? ' (' + sharedNote(h) + ')' : '') });
           if (why) l.createSpan({ cls: 'wr-np-hint', text: '(' + why + ')' });
           if (ok && h.on) n++;
         }
@@ -74,7 +76,7 @@ function replaceDialog(host, folder, init) {
           i.checked = on > 0; i.indeterminate = on > 0 && on < it.matches.length;
           i.addEventListener('click', (e) => e.stopPropagation());
           i.addEventListener('change', () => { it.matches.forEach((m) => { m.on = i.checked; }); drawList(); });
-          row.createSpan({ cls: 'wr-ex-name', text: it.file.path.slice(folder.path.length + 1).replace(/\.md$/, ''), attr: { dir: 'auto' } });
+          row.createSpan({ cls: 'wr-ex-name', text: (folder.folders ? it.file.path : it.file.path.slice(folder.path.length + 1)).replace(/\.md$/, ''), attr: { dir: 'auto' } });
           row.createSpan({ cls: 'wr-ex-words', text: (on === it.matches.length ? '' : on + ' of ') + it.matches.length + (it.matches.length === 1 ? ' match' : ' matches') });
           row.addEventListener('click', () => { if (shown) expanded.delete(it.file.path); else expanded.add(it.file.path); drawList(); });
           if (!shown) continue;
@@ -165,10 +167,12 @@ function createReplace(host) {
     },
     // The notes a replace looks in: every note in the project, in subfolders too, except files and folders whose names start with _
     // (the project's own files and exports) and manuscripts (lists of links). Wiki entries, outlines and cards only when asked.
+    // A folder can also stand for several projects (after a shared wiki entry is renamed): { name, path: '', folders: [paths] }.
     files(folder, opt) {
-      const p = folder.path + '/', extra = new Set(['wiki', 'outline', 'cards']);
+      const roots = (folder.folders || [folder.path]).map((r) => r + '/'), extra = new Set(['wiki', 'outline', 'cards']);
       return f.markdown().filter((x) => {
-        if (!x.path.startsWith(p) || x.path.slice(p.length).split('/').some((y) => y.startsWith('_') || y.startsWith('.'))) return false;
+        const p = roots.find((r) => x.path.startsWith(r));
+        if (!p || x.path.slice(p.length).split('/').some((y) => y.startsWith('_') || y.startsWith('.'))) return false;
         const t = String((f.frontmatter(x) || {}).type || '').toLowerCase();
         if (t === 'manuscript') return false;
         return extra.has(t) ? !!(opt && opt.wiki) : true;
@@ -216,13 +220,11 @@ function createReplace(host) {
       for (const x of api.files(folder, {})) rpNear(await f.read(x), name, counts);
       return rpNearList(counts, [name, ...(without || [])]);
     },
-    // The project's wiki entries: [{ file, aliases }].
+    // The wiki entries the project sees, shared ones too: [{ file, aliases }].
     wikiEntries(folder) {
-      const p = folder.path + '/', entries = [];
-      for (const x of f.markdown()) {
-        if (!x.path.startsWith(p) || x.name.startsWith('_')) continue;
-        const fm = f.frontmatter(x);
-        if (!fm || fm.type !== 'wiki') continue;
+      const entries = [];
+      for (const { file: x } of host.sw.entries(folder.path)) {
+        const fm = f.frontmatter(x) || {};
         let al = fm.aliases || fm.alias || [];
         if (typeof al === 'string') al = al.split(',');
         entries.push({ file: x, aliases: al.map((y) => String(y).trim()).filter(Boolean) });
@@ -348,7 +350,8 @@ function createReplace(host) {
       if (!names || (path && x.path !== path) || f.get(x.path) !== x) return null;
       const fm = f.frontmatter(x);
       if (!fm || fm.type !== 'wiki') return null;
-      const folder = host.project.folderOf(x);
+      const shared = host.sw.ofPath(x.path), users = shared ? host.sw.projects(shared) : [];
+      const folder = !shared ? host.project.folderOf(x) : users.length === 1 ? f.get(users[0].path) : users.length ? { name: 'the ' + users.length + ' projects that share this wiki', path: '', folders: users.map((p) => p.path) } : null;
       if (!folder) return null;
       const loose = await api.scan(folder, names.from, { wholeWord: true });
       const matchCase = rpCaseMatters(names.from, loose.flatMap((it) => it.matches.map((m) => m.text)));

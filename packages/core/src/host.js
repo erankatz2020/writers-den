@@ -38,6 +38,7 @@
  * @property {HostOutline} outline
  * @property {HostTimeline} timeline
  * @property {HostWiki} wiki
+ * @property {HostSharedWikis} sw   Wikis that several projects use (packages/core/src/ui/shared-wikis.js).
  * @property {HostShelf} shelf
  * @property {HostCiteBook} cb   Citations for a whole book (packages/core/src/ui/cite-book.js).
  * @property {HostProjectCreate} pc   Making a new project, the template for a new wiki note, and linking a wiki event to the timeline (packages/core/src/ui/project-create.js).
@@ -172,7 +173,7 @@
  * @property {(projectPath:string) => Map<string, string>} noteIds   The wiki notes that carry a timeline-id: id to path.
  * @property {(projectPath:string, category:string) => {name:string, path:string}[]} wikiEntries   The project's wiki entries of one category.
  * @property {(projectPath:string, opts:{cat:string, name:string, desc?:string, fm?:string[]}) => Promise<(FileRef|null)>} createWikiNote   Make a wiki note in the right category.
- * @property {(file:FileRef) => Promise<any>} openWikiNote   Open a wiki note.
+ * @property {(file:FileRef, projectPath?:string) => Promise<any>} openWikiNote   Open a wiki note, in this project's Wiki when it is a shared one.
  * @property {(projectPath:string) => FileRef[]} projectChapters   The project's chapter notes.
  * @property {(projectPath:string, kind:string, id:string, path:string) => Promise<any>} attachNote   Link a wiki note to a character or location on the timeline.
  * @property {(projectPath:string, sel?:string) => Promise<any>} open   Open the project's Timeline tab (with an event selected if given).
@@ -189,11 +190,30 @@
  * @property {(projectPath:string, key:string) => Promise<any>} dropCat   Remove an empty category.
  * @property {(file:FileRef, cat:string) => Promise<any>} addNameAliases   Add the first and last names of a character as aliases.
  * @property {(projectPath:string) => Promise<any>} addNameAliasesAll   The same for every character.
- * @property {(file:FileRef, patch:object) => Promise<any>} linkEvent   Put an entry on the timeline as an event, or change its date.
- * @property {(file:FileRef) => Promise<any>} eventOf   The timeline event an entry is linked to, or null.
+ * @property {(file:FileRef, patch:object, projectPath?:string) => Promise<any>} linkEvent   Put an entry on the timeline as an event, or change its date. projectPath says whose timeline; needed for an entry of a shared wiki.
+ * @property {(file:FileRef, projectPath?:string) => Promise<any>} eventOf   The timeline event an entry is linked to (on that project's timeline), or null.
  * @property {(file:FileRef) => string[]} namesOf   The entry's name and aliases.
  * @property {(plan:any[]) => Promise<any[]>} applyPlan   Write the planned categories into the entries; resolves with what undo needs.
  * @property {(done:any[]) => Promise<number>} undoPlan   Take those categories out again; resolves with how many entries went back.
+ *
+ * @typedef {{id:string, name:string, path:string, all:boolean}} SharedWiki   all: every project uses it.
+ * @typedef {object} HostSharedWikis   One wiki for several projects. Its files are described in logic/shared-wiki.js.
+ * @property {(path:string) => (SharedWiki|null)} at   The shared wiki whose folder is exactly this path.
+ * @property {(path:string) => (SharedWiki|null)} ofPath   The shared wiki that holds a file.
+ * @property {() => SharedWiki[]} list   Every shared wiki.
+ * @property {(projectPath:string) => SharedWiki[]} of   The ones a project uses.
+ * @property {(w:SharedWiki) => {name:string, path:string}[]} projects   The projects that use one.
+ * @property {(path:string) => {file:FileRef, shared:(SharedWiki|null)}[]} entries   The wiki entries a project sees: its own, then the shared ones.
+ * @property {(file:FileRef, projectPath:string) => {key:string, source:string}} category   An entry's category.
+ * @property {(file:FileRef) => (string[]|null)} bookPaths   The project folders an entry's name is looked for in; null: the whole vault.
+ * @property {(name:string, o:{all?:boolean, projects?:string[]}) => Promise<SharedWiki>} create   Make one.
+ * @property {(w:SharedWiki, name:string) => Promise<SharedWiki>} rename   Rename its folder.
+ * @property {(w:SharedWiki, all:boolean) => Promise<void>} setAll   For every project, or for chosen ones.
+ * @property {(w:SharedWiki, projectPath:string, on:boolean) => Promise<void>} setProject   Let a project use it, or not.
+ * @property {(files:FileRef[], w:(SharedWiki|null), projectPath:string) => Promise<{moved:string[], skipped:string[]}>} move   Move entries into it, or (null) into the project's own wiki.
+ * @property {(r:object, where:string) => string} moveText   What to say after a move.
+ * @property {(projectPath:string) => string} newIn   Where the project's new entries go: a shared wiki's id, or ''.
+ * @property {(projectPath:string, id:string) => Promise<void>} setNewIn   Remember that.
  *
  * @typedef {object} HostCite   Citations: the library of sources, and putting a citation in the text.
  * @property {() => any[]} all   Every source the writer can cite.

@@ -27,6 +27,7 @@ class CompileBook {
       if (f.extension === 'md' && String(fm.type || '').toLowerCase() === 'wiki') wiki.push(mk(f, f.basename));
       else other.push(mk(f, f.name));
     }
+    for (const x of this.host.sw.entries(folder.path)) if (x.shared) wiki.push(mk(x.file, x.file.basename));   // the shared wikis this project uses
     return [{ label: 'Chapters', items: chapters }, { label: 'Wiki entries', items: wiki }, { label: 'Other files', items: other }].filter((g) => g.items.length);
   }
   // Adds a card for each chosen chapter below the cards already there; nothing that is there moves.
