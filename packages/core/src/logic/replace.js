@@ -1,13 +1,13 @@
 'use strict';
 // Replace in project: the search, preview, apply and undo pieces, with no host.
 // Moved out of src/plugin.js unchanged (phase 2 of the shared core split).
-const { WIKI_PREFIX } = require('./hebrew');
+const { prefixFor, prefixOk } = require('./name-match');
 
 // ---- Replace in project: find and replace across every chapter of one project ----
 // Kept in small pieces (build the search, find, preview text, apply, undo) so other features can reuse them,
 // for example renaming a wiki entry and offering to update its mentions in the book.
 const RP_WORD = /[\p{L}\p{N}_]/u;
-// The search as a regular expression with two groups: a Hebrew prefix letter (kept as it is) and the text to replace.
+// The search as a regular expression with two groups: a Hebrew or Arabic prefix (kept as it is) and the text to replace.
 // Whole word: "Anna" matches "Anna" and "Anna's" but not "Hannah" or "Annabel". A run of spaces in the search matches any run of spaces.
 function rpRegex(find, opt) {
   const o = opt || {}, s = String(find || '');
@@ -16,8 +16,8 @@ function rpRegex(find, opt) {
   let pre = '()', post = '';
   if (o.wholeWord) {
     const first = s.trim()[0], last = s.trim().slice(-1);
-    if (RP_WORD.test(first)) pre = '(?<![\\p{L}\\p{N}_])(' + (/[֐-׿]/.test(first) ? WIKI_PREFIX : '') + ')';
-    if (RP_WORD.test(last)) post = '(?![\\p{L}\\p{N}_])';
+    if (RP_WORD.test(first)) pre = '(?<![\\p{L}\\p{N}\\p{M}_])(' + prefixFor(first) + ')';
+    if (RP_WORD.test(last)) post = '(?![\\p{L}\\p{N}\\p{M}_])';
   }
   return new RegExp(pre + '(' + body + ')' + post, 'gu' + (o.matchCase ? '' : 'i'));
 }
@@ -36,7 +36,8 @@ function rpFind(text, re) {
   while ((m = re.exec(text))) {
     if (!m[0].length) { re.lastIndex++; continue; }
     const from = m.index + m[1].length, to = from + m[2].length;
-    if (!skips.some(([a, b]) => from < b && to > a)) out.push({ from, to, text: m[2] });
+    const line = m[1] ? text.slice(text.lastIndexOf('\n', from) + 1, (text.indexOf('\n', to) + 1 || text.length + 1) - 1) : '';
+    if (prefixOk(m[1], line) && !skips.some(([a, b]) => from < b && to > a)) out.push({ from, to, text: m[2] });
   }
   return out;
 }

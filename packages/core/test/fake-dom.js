@@ -20,6 +20,7 @@ class FakeEl {
   addClass(c) { if (!this.cls.split(/\s+/).includes(c)) this.cls = (this.cls + ' ' + c).trim(); }
   removeClass(c) { this.cls = this.cls.split(/\s+/).filter((x) => x && x !== c).join(' '); }
   setAttribute(k, v) { this.attr[k] = v; }
+  removeAttribute(k) { delete this.attr[k]; }
   setAttr(k, v) { this.attr[k] = v; }
   getAttribute(k) { return this.attr[k] === undefined ? null : this.attr[k]; }
   contains(e) { return e === this || this.all().includes(e); }

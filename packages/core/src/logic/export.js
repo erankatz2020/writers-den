@@ -6,17 +6,15 @@
 // ---------------------------------------------------------------------------------------------
 // Compile / export: chapters -> Word, PDF, ePub, Markdown, plain text. No libraries: a small zip writer,
 // hand-written .docx / .epub parts, and one HTML page for PDF. Direction is decided per paragraph
-// (Hebrew text is right-to-left, English left-to-right).
+// (by its letters, in any language), unless the project sets one direction for everything.
 // ---------------------------------------------------------------------------------------------
+const { langOf, mostlyRtl } = require('./direction');
+const { namesFor } = require('./names');
 const EX_FORMATS = { docx: 'Word (.docx)', pdf: 'PDF', epub: 'ePub', md: 'Markdown (.md)', txt: 'Plain text (.txt)' };
-const EX_RTL_CH = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/, EX_LAT_CH = /[A-Za-z\u00C0-\u024F\u0400-\u04FF]/;
 // eslint-disable-next-line no-control-regex -- strips characters that are invalid in XML
 const exEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
-function exIsRtl(s) {
-  let h = 0, l = 0;
-  for (const ch of String(s)) { if (EX_RTL_CH.test(ch)) h++; else if (EX_LAT_CH.test(ch)) l++; }
-  return h > l;
-}
+// A whole paragraph goes by most of its letters. dir: the project's own direction ('ltr' or 'rtl'), which wins when it is set.
+function exIsRtl(s, dir) { return dir === 'rtl' || (dir !== 'ltr' && mostlyRtl(s)); }
 const exRunsText = (runs) => runs.map((r) => r.text).join('');
 
 // Links, images, highlights and the like are flattened to their text; bold and italic are kept as runs.
@@ -144,7 +142,7 @@ function exDocx(book) {
     if (!nt) return '';
     const wid = fnXml.length + 1, outer = noteIndex;
     noteIndex = wid;
-    const b = { runs: exInline(exNoFn(nt.md)), rtl: exIsRtl(nt.md) };
+    const b = { runs: exInline(exNoFn(nt.md)), rtl: exIsRtl(nt.md, book.dir) };
     fnXml.push('<w:footnote w:id="' + wid + '"><w:p><w:pPr><w:pStyle w:val="FootnoteText"/>' + (b.rtl ? '<w:bidi/>' : '') + '</w:pPr><w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> </w:t></w:r>' + b.runs.map((r) => run(r, b.rtl, false)).join('') + '</w:p></w:footnote>');
     noteIndex = outer;
     return '<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="' + wid + '"/></w:r>';
@@ -174,13 +172,13 @@ function exDocx(book) {
     return '<w:p>' + (ppr ? '<w:pPr>' + ppr + '</w:pPr>' : '') + (o.pre || '') + (o.prefix ? run({ text: o.prefix }, b.rtl, b.note) : '') + b.runs.map((r) => run(r, b.rtl, b.note)).join('') + (o.post || '') + '</w:p>';
   };
   const body = [];
-  const plain = (text, o) => para({ runs: [{ text, b: false, i: false }], rtl: exIsRtl(text) }, o);
+  const plain = (text, o) => para({ runs: [{ text, b: false, i: false }], rtl: exIsRtl(text, book.dir) }, o);
   if (book.titlePage) {
     body.push(plain(book.title, { style: 'Title', jc: 'center', spacing: '<w:spacing w:before="3600" w:after="240"/>' }));
     if (book.author) body.push(plain(book.author, { jc: 'center' }));
   }
   book.chapters.forEach((ch, ci) => {
-    body.push(para({ runs: [{ text: ch.title, b: false, i: false }], rtl: exIsRtl(ch.title) }, { style: 'Heading1', pageBreak: true, jc: 'center' }));
+    body.push(para({ runs: [{ text: ch.title, b: false, i: false }], rtl: exIsRtl(ch.title, book.dir) }, { style: 'Heading1', pageBreak: true, jc: 'center' }));
     let first = true;
     for (const b of ch.blocks) {
       if (b.t === 'h') { body.push(para(b, { style: 'Heading' + Math.min(3, b.level), keepNext: true })); first = true; }
@@ -212,7 +210,7 @@ function exDocx(book) {
   const footer = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ' + NS + '><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>';
   const doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + '><w:body>' + body.join('') + sect + '</w:body></w:document>';
   const st = (id, name, ppr, rpr, extra) => '<w:style w:type="paragraph" w:styleId="' + id + '"><w:name w:val="' + name + '"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>' + (extra || '') + '<w:qFormat/><w:pPr>' + ppr + '</w:pPr><w:rPr>' + rpr + '</w:rPr></w:style>';
-  const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ' + NS + '><w:docDefaults><w:rPrDefault><w:rPr>' + FONT + '<w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="' + book.lang + '" w:bidi="he-IL"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="360" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>' +
+  const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ' + NS + '><w:docDefaults><w:rPrDefault><w:rPr>' + FONT + '<w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="' + book.lang + '" w:bidi="' + (book.rtl ? book.lang : 'he') + '"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="360" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>' +
     '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>' +
     st('Title', 'Title', '<w:spacing w:before="0" w:after="240"/><w:jc w:val="center"/>', '<w:b/><w:bCs/><w:sz w:val="56"/><w:szCs w:val="56"/>') +
     st('Heading1', 'heading 1', '<w:keepNext/><w:spacing w:before="480" w:after="360"/><w:jc w:val="center"/><w:outlineLvl w:val="0"/>', '<w:b/><w:bCs/><w:sz w:val="36"/><w:szCs w:val="36"/>') +
@@ -261,7 +259,7 @@ function exNotesHtml(ctx) {
   if (!ctx || !ctx.list.length) return '';
   const items = ctx.list.map((x) => { const nt = ctx.book.notes[x.id]; return '<li value="' + x.n + '">' + exRunsHtml(exInline(exNoFn(nt ? nt.md : ''))) + '</li>'; }).join('');
   ctx.list = [];
-  return '<div class="notes"><p class="notes-h">' + (ctx.book.rtl ? 'הערות' : 'Notes') + '</p><ol>' + items + '</ol></div>';
+  return '<div class="notes"><p class="notes-h">' + exEsc(namesFor(ctx.book.lang).notes) + '</p><ol>' + items + '</ol></div>';
 }
 
 // ---- HTML (for PDF and ePub) ----
@@ -298,9 +296,9 @@ const EX_CSS = 'body { font-family: "Frank Ruhl Libre", "Literata", Georgia, "Ti
   '.chapter { page-break-before: always; break-before: page; }\n' +
   '@page { size: A4; margin: 2.5cm; }\n';
 function exHtmlDoc(book, forEpub) {
-  const title = '<div class="titlepage" dir="' + (exIsRtl(book.title) ? 'rtl' : 'ltr') + '"><h1>' + exEsc(book.title) + '</h1>' + (book.author ? '<p class="author">' + exEsc(book.author) + '</p>' : '') + '</div>';
+  const title = '<div class="titlepage" dir="' + (exIsRtl(book.title, book.dir) ? 'rtl' : 'ltr') + '"><h1>' + exEsc(book.title) + '</h1>' + (book.author ? '<p class="author">' + exEsc(book.author) + '</p>' : '') + '</div>';
   const fc = exFnCtx(book);
-  const chapters = book.chapters.map((ch) => '<section class="chapter"><h1 dir="' + (exIsRtl(ch.title) ? 'rtl' : 'ltr') + '">' + exEsc(ch.title) + '</h1>' + exBlocksHtml(ch.blocks, fc) + exNotesHtml(fc) + '</section>').join('\n');
+  const chapters = book.chapters.map((ch) => '<section class="chapter"><h1 dir="' + (exIsRtl(ch.title, book.dir) ? 'rtl' : 'ltr') + '">' + exEsc(ch.title) + '</h1>' + exBlocksHtml(ch.blocks, fc) + exNotesHtml(fc) + '</section>').join('\n');
   return '<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" lang="' + book.lang + '" dir="' + (book.rtl ? 'rtl' : 'ltr') + '"><head><meta charset="utf-8"/><title>' + exEsc(book.title) + '</title><style>' + EX_CSS + '</style></head><body>' + (book.titlePage ? title : '') + chapters + '</body></html>';
 }
 
@@ -334,16 +332,19 @@ function exPlain(book) {
   for (const ch of book.chapters) {
     s += ch.title + '\n\n';
     s += ch.blocks.map((b, i, a) => (i ? (b.t === 'li' && a[i - 1].t === 'li' ? '\n' : '\n\n') : '') + (b.t === 'hr' ? '* * *' : (b.t === 'li' ? (b.ordered ? b.n + '. ' : '- ') : '') + fnMark(exRunsText(b.runs)))).join('') + '\n\n\n';
-    if (fnList.length) { s += (book.rtl ? 'הערות' : 'Notes') + '\n' + fnList.map(([n, id]) => n + '. ' + exRunsText(exInline(exNoFn((book.notes[id] || {}).md || '')))).join('\n') + '\n\n\n'; fnList.length = 0; }
+    if (fnList.length) { s += namesFor(book.lang).notes + '\n' + fnList.map(([n, id]) => n + '. ' + exRunsText(exInline(exNoFn((book.notes[id] || {}).md || '')))).join('\n') + '\n\n\n'; fnList.length = 0; }
   }
   return s.replace(/\n{4,}/g, '\n\n\n').trimEnd() + '\n';
 }
 // Whole-book assembly from [{name, text, notes}].
 function exBook(chapters, opt) {
-  const chs = chapters.map((c) => { const ch = exChapter(c.name, c.text); if (c.notes && c.notes.length) ch.blocks.push(...c.notes); return ch; });
+  const dir = opt.dir === 'ltr' || opt.dir === 'rtl' ? opt.dir : '';
+  const chs = chapters.map((c) => { const ch = exChapter(c.name, c.text); if (c.notes && c.notes.length) ch.blocks.push(...c.notes); if (dir) { ch.rtl = dir === 'rtl'; for (const b of ch.blocks) b.rtl = ch.rtl; } return ch; });
   const score = chs.reduce((a, c) => a + (c.rtl ? 1 : -1), 0);
   const rtl = chs.length ? (chs.filter((c) => c.rtl).length * 2 > chs.length || (score === 0 && chs[0].rtl)) : false;
-  return { title: opt.title, author: opt.author, titlePage: opt.titlePage !== false, pageNumbers: opt.pageNumbers !== false, chapters: chs, rtl, lang: rtl ? 'he' : 'en' };
+  // the language, for hyphenation, spelling and the headings the export writes itself
+  const sample = chs.map((c) => c.title + ' ' + c.blocks.slice(0, 40).map((b) => (b.runs ? exRunsText(b.runs) : '')).join(' ')).join(' ').slice(0, 20000);
+  return { dir, title: opt.title, author: opt.author, titlePage: opt.titlePage !== false, pageNumbers: opt.pageNumbers !== false, chapters: chs, rtl, lang: langOf(sample, opt.lang) };
 }
 
 // ---- ePub 3 ----
@@ -354,9 +355,9 @@ function exEpub(book, uuid) {
   const x = (title, inner, dir) => '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="' + book.lang + '" xml:lang="' + book.lang + '" dir="' + dir + '"><head><meta charset="utf-8"/><title>' + exEsc(title) + '</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body>' + inner + '</body></html>';
   const files = [];
   const chap = book.chapters.map((ch, i) => ({ href: 'ch' + String(i + 1).padStart(3, '0') + '.xhtml', id: 'ch' + (i + 1), title: ch.title, ch }));
-  if (book.titlePage) files.push({ name: 'OEBPS/title.xhtml', data: x(book.title, '<div class="titlepage"><h1 dir="' + (exIsRtl(book.title) ? 'rtl' : 'ltr') + '">' + exEsc(book.title) + '</h1>' + (book.author ? '<p class="author">' + exEsc(book.author) + '</p>' : '') + '</div>', book.rtl ? 'rtl' : 'ltr') });
-  for (const c of chap) files.push({ name: 'OEBPS/' + c.href, data: x(c.title, '<h1 dir="' + (exIsRtl(c.title) ? 'rtl' : 'ltr') + '">' + exEsc(c.title) + '</h1>' + exBlocksHtml(c.ch.blocks, efc) + exNotesHtml(efc), book.rtl ? 'rtl' : 'ltr') });
-  const nav = x('Contents', '<nav epub:type="toc" id="toc"><h1>' + (book.rtl ? 'תוכן עניינים' : 'Contents') + '</h1><ol>' + chap.map((c) => '<li><a href="' + c.href + '">' + exEsc(c.title) + '</a></li>').join('') + '</ol></nav>', book.rtl ? 'rtl' : 'ltr');
+  if (book.titlePage) files.push({ name: 'OEBPS/title.xhtml', data: x(book.title, '<div class="titlepage"><h1 dir="' + (exIsRtl(book.title, book.dir) ? 'rtl' : 'ltr') + '">' + exEsc(book.title) + '</h1>' + (book.author ? '<p class="author">' + exEsc(book.author) + '</p>' : '') + '</div>', book.rtl ? 'rtl' : 'ltr') });
+  for (const c of chap) files.push({ name: 'OEBPS/' + c.href, data: x(c.title, '<h1 dir="' + (exIsRtl(c.title, book.dir) ? 'rtl' : 'ltr') + '">' + exEsc(c.title) + '</h1>' + exBlocksHtml(c.ch.blocks, efc) + exNotesHtml(efc), book.rtl ? 'rtl' : 'ltr') });
+  const nav = x(namesFor(book.lang).contents, '<nav epub:type="toc" id="toc"><h1>' + exEsc(namesFor(book.lang).contents) + '</h1><ol>' + chap.map((c) => '<li><a href="' + c.href + '">' + exEsc(c.title) + '</a></li>').join('') + '</ol></nav>', book.rtl ? 'rtl' : 'ltr');
   const ncx = '<?xml version="1.0" encoding="UTF-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="' + exEsc(id) + '"/></head><docTitle><text>' + exEsc(book.title) + '</text></docTitle><navMap>' + chap.map((c, i) => '<navPoint id="n' + (i + 1) + '" playOrder="' + (i + 1) + '"><navLabel><text>' + exEsc(c.title) + '</text></navLabel><content src="' + c.href + '"/></navPoint>').join('') + '</navMap></ncx>';
   const manifest = (book.titlePage ? '<item id="title" href="title.xhtml" media-type="application/xhtml+xml"/>' : '') + '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="css" href="style.css" media-type="text/css"/>' + chap.map((c) => '<item id="' + c.id + '" href="' + c.href + '" media-type="application/xhtml+xml"/>').join('');
   const spine = (book.titlePage ? '<itemref idref="title"/>' : '') + chap.map((c) => '<itemref idref="' + c.id + '"/>').join('');
@@ -370,4 +371,4 @@ function exEpub(book, uuid) {
   ]);
 }
 
-module.exports = { exEpub, EX_CRC, EX_CSS, EX_FORMATS, EX_LAT_CH, EX_RTL_CH, FN_RE, exBlocks, exBlocksHtml, exBook, exChapter, exCrc, exDocx, exEsc, exFlatten, exFnCtx, exFnTake, exFootnotes, exHtmlDoc, exInline, exIsRtl, exMarkdown, exNoFn, exNotes, exNotesHtml, exPlain, exRunsHtml, exRunsText, exStrip, exZip };
+module.exports = { exEpub, EX_CRC, EX_CSS, EX_FORMATS, FN_RE, exBlocks, exBlocksHtml, exBook, exChapter, exCrc, exDocx, exEsc, exFlatten, exFnCtx, exFnTake, exFootnotes, exHtmlDoc, exInline, exIsRtl, exMarkdown, exNoFn, exNotes, exNotesHtml, exPlain, exRunsHtml, exRunsText, exStrip, exZip };

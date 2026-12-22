@@ -10,6 +10,7 @@ const { citeMarks } = require('../packages/core/src/editor/cite-marks');
 const { commentMarks, passageRegex } = require('../packages/core/src/editor/comment-marks');
 const { shouldCenter, hemKeyLocked, hemInputLocked } = require('../packages/core/src/editor/writing-modes');
 const { countWords } = require('../packages/core/src/logic/words');
+const { projectDirection, refreshDir } = require('../packages/core/src/ui/direction');
 const { EditorView, Decoration, ViewPlugin, WidgetType } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
 // Plain logic that works without Obsidian lives in packages/core/src/logic/ (bundled into main.js by esbuild).
@@ -42,7 +43,7 @@ const { WikiTools } = require('../packages/core/src/ui/wiki-tools');
 const { WritingSessions } = require('../packages/core/src/ui/sessions');
 const { HoverCards } = require('../packages/core/src/ui/hover-cards');
 const { CITE_STYLES, citeMatches, citeParse, citeSearch, citeShort } = require('../packages/core/src/logic/cite');
-const { wikiRegexes, wkCatColor, wkCategoryOf, wkKey, wkTemplateCats } = require('../packages/core/src/logic/wiki');
+const { nameKey, wikiRegexes, wkCatColor, wkCategoryOf, wkKey, wkTemplateCats } = require('../packages/core/src/logic/wiki');
 const { TL_FILE, TL_RES, tlChapterLinks, tlColorOf, tlForgetPath, tlRemapPath } = require('../packages/core/src/logic/timeline');
 
 const DEFAULTS = {
@@ -105,6 +106,7 @@ const DEFAULTS = {
   researchSplit: false, // show the research note under the tab (split) instead of as its own tab
   zenBar: 'hover',      // Den bar in Zen: 'hover' (appears when the mouse nears the bottom) | 'show' | 'hide'
   exportPageNumbers: true,
+  newNames: {},         // New project: the language and direction chosen last, and the starting names the writer changed (per language)
   projectFolder: '',    // where "New project" puts the new folder (empty = vault root)
   exportFormat: 'docx', exportAuthor: '', exportTitlePage: true, exportSkipDrafts: false, exportComments: false, exportTasks: false,
   zenCount: true,       // a faint word count in the corner while in Zen
@@ -553,8 +555,8 @@ class OutlineView extends ItemView {
 
 // ---------------------------------------------------------------------------------------------
 // Wiki underline: names (and aliases) of notes with type: wiki get a soft underline wherever they
-// appear in your chapters. Cmd/Ctrl+click opens the wiki page. Hebrew names also match with the
-// one- or two-letter prefixes (ו ה ב כ ל מ ש), so "למרה" finds "מרה". Nothing is written into the note.
+// appear in your chapters. Cmd/Ctrl+click opens the wiki page. Hebrew and Arabic names also match with the
+// small words written onto their front, so "למרה" finds "מרה". Nothing is written into the note.
 // ---------------------------------------------------------------------------------------------
 
 // "Update 3 mentions of “Anna” in the book?", asked after a wiki entry is renamed. Yes opens Replace in project, filled in.
@@ -643,6 +645,7 @@ module.exports = class WritersDen extends Plugin {
     this.settings.wiki = Object.assign({}, DEFAULTS.wiki, saved.wiki || {});
     this.settings.cite = Object.assign({}, DEFAULTS.cite, saved.cite || {});
     this.settings.glow = Object.assign({}, DEFAULTS.glow, saved.glow || {});
+    this.settings.newNames = Object.assign({}, saved.newNames || {});
     this.proseVersion = 0;
     this.active = false;
     this.zen = false;
@@ -897,6 +900,7 @@ module.exports = class WritersDen extends Plugin {
     this.addSettingTab(new WritersDenSettings(this.app, this));
 
     const refresh = () => this.scheduleRefresh();
+    this.registerEvent(this.app.metadataCache.on('changed', (f) => { if (f && f.name === '_project.md') this.refreshDirection(); }));
     this.registerEvent(this.app.workspace.on('layout-change', () => { refresh(); this.paintSidePanes(); }));
     this.registerEvent(this.app.workspace.on('active-leaf-change', refresh));
     this.registerEvent(this.app.workspace.on('file-open', refresh));
@@ -1717,7 +1721,7 @@ module.exports = class WritersDen extends Plugin {
       if (proj && !f.path.startsWith(proj.path + '/')) continue;
       const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
       if (!fm || fm.type !== 'wiki' || fm.detect === false) continue;
-      for (const n of this.wikiNamesOf(f)) { if (!byName.has(n.toLowerCase())) { byName.set(n.toLowerCase(), f); names.push(n); } }
+      for (const n of this.wikiNamesOf(f)) { const k = nameKey(n); if (!byName.has(k)) { byName.set(k, f); names.push(n); } }
     }
     const memo = new Map(), val = { ver: this.wikiVer, byName, regs: names.length ? wikiRegexes(names) : [], colorOf: (f) => { if (!memo.has(f.path)) memo.set(f.path, this.wikiColorOf(f, proj ? proj.path : '')); return memo.get(f.path); } };
     this._wk.set(key, val);
@@ -1963,7 +1967,7 @@ module.exports = class WritersDen extends Plugin {
   // Returns null when the texts cite nothing. Numbered styles (IEEE, Nature…) are numbered in order of first use.
   async citeBook(texts, style, opt) { return this.host.cb.citeBook(texts, style, opt); }
   // The reference list as a last chapter of a compiled book.
-  citeRefsChapter(cb, style, rtl) { return this.host.cb.citeRefsChapter(cb, style, rtl); }
+  citeRefsChapter(cb, style, book) { return this.host.cb.citeRefsChapter(cb, style, book); }
   citeSourcesName() { return this.host.cb.citeSourcesName(); }
   citeSuggest(key, max) { return this.host.cb.citeSuggest(key, max); }
   citeBookNote(cb) { return this.host.cb.citeBookNote(cb); }
@@ -2566,8 +2570,30 @@ module.exports = class WritersDen extends Plugin {
     const targets = new Set(this.active ? this.targetLeaves() : []);
     for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
       if (targets.has(leaf)) this.decorate(leaf); else this.undecorate(leaf);
+      this.directNote(leaf);
     }
     this.updateStatus();
+  }
+
+  // A project's text direction, in the editor and the reading view: a right-to-left project's empty lines start at the right
+  // (wr-base-rtl); a direction the writer set for the project holds for every line (wr-set-rtl, wr-set-ltr). Styles: 20-direction.css.
+  directNote(leaf) {
+    const view = leaf.view;
+    if (!(view instanceof MarkdownView)) return;
+    const pf = view.file ? this.projectFolder(view.file) : null, d = pf ? projectDirection(this.host, pf.path) : null, el = view.containerEl;
+    const was = el.className;
+    el.classList.toggle('wr-base-rtl', !!d && d.dir === 'rtl');
+    for (const x of ['rtl', 'ltr']) el.classList.toggle('wr-set-' + x, !!d && d.mode === x);
+    // CodeMirror remembers each line's direction: have it measure again
+    if (was !== el.className && view.editor && view.editor.cm) { try { view.editor.cm.dispatch({}); view.editor.cm.requestMeasure(); } catch { /* not ready yet */ } }
+  }
+  // _project.md changed: the open screens and notes take the project's direction again.
+  refreshDirection() {
+    const docs = new Set([this.app.workspace.containerEl.ownerDocument]);
+    this.app.workspace.iterateAllLeaves((l) => { if (l.view && l.view.containerEl) docs.add(l.view.containerEl.ownerDocument); });
+    for (const d of docs) refreshDir(this.host, d);
+    for (const l of this.app.workspace.getLeavesOfType(TL_VIEW)) if (l.view && l.view.ui) l.view.ui.draw();   // the time axis turns too
+    this.scheduleRefresh();
   }
 
   // ---- chips: the status bar keeps the window-level ones; the Den bar (inside each writing pane) holds the writing ones ----
@@ -2886,7 +2912,7 @@ class WritersDenSettings extends PluginSettingTab {
       .addSlider((sl) => sl.setLimits(360, 1100, 10).setValue(s.textWidth).setDynamicTooltip().onChange(async (v) => { s.textWidth = v; await save(); }));
     new Setting(containerEl).setName('Line spacing')
       .addSlider((sl) => sl.setLimits(1.2, 2.6, 0.05).setValue(s.lineHeight).setDynamicTooltip().onChange(async (v) => { s.lineHeight = v; await save(); }));
-    new Setting(containerEl).setName('Writing font').setDesc('Any font installed on your Mac, e.g. Georgia, Palatino, American Typewriter, Menlo, Arial Hebrew. Empty = your theme\'s font.')
+    new Setting(containerEl).setName('Writing font').setDesc('Any font installed on your Mac, e.g. Georgia, Palatino, American Typewriter, Menlo, Arial Hebrew, Geeza Pro. Empty = your theme\'s font.')
       .addText((t) => t.setPlaceholder('Georgia, serif').setValue(s.font).onChange(async (v) => { s.font = v; await save(); }));
 
     new Setting(containerEl).setName('Zen').setHeading();
@@ -2918,7 +2944,7 @@ class WritersDenSettings extends PluginSettingTab {
 
     new Setting(containerEl).setName('Prose check').setHeading();
     new Setting(containerEl).setName('What the colors mean').addButton((b) => b.setButtonText('Show legend').onClick(() => proseLegendDialog(p.host)));
-    new Setting(containerEl).setName('Highlight prose problems').setDesc('Like the Hemingway app. English gets all checks; Hebrew gets long sentences and doubled words. Nothing is written into the note.')
+    new Setting(containerEl).setName('Highlight prose problems').setDesc('Like the Hemingway app. English gets all checks; languages in other letters get long sentences and doubled words. Nothing is written into the note.')
       .addToggle((t) => t.setValue(s.prose.on).onChange(async (v) => { s.prose.on = v; await p.saveSettings(); p.refreshProse(); }));
     const proseToggle = (key, name) => new Setting(containerEl).setName(name).addToggle((t) => t.setValue(s.prose[key]).onChange(async (v) => { s.prose[key] = v; await p.saveSettings(); p.refreshProse(); }));
     proseToggle('long', 'Long sentences'); proseToggle('adv', 'Adverbs (English)'); proseToggle('pas', 'Passive voice (English)'); proseToggle('fill', 'Filler words (English)'); proseToggle('dup', 'Doubled words');
@@ -2960,7 +2986,7 @@ class WritersDenSettings extends PluginSettingTab {
     new Setting(containerEl).setName('The outline sets the chapter order').setDesc('A note with type: outline lists chapters as ## [[links]]. When it changes, those chapters are put in the same order in _order.md, so the Shelf, Organizer and Corkboard follow. Other files keep their place.')
       .addToggle((t) => t.setValue(s.outlineOwnsOrder).onChange(async (v) => { s.outlineOwnsOrder = v; await p.saveSettings(); }));
     new Setting(containerEl).setName('Wiki').setHeading();
-    new Setting(containerEl).setName('Underline wiki names in chapters').setDesc('Notes with type: wiki (name and aliases) get a soft underline wherever they appear in a project. Cmd/Ctrl+click opens the page. Hebrew prefixes are handled. Run "Wiki: where does this page appear?" on a wiki page to list the chapters that mention it.')
+    new Setting(containerEl).setName('Underline wiki names in chapters').setDesc('Notes with type: wiki (name and aliases) get a soft underline wherever they appear in a project. Cmd/Ctrl+click opens the page. Hebrew and Arabic prefixes are handled. Run "Wiki: where does this page appear?" on a wiki page to list the chapters that mention it.')
       .addToggle((t) => t.setValue(s.wiki.on).onChange(async (v) => { s.wiki.on = v; await p.saveSettings(); p.refreshWiki(); }));
     new Setting(containerEl).setName('Names of characters become aliases').setDesc('When a character is made or renamed, each word of its name (“Momo Kiki” gives Momo and Kiki) is added to its aliases, so it is underlined on its own. A name that another entry already uses is left out. Turn off to manage aliases by hand.')
       .addToggle((t) => t.setValue(s.wiki.nameAliases !== false).onChange(async (v) => { s.wiki.nameAliases = v; await p.saveSettings(); }));

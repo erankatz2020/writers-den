@@ -3,6 +3,7 @@
 // and the Zen slide-in panel share it.
 // Moved out of src/plugin.js (phase 3 of the shared core split): it asks a Host (see ../host.js) instead of the plugin
 // class and Obsidian. The DOM helpers it calls (createDiv, createEl, empty, addClass) are Obsidian's; the desktop app supplies the same.
+const { applyDir } = require('./direction');
 const { parseNotepad } = require('../logic/notepad');
 
 class NotepadUI {
@@ -51,7 +52,7 @@ class NotepadUI {
 
   render() {
     const m = this.model, host = this.host, split = !!host.settings.get().researchSplit;
-    this.contentEl.empty();
+    this.contentEl.empty(); applyDir(host, this.contentEl, host.currentProjectPath());
     const c = this.contentEl.createDiv({ cls: 'wr-np-shell' });
     if (split && this.tab === 'note') this.tab = 'tasks';
     const head = c.createDiv({ cls: 'wr-np-head' });

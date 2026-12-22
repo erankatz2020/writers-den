@@ -11,33 +11,31 @@ const KINDS = [
   ['grid', 'Blank canvas', 'layout-dashboard', ''],
 ];
 
+// keys: the sections, named in the writer's language by names.js. Hints (a section's description) exist in English and Hebrew.
 const ACADEMIC_TEMPLATES = {
   paper: {
     label: 'Research paper (Abstract, Introduction, Method, Results, Discussion)',
-    en: ['Abstract', 'Introduction', 'Method', 'Results', 'Discussion'],
-    he: ['תקציר', 'מבוא', 'שיטה', 'תוצאות', 'דיון'],
+    keys: ['abstract', 'intro', 'method', 'results', 'discussion'],
     enHints: ['The study in about 250 words: aim, method, main findings, meaning.', 'The question, what is known, the gap, and your hypotheses.', 'Participants, measures, procedure and analysis.', 'What you found, without interpretation.', 'What the findings mean, limits, and future research.'],
     heHints: ['המחקר בכ־250 מילים: מטרה, שיטה, ממצאים עיקריים, משמעות.', 'השאלה, מה ידוע, הפער וההשערות.', 'משתתפים, כלים, הליך וניתוח.', 'מה נמצא, בלי פרשנות.', 'משמעות הממצאים, מגבלות ומחקר המשך.'],
     share: [3, 25, 20, 20, 32],
   },
   chapter: {
     label: 'Book chapter or essay (Introduction, three sections, Conclusion)',
-    en: ['Introduction', 'Section 1', 'Section 2', 'Section 3', 'Conclusion'],
-    he: ['מבוא', 'חלק 1', 'חלק 2', 'חלק 3', 'סיכום'],
+    keys: ['intro', 'section', 'section', 'section', 'conclusion'],
     enHints: ['The question and why it matters; the road map.', 'Rename to the first part of your argument.', 'Rename to the second part.', 'Rename to the third part.', 'What the reader should take away.'],
     heHints: ['השאלה ולמה היא חשובה; מפת הדרכים.', 'שנו את השם לחלק הראשון של הטיעון.', 'שנו את השם לחלק השני.', 'שנו את השם לחלק השלישי.', 'מה הקורא צריך לקחת מכאן.'],
     share: [12, 25, 25, 25, 13],
   },
   thesis: {
     label: 'Thesis (Abstract, Introduction, Literature Review, Method, Results, Discussion, Conclusion)',
-    en: ['Abstract', 'Introduction', 'Literature Review', 'Method', 'Results', 'Discussion', 'Conclusion'],
-    he: ['תקציר', 'מבוא', 'סקירת ספרות', 'שיטה', 'תוצאות', 'דיון', 'סיכום'],
+    keys: ['abstract', 'intro', 'review', 'method', 'results', 'discussion', 'conclusion'],
     enHints: ['The whole thesis in brief.', 'The question, its context and the plan of the thesis.', 'What has been studied, and the gap you address.', 'Design, participants, measures, procedure and analysis.', 'What you found.', 'What it means, and its limits.', 'Contributions and future research.'],
     heHints: ['התזה כולה בקצרה.', 'השאלה, ההקשר ומבנה העבודה.', 'מה נחקר, והפער שהעבודה עוסקת בו.', 'מערך, משתתפים, כלים, הליך וניתוח.', 'מה נמצא.', 'מה זה אומר, ומגבלות.', 'תרומות ומחקר המשך.'],
     share: [2, 10, 25, 15, 18, 22, 8],
   },
   blank: {
-    label: 'Blank (one section)', en: ['Draft'], he: ['טיוטה'], enHints: [''], heHints: [''], share: [100],
+    label: 'Blank (one section)', keys: ['draft'], enHints: [''], heHints: [''], share: [100],
   },
 };
 

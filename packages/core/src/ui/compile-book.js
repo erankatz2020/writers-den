@@ -2,6 +2,7 @@
 // Collecting a book for export, and the canvas helpers: what in a project can go on a canvas (and adding chapters to it),
 // and compileBook, which gathers the chosen chapters, notes, citations and tasks, then writes the file in the chosen format.
 // Moved out of src/plugin.js (phase 6). The PDF step needs Obsidian's own Chromium, so it comes in as hooks.pdf(htmlPath, pageNumbers).
+const { dirMode } = require('../logic/direction');
 const { exEpub, exBook, exDocx, exFootnotes, exHtmlDoc, exIsRtl, exMarkdown, exNotes, exPlain } = require('../logic/export');
 const { parseNotepad } = require('../logic/notepad');
 
@@ -65,12 +66,13 @@ class CompileBook {
       const entries = notepad ? notepad.comments.filter((c) => c.path === ch.file.path) : [];
       chapters.push({ name: ch.name, text, notes: exNotes(entries, o) });
     }
-    const book = exBook(chapters, o);
+    const pfm = (pf && !pf.children && this.host.files.frontmatter(pf)) || {}, mode = dirMode(pfm);
+    const book = exBook(chapters, Object.assign({}, o, { lang: pfm.language, dir: mode === 'auto' ? '' : mode }));
     if (o.tasks && notepad && notepad.tasks.length) {
-      const blocks = notepad.tasks.map((t) => ({ t: 'p', runs: [{ text: (t.done ? '☑ ' : '☐ ') + t.text, b: false, i: false }], rtl: exIsRtl(t.text), note: true }));
+      const blocks = notepad.tasks.map((t) => ({ t: 'p', runs: [{ text: (t.done ? '☑ ' : '☐ ') + t.text, b: false, i: false }], rtl: exIsRtl(t.text, book.dir), note: true }));
       book.chapters.push({ title: 'Open tasks', blocks, rtl: false });
     }
-    const refs = this.host.cb.citeRefsChapter(cb, style, book.rtl);
+    const refs = this.host.cb.citeRefsChapter(cb, style, book);
     if (refs) book.chapters.push(refs);
     book.notes = notes;
     if (cb && cb.fields) { book.fields = cb.fields; book.zoteroStyle = style; book.noteStyle = cb.noteStyle; if (refs) refs.bibField = true; }

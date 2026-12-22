@@ -3,6 +3,7 @@
 // right (category, aliases, facts, body, links, timeline details and relationships for characters and events).
 // Moved out of src/plugin.js (phase 3 of the shared core split): it asks a Host (see ../host.js) instead of the plugin
 // class and Obsidian. The tab itself (its state and the file watching) stays a thin view in the plugin.
+const { applyDir } = require('./direction');
 const { TL_START, tlAddPhase, tlBase, tlCharOfNote, tlCharRels, tlColorOf, tlEmpty, tlEndProblem, tlEnsureChar, tlKindOfSelect, tlNoteName, tlPartsOfDate, tlPlayGraph, tlRemovePhase, tlResolveAll, tlShortName, tlStarPos, tlStepWhen } = require('../logic/timeline');
 const { WK_CAT_PROP, WK_RESERVED, wkCategoryOf, wkGroups, wkIsBuiltin, wkKey, wkLabel, wkOptions } = require('../logic/wiki');
 const { wikiMatches, wikiRegexes } = require('../logic/wiki');
@@ -37,7 +38,7 @@ class WikiUI {
   // ---- drawing ----
   async draw() {
     const c = this.contentEl;
-    c.empty();
+    c.empty(); applyDir(this.host, c, this.projectPath);
     if (!this.projectPath) { c.createDiv({ cls: 'wr-hm-empty', text: 'Open the wiki from a project (Writing Projects, then a project, then Wiki).' }); return; }
     const host = this.host;
     const top = c.createDiv({ cls: 'wr-hm-top' });

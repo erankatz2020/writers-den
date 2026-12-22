@@ -2,6 +2,7 @@
 // The Cardstack screen: a note with type: cards, as sections of cards you can colour, resize, drag and write on. The
 // Obsidian tab (CardstackView in src/plugin.js) only keeps the tab's state and the vault's events. Moved out of
 // src/plugin.js (phase 6): it asks a Host (see ../host.js) instead of the plugin class and Obsidian.
+const { applyDir, isRtlEl } = require('./direction');
 const { fmtN } = require('../logic/format');
 const { CS_COLORS, CS_WIDTHS, parseCards, serializeCards } = require('../logic/cards');
 const { writeIfUnchanged } = require('../logic/write');
@@ -101,6 +102,7 @@ class CardstackUI {
     c.empty();
     const bar = c.createDiv({ cls: 'wr-og-bar wr-cs-bar' });
     const pp = ((host.project.folderOf(this.file) || {}).path || '');
+    applyDir(host, c, pp);
     this.btn(bar, 'chevron-left', host.backLabel(pp), 'Back to the project', () => host.goProject(c, pp));
     bar.createDiv({ cls: 'wr-cs-title', text: this.file.basename });
     this.btn(bar, 'undo-2', '', 'Undo (Ctrl/Cmd+Z)', () => this.step(-1));
@@ -194,8 +196,8 @@ class CardstackUI {
     ti.addEventListener('blur', () => this.flush()); ta.addEventListener('blur', () => this.flush());
     card.addEventListener('dragstart', (e) => { this.drag = { s: si, c: ci }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', k.title); window.setTimeout(() => card.addClass('is-dragging'), 0); });
     card.addEventListener('dragend', () => { this.drag = null; card.draggable = false; card.removeClass('is-dragging'); this.clearDrop(); });
-    card.addEventListener('dragover', (e) => { if (!this.drag) return; e.preventDefault(); e.stopPropagation(); const r = card.getBoundingClientRect(); this.clearDrop(); card.addClass(e.clientX > r.left + r.width / 2 ? 'is-drop-after' : 'is-drop-before'); });
-    card.addEventListener('drop', (e) => { if (!this.drag) return; e.preventDefault(); e.stopPropagation(); const r = card.getBoundingClientRect(), after = e.clientX > r.left + r.width / 2, d = this.drag; this.drag = null; this.clearDrop(); this.moveCard(d, si, ci + (after ? 1 : 0)); });
+    card.addEventListener('dragover', (e) => { if (!this.drag) return; e.preventDefault(); e.stopPropagation(); const r = card.getBoundingClientRect(); this.clearDrop(); card.addClass((e.clientX > r.left + r.width / 2) !== isRtlEl(card) ? 'is-drop-after' : 'is-drop-before'); });
+    card.addEventListener('drop', (e) => { if (!this.drag) return; e.preventDefault(); e.stopPropagation(); const r = card.getBoundingClientRect(), after = (e.clientX > r.left + r.width / 2) !== isRtlEl(card), d = this.drag; this.drag = null; this.clearDrop(); this.moveCard(d, si, ci + (after ? 1 : 0)); });
   }
 }
 

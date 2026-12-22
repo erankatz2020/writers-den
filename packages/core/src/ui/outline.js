@@ -7,6 +7,7 @@
 // order in _order.md, which the Shelf, Organizer and Corkboard all follow.
 // Moved out of src/plugin.js (phase 3 of the shared core split): it asks a Host (see ../host.js) instead of the
 // plugin class and Obsidian.
+const { applyDir } = require('./direction');
 const { FLAGS } = require('../logic/organizer');
 const { fmtN } = require('../logic/format');
 const { OL_LINK, plannedDesc, makeChapter, parseOutline, serializeOutline, safeName } = require('../logic/outline');
@@ -58,7 +59,7 @@ class OutlineUI {
   }
   render() {
     const c = this.contentEl, host = this.host;
-    c.empty(); c.addClass('wr-ol-view');
+    c.empty(); c.addClass('wr-ol-view'); applyDir(host, c, this.scope);
     const head = c.createDiv({ cls: 'wr-og-head' });
     const sel = head.createEl('select', { cls: 'dropdown' });
     const projs = host.allProjects();

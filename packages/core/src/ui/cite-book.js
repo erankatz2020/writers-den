@@ -149,11 +149,11 @@ function createCiteBook(host) {
     return bits.join(' ');
   }
 
-  // The reference list as a last chapter of a compiled book.
-  function citeRefsChapter(cb, style, rtl) {
+  // The reference list as a last chapter of a compiled book (its heading in the book's language).
+  function citeRefsChapter(cb, style, book) {
     if (!cb || !cb.refs.length) return null;
-    const title = citeRefTitle(style, rtl);
-    return { title, refs: true, rtl, blocks: cb.refs.map((md) => ({ t: 'p', runs: exInline(md), rtl: exIsRtl(md), ref: true })) };
+    const { rtl, lang, dir } = book, title = citeRefTitle(style, rtl, lang);
+    return { title, refs: true, rtl, blocks: cb.refs.map((md) => ({ t: 'p', runs: exInline(md), rtl: exIsRtl(md, dir), ref: true })) };
   }
 
   return { citeBook, citeBookNote, citeRefsChapter, citeSuggest, citeSourcesName };

@@ -54,8 +54,8 @@ function docxXmlToMarkdown(xml) {
   const paras = [];
   for (const pm of xml.match(/<w:p[ >][\s\S]*?<\/w:p>/g) || []) {
     const style = (/<w:pStyle w:val="([^"]+)"/.exec(pm) || [])[1] || '';
-    let h = 0; const hm = /^(?:Heading|heading|כותרת)\s?(\d)$/.exec(style);
-    if (hm) h = Math.min(6, +hm[1]); else if (/^(Title|כותרת)$/i.test(style)) h = 1;
+    let h = 0; const hm = /^(?:Heading|heading|כותרת|عنوان|العنوان|سرفصل|Titre|Überschrift|berschrift|Título|Ttulo|Titolo|Заголовок|Kop|Rubrik)\s?(\d)$/.exec(style);
+    if (hm) h = Math.min(6, +hm[1]); else if (/^(Title|כותרת|العنوان|عنوان|Titre|Titel|Título|Ttulo|Titolo)$/i.test(style)) h = 1;
     const list = /<w:numPr>/.test(pm);
     const runs = [];
     for (const rm of pm.match(/<w:r[ >][\s\S]*?<\/w:r>/g) || []) {
@@ -157,7 +157,7 @@ function pdfPagesToText(pages) {
   const joined = [];
   for (const p of out) {
     const last = joined[joined.length - 1];
-    if (last !== undefined && !/[.!?:;"”’)׃]$/.test(last) && /^[a-zא-ת]/.test(p) && last.length > 60) joined[joined.length - 1] = last + ' ' + p;
+    if (last !== undefined && !/[.!?:;"”’»)׃؟؛۔]$/.test(last) && /^(?:\p{Ll}|\p{Lo})/u.test(p) && last.length > 60) joined[joined.length - 1] = last + ' ' + p;
     else joined.push(p);
   }
   return joined.join('\n\n') + '\n';

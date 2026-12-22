@@ -4,6 +4,7 @@
 // each note's frontmatter, so everything stays plain markdown.
 // Moved out of src/plugin.js (phase 3 of the shared core split): it asks a Host (see ../host.js) instead of the plugin
 // class and Obsidian. Files are Obsidian-shaped: a folder has `children`, a note has `stat`, `extension`, `basename`.
+const { applyDir, isRtlEl } = require('./direction');
 const { FLAGS, OG_COLS, OG_DEFAULT_COLS, ogLabel, ogWidth, fmtRead, emptyAgg } = require('../logic/organizer');
 const { fmtN } = require('../logic/format');
 const { Menu } = require('./menu');
@@ -154,7 +155,7 @@ class OrganizerUI {
   }
   render() {
     const c = this.contentEl, host = this.host;
-    c.empty(); c.addClass('wr-og-view'); c.tabIndex = 0;
+    c.empty(); c.addClass('wr-og-view'); c.tabIndex = 0; applyDir(host, c, this.scope);
     const head = c.createDiv({ cls: 'wr-og-head' });
     const sel = head.createEl('select', { cls: 'dropdown' });
     for (const pr of host.allProjects()) { const o = sel.createEl('option', { text: pr.name, value: pr.path }); if (this.scope === pr.path) o.selected = true; }
@@ -301,9 +302,8 @@ class OrganizerUI {
     const clear = () => { h.removeClass('is-col-over-before'); h.removeClass('is-col-over-after'); };
     const side = (e) => {
       const r = h.getBoundingClientRect ? h.getBoundingClientRect() : { left: 0, width: 0 };
-      const rtl = typeof window.getComputedStyle === 'function' && window.getComputedStyle(h).direction === 'rtl';
       const leftHalf = e.clientX < r.left + r.width / 2;
-      return leftHalf !== rtl ? 'before' : 'after';
+      return leftHalf !== isRtlEl(h) ? 'before' : 'after';
     };
     h.addEventListener('dragstart', (e) => {
       this.colDrag = id;
@@ -475,13 +475,14 @@ class OrganizerUI {
         this.pick({ shiftKey: e.shiftKey }, ni);
         this.rows[ni].el.scrollIntoView({ block: 'nearest' });
       } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !mod && !e.shiftKey && !e.altKey) {
-        // Right opens the folder the cursor is on, Left closes it (as in the Mac Finder).
+        // Right opens the folder the cursor is on, Left closes it (as in the Mac Finder); the other way round when the table runs right to left.
+        const into = isRtlEl(this.contentEl) ? 'ArrowLeft' : 'ArrowRight';
         const r = this.cursor !== undefined ? this.rows[this.cursor] : null;
         if (!r || !r.n.isFolder || !r.n.children.length || this.filtering()) return;
         e.preventDefault();
         const path = r.n.f.path, open = !this.collapsed.has(path);
-        if (e.key === 'ArrowRight' && !open) this.collapsed.delete(path);
-        else if (e.key === 'ArrowLeft' && open) this.collapsed.add(path);
+        if (e.key === into && !open) this.collapsed.delete(path);
+        else if (e.key !== into && open) this.collapsed.add(path);
         else return;
         this.renderRows();
       } else if (e.key === 'Enter' && this.cursor !== undefined && this.rows[this.cursor]) { e.preventDefault(); const n = this.rows[this.cursor].n; if (!n.isFolder) this.open(n.f, mod); }

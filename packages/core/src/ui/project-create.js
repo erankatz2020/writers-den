@@ -5,6 +5,8 @@
 // project in a pane. Nothing looks or works differently.
 const { CH_DIR_PROP, chDefaultName } = require('../logic/chapters');
 const { ACADEMIC_TEMPLATES } = require('../logic/project');
+const { DIR_PROP } = require('../logic/direction');
+const { fileSafe, nameList, namesFor, sectionNames } = require('../logic/names');
 const { CITE_STYLES } = require('../logic/cite');
 const { tlAddEvent } = require('../logic/timeline');
 const { wkKey, wkTemplateText, wkYamlValue } = require('../logic/wiki');
@@ -36,6 +38,9 @@ function createProjectCreate(host) {
     return id;
   }
 
+  // o.lang: the language of the starting names; o.dir: 'auto' (each text decides), 'ltr' or 'rtl'. o.chapterWord, o.actNames
+  // and o.sections are the names as the writer left them in the window; without them the language's own are used.
+  const props = (o, kind) => ['type: project'].concat(kind || [], 'title: "' + o.name.replace(/"/g, '\\"') + '"', 'language: ' + (o.lang || 'en'), DIR_PROP + ': ' + (o.dir === 'ltr' || o.dir === 'rtl' ? o.dir : 'auto'));
   async function createProject(o, open) {
     const v = host.files;
     const base = v.normalizePath((o.location || '').trim() || '/').replace(/^\/+|\/+$/g, '');
@@ -43,9 +48,8 @@ function createProjectCreate(host) {
     if (v.get(folder)) { host.ui.notice('"' + folder + '" already exists. Pick another name or location.'); return false; }
     let dir = '';
     for (const part of folder.split('/')) { dir = dir ? dir + '/' + part : part; if (!v.get(dir)) await v.createFolder(dir); }
-    const he = o.lang === 'he';
-    const word = he ? 'פרק' : 'Chapter';
-    const actNames = he ? ['מערכה ראשונה', 'מערכה שנייה', 'מערכה שלישית'] : ['Act One', 'Act Two', 'Act Three'];
+    const names = namesFor(o.lang), word = fileSafe(o.chapterWord) || names.chapter;
+    const actNames = names.acts.map((a, i) => String((o.actNames || [])[i] || '').trim() || a);
     const n = o.structure === 'blank' ? 0 : Math.max(0, Math.min(60, o.count || 0));
     const chap = (i) => word + ' ' + i;
     // Outline: planned chapters as ## [[links]]; only the first becomes a file now.
@@ -58,7 +62,7 @@ function createProjectCreate(host) {
     } else body = Array.from({ length: n }, (_, i) => link(i + 1)).join('\n\n');
     const today = new Date().toISOString().slice(0, 10);
     if (o.kind === 'academic') return createAcademicProject(o, folder, base, today, open);
-    const pfm = ['type: project', 'title: "' + o.name.replace(/"/g, '\\"') + '"', 'language: ' + (o.lang === 'auto' ? 'auto' : o.lang), 'direction: ' + (he ? 'rtl' : o.lang === 'auto' ? 'auto' : 'ltr')];
+    const pfm = props(o);
     if (o.target) pfm.push('target: ' + o.target);
     pfm.push('created: ' + today);
     const chDir = chDefaultName('book', o.lang);
@@ -68,12 +72,11 @@ function createProjectCreate(host) {
     await v.create(folder + '/Outline.md', '---\ntype: outline\n---\n\n' + body + '\n');
     const cfm = ['flag: draft'];
     if (o.target) cfm.push('target: ' + Math.max(100, Math.round(o.target / Math.max(1, n) / 100) * 100));
-    if (he) cfm.push('cssclasses:\n  - wr-rtl');
     const first = o.chapter1 ? await v.create(folder + '/' + chDir + '/' + chap(1) + '.md', '---\n' + cfm.join('\n') + '\n---\n') : null;
     if (first) await v.create(folder + '/' + chDir + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n- ' + chap(1) + '.md\n');
     const order = [chDir, 'Outline.md'];
     const ex = o.extras || {};
-    if (ex.wiki) { await v.createFolder(folder + '/Wiki'); await v.create(folder + '/Wiki/Main character.md', '---\ntype: wiki\nwiki-category: character\n---\n\n' + wikiTemplate('character')); }
+    if (ex.wiki) { await v.createFolder(folder + '/Wiki'); await v.create(folder + '/Wiki/' + names.hero + '.md', '---\ntype: wiki\nwiki-category: character\n---\n\n' + wikiTemplate('character')); }
     await v.create(folder + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + order.map((x) => '- ' + x).join('\n') + '\n');
     if (open) await open({ kind: 'book', o, folder, first });
     host.ui.notice('Project "' + o.name + '" created in ' + (base || 'the vault root') + '.');
@@ -82,26 +85,29 @@ function createProjectCreate(host) {
   // An academic project: one file per section (e.g. Abstract, Introduction, Method, Results, Discussion), an outline and a
   // manuscript that list them, and the reference style in _project.md. The reference list is made when you export.
   async function createAcademicProject(o, folder, base, today, open) {
-    const v = host.files, he = o.lang === 'he';
+    const v = host.files, lang = namesFor(o.lang);
     const t = ACADEMIC_TEMPLATES[o.template] || ACADEMIC_TEMPLATES.paper;
-    const names = he ? t.he : t.en;
-    const pfm = ['type: project', 'kind: academic', 'title: "' + o.name.replace(/"/g, '\\"') + '"', 'language: ' + (o.lang === 'auto' ? 'auto' : o.lang), 'direction: ' + (he ? 'rtl' : o.lang === 'auto' ? 'auto' : 'ltr'), 'citation-style: ' + o.style];
+    const std = sectionNames(t.keys, o.lang), own = nameList(o.sections || []), names = own.length ? own : nameList(std);
+    const pfm = props(o, 'kind: academic').concat('citation-style: ' + o.style);
     if (o.target) pfm.push('target: ' + o.target);
     pfm.push('created: ' + today);
     const chDir = chDefaultName('academic', o.lang);
     pfm.push(CH_DIR_PROP + ': ' + wkYamlValue(chDir));
     await v.createFolder(folder + '/' + chDir);
     await v.create(folder + '/_project.md', '---\n' + pfm.join('\n') + '\n---\n\nThis file marks the folder as a project. Its notepad is _notepad.md. The sections are in the ' + chDir + ' folder. The reference list is made from your citations when you export.\n');
-    const hints = he ? t.heHints : t.enHints;
+    // A section whose name the writer changed has no hint. With as many sections as the template has, each gets the template's
+    // share of the words; otherwise they are shared out evenly.
+    const hints = lang === namesFor('he') ? t.heHints : lang === namesFor('en') ? t.enHints : [], same = names.length === std.length;
+    const hintOf = (n, i) => (names === own ? hints[std.indexOf(n)] : hints[i]) || '';
+    const share = (i) => (same ? t.share[i] : 100 / names.length);
     await v.create(folder + '/Outline.md', '---\ntype: outline\n---\n\n' + names.map((n) => '## [[' + n + ']]').join('\n\n') + '\n');
     for (const [i, n] of names.entries()) {
       const fm = ['flag: draft'];
-      if (hints[i]) fm.push('description: "' + hints[i].replace(/"/g, '\\"') + '"');
-      if (o.target && t.share && t.share[i]) fm.push('target: ' + Math.max(100, Math.round(o.target * t.share[i] / 10000) * 100));
-      if (he) fm.push('cssclasses:\n  - wr-rtl');
+      if (hintOf(n, i)) fm.push('description: "' + hintOf(n, i).replace(/"/g, '\\"') + '"');
+      if (o.target) fm.push('target: ' + Math.max(100, Math.round(o.target * share(i) / 10000) * 100));
       await v.create(folder + '/' + chDir + '/' + n + '.md', '---\n' + fm.join('\n') + '\n---\n');
     }
-    const msName = he ? 'כתב היד' : 'Manuscript';
+    const msName = names.some((n) => n.toLowerCase() === lang.manuscript.toLowerCase()) ? lang.manuscript + ' 2' : lang.manuscript;
     const ms = await v.create(folder + '/' + msName + '.md', '---\ntype: manuscript\n---\n\n' + names.map((n) => '- [[' + n + ']]').join('\n') + '\n');
     await v.create(folder + '/' + chDir + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n' + names.map((n) => '- ' + n + '.md').join('\n') + '\n');
     const order = [chDir, 'Outline.md', msName + '.md'];

@@ -79,7 +79,7 @@ test('New Project: an academic project shows the style choices, and "Another sty
   const h = host();
   D.newProjectDialog(h);
   const { el } = h.state.dialog;
-  const [kind, , , template, style] = byTag(el, 'select');
+  const [kind, , , , template, style] = byTag(el, 'select');
   kind.value = 'academic'; kind.dispatchEvent({ type: 'change' });
   style.value = 'other'; style.dispatchEvent({ type: 'change' });
   byPlaceholder(el, 'My Paper').value = 'Paper';
