@@ -106,6 +106,19 @@ class ProjectBookkeeping {
     if (!fo || !fo.children) return { data: null, error: 'missing', readOnly: true, exists: false };
     return this.readTimeline(fo);
   }
+  // The timelines that may point at a file: its project's; every project's for an entry of a shared wiki, and for a folder
+  // (it may hold one, or be one).
+  tlFollowers(f, oldPath) {
+    const sw = this.host.sw, own = this.tlProjectOf(f.path);
+    if (isFile(f) && !sw.ofPath(f.path) && !(oldPath && sw.ofPath(oldPath))) return own ? [own] : [];
+    return [...new Set(this.host.allProjects().map((p) => p.path).concat(own || []))];
+  }
+  // Runs an edit on each of them after a file was renamed, moved (oldPath) or deleted; one that changes nothing writes nothing.
+  // One at a time: a renamed folder brings an event for each note in it, and two edits at once could lose one.
+  tlFollow(f, oldPath, fn) {
+    for (const p of this.tlFollowers(f, oldPath)) this._tlQ = (this._tlQ || Promise.resolve()).then(() => this.tlEdit(p, fn)).catch((e) => console.error('Writer’s Den timeline follow', e));
+    return this._tlQ || Promise.resolve();
+  }
   // Event notes by the timeline-id in their properties: Map of event id to note path.
   tlNoteIds(projectPath) {
     const out = new Map(), p = projectPath + '/';

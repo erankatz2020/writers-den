@@ -69,7 +69,8 @@ class HoverCards {
       try { await this._whComp.markdown(body.slice(0, 1500), box, f.path); } catch { box.setText(body.slice(0, 600)); }
       if (this._whCard !== card) return;
     }
-    card.createDiv({ cls: 'wr-wiki-card-foot', text: 'Cmd/Ctrl+click the name to open in the Wiki' });
+    const shared = host.sw.ofPath(f.path);
+    card.createDiv({ cls: 'wr-wiki-card-foot', text: (shared ? 'From the shared wiki “' + shared.name + '” · ' : '') + 'Cmd/Ctrl+click the name to open in the Wiki' });
     const r = el.getBoundingClientRect(), cw = Math.min(card.offsetWidth || 380, window.innerWidth - 16), ch = card.offsetHeight;
     const left = Math.max(8, Math.min(r.left, window.innerWidth - cw - 8));
     let top = r.bottom + 6;

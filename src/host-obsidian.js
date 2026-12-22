@@ -7,6 +7,7 @@ const { createProjectFiles } = require('../packages/core/src/ui/project');
 const { createNoteTrash } = require('../packages/core/src/ui/note-trash');
 const { createCiteBook } = require('../packages/core/src/ui/cite-book');
 const { createProjectCreate } = require('../packages/core/src/ui/project-create');
+const { createSharedWikis } = require('../packages/core/src/ui/shared-wikis');
 const { createReplace } = require('../packages/core/src/ui/replace');
 const { pdfToMarkdown } = require('../packages/core/src/logic/import');
 const { requestUrl, Component, MarkdownRenderer, MarkdownView, Menu, Notice, TFile, getAllTags, loadPdfJs, normalizePath, sanitizeHTMLToDom, setIcon } = require('obsidian');
@@ -208,7 +209,7 @@ function createHost(plugin) {
       noteIds: (projectPath) => plugin.tlNoteIds(projectPath),
       wikiEntries: (projectPath, category) => plugin.tlWikiEntries(projectPath, category),
       createWikiNote: (projectPath, opts) => plugin.createWikiNote(projectPath, opts),
-      openWikiNote: (file) => plugin.openWikiNote(file),
+      openWikiNote: (file, projectPath) => plugin.openWikiNote(file, projectPath),
       projectChapters: (projectPath) => plugin.projectChapters(projectPath),
       attachNote: (projectPath, kind, id, path) => plugin.tlAttachNote(projectPath, kind, id, path),
       open: (projectPath, sel) => plugin.openTimeline(projectPath, sel),
@@ -257,8 +258,8 @@ function createHost(plugin) {
       dropCat: (projectPath, key) => plugin.wikiDropCat(projectPath, key),
       addNameAliases: (file, cat) => plugin.wikiAddNameAliases(file, cat),
       addNameAliasesAll: (projectPath) => plugin.wikiAddNameAliasesAll(projectPath),
-      linkEvent: (file, patch) => plugin.wikiLinkEvent(file, patch),
-      eventOf: (file) => plugin.wikiEventOf(file),
+      linkEvent: (file, patch, projectPath) => plugin.wikiLinkEvent(file, patch, projectPath),
+      eventOf: (file, projectPath) => plugin.wikiEventOf(file, projectPath),
       namesOf: (file) => plugin.wikiNamesOf(file),
       applyPlan: (plan) => plugin.wikiApplyPlan(plan),
       undoPlan: (done) => plugin.wikiUndoPlan(done),
@@ -323,6 +324,7 @@ function createHost(plugin) {
     },
   };
   // Replace in project lives in the core; it works through the rest of this host.
+  host.sw = createSharedWikis(host);
   host.replace = createReplace(host);
   host.pf = createProjectFiles(host);
   host.nt = createNoteTrash(host);

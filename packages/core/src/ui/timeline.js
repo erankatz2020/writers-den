@@ -606,7 +606,7 @@ class TimelineUI {
     side.createDiv({ cls: 'wr-tl-fl', text: 'Wiki note' });
     const nrow = side.createDiv({ cls: 'wr-tl-chips' });
     if (has) {
-      const ob = nrow.createEl('button', { cls: 'wr-hm-btn', text: 'Open note' }); ob.addEventListener('click', () => this.host.timeline.openWikiNote(nf));
+      const ob = nrow.createEl('button', { cls: 'wr-hm-btn', text: 'Open note' }); ob.addEventListener('click', () => this.host.timeline.openWikiNote(nf, this.projectPath));
       nrow.createSpan({ cls: 'wr-hm-sub', text: nf.basename }).setAttribute('dir', 'auto');
     } else {
       const mb = nrow.createEl('button', { cls: 'wr-hm-btn', text: 'Make wiki note' }); mb.disabled = ro; mb.addEventListener('click', () => this.makeNote(ev));
@@ -694,7 +694,7 @@ class TimelineUI {
     const f = await this.host.timeline.createWikiNote(this.projectPath, { cat: 'event', name: tlNoteName(ev.title), desc: ev.summary || '', fm: ['timeline-id: ' + wkYamlValue(ev.id)] });
     if (!f) return;
     ev.note = f.path; this.changed();
-    await this.host.timeline.openWikiNote(f);
+    await this.host.timeline.openWikiNote(f, this.projectPath);
   }
   // The title changed: the note takes the new name, unless another note has it.
   async syncNoteName(ev) {

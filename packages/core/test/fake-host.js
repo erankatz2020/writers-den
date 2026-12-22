@@ -4,6 +4,7 @@
 // `calls` records what the screens asked for; `notepadText` is the notepad file's text, kept in memory.
 const { parseNotepad, serializeNotepad } = require('../src/logic/notepad');
 const { fakeVault } = require('./fake-vault');
+const { createSharedWikis } = require('../src/ui/shared-wikis');
 const { FakeEl } = require('./fake-dom');
 const { tlParse } = require('../src/logic/timeline');
 
@@ -245,6 +246,7 @@ function fakeHost(over = {}) {
   };
   // a replacement may be a whole group or just some of its methods
   for (const k of Object.keys(over)) host[k] = (over[k] && typeof over[k] === 'object' && !Array.isArray(over[k]) && typeof host[k] === 'object') ? { ...host[k], ...over[k] } : over[k];
+  if (!over.sw) host.sw = createSharedWikis(host);   // the real thing, on the fake vault
   return host;
 }
 module.exports = { fakeHost };

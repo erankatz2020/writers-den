@@ -39,11 +39,13 @@ const { CiteStore } = require('../packages/core/src/ui/cite-store');
 const { Sounds } = require('../packages/core/src/ui/sounds');
 const { CompileBook } = require('../packages/core/src/ui/compile-book');
 const { ProjectBookkeeping } = require('../packages/core/src/ui/project-bookkeeping');
+const { sharedWikisDialog } = require('../packages/core/src/ui/dialogs-shared-wikis');
+const { SW_TYPE } = require('../packages/core/src/logic/shared-wiki');
 const { WikiTools } = require('../packages/core/src/ui/wiki-tools');
 const { WritingSessions } = require('../packages/core/src/ui/sessions');
 const { HoverCards } = require('../packages/core/src/ui/hover-cards');
 const { CITE_STYLES, citeMatches, citeParse, citeSearch, citeShort } = require('../packages/core/src/logic/cite');
-const { nameKey, wikiRegexes, wkCatColor, wkCategoryOf, wkKey, wkTemplateCats } = require('../packages/core/src/logic/wiki');
+const { nameKey, wikiRegexes, wkCatColor, wkKey, wkTemplateCats } = require('../packages/core/src/logic/wiki');
 const { TL_FILE, TL_RES, tlChapterLinks, tlColorOf, tlForgetPath, tlRemapPath } = require('../packages/core/src/logic/timeline');
 
 const DEFAULTS = {
@@ -331,6 +333,8 @@ class WikiView extends ItemView {
   async onOpen() {
     this.contentEl.addClass('wr-wk');
     const later = () => this.ui.refreshSoon();
+    // the project (or shared wiki) this tab shows, or a folder above it, was renamed: stay with it
+    this.registerEvent(this.app.vault.on('rename', (f, oldPath) => { for (const k of ['projectPath', 'sel']) { const p = this.ui[k]; if (p && (p === oldPath || p.startsWith(oldPath + '/'))) this.ui[k] = f.path + p.slice(oldPath.length); } }));
     for (const ev of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(ev, later));
     this.registerEvent(this.app.metadataCache.on('changed', later));
     await this.ui.draw();
@@ -799,6 +803,7 @@ module.exports = class WritersDen extends Plugin {
     this.ribbonEl = this.addRibbonIcon('wd-quill', 'Writer’s Den: on/off', () => this.toggleRoom());
     this.addCommand({ id: 'project-home', name: 'Project Home', callback: () => this.openHome() });
     this.addCommand({ id: 'wiki-open', name: 'Wiki', callback: () => this.openWiki() });
+    this.addCommand({ id: 'wiki-shared', name: 'Wiki: shared wikis (one wiki for several projects)', callback: () => this.openSharedWikis() });
     this.addCommand({ id: 'wiki-name-aliases', name: 'Wiki: add first and last names of characters as aliases', callback: () => { const pf = this.projectFolder(this.contextFile()), path = pf ? pf.path : (this.allProjects()[0] || {}).path || null; if (path) this.wikiAddNameAliasesAll(path); else new Notice('Open a note inside a project first.'); } });
     this.addCommand({ id: 'wiki-categories-from-folders', name: 'Wiki: set categories from folders (for wikis made with category folders)', callback: () => this.wikiCategoriesFromFolders() });
     this.addCommand({ id: 'timeline-add-event-at-cursor', name: 'Timeline: add event at cursor (links the current chapter)', callback: () => this.tlAddAtCursor() });
@@ -1287,26 +1292,21 @@ module.exports = class WritersDen extends Plugin {
   // A project's timeline as it is now: an open Timeline tab's data (with its unsaved edits) or the file. Same shape as readTimeline.
   async tlDataFor(projectPath) { return this.pbk.tlDataFor(projectPath); }
   // The timeline event a wiki note is linked to by its timeline-id, or null. Reads an open Timeline tab first, so unsaved edits count.
-  async wikiEventOf(f) {
-    const pf = this.projectFolder(f), fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
-    const id = fm && fm['timeline-id'] != null ? String(fm['timeline-id']) : '';
-    if (!pf || !id) return null;
-    for (const leaf of this.app.workspace.getLeavesOfType(TL_VIEW)) { const v = leaf.view; if (v instanceof TimelineView && v.projectPath === pf.path && v.data) return v.data.events.find((e) => e.id === id) || null; }
-    const r = await this.readTimeline(pf);
-    return r.data ? r.data.events.find((e) => e.id === id) || null : null;
+  // An entry of a shared wiki can be on several timelines: projectPath says which, and the event is found by its note.
+  async wikiEventOf(f, projectPath) {
+    const shared = this.host.sw.ofPath(f.path), pf = shared ? (projectPath ? this.app.vault.getAbstractFileByPath(projectPath) : null) : this.projectFolder(f), fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
+    const id = !shared && fm && fm['timeline-id'] != null ? String(fm['timeline-id']) : '';
+    if (!pf) return null;
+    const r = await this.tlDataFor(pf.path);
+    return r.data ? (id && r.data.events.find((e) => e.id === id)) || r.data.events.find((e) => e.note === f.path) || null : null;
   }
   // Links a wiki event note to the project's timeline: sets the date of its event, or (no event yet) adds one named
   // after the note and writes its timeline-id into the note. o: { date (undefined leaves it), end (the same; null removes it), summary, id (the
   // timeline-id when the cache may not have it yet) }. Returns the event id, or '' when the timeline can't be changed.
-  wikiLinkEvent(f, o) { return this.host.pc.wikiLinkEvent(f, o); }
-  tlOnRename(f, oldPath) {
-    const proj = this.tlProjectOf(f.path);
-    if (proj) this.tlEdit(proj, (d) => tlRemapPath(d, oldPath, f.path, f instanceof TFile)).catch((e) => console.error('Writer’s Den timeline rename', e));
-  }
-  tlOnDelete(f) {
-    const proj = this.tlProjectOf(f.path);
-    if (proj) this.tlEdit(proj, (d) => tlForgetPath(d, f.path)).catch((e) => console.error('Writer’s Den timeline delete', e));
-  }
+  wikiLinkEvent(f, o, projectPath) { return this.host.pc.wikiLinkEvent(f, o, projectPath); }
+  // Timelines follow a renamed, moved or deleted note (or folder): see ui/project-bookkeeping.js.
+  tlOnRename(f, oldPath) { const to = f.path, file = f instanceof TFile; return this.pbk.tlFollow(f, oldPath, (d) => tlRemapPath(d, oldPath, to, file)); }
+  tlOnDelete(f) { const path = f.path; return this.pbk.tlFollow(f, null, (d) => tlForgetPath(d, path)); }
   // Chapters that events are linked to, for the Shelf's clock mark: Map of project to (Map of chapter path to event id).
   tlSetLinks(projectPath, data) {
     // the timeline's colors, for underlines that follow them
@@ -1557,19 +1557,30 @@ module.exports = class WritersDen extends Plugin {
   wikiAddNameAliases(f, cat) { return this.wk.wikiAddNameAliases(f, cat); }
   wikiOnRename(f, oldPath) { return this.wk.wikiOnRename(f, oldPath); }
   wikiAddNameAliasesAll(projectPath) { return this.wk.wikiAddNameAliasesAll(projectPath); }
-  wikiFolderFor(projectPath, key) { return this.wk.wikiFolderFor(projectPath, key); }
+  wikiFolderFor(projectPath, key, sharedId) { return this.wk.wikiFolderFor(projectPath, key, sharedId); }
   wikiHints(projectPath) { return this.wk.wikiHints(projectPath); }
   wikiHideHint(projectPath, name) { return this.wk.wikiHideHint(projectPath, name); }
   tlAttachNote(projectPath, kind, id, path) { return this.wk.tlAttachNote(projectPath, kind, id, path); }
   createWikiNote(projectPath, o) { return this.wk.createWikiNote(projectPath, o); }
   // The text a new wiki note of this category starts with: the template set in the settings for it, or nothing.
   wikiTemplate(cat) { return this.host.pc.wikiTemplate(cat); }
-  async openWikiNote(f) {
+  // A shared entry opens in the Wiki of the project it was reached from when that uses the shared wiki, else in the shared wiki on its own.
+  wikiHomeOf(f, projectPath) {
+    const w = this.host.sw.ofPath(f.path), pf = w ? null : this.projectFolder(f);
+    if (!w) return pf ? pf.path : null;
+    return projectPath && this.host.sw.of(projectPath).some((x) => x.path === w.path) ? projectPath : w.path;
+  }
+  // The Shared wikis window. The project of the open note is the one offered first.
+  openSharedWikis() {
+    const pf = this.projectFolder(this.contextFile());
+    sharedWikisDialog(this.host, pf ? pf.path : null, () => { this._wk = null; this.refreshWiki(); for (const l of this.app.workspace.getLeavesOfType(WK_VIEW)) if (l.view instanceof WikiView) l.view.ui.refreshSoon(); }, (path) => this.openWiki(path));
+  }
+  async openWikiNote(f, projectPath) {
     // a note inside a project opens in the Wiki view, on that entry
     // a note only just made may not be indexed yet: give Obsidian a moment, so the Wiki finds the entry
     for (let i = 0; i < 25 && !((this.app.metadataCache.getFileCache(f) || {}).frontmatter); i++) await new Promise((r) => window.setTimeout(r, 80));
-    const pf = this.projectFolder(f);
-    if (pf && (f.path.startsWith(pf.path + '/Wiki/') || this.wikiEntryList(pf.path).some((x) => x.file.path === f.path))) { await this.openWiki(pf.path, f.path); return; }
+    const ctx = projectPath ? null : this.projectFolder(this.contextFile()), home = this.wikiHomeOf(f, projectPath || (ctx ? ctx.path : null));
+    if (home && (f.path.startsWith(home + '/Wiki/') || this.wikiEntryList(home).some((x) => x.file.path === f.path))) { await this.openWiki(home, f.path); return; }
     const leaf = this.app.workspace.getLeaf('tab');
     await leaf.openFile(f);
     if (leaf.view instanceof MarkdownView) this.addToDen(leaf);
@@ -1710,15 +1721,15 @@ module.exports = class WritersDen extends Plugin {
   // ---- wiki underline ----
   wikiNamesOf(file) { return this.wk.namesOf(file); }
 
-  // The wiki pages that apply to a note: those in its project, or in the whole vault if it has none.
+  // The wiki pages that apply to a note: those its project sees (its own first, then the shared wikis it uses), those of the
+  // shared wiki it is in, or the whole vault if it is in neither.
   wikiFor(file) {
-    const proj = file ? this.projectFolder(file) : null, key = proj ? proj.path : '';
+    const proj = file ? this.host.sw.ofPath(file.path) || this.projectFolder(file) : null, key = proj ? proj.path : '';
     this._wk = this._wk || new Map();
     const hit = this._wk.get(key);
     if (hit && hit.ver === this.wikiVer) return hit;
     const byName = new Map(), names = [];
-    for (const f of this.app.vault.getMarkdownFiles()) {
-      if (proj && !f.path.startsWith(proj.path + '/')) continue;
+    for (const f of proj ? this.host.sw.entries(proj.path).map((x) => x.file) : this.app.vault.getMarkdownFiles()) {
       const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
       if (!fm || fm.type !== 'wiki' || fm.detect === false) continue;
       for (const n of this.wikiNamesOf(f)) { const k = nameKey(n); if (!byName.has(k)) { byName.set(k, f); names.push(n); } }
@@ -1731,7 +1742,7 @@ module.exports = class WritersDen extends Plugin {
   wikiColorOf(f, projectPath) {
     const mode = this.settings.wiki.underline;
     if (mode !== 'category' && mode !== 'timeline') return null;
-    const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {}, cat = wkCategoryOf(fm, projectPath, f.path).key;
+    const cat = this.host.sw.category(f, projectPath).key;
     if (mode === 'category') return wkCatColor(cat);
     const data = this._tlData && this._tlData.get(projectPath), kind = cat === 'character' ? 'char' : cat === 'location' ? 'location' : null;
     if (!data || !kind) return null;
@@ -1768,7 +1779,7 @@ module.exports = class WritersDen extends Plugin {
       }
     }, { decorations: (v) => v.decorations });
     const click = EditorView.domEventHandlers({
-      mousedown(e) {
+      mousedown(e, view) {
         if (!(e.metaKey || e.ctrlKey)) return false;
         const el = e.target && e.target.closest ? e.target.closest('.wr-wiki') : null;
         if (!el) return false;
@@ -1776,8 +1787,8 @@ module.exports = class WritersDen extends Plugin {
         if (!(f instanceof TFile)) return false;
         e.preventDefault();
         // the entry in the project's Wiki view (not the note's file in a tab)
-        const pf = plugin.projectFolder(f);
-        if (pf) plugin.openWiki(pf.path, f.path); else plugin.openWikiNote(f);
+        const from = fileOf(view), here = from && plugin.projectFolder(from), home = plugin.wikiHomeOf(f, here ? here.path : null);
+        if (home) plugin.openWiki(home, f.path); else plugin.openWikiNote(f);
         return true;
       },
     });
@@ -1796,7 +1807,7 @@ module.exports = class WritersDen extends Plugin {
     this.wikiVer = 0;
     let t = null;
     const bump = () => { window.clearTimeout(t); t = window.setTimeout(() => { this.wikiVer++; this.refreshWiki(); }, 600); };
-    this.registerEvent(this.app.metadataCache.on('changed', (f) => { const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter; if ((fm && fm.type === 'wiki') || (this._wkTypes && this._wkTypes.has(f.path))) bump(); this._wkTypes = this._wkTypes || new Set(); if (fm && fm.type === 'wiki') this._wkTypes.add(f.path); else this._wkTypes.delete(f.path); }));
+    this.registerEvent(this.app.metadataCache.on('changed', (f) => { const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter; if ((fm && (fm.type === 'wiki' || fm.type === SW_TYPE)) || f.name === '_project.md' || (this._wkTypes && this._wkTypes.has(f.path))) bump(); this._wkTypes = this._wkTypes || new Set(); if (fm && fm.type === 'wiki') this._wkTypes.add(f.path); else this._wkTypes.delete(f.path); }));
     this.registerEvent(this.app.vault.on('rename', bump));
     this.registerEvent(this.app.vault.on('delete', bump));
     this.registerEvent(this.app.metadataCache.on('resolved', () => { if (!this._wkFirst) { this._wkFirst = true; bump(); } }));
@@ -2986,6 +2997,8 @@ class WritersDenSettings extends PluginSettingTab {
     new Setting(containerEl).setName('The outline sets the chapter order').setDesc('A note with type: outline lists chapters as ## [[links]]. When it changes, those chapters are put in the same order in _order.md, so the Shelf, Organizer and Corkboard follow. Other files keep their place.')
       .addToggle((t) => t.setValue(s.outlineOwnsOrder).onChange(async (v) => { s.outlineOwnsOrder = v; await p.saveSettings(); }));
     new Setting(containerEl).setName('Wiki').setHeading();
+    new Setting(containerEl).setName('Shared wikis').setDesc('One wiki for several projects: every project in the vault, or the ones you choose, like the books of a series. Each project keeps its own wiki beside it.')
+      .addButton((b) => b.setButtonText('Manage').onClick(() => p.openSharedWikis()));
     new Setting(containerEl).setName('Underline wiki names in chapters').setDesc('Notes with type: wiki (name and aliases) get a soft underline wherever they appear in a project. Cmd/Ctrl+click opens the page. Hebrew and Arabic prefixes are handled. Run "Wiki: where does this page appear?" on a wiki page to list the chapters that mention it.')
       .addToggle((t) => t.setValue(s.wiki.on).onChange(async (v) => { s.wiki.on = v; await p.saveSettings(); p.refreshWiki(); }));
     new Setting(containerEl).setName('Names of characters become aliases').setDesc('When a character is made or renamed, each word of its name (“Momo Kiki” gives Momo and Kiki) is added to its aliases, so it is underlined on its own. A name that another entry already uses is left out. Turn off to manage aliases by hand.')
