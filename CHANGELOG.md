@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
+
+One wiki for a whole series, or for everything you write.
 
 - **Shared wikis.** One wiki for several projects: every project in the vault, or the ones you choose, like the books of a series. Open a project's Wiki and click *Shared wikis* (or run the command, or use Settings, Wiki). Projects can join and leave at any time; no entry is lost when one does.
 - **Each project keeps its own wiki too.** Shared entries sit beside it with a small mark, are underlined in every project that uses them, and show on each project's own timeline. *Belongs to* on an entry (or right-click) moves it between the two.
