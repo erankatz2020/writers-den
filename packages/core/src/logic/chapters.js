@@ -1,4 +1,5 @@
 'use strict';
+const { namesFor } = require('./names');
 // Chapters: the chapters folder, chapter numbers and their order. Plain functions, no host.
 // Moved out of src/plugin.js unchanged (phase 2 of the shared core split).
 
@@ -7,7 +8,7 @@
 // (made before 0.7.0) keeps its chapters at the top of the project folder; its home offers to move them.
 const CH_DIR_PROP = 'chapters-folder';
 const CH_DIR_DEFAULTS = ['Chapters', 'פרקים', 'Sections', 'חלקים'];
-function chDefaultName(kind, lang) { return kind === 'academic' ? (lang === 'he' ? 'חלקים' : 'Sections') : (lang === 'he' ? 'פרקים' : 'Chapters'); }
+function chDefaultName(kind, lang) { const n = namesFor(lang); return kind === 'academic' ? n.sections : n.chapters; }
 // The chapters folder's name: the project's chapters-folder property, else a subfolder with one of the default names
 // (has(name) says whether the project has that subfolder). null: the chapters sit at the top of the project.
 function chDirName(fm, has) {

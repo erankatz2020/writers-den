@@ -1,4 +1,5 @@
 'use strict';
+const { mostlyRtl } = require('./direction');
 // Timeline: dates, events, resolving "after" dates, tracks, relationships, the calendar and the story player.
 // Plain functions with no host. Moved out of src/plugin.js unchanged (phase 2 of the shared core split).
 
@@ -323,12 +324,8 @@ function tlPack(items, w, gap) {
 // Vertical Main: the height of the gap between two events grows with the log of the days between them.
 function tlGapHeight(days) { return days < 1 ? 0 : Math.round(Math.min(120, 8 + 16 * Math.log(1 + days))); }
 
-// True when the text is mostly Hebrew, so the horizontal axis runs right to left.
-function tlIsRtl(texts) {
-  let heb = 0, lat = 0;
-  for (const ch of (texts || []).join(' ')) { if (/[֐-׿]/.test(ch)) heb++; else if (/[A-Za-z]/.test(ch)) lat++; }
-  return heb > lat;
-}
+// True when most letters of the texts run right to left (in any language), so the horizontal axis does too.
+function tlIsRtl(texts) { return mostlyRtl((texts || []).join(' ')); }
 
 // A date of the given type, starting from where the event is now (r, its resolution) so switching type keeps the day or year.
 // others: ids of the other events, for the anchor of a relative date.

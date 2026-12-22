@@ -3,6 +3,7 @@
 // keyboard use, a trash and the New / Import / Compile buttons. Also the slide-in drawer (the same class in a panel).
 // Moved out of src/plugin.js (phase 3 of the shared core split): it asks a Host (see ../host.js) instead of the plugin
 // class and Obsidian. The tab itself stays a thin view in the plugin.
+const { applyDir, isRtlEl } = require('./direction');
 const { MS_FM, MS_LINK, SHELF_REF_EXT, SHELF_REF_ICONS, SH_COLORS, SH_VIEWS, TYPE_ICONS } = require('../logic/shelf');
 const { docxToMarkdown, rtfToText } = require('../logic/import');
 const { Menu } = require('./menu');
@@ -203,7 +204,7 @@ class ShelfUI {
     this.items = items; this.flat = flat;
     const view = s.shelfView;
 
-    el.empty();
+    el.empty(); applyDir(this.host, el, this.rootPath);
     const head = el.createDiv({ cls: 'wr-np-head' });
     const left = head.createDiv({ cls: 'wr-np-headtext' });
     left.createSpan({ cls: 'wr-np-title', text: 'Shelf' });
@@ -473,10 +474,11 @@ class ShelfUI {
     const cols = grid ? this.cols() : 1;
     const go = (n) => { n = Math.max(0, Math.min(items.length - 1, n)); this.setFocus(items[n].path); e.preventDefault(); };
     const mod = e.metaKey || e.ctrlKey;
+    const [fwd, back] = isRtlEl(this.contentEl) ? ['ArrowLeft', 'ArrowRight'] : ['ArrowRight', 'ArrowLeft'];
     if (k === 'ArrowDown') go(i < 0 ? 0 : i + cols);
     else if (k === 'ArrowUp') { if (mod) { this.goUp(); e.preventDefault(); } else go(i < 0 ? 0 : i - cols); }
-    else if (k === 'ArrowRight') { if (grid) go(i < 0 ? 0 : i + 1); else { const f = items[i]; if (f && f.children) { this.openItem(f, false); e.preventDefault(); } } }
-    else if (k === 'ArrowLeft') { if (grid) go(i < 0 ? 0 : i - 1); else { this.goUp(); e.preventDefault(); } }
+    else if (k === fwd) { if (grid) go(i < 0 ? 0 : i + 1); else { const f = items[i]; if (f && f.children) { this.openItem(f, false); e.preventDefault(); } } }
+    else if (k === back) { if (grid) go(i < 0 ? 0 : i - 1); else { this.goUp(); e.preventDefault(); } }
     else if (k === 'Enter') { const f = items[i]; if (f) { this.openItem(f, mod || e.shiftKey); e.preventDefault(); } }
     else if (k.length === 1 && !mod && !e.altKey) {
       this.typed += k.toLowerCase();

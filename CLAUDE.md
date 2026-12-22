@@ -31,13 +31,15 @@ A long-form writing tool on plain markdown files. One repo, three packages:
 - Release files stay main.js, styles.css and manifest.json. manifest.json and
   versions.json stay at the repo root.
 - The split moves code only. No new features or behaviour changes in a split pull request.
-- UI text: English; the plugin also supports Hebrew (right-to-left), so keep dir="auto"
-  and per-paragraph direction handling intact.
+- UI text: English. Writing can be in any language and direction: never test for one language's letters. Use
+  logic/direction.js (firstDir, mostlyRtl, projectDir), dir="auto" on anything the writer typed, applyDir(host, el, path)
+  when a project screen draws, and CSS logical properties (margin-inline-start, not margin-left). What cannot turn by
+  itself goes in styles/20-direction.css. Ready-made names per language are in logic/names.js.
 
 ## Where the split stands
 Phase 0 done: test/plugin-loads.test.js, docs/manual-check.md and this file are in.
 Phase 1 done: esbuild bundles src/plugin.js into main.js; styles.css is still a copy. Released in: not yet.
-Phase 2 started, one area per pull request. Moved into packages/core/src/logic/: chapters, replace (find and replace across a project), hebrew (the shared prefix pattern), timeline (dates, events, tracks, relationships, calendar, story player), wiki (categories, names, aliases, templates, finding names without an entry), cite (finding @keys, locators, clusters, styles, bibliography text; refFamily stays there because it and the citation code need each other), refs (reading BibTeX, CSL JSON and RIS files; formatting a source in a style).
+Phase 2 started, one area per pull request. Moved into packages/core/src/logic/: chapters, replace (find and replace across a project), name-match (prefixes, vowel marks and letter variants when finding names; was hebrew), timeline (dates, events, tracks, relationships, calendar, story player), wiki (categories, names, aliases, templates, finding names without an entry), cite (finding @keys, locators, clusters, styles, bibliography text; refFamily stays there because it and the citation code need each other), refs (reading BibTeX, CSL JSON and RIS files; formatting a source in a style).
 export (building a Word, ePub, HTML, Markdown or plain-text book from chapters; the zip writer; footnotes).
 import (Word and RTF to markdown, the PDF text layout guess).
 Phase 2 is done: all plain logic is in packages/core/src/logic/. What it left in src/plugin.js on purpose: exEpub and
@@ -80,3 +82,5 @@ Project bookkeeping move (phase 6 part 10): the timeline file (read, write, edit
 Compile move (phase 6 part 11): compileBook (collect the chosen chapters, notepad comments and tasks, citations, then write md/txt/docx/epub/pdf) and the canvas helpers (canvasItems, addChaptersToCanvas) are in ui/compile-book.js (CompileBook(host, hooks)). The PDF print stays in the plugin (exPdf, passed as hooks.pdf). New Host members: raw.mkdir/writeBinary/remove and project.notepadPath. 519 tests, 56 lint warnings.
 
 Sounds move (phase 6 part 12, the last piece): the timer chime, the synthesized key sounds and the Typewriter sound pack are in ui/sounds.js (Sounds(host)). The plugin keeps onKeySound (which keys count, Hemingway silence) and thin delegates. New Host members: raw.list and raw.readBinary. 524 tests, 56 lint warnings.
+
+Any language: direction is found per paragraph, and per project by its names (logic/direction.js); `text-direction: ltr|rtl` in _project.md overrides it. The old `direction` property only breaks ties; `language` picks the ready-made names and export headings. New Project's chapter, act and section names are editable and remembered in settings.newNames. Chapters no longer get `cssclasses: wr-rtl` (the plugin sets the classes on the pane), but old ones still work. Tests: packages/core/test/languages.test.js. 542 tests, 56 lint warnings.

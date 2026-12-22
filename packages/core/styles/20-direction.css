@@ -1,0 +1,33 @@
+/* Writing direction. A project's screens get dir="rtl" or dir="ltr" (ui/direction.js); flex, grid and the logical properties in
+   the other files turn by themselves. Here is what does not. */
+/* Our own labels are English: inside a right-to-left screen each keeps its own order, so a full stop stays at its end. */
+.wr-dir[dir="rtl"] { text-align: right; }
+.wr-dir[dir="rtl"] [dir="auto"] { text-align: start; }
+.wr-dir[dir="rtl"] :where(:not([dir]):not(.wr-dir [dir] *)) { unicode-bidi: plaintext; }
+.wr-dir[dir="rtl"] :is(textarea, input)[dir="auto"]:placeholder-shown { direction: rtl; }
+.wr-dir[dir="rtl"] :is(textarea, input)::placeholder { unicode-bidi: plaintext; text-align: right; }
+.wr-dir[dir="rtl"] .is-empty[dir="auto"] { text-align: right; }
+/* "Project / Timeline": the project comes first, on the right */
+.wr-dir[dir="rtl"] h2:has(> .wr-hm-crumb) { direction: rtl; unicode-bidi: isolate; }
+.wr-dir[dir="rtl"] h2 > .wr-hm-crumb { direction: rtl; unicode-bidi: isolate; }
+.wr-dir[dir="rtl"] :is(summary, label) { unicode-bidi: normal; }
+.wr-dir[dir="rtl"] :is(.lucide-chevron-left, .lucide-chevron-right, .lucide-undo-2, .lucide-redo-2) { transform: scaleX(-1); }
+.wr-dir[dir="rtl"] .wr-og-h.is-col-over-before { box-shadow: inset -3px 0 0 var(--wd-interactive-accent); }
+.wr-dir[dir="rtl"] .wr-og-h.is-col-over-after { box-shadow: inset 3px 0 0 var(--wd-interactive-accent); }
+.wr-dir[dir="rtl"] .wr-og-row.is-selected { box-shadow: inset -3px 0 0 var(--wd-interactive-accent); }
+.wr-dir[dir="rtl"] .wr-np-left { box-shadow: inset 14px 0 14px -14px rgba(0, 0, 0, .25); }
+.wr-dir[dir="rtl"] .wr-np-right { box-shadow: inset -14px 0 14px -14px rgba(0, 0, 0, .25); }
+.wr-dir[dir="rtl"] .wr-cb-card.is-drop-before, .wr-dir[dir="rtl"] .wr-cb-card.is-drop-before:hover { box-shadow: 8px 0 0 0 var(--wd-interactive-accent); }
+.wr-dir[dir="rtl"] .wr-cb-card.is-drop-after, .wr-dir[dir="rtl"] .wr-cb-card.is-drop-after:hover { box-shadow: -8px 0 0 0 var(--wd-interactive-accent); }
+.wr-dir[dir="rtl"] .wr-cs-card.is-drop-before { box-shadow: 4px 0 0 var(--wd-interactive-accent); }
+.wr-dir[dir="rtl"] .wr-cs-card.is-drop-after { box-shadow: -4px 0 0 var(--wd-interactive-accent); }
+/* The writer set the project's direction: texts that would go by their own first letter follow it. */
+.wr-dir-set[dir="rtl"] :is([dir="auto"], .wr-og-nm, .wr-og-txt, .markdown-rendered p) { direction: rtl; unicode-bidi: isolate; }
+.wr-dir-set[dir="ltr"] :is([dir="auto"], .wr-og-nm, .wr-og-txt, .markdown-rendered p) { direction: ltr; unicode-bidi: isolate; }
+/* Notes in the editor and the reading view. Obsidian gives each line the direction of its first letter; a line with no letters
+   before the first one that has any is dir="auto". wr-rtl: a cssclass that projects made with version 1.0.0 and earlier put in Hebrew chapters. */
+.wr-rtl .cm-content, .markdown-preview-view.wr-rtl, .wr-base-rtl .cm-content, .wr-base-rtl .markdown-preview-view { direction: rtl; }
+:is(.wr-rtl, .wr-base-rtl) .cm-line[dir="auto"]:not(.HyperMD-codeblock) { direction: rtl; }
+.wr-set-ltr .cm-content, .wr-set-ltr .markdown-preview-view.wr-rtl { direction: ltr; }
+.wr-set-rtl .cm-content .cm-line:not(.HyperMD-codeblock), .wr-set-rtl .markdown-preview-view :is(p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th) { direction: rtl; unicode-bidi: isolate; }
+.wr-set-ltr .cm-content .cm-line:not(.HyperMD-codeblock), .wr-set-ltr .markdown-preview-view :is(p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th) { direction: ltr; unicode-bidi: isolate; }

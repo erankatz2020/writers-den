@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Any language, left-to-right or right-to-left.** Writer's Den no longer checks only for Hebrew. Each paragraph, title and cell goes by its own first letter, and a project in Arabic, Hebrew, Persian or Urdu gets mirrored screens, Timeline and relationship graph included.
+- **Text direction of a project.** A new button on a project's Home: Automatic, Always left to right, or Always right to left. Also in New Project.
+- **Starting names you can edit.** New Project offers the chapter word, act names and academic section names in eight languages, and you can change them before you create the project. Your changes are remembered.
+- **Names are found in more languages.** Arabic prefixes and vowel marks, spelling variants of Arabic letters, and French and Italian forms such as *d'Anna*.
+- **Word counts** are right for text with vowel marks, for Persian half-spaces, and for Chinese and Japanese (counted by character).
+- **Prose check.** Sentence ends in Arabic, Urdu, Hindi, Chinese and Japanese are recognised. The English-only checks skip text in other scripts.
+- **Export.** Headings such as Contents and References, and the language and direction of the book, follow the project's language.
 - **Organizer: long descriptions wrap.** The table fits the window, a description shows up to four lines (hover to read it all), and double-clicking it opens a box as tall as the text.
 
 ## 1.0.0

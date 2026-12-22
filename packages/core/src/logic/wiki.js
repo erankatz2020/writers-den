@@ -1,5 +1,5 @@
 'use strict';
-const { WIKI_PREFIX } = require('./hebrew');
+const { nameKey, namePattern, prefixFor, prefixOk } = require('./name-match');
 // Wiki: categories, names and aliases, templates, and the finder for names in the chapters that have no entry yet.
 // Plain functions with no host. Moved out of src/plugin.js unchanged (phase 2 of the shared core split).
 
@@ -73,7 +73,8 @@ function wkYamlValue(v) { return /^[\p{L}][\p{L}\p{N} _-]*$/u.test(v) && !/^(tru
 
 // A character's name in parts: "Momo Kiki" gives Momo and Kiki, so each is underlined on its own. Left out: single words,
 // initials and titles ("J.", "Dr."), and particles ("van", "de", "בן") that would underline ordinary text.
-const WK_PARTICLES = new Set(['van', 'von', 'der', 'den', 'de', 'del', 'della', 'di', 'da', 'du', 'la', 'le', 'al', 'el', 'bin', 'ibn', 'abu', 'of', 'the', 'בן', 'בר', 'בת', 'אבו', 'אל', 'דה']);
+const WK_PARTICLES = new Set(['van', 'von', 'der', 'den', 'de', 'del', 'della', 'di', 'da', 'du', 'la', 'le', 'al', 'el', 'bin', 'ibn', 'abu', 'of', 'the', 'בן', 'בר', 'בת', 'אבו', 'אל', 'דה',
+  'بن', 'ابن', 'بنت', 'أبو', 'ابو', 'أبي', 'أم', 'آل', 'ال', 'عبد', 'الله', 'des', 'dos', 'das', 'do', 'af', 'av', 'zu', 'zur', 'ten', 'ter', 'y', 'e']);
 function wkNameParts(name) {
   const words = String(name == null ? '' : name).trim().split(/\s+/).filter(Boolean), out = [];
   if (words.length < 2) return out;
@@ -94,8 +95,9 @@ function wkAliasesToAdd(name, have, taken) {
 // ---- Wiki hints: names that appear in the chapters but have no wiki entry ----
 // No AI: a name is a run of capitalised words (up to four) that the text never writes in lower case, seen often enough. A single
 // word also has to turn up somewhere other than the start of a sentence, where every word is capitalised. Writing without capitals
-// (Hebrew) gives nothing here; the timeline's own characters and locations cover that.
+// (Hebrew, Arabic) gives nothing here; the timeline's own characters and locations cover that.
 const WK_NOT_NAMES = new Set(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december', 'mr', 'mrs', 'ms', 'dr', 'sir', 'madam', 'god', 'christmas', 'english', 'chapter']);
+const ELISION = /^(?:l|d|j|m|n|s|t|c|qu|jusqu|lorsqu|puisqu|dell|all|dall|nell|sull|un|quell)['’](?=\p{Lu})/u;
 function wkFindNames(texts, knownNames, opts) {
   const o = opts || {}, minOne = o.minOne || 3, minMany = o.minMany || 2, limit = o.limit || 60;
   const WORD = /\p{L}[\p{L}'’-]*/gu, SENT = /[.!?…:;"“”‘«»(—–-]/, lower = new Set(), midCap = new Set(), docs = [];
@@ -104,11 +106,12 @@ function wkFindNames(texts, knownNames, opts) {
     const t = String(text), words = [];
     for (const m of t.matchAll(WORD)) {
       // "Gloria's" counts as Gloria; a contraction ("I'd", "I've", "Don't") is never a name
-      const raw = m[0].replace(/['’-]+$/, ''), w = raw.replace(/['’]s$/i, ''), pre = t.slice(0, m.index).replace(/[ \t\u00a0*_#>]+$/, '');
+      // a small word joined on by an apostrophe is not part of the name: "d'Anna", "l'Italia", "dell'Arno" (but D'Angelo, O'Brien are names)
+      const raw = m[0].replace(/['’-]+$/, ''), el = (ELISION.exec(raw) || [''])[0].length, at = m.index + el, w = raw.slice(el).replace(/['’]s$/i, ''), pre = t.slice(0, m.index).replace(/[ \t\u00a0*_#>]+$/, '');
       const contraction = /['’](d|ve|ll|re|m|t)$/i.test(raw);
       const start = pre === '' || /\n$/.test(pre) || SENT.test(pre[pre.length - 1]);
-      if (/^\p{Ll}/u.test(w)) lower.add(w.toLowerCase()); else if (/^\p{Lu}/u.test(w) && !start) midCap.add(w.toLowerCase());
-      words.push({ w, a: m.index, b: m.index + w.length, start, contraction });
+      if (/^\p{Ll}/u.test(w)) lower.add(w.toLowerCase()); else if (/^\p{Lu}/u.test(w) && (!start || el)) midCap.add(w.toLowerCase());
+      words.push({ w, a: at, b: at + w.length, start: start && !el, contraction });
     }
     docs.push({ t, words });
   }
@@ -155,16 +158,13 @@ function wkCatColor(key) {
   return spare[h % spare.length];
 }
 
-// Wiki underline: the pattern for each name (and alias), and where they appear in a line. Hebrew names also match with
-// the one- or two-letter prefixes (ו ה ב כ ל מ ש), so "למרה" finds "מרה". Skips [[links]] and `code`.
+// Wiki underline: the pattern for each name (and alias), and where they appear in a line. Hebrew and Arabic names also match
+// with the small words written onto their front ("למרה", "وليلى"), and with or without vowel marks: see name-match.js.
+// Look a matched text up with nameKey. Skips [[links]] and `code`.
 function wikiRegexes(names) {
-  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-  const sorted = names.slice().sort((a, b) => b.length - a.length);
-  const heb = sorted.filter((n) => /^[֐-׿]/.test(n)), oth = sorted.filter((n) => !/^[֐-׿]/.test(n));
-  const out = [];
-  if (oth.length) out.push(new RegExp('(?<![\\p{L}\\p{N}])()(' + oth.map(esc).join('|') + ')(?![\\p{L}\\p{N}])', 'giu'));
-  if (heb.length) out.push(new RegExp('(?<![\\p{L}\\p{N}])(' + WIKI_PREFIX + ')(' + heb.map(esc).join('|') + ')(?![\\p{L}\\p{N}])', 'giu'));
-  return out;
+  const byPrefix = new Map();
+  for (const n of names.slice().sort((a, b) => b.length - a.length)) { const p = prefixFor(n); byPrefix.set(p, (byPrefix.get(p) || []).concat(namePattern(n))); }
+  return [...byPrefix].map(([p, list]) => new RegExp('(?<![\\p{L}\\p{N}\\p{M}\\u200C])(' + p + ')(' + list.join('|') + ')(?![\\p{L}\\p{N}\\p{M}])', 'giu'));
 }
 // Every [from, to, matchedText] for the wiki names in a line, skipping [[links]] and `code`.
 function wikiMatches(text, regs) {
@@ -176,11 +176,11 @@ function wikiMatches(text, regs) {
     re.lastIndex = 0;
     while ((m = re.exec(text))) {
       const from = m.index + m[1].length, to = from + m[2].length;
-      if (!skip.some(([a, b]) => from < b && to > a)) out.push([from, to, m[2]]);
+      if (prefixOk(m[1], text) && !skip.some(([a, b]) => from < b && to > a)) out.push([from, to, m[2]]);
       if (m[0].length === 0) re.lastIndex++;
     }
   }
   return out;
 }
 
-module.exports = { wikiMatches, wikiRegexes, WK_ALIASES, WK_CATS, WK_CAT_COLORS, WK_CAT_PROP, WK_NOT_NAMES, WK_PARTICLES, WK_RESERVED, wkAliasesToAdd, wkCatColor, wkCategoryOf, wkFindNames, wkGroups, wkIsBuiltin, wkKey, wkLabel, wkNameParts, wkOptions, wkPlan, wkTemplateCats, wkTemplateText, wkYamlValue };
+module.exports = { wikiMatches, wikiRegexes, WK_ALIASES, WK_CATS, WK_CAT_COLORS, WK_CAT_PROP, WK_NOT_NAMES, WK_PARTICLES, WK_RESERVED, wkAliasesToAdd, wkCatColor, wkCategoryOf, nameKey, wkFindNames, wkGroups, wkIsBuiltin, wkKey, wkLabel, wkNameParts, wkOptions, wkPlan, wkTemplateCats, wkTemplateText, wkYamlValue };

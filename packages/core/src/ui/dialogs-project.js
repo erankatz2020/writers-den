@@ -2,6 +2,8 @@
 // The project and file dialogs, built in the core: New file, New Project, Compile / export, "Move chapters into a folder"
 // and "Add to this canvas". Moved out of src/plugin.js (phase 4 of the shared core split): each asks the Host for its window
 // (host.ui.dialog) and for everything else it needs. Nothing looks or works differently.
+const { firstDir, langOf } = require('../logic/direction');
+const { NAMES, nameList, sectionNames } = require('../logic/names');
 const { KINDS, ACADEMIC_TEMPLATES } = require('../logic/project');
 const { CITE_STYLES } = require('../logic/cite');
 const { EX_FORMATS } = require('../logic/export');
@@ -89,6 +91,7 @@ function newProjectDialog(host) {
     build(c, ctl) {
       const s = host.settings.get();
       c.addClass('wr-ex');
+      c.addClass('wr-ex-new');
       const row = (l) => { const r = c.createDiv({ cls: 'wr-ex-row' }); r.createSpan({ cls: 'wr-ex-lab', text: l }); return r; };
       const name = row('Name').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto', placeholder: 'My Book' } });
       const loc = row('Location').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', placeholder: '(vault root)' } });
@@ -96,7 +99,13 @@ function newProjectDialog(host) {
       loc.value = s.projectFolder || '';
       const sel = (l, opts) => { const x = row(l).createEl('select', { cls: 'dropdown' }); for (const [v, t] of opts) x.createEl('option', { value: v, text: t }); return x; };
       const kind = sel('Kind', [['book', 'Book or story'], ['academic', 'Academic or non-fiction (with citations)']]);
-      const lang = sel('Language', [['en', 'English (left to right)'], ['he', 'Hebrew (right to left)'], ['auto', 'Mixed / decide per line']]);
+      // The starting names, in any language: a ready-made set to begin from, then the names themselves, which the writer can change.
+      // What was changed is remembered per language (settings.newNames) and offered again next time.
+      const mem = s.newNames || (s.newNames = {});
+      const lang = sel('Names in', Object.keys(NAMES).map((k) => [k, NAMES[k].label]));
+      lang.value = NAMES[mem.lang] ? mem.lang : 'en';
+      const dirSel = sel('Text direction', [['auto', 'Automatic (each paragraph by its own letters)'], ['ltr', 'Always left to right'], ['rtl', 'Always right to left']]);
+      dirSel.value = ['ltr', 'rtl'].includes(mem.dir) ? mem.dir : 'auto';
       const structure = sel('Structure', [['chapters', 'Chapters'], ['acts', 'Three acts, with chapters'], ['blank', 'Blank (one chapter)']]);
       const template = sel('Sections', Object.keys(ACADEMIC_TEMPLATES).map((k) => [k, ACADEMIC_TEMPLATES[k].label]));
       const style = sel('Reference style', CITE_STYLES.map(([id, n]) => [id, n]).concat([['other', 'Another style…']]));
@@ -108,21 +117,41 @@ function newProjectDialog(host) {
       const srcShow = () => { const cf = host.cite.config(); srcText.setText((cf.source !== 'file' ? 'Zotero: ' + cf.zotero : '') + (cf.source === 'both' ? ' · ' : '') + (cf.source !== 'zotero' ? 'reference file: ' + (cf.file ? cf.fileCount : 'none chosen') : '') + '  '); };
       srcShow();
       srcRow.createEl('button', { text: 'Sources…' }).addEventListener('click', () => sourcesDialog(host, srcShow));
+      const word = row('Chapter name').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto' } });
+      const acts = row('Act names').createEl('textarea', { cls: 'wr-ex-in wr-ex-names', attr: { rows: '3', dir: 'auto' } });
+      const secs = row('Section names').createEl('textarea', { cls: 'wr-ex-in wr-ex-names', attr: { rows: '7', dir: 'auto' } });
+      // the ready-made names for what is chosen now, and the writer's own where there are some
+      const std = () => { const n = NAMES[lang.value]; return { word: n.chapter, acts: n.acts.join('\n'), secs: sectionNames(ACADEMIC_TEMPLATES[template.value].keys, lang.value).join('\n') }; };
+      const keyOf = { word: () => 'word:' + lang.value, acts: () => 'acts:' + lang.value, secs: () => 'secs:' + template.value + ':' + lang.value };
+      const boxes = { word, acts, secs };
+      const fill = () => { const d = std(); for (const k of Object.keys(boxes)) boxes[k].value = (mem.own || {})[keyOf[k]()] || d[k]; };
+      let langPicked = false;
+      fill();
+      lang.addEventListener('change', () => { langPicked = true; fill(); });
+      template.addEventListener('change', fill);
+      const edited = () => { const d = std(); return Object.keys(boxes).some((k) => boxes[k].value !== ((mem.own || {})[keyOf[k]()] || d[k])); };
+      // A project name in Hebrew, Arabic, ... picks that language's names, until the writer picks one or edits a name.
+      name.addEventListener('input', () => {
+        if (langPicked || firstDir(name.value) !== 'rtl' || edited()) return;
+        const l = langOf(name.value, lang.value);
+        if (NAMES[l] && l !== lang.value) { lang.value = l; fill(); }
+      });
       const count = row('Planned chapters').createEl('input', { cls: 'wr-ex-in', attr: { type: 'number', min: '1', max: '60' } });
       count.value = '';
       count.placeholder = 'none (optional)';
       const target = row('Target words').createEl('input', { cls: 'wr-ex-in', attr: { type: 'number', min: '0', step: '1000', placeholder: 'optional, e.g. 80000' } });
-      structure.addEventListener('change', () => { count.disabled = structure.value === 'blank'; });
+      structure.addEventListener('change', () => { count.disabled = structure.value === 'blank'; academicFields(); });
       const rowOf = (el) => el.closest('.wr-ex-row');
       let ex = null, ch1Label = null;
       const academicFields = () => {
         const ac = kind.value === 'academic';
-        for (const el of [structure, count]) rowOf(el).toggle(!ac);
-        for (const el of [template, style]) rowOf(el).toggle(ac);
+        for (const el of [structure, count, word]) rowOf(el).toggle(!ac);
+        rowOf(acts).toggle(!ac && structure.value === 'acts');
+        for (const el of [template, style, secs]) rowOf(el).toggle(ac);
         srcRow.toggle(ac);
         rowOf(styleId).toggle(ac && style.value === 'other');
         if (ex && ex.wiki) rowOf(ex.wiki).toggle(!ac);
-        if (ch1Label) ch1Label.setText(ac ? ' Open the manuscript when it is ready' : ' Create Chapter 1 now and open it');
+        if (ch1Label) ch1Label.setText(ac ? ' Open the manuscript when it is ready' : ' Create the first chapter now and open it');
         name.placeholder = ac ? 'My Paper' : 'My Book';
       };
       kind.addEventListener('change', academicFields);
@@ -132,28 +161,35 @@ function newProjectDialog(host) {
       ex = {
         wiki: chk('Wiki starter page (rename it to your main character)', false),
       };
-      const ch1 = chk('Create Chapter 1 now and open it', false);
+      const ch1 = chk('Create the first chapter now and open it', false);
       ch1Label = ch1.parentElement.querySelector('span');
       academicFields();
       const den = chk('Turn the Den on in the first chapter', true);
-      c.createDiv({ cls: 'wr-ex-status', text: 'The project is a new folder inside the location. Start typing to pick an existing folder, or enter a new path (it will be created). Chapters go in a Chapters folder inside it, so working notes at the top never mix with them. Planned chapters appear in the Outline. Chapter files that are not in the outline are listed there, with a button to add them.' });
+      c.createDiv({ cls: 'wr-ex-status', text: 'The project is a new folder inside the location. Start typing to pick an existing folder, or enter a new path (it will be created). Chapters go in a folder of their own inside it, so working notes at the top never mix with them. Planned chapters appear in the Outline. The names above are only a start: change them here (one per line), in any language, or rename the files later. Changes are remembered for the next project; empty a box to get the ready-made names back. Chapter files that are not in the outline are listed there, with a button to add them.' });
       const foot = c.createDiv({ cls: 'wr-ex-foot' });
       const status = foot.createSpan({ cls: 'wr-ex-status' });
       const cancel = foot.createEl('button', { text: 'Cancel' }), go = foot.createEl('button', { text: 'Create', cls: 'mod-cta' });
       cancel.addEventListener('click', () => ctl.close());
+      const remember = () => {
+        const d = std(), own = Object.assign({}, mem.own);
+        const shown = kind.value === 'academic' ? ['secs'] : structure.value === 'acts' ? ['word', 'acts'] : ['word'];
+        for (const k of shown) { const v = boxes[k].value.trim(); if (v && v !== d[k]) own[keyOf[k]()] = v; else delete own[keyOf[k]()]; }
+        Object.assign(mem, { lang: lang.value, dir: dirSel.value, own });
+        void host.settings.save();
+      };
       const run = async () => {
         const n = name.value.trim();
         if (!n) { warn(status, 'Give the project a name.'); return; }
         if (/[\\/:*?"<>|]/.test(n)) { host.ui.notice('That name has a character that is not allowed in a file name.'); warn(status, 'The name cannot contain \\ / : * ? " < > |'); return; }
         go.disabled = true;
         const o = {
-          name: n, location: loc.value, lang: lang.value, structure: structure.value,
+          name: n, location: loc.value, lang: lang.value, dir: dirSel.value, chapterWord: word.value.trim(), actNames: acts.value.split('\n').map((x) => x.trim()).filter(Boolean), sections: nameList(secs.value), structure: structure.value,
           count: parseInt(count.value, 10) || 0, target: parseInt(target.value, 10) || 0, den: den.checked, chapter1: ch1.checked,
           extras: { wiki: ex.wiki.checked },
           kind: kind.value, template: template.value, style: style.value === 'other' ? styleId.value.trim() : style.value,
         };
         if (o.kind === 'academic' && !o.style) { warn(status, 'Type a style ID, or pick a style from the list.'); go.disabled = false; return; }
-        try { const ok = await host.project.create(o); if (ok) ctl.close(); else go.disabled = false; }
+        try { const ok = await host.project.create(o); if (ok) { remember(); ctl.close(); } else go.disabled = false; }
         catch (e) { console.error(e); warn(status, 'Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
       };
       go.addEventListener('click', run);

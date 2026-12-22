@@ -8,7 +8,7 @@
 .wr-cite-sug-key { font-family: var(--wd-font-monospace); font-size: var(--wd-font-ui-smaller); color: var(--wd-text-faint); }
 .wr-cite-sug-t { font-size: var(--wd-font-ui-small); }
 .wr-cite-sug-pub { font-size: var(--wd-font-ui-smaller); color: var(--wd-text-muted); font-style: italic; }
-.wr-cite-bib .csl-entry { padding-left: 2em; text-indent: -2em; }
+.wr-cite-bib .csl-entry { padding-inline-start: 2em; text-indent: -2em; }
 .wr-cite-bib:empty { display: none; }
 .wr-cite-card.is-missing .wr-wiki-card-title { color: var(--wd-text-error); }
 .wr-cite-sug-row a { color: var(--wd-text-accent); text-decoration: underline; cursor: pointer; }

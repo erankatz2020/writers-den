@@ -171,3 +171,12 @@ Write the date, version and anything that failed at the bottom of each run:
 | Date   | Version          | Result      | Notes |
 | ------ | ---------------- | ----------- | ----- |
 | dec 17 | 0.9.0 (baseline) | see in text |       |
+
+## Languages and direction
+
+- [ ] New Project with an Arabic (or Hebrew) name: Names in follows the name, the chapter word is in that language; change it, create the project, and open New Project again: your word is remembered.
+- [ ] New Project, Academic: the section names are in the chosen language, can be edited, and the files get your names.
+- [ ] In that project, Home, Outline, Organizer, Corkboard, Wiki, Timeline (all three tabs), Notepad, Cardstack and Shelf are mirrored. Dragging a card or a column to either side drops it where the line shows. An English description still reads left to right.
+- [ ] A chapter with one Arabic and one English paragraph: each goes its own way, in the editor, the reading view, the Manuscript and Home's preview.
+- [ ] Home > Text direction: Always left to right turns everything, Automatic turns it back. An English project looks as before.
+- [ ] Export that project to Word and ePub: right-to-left paragraphs, headings in its language.

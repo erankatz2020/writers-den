@@ -3,6 +3,8 @@
 // files as one continuous page you can write in. Comments live in the chapter files as ==selected text==%%💬 comment%%
 // (plain highlight and comment markup). The Obsidian tab (ManuscriptView in src/plugin.js) only keeps the tab's state and
 // the vault's events. Moved out of src/plugin.js (phase 6): it asks a Host (see ../host.js) instead of the plugin class.
+const { applyDir } = require('./direction');
+const { dirMode } = require('../logic/direction');
 const { fmtN } = require('../logic/format');
 const { MS_FM } = require('../logic/shelf');
 const { msCmt, parseManuscript, serializeManuscript } = require('../logic/manuscript');
@@ -233,7 +235,7 @@ class ManuscriptUI {
     const c = this.contentEl, m = this.model; if (!m) return;
     this.hideTip();
     const st = (c.querySelector('.wr-ms-wrap') || {}).scrollTop || 0;
-    c.empty();
+    c.empty(); applyDir(this.host, c, (this.host.project.folderOf(this.file) || {}).path || '');
     const bar = c.createDiv({ cls: 'wr-og-bar wr-cs-bar' });
     this.btn(bar, 'chevron-left', this.host.backLabel(((this.host.project.folderOf(this.file) || {}).path || '')), 'Back to the project', () => this.host.goProject(c, ((this.host.project.folderOf(this.file) || {}).path || '')));
     const pfold = this.host.project.folderOf(this.file) || this.file.parent, all = this.host.pf.findManuscripts(pfold);
@@ -399,17 +401,18 @@ class ManuscriptUI {
     try { cb = this.host.settings.get().cite.on !== false ? await this.host.cb.citeBook(bodies, style, { notes }) : null; } catch (e) { console.error('Writer’s Den preview', e); }
     if (!this.preview || !page.isConnected) return;
     page.empty();
-    const book = exBook(chs.map((ch, i) => ({ name: ch.file.basename, text: cb ? cb.texts[i] : bodies[i] })), { title: this.file.basename, titlePage: false });
+    const pf = this.host.cite.projectFile(this.file), pfm = (pf && this.host.files.frontmatter(pf)) || {}, mode = dirMode(pfm);
+    const book = exBook(chs.map((ch, i) => ({ name: ch.file.basename, text: cb ? cb.texts[i] : bodies[i] })), { title: this.file.basename, titlePage: false, lang: pfm.language, dir: mode === 'auto' ? '' : mode });
     book.notes = notes;
     const fc = exFnCtx(book);
-    const refs = this.host.cb.citeRefsChapter(cb, style, book.rtl);
+    const refs = this.host.cb.citeRefsChapter(cb, style, book);
     if (refs) book.chapters.push(refs);
     page.setAttribute('dir', book.rtl ? 'rtl' : 'ltr');
     const note = this.host.cb.citeBookNote(cb);
     if (note) page.createDiv({ cls: 'wr-ms-pv-note', text: note });
     book.chapters.forEach((bc, i) => {
       const sec = page.createDiv({ cls: 'wr-ms-pv-ch' + (bc.refs ? ' is-refs' : '') });
-      sec.createEl('h1', { text: bc.title, attr: { dir: exIsRtl(bc.title) ? 'rtl' : 'ltr' } });
+      sec.createEl('h1', { text: bc.title, attr: { dir: exIsRtl(bc.title, book.dir) ? 'rtl' : 'ltr' } });
       this.host.ui.html(sec, exBlocksHtml(bc.blocks, fc) + exNotesHtml(fc));
       if (bc.refs || i >= chs.length) return;
       sec.setAttribute('aria-label', 'Click to edit this chapter');

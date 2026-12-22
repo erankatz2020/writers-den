@@ -3,6 +3,7 @@
 // panel for the selected event. Everything is saved to the project's _timeline.json at once.
 // Moved out of src/plugin.js (phase 3 of the shared core split): it asks a Host (see ../host.js) instead of the plugin
 // class and Obsidian. The tab itself (its state and the file watching) stays a thin view in the plugin.
+const { applyDir, projectDirection } = require('./direction');
 const { TL_DAY, TL_MONTHS, TL_PALETTE, TL_RES, TL_UNITS, tlAddEvent, tlAddPhase, tlArcBeats, tlArcFit, tlBase, tlCalKeys, tlCalMonth, tlCirclePos, tlClamp, tlColorOf, tlConvertDate, tlDateProblem, tlDefaultArc, tlDefaultDate, tlDefaultTracks, tlDeleteEvent, tlEndProblem, tlEndSpan, tlEventColor, tlEventDots, tlFormat, tlGapHeight, tlHasFullDates, tlHex, tlHuman, tlIsRtl, tlKindOfSelect, tlMonthKey, tlNoteName, tlOngoing, tlPack, tlPartsOfDate, tlPhasesAt, tlPlayGraph, tlRelChanges, tlRelEdges, tlRemovePhase, tlResolveAll, tlRestoreEvent, tlScale, tlSerialize, tlShortName, tlSlug, tlSpanFit, tlTickMode, tlTicks, tlTrackX, tlUntil } = require('../logic/timeline');
 const { wkYamlValue } = require('../logic/wiki');
 const { Menu } = require('./menu');
@@ -59,7 +60,8 @@ class TimelineUI {
   }
   results() { return tlResolveAll(this.data.events); }
   evOf(id) { return this.data.events.find((e) => e.id === id) || null; }
-  rtl() { return tlIsRtl([this.projectPath || ''].concat(this.data.events.map((e) => e.title))); }
+  // The time axis: the project's own setting, else the letters of the event titles.
+  rtl() { const d = projectDirection(this.host, this.projectPath); return d && d.mode !== 'auto' ? d.dir === 'rtl' : tlIsRtl([this.projectPath || ''].concat(this.data.events.map((e) => e.title))); }
 
   // ---- drawing ----
   seg(parent, opts, cur, fn, label) {
@@ -69,7 +71,7 @@ class TimelineUI {
   }
   draw() {
     const c = this.contentEl, host = this.host, old = c.querySelector('.wr-tl-scroll'), sl = old ? old.scrollLeft : 0;
-    c.empty();
+    c.empty(); applyDir(host, c, this.projectPath);
     if (!this.projectPath || !this.folder) { c.createDiv({ cls: 'wr-hm-empty', text: 'Open the timeline from a project (Writing Projects, then a project, then Timeline).' }); return; }
     const top = c.createDiv({ cls: 'wr-hm-top' });
     const back = top.createEl('button', { cls: 'wr-hm-btn', attr: { 'aria-label': 'Back to the project' } });
@@ -240,7 +242,7 @@ class TimelineUI {
   drawChars(main, all, sl) {
     const d = this.data, vw = d.view, res = vw.res;
     const chosen = d.characters.filter((c) => vw.chars.includes(c.id));
-    if (!d.characters.length) { this.hint(main, 'No characters yet. Add some to an event (Characters, in the panel on the right) and they will appear here.'); return; }
+    if (!d.characters.length) { this.hint(main, 'No characters yet. Add some to an event (Characters, in the event panel) and they will appear here.'); return; }
     if (!chosen.length) { this.hint(main, 'Pick one or more characters above to see their tracks.'); return; }
     const sel = this.sel ? all.placed.find((x) => x.ev.id === this.sel) : null;
     const sc = tlScale(res, all.placed, sel ? sel.r : null);
@@ -312,7 +314,7 @@ class TimelineUI {
   }
   drawArcs(main, all, sl) {
     const d = this.data, vw = d.view, chosen = d.arcs.filter((a) => vw.arcs.includes(a.id));
-    if (!d.arcs.length) { this.hint(main, 'No arcs yet. Add one to an event (Arcs, in the panel on the right) and it will appear here.'); return; }
+    if (!d.arcs.length) { this.hint(main, 'No arcs yet. Add one to an event (Arcs, in the event panel) and it will appear here.'); return; }
     if (!chosen.length) { this.hint(main, 'Pick an arc above to see its beats, or several to compare them.'); return; }
     if (chosen.length === 1) { this.drawArcOne(main, all, sl, chosen[0]); return; }
     // several arcs: one track each on a shared axis fitted to them, shared events joined by dashed lines
@@ -332,7 +334,7 @@ class TimelineUI {
   drawArcOne(main, all, sl, arc) {
     const d = this.data, vw = d.view, rtl = this.rtl(), color = tlColorOf(d, 'arc', arc.id);
     const beats = tlArcBeats(d, arc.id, all.placed);
-    if (!beats.length) { this.hint(main, '“' + (arc.name || arc.id) + '” has no placed events yet. Add it to an event under Arcs in the panel on the right.'); return; }
+    if (!beats.length) { this.hint(main, '“' + (arc.name || arc.id) + '” has no placed events yet. Add it to an event under Arcs in the event panel.'); return; }
     const fit = tlArcFit(beats.map((b) => b.r), vw.arcSpacing), W = fit.W, mx = (x, w) => (rtl ? W - x - (w || 0) : x);
     const items = beats.map((b, i) => ({ b, i, x: fit.xs[i], left: tlClamp(fit.xs[i] - 20, 0, Math.max(0, W - 172)) }));
     const lanes = tlPack(items.slice().sort((a, b) => a.left - b.left), 172, 10), H = 104 + lanes * 72 + 14;
@@ -730,7 +732,7 @@ class TimelineUI {
     const order = this.results().placed.map((x) => x.ev.id);
     if (!order.length) return;
     let dir = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
-    if ((this.data.view.tab !== 'main' || this.data.view.orient !== 'v') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && this.rtl()) dir = -dir;   // later is to the left in Hebrew
+    if ((this.data.view.tab !== 'main' || this.data.view.orient !== 'v') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && this.rtl()) dir = -dir;   // later is to the left in a right-to-left project
     const i = order.indexOf(this.sel);
     e.preventDefault();
     this.sel = order[i < 0 ? (dir > 0 ? 0 : order.length - 1) : tlClamp(i + dir, 0, order.length - 1)];

@@ -1,4 +1,5 @@
 'use strict';
+const { namesFor } = require('./names');
 // Citations: finding @keys in text, locators, clusters, styles, and the bibliography text. Plain functions with no host.
 // Moved out of src/plugin.js unchanged (phase 2 of the shared core split). refFamily sits here because the citation code
 // needs it; it moves to the reference-files module when that area moves.
@@ -197,11 +198,10 @@ function citeFallbackBib(it) {
   const who = a.length > 1 ? a.slice(0, -1).join(', ') + ', & ' + a[a.length - 1] : a[0] || '';
   return (who ? who + ' ' : '') + '(' + (it.y || 'n.d.') + '). *' + (it.t || 'Untitled') + '*.' + (it.pub ? ' ' + it.pub + '.' : '');
 }
-function citeRefTitle(style, rtl) {
-  if (rtl) return 'רשימת מקורות';
-  if (style === 'modern-language-association') return 'Works Cited';
-  if (/^chicago-notes/.test(style)) return 'Bibliography';
-  return 'References';
+// lang: the book's language. (Without one, a right-to-left book is taken to be Hebrew.)
+function citeRefTitle(style, rtl, lang) {
+  const n = namesFor(lang || (rtl ? 'he' : 'en'));
+  return style === 'modern-language-association' ? n.works : /^chicago-notes/.test(style) ? n.bib : n.refs;
 }
 // CSL-JSON for one item from the local API's include=csljson (a string or an array).
 function citeCslOf(v) {

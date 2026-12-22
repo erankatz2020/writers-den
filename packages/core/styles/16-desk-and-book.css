@@ -66,14 +66,14 @@
 .wr-np-ch:hover { background: var(--wd-background-modifier-hover); }
 .wr-np-ch.is-sel { background: var(--wd-background-secondary); font-weight: 600; }
 .wr-np-num { width: 28px; flex: none; color: var(--wd-text-muted); font-size: .9em; }
-.wr-np-here { display: inline-flex; margin-left: 8px; color: var(--wd-interactive-accent); }
+.wr-np-here { display: inline-flex; margin-inline-start: 8px; color: var(--wd-interactive-accent); }
 .wr-np-here svg { width: 14px; height: 14px; }
 .wr-np-dots { flex: 1 1 16px; min-width: 16px; margin: 10px 10px 0; border-bottom: 2px dotted var(--wd-background-modifier-border-hover); }
 .wr-np-words { color: var(--wd-text-muted); font-size: .85em; }
 .wr-np-new { align-self: flex-start; margin-top: 10px; background: transparent; box-shadow: none; border: 0; color: var(--wd-text-muted); cursor: pointer; }
 .wr-np-new:hover { color: var(--wd-text-normal); }
 /* A bookmark ribbon with a notched end, drawn with borders: the two side borders meet the clear bottom border at the notch (82% down, centred). */
-.wr-np-ribbon { position: absolute; top: 0; right: 40px; box-sizing: border-box; width: 14px; height: 52px; border: solid var(--wd-interactive-accent); border-width: 0 7px 9.36px; border-bottom-color: transparent; }
+.wr-np-ribbon { position: absolute; top: 0; inset-inline-end: 40px; box-sizing: border-box; width: 14px; height: 52px; border: solid var(--wd-interactive-accent); border-width: 0 7px 9.36px; border-bottom-color: transparent; }
 .wr-np-lines { padding-top: 4px; }
 .wr-np-actions { margin-top: auto; padding-top: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
 .wr-np-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 24px; font-style: italic; color: var(--wd-text-muted); }

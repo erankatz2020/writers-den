@@ -221,7 +221,7 @@
  * @property {(el:HTMLElement) => (((key:string, newKey:string) => void)|null)} keyFixer   For a citation shown in the editor: a function that swaps a misspelt key for a suggested one; null elsewhere.
  * @property {(el:(HTMLElement|null)) => void} hoverAt   The mouse is on this citation (or on none): show its card, or let it go.
  *
- * @typedef {object} HostCiteBook   citeBook(texts, style, opt), citeBookNote(cb), citeRefsChapter(cb, style, rtl), citeSuggest(key, max), citeSourcesName().
+ * @typedef {object} HostCiteBook   citeBook(texts, style, opt), citeBookNote(cb), citeRefsChapter(cb, style, book), citeSuggest(key, max), citeSourcesName().
  *
  * @typedef {object} HostProjectCreate   wikiTemplate(cat), wikiLinkEvent(file, patch), createProject(options, open): open({kind, o, folder, first|ms}) shows the new project.
  *

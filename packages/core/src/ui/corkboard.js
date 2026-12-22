@@ -3,6 +3,7 @@
 // reorder them (saved to _order.md, the same order the Shelf and Organizer use). It builds on the Organizer screen.
 // Moved out of src/plugin.js (phase 3 of the shared core split): it asks a Host (see ../host.js) instead of the plugin
 // class and Obsidian.
+const { applyDir, isRtlEl } = require('./direction');
 const { FLAGS } = require('../logic/organizer');
 const { fmtN } = require('../logic/format');
 const { OrganizerUI } = require('./organizer');
@@ -28,7 +29,7 @@ class CorkboardUI extends OrganizerUI {
   }
   render() {
     const c = this.contentEl, host = this.host, s = host.settings.get();
-    c.empty(); c.addClass('wr-og-view'); c.tabIndex = 0;
+    c.empty(); c.addClass('wr-og-view'); c.tabIndex = 0; applyDir(host, c, this.scope);
     if (this.cwd !== null && !(this.cwd + '/').startsWith(this.rootFolder.path === '/' ? '' : this.rootFolder.path + '/')) this.cwd = null;
     const head = c.createDiv({ cls: 'wr-og-head' });
     const sel = head.createEl('select', { cls: 'dropdown' });
@@ -127,7 +128,7 @@ class CorkboardUI extends OrganizerUI {
         const zone = (e) => {
           const r = card.getBoundingClientRect(), x = r.width ? (e.clientX - r.left) / r.width : 0.5;
           if (n.isFolder && x > 0.25 && x < 0.75) return 'into';
-          return e.clientX > r.left + r.width / 2 ? 'after' : 'before';
+          return (e.clientX > r.left + r.width / 2) !== isRtlEl(card) ? 'after' : 'before';
         };
         card.addEventListener('dragover', (e) => { if (!this.drag || this.drag.has(f.path)) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'move'; this.clearDrop(); card.addClass('is-drop-' + zone(e)); });
         card.addEventListener('drop', (e) => {

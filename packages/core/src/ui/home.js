@@ -4,6 +4,7 @@
 // to open and the other files. The Obsidian tab (HomeView in src/plugin.js) only keeps the tab's state and the vault's
 // events; opening a file in this tab and a few other things go through the Host's `home` group. Moved out of
 // src/plugin.js (phase 6): it asks a Host (see ../host.js) instead of the plugin class and Obsidian.
+const { applyDir, projectDirection, setProjectDirection } = require('./direction');
 const { chNumber } = require('../logic/chapters');
 const { parseLog } = require('../logic/log');
 const { parseOutline } = require('../logic/outline');
@@ -63,6 +64,7 @@ class HomeUI {
     const c = this.contentEl;
     c.empty();
     if (this.projectPath && !this.isFile(this.host.files.get(this.host.files.normalizePath(this.projectPath + '/_project.md')))) this.projectPath = null;
+    applyDir(this.host, c, this.projectPath);
     this.syncTitle();
     if (this.projectPath) await this.drawProject(c); else await this.drawProjects(c);
   }
@@ -324,6 +326,15 @@ class HomeUI {
     rp.createDiv({ cls: 'wr-hm-sub', text: words.toLocaleString() + ' words in the book so far' + (days ? ' · ' + days + (days === 1 ? ' day' : ' days') + ' written · ' + this.mins(mins) + ' at the desk' : '') });
     rp.createEl('button', { cls: 'wr-dk-link', text: 'Open the full writing log ›' }).addEventListener('click', () => host.openHistory());
   }
+  // Text direction: found from the writing itself, or set for the whole project.
+  dirMenu(e, path) {
+    const cur = projectDirection(this.host, path), m = new Menu(this.host);
+    const set = (mode) => setProjectDirection(this.host, path, mode);   // the open screens follow when _project.md changes (refreshDir)
+    for (const [mode, title, icon] of [['auto', 'Automatic (each paragraph by its own letters)', 'languages'], ['ltr', 'Always left to right', 'pilcrow-right'], ['rtl', 'Always right to left', 'pilcrow-left']]) {
+      m.addItem((i) => i.setTitle(title).setIcon(icon).setChecked(!!cur && cur.mode === mode).onClick(() => { set(mode).catch((x) => { console.error(x); this.host.ui.notice('The direction could not be saved: ' + (x && x.message ? x.message : x)); }); }));
+    }
+    m.showAtMouseEvent(e);
+  }
   // Open a chapter and put the cursor at its very end, ready to carry on.
   async pickUp(f) { await this.tab.pickUp(f, this.isChapter(f)); }
   async drawProject(c) {
@@ -336,6 +347,7 @@ class HomeUI {
     this.btn(top, 'chevron-left', '', 'Back to Writing Projects', () => this.projectTo(null));
     const crumb = top.createEl('h2'); const cl = crumb.createSpan({ cls: 'wr-hm-crumb is-link', text: 'Writing Projects / ' }); cl.addEventListener('click', () => this.projectTo(null)); crumb.createSpan({ text: name }).setAttribute('dir', 'auto');
     top.createDiv({ cls: 'wr-bs-spacer' });
+    this.btn(top, 'languages', '', 'Text direction of this project', (e) => this.dirMenu(e, path));
     this.btn(top, 'trash-2', '', 'Delete this project (moves the whole folder to the trash)', () => host.home.askDeleteProject(path));
     const desk = c.createDiv({ cls: 'wr-dk' });
     const chapters = await this.orderedChapters(folder);
