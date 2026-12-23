@@ -107,7 +107,7 @@ function newProjectDialog(host) {
       host.ui.folderSuggest(loc);
       loc.value = s.projectFolder || '';
       const sel = (l, opts) => { const x = row(l).createEl('select', { cls: 'dropdown' }); for (const [v, t] of opts) x.createEl('option', { value: v, text: t }); return x; };
-      const kind = sel('Kind', [['book', 'Book or story'], ['screenplay', 'Screenplay (Fountain, one file per scene)'], ['stageplay', 'Stage play (one file per scene)'], ['comic', 'Comic script (one file per page)'], ['academic', 'Academic or non-fiction (with citations)']]);
+      const kind = sel('Kind', [['book', 'Book or story'], ['academic', 'Academic or non-fiction (with citations)'], ['screenplay', 'Screenplay (Fountain, one file per scene)'], ['stageplay', 'Stage play (one file per scene)'], ['comic', 'Comic script (one file per page)']]);
       // The starting names, in any language: a ready-made set to begin from, then the names themselves, which the writer can change.
       // What was changed is remembered per language (settings.newNames) and offered again next time.
       const mem = s.newNames || (s.newNames = {});
