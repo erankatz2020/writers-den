@@ -5,6 +5,7 @@
 const { dirMode } = require('../logic/direction');
 const { exEpub, exBook, exDocx, exFootnotes, exHtmlDoc, exIsRtl, exMarkdown, exNotes, exPlain } = require('../logic/export');
 const { parseNotepad } = require('../logic/notepad');
+const { compileFountain } = require('../logic/script-compile');
 
 class CompileBook {
   constructor(host, hooks) { this.host = host; this.hooks = hooks || {}; }
@@ -48,7 +49,19 @@ class CompileBook {
     });
     return added;
   }
+  // A script: the chosen scenes as one Fountain file in the project's _export folder.
+  async compileScript(folder, chosen, o) {
+    const ad = this.host.raw, scenes = [];
+    for (const ch of chosen) scenes.push({ name: ch.name, text: await this.host.files.read(ch.file) });
+    const text = compileFountain(scenes, { titlePage: o.titlePage, sceneNumbers: o.sceneNumbers, title: o.title, author: o.author, credit: o.author ? 'Written by' : '' });
+    const dir = this.host.files.normalizePath(folder.path + '/_export');
+    if (!(await ad.exists(dir))) await ad.mkdir(dir);
+    const p = dir + '/' + (o.title.replace(/[\\/:*?"<>|]/g, '-').trim() || 'Script') + '.fountain';
+    await ad.write(p, text);
+    return { path: p };
+  }
   async compileBook(folder, chosen, o) {
+    if (o.format === 'fountain') return this.compileScript(folder, chosen, o);
     const ad = this.host.raw;
     let notepad = null;
     if (o.comments || o.tasks) {

@@ -209,3 +209,9 @@ Write the date, version and anything that failed at the bottom of each run:
 - Scene heading: Tab to INT. : Wiki locations and places used in this script are listed; pick one, " - " is added and the times of day follow.
 - Settings > Scripts > Wiki suggestions off: no lists. A normal chapter note never shows the list.
 
+
+## Scripts: compile and length
+- [ ] In a Screenplay project, Compile / export lists scenes (not chapters), with pages next to each, and the one format is Fountain script. Export writes `_export/<title>.fountain`; open it: no properties, a title page when ticked, blank line between scenes.
+- [ ] Scene numbers on: each heading ends in `#1#`, `#2#`… and exporting again does not double them.
+- [ ] The project's Home shows pages per scene, and under the book "N pages · about M min".
+- [ ] A book project's Compile window is unchanged.

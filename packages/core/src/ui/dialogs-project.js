@@ -7,6 +7,7 @@ const { NAMES, nameList, sectionNames } = require('../logic/names');
 const { KINDS, ACADEMIC_TEMPLATES } = require('../logic/project');
 const { CITE_STYLES } = require('../logic/cite');
 const { EX_FORMATS } = require('../logic/export');
+const { scriptLength, fmtPages } = require('../logic/script-compile');
 const { FLAGS } = require('../logic/organizer');
 const { tlEndProblem } = require('../logic/timeline');
 const { wkKey } = require('../logic/wiki');
@@ -217,15 +218,19 @@ function compileDialog(host, folder, chapters) {
     build(c, ctl) {
       const s = host.settings.get();
       const sel = new Set(chapters.map((ch) => ch.file.path));
+      const pfile = host.files.get(host.files.normalizePath(folder.path + '/_project.md'));
+      const script = !!pfile && !pfile.children && (host.files.frontmatter(pfile) || {}).kind === 'screenplay';   // a screenplay: scenes, one .fountain file
+      const unit = script ? 'scene' : 'chapter';
+      const FORMATS = script ? { fountain: 'Fountain script (.fountain)' } : EX_FORMATS;
       c.addClass('wr-ex');
       const field = (label) => { const r = c.createDiv({ cls: 'wr-ex-row' }); r.createSpan({ cls: 'wr-ex-lab', text: label }); return r; };
       const t = field('Title').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto' } }); t.value = folder.name;
       const a = field('Author').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto' } }); a.value = s.exportAuthor || '';
       a.addEventListener('change', async () => { s.exportAuthor = a.value.trim(); await host.settings.save(); });
       const f = field('Format').createEl('select', { cls: 'dropdown' });
-      for (const [k, l] of Object.entries(EX_FORMATS)) f.createEl('option', { text: l, attr: { value: k } });
-      f.value = EX_FORMATS[s.exportFormat] ? s.exportFormat : 'docx';
-      f.addEventListener('change', async () => { s.exportFormat = f.value; await host.settings.save(); });
+      for (const [k, l] of Object.entries(FORMATS)) f.createEl('option', { text: l, attr: { value: k } });
+      f.value = FORMATS[s.exportFormat] ? s.exportFormat : Object.keys(FORMATS)[0];
+      f.addEventListener('change', async () => { if (!script) { s.exportFormat = f.value; await host.settings.save(); } });
       let list = null, count = null;
       const drawList = () => {
         list.empty();
@@ -238,9 +243,9 @@ function compileDialog(host, folder, chapters) {
           i.addEventListener('change', () => { if (i.checked) sel.add(ch.file.path); else sel.delete(ch.file.path); drawList(); });
           row.createSpan({ cls: 'wr-ex-name', text: ch.name, attr: { dir: 'auto' } });
           if (FLAGS[ch.flag]) row.createSpan({ cls: 'wr-ex-flag', text: FLAGS[ch.flag].label });
-          row.createSpan({ cls: 'wr-ex-words', text: ch.words.toLocaleString() + ' words' });
+          row.createSpan({ cls: 'wr-ex-words', text: script ? (ch.pages || '') : ch.words.toLocaleString() + ' words' });
         }
-        count.setText(n + ' of ' + chapters.length + ' chapters');
+        count.setText(n + ' of ' + chapters.length + ' ' + unit + 's');
       };
       const chk = (label, key, onChange) => {
         const l = c.createEl('label', { cls: 'wr-ex-chk' });
@@ -249,10 +254,13 @@ function compileDialog(host, folder, chapters) {
         i.addEventListener('change', async () => { s[key] = i.checked; await host.settings.save(); if (onChange) onChange(); });
       };
       chk('Title page', 'exportTitlePage');
-      chk('Page numbers (Word and PDF)', 'exportPageNumbers');
-      chk('Skip chapters flagged Draft', 'exportSkipDrafts', () => drawList());
-      chk('Add my comments (as notes at the end of each chapter)', 'exportComments');
-      chk('Add my tasks (as notes at the end of each chapter, plus open Notepad tasks)', 'exportTasks');
+      if (script) chk('Scene numbers (added to each scene heading as #1#)', 'exportSceneNumbers');
+      else chk('Page numbers (Word and PDF)', 'exportPageNumbers');
+      chk('Skip ' + unit + 's flagged Draft', 'exportSkipDrafts', () => drawList());
+      if (!script) {
+        chk('Add my comments (as notes at the end of each chapter)', 'exportComments');
+        chk('Add my tasks (as notes at the end of each chapter, plus open Notepad tasks)', 'exportTasks');
+      }
 
       const head = c.createDiv({ cls: 'wr-ex-head' });
       count = head.createSpan({ cls: 'wr-ex-count' });
@@ -260,6 +268,7 @@ function compileDialog(host, folder, chapters) {
       all.addEventListener('click', () => { chapters.forEach((ch) => sel.add(ch.file.path)); drawList(); });
       none.addEventListener('click', () => { sel.clear(); drawList(); });
       list = c.createDiv({ cls: 'wr-ex-list' });
+      if (script) Promise.all(chapters.map(async (ch) => { try { ch.pages = fmtPages(scriptLength(await host.files.cachedRead(ch.file)).pages); } catch { /* none */ } })).then(drawList);
       drawList();
 
       const foot = c.createDiv({ cls: 'wr-ex-foot' });
@@ -269,11 +278,11 @@ function compileDialog(host, folder, chapters) {
       cancel.addEventListener('click', () => ctl.close());
       go.addEventListener('click', async () => {
         const chosen = chapters.filter((ch) => sel.has(ch.file.path) && !(s.exportSkipDrafts && ch.flag === 'draft'));
-        if (!chosen.length) { warn(status, 'Pick at least one chapter.'); return; }
+        if (!chosen.length) { warn(status, 'Pick at least one ' + unit + '.'); return; }
         go.disabled = true; say(status, 'Working…');
         try {
-          const out = await host.project.compile(folder, chosen, { title: t.value.trim() || folder.name, author: a.value.trim(), format: f.value, titlePage: !!s.exportTitlePage, pageNumbers: !!s.exportPageNumbers, comments: !!s.exportComments, tasks: !!s.exportTasks });
-          host.ui.notice(out.note || 'Exported ' + chosen.length + (chosen.length === 1 ? ' chapter' : ' chapters') + ' to ' + out.path, 8000);
+          const out = await host.project.compile(folder, chosen, { title: t.value.trim() || folder.name, author: a.value.trim(), format: f.value, titlePage: !!s.exportTitlePage, sceneNumbers: !!s.exportSceneNumbers, pageNumbers: !!s.exportPageNumbers, comments: !!s.exportComments, tasks: !!s.exportTasks });
+          host.ui.notice(out.note || 'Exported ' + chosen.length + ' ' + unit + (chosen.length === 1 ? '' : 's') + ' to ' + out.path, 8000);
           ctl.close();
           host.workspace.showInFolder(out.path);
         } catch (e) { console.error(e); warn(status, 'Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
