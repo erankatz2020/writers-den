@@ -124,8 +124,8 @@ class HomeUI {
       for (const pr of vis) {
         const r = list.createDiv({ cls: 'wr-hp-row', attr: { role: 'button', tabindex: '0' } });
         r.createSpan({ cls: 'wr-hp-name', text: pr.name }).setAttribute('dir', 'auto');
-        const n = pr.chs.length;
-        r.createSpan({ cls: 'wr-hm-sub wr-hp-meta', text: n + (n === 1 ? ' chapter' : ' chapters') + (pr.last ? ' · ' + this.when(pr.last) : '') });
+        const n = pr.chs.length, w = this.isScreenplay(pr.path) ? 'scene' : 'chapter';
+        r.createSpan({ cls: 'wr-hm-sub wr-hp-meta', text: n + ' ' + w + (n === 1 ? '' : 's') + (pr.last ? ' · ' + this.when(pr.last) : '') });
         r.addEventListener('click', () => this.projectTo(pr.path));
         r.addEventListener('contextmenu', (e) => { e.preventDefault(); const m = new Menu(host); m.addItem((i) => i.setTitle('Delete project…').setIcon('trash-2').onClick(() => host.home.askDeleteProject(pr.path))); m.showAtMouseEvent(e); });
         r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.projectTo(pr.path); } });
@@ -215,11 +215,14 @@ class HomeUI {
     const n = chNumber(this.host.files.frontmatter(f));
     return n != null ? n : chapters.indexOf(f) + 1;
   }
+  // A screenplay project calls its parts scenes, and a new one is a script scene (Fountain), not a plain chapter note.
+  isScreenplay(path) { return (this.host.files.frontmatter(this.host.files.get(this.host.files.normalizePath(path + '/_project.md'))) || {}).kind === 'screenplay'; }
   // Create something in the project through the usual dialog, then open it. A chapter goes in the chapters folder.
   async createKind(k, folder, path) {
     const host = this.host;
+    if (k === 'text' && this.isScreenplay(path)) k = 'script';
     if (k === 'wiki') { host.wiki.newEntry(path, '', (f) => f && host.home.openWiki(path, f.path)); return; }
-    if (k === 'text') folder = await host.outline.newChapterFolder(folder);
+    if (k === 'text' || k === 'script') folder = await host.outline.newChapterFolder(folder);
     newFileDialog(host, folder, async (o) => {
       const f = await host.shelf.createKindFile(folder, o);
       if (!f) return;
@@ -227,7 +230,7 @@ class HomeUI {
       else if (k === 'outline') await host.shelf.openOutline(f);
       else if (k === 'cards') await host.shelf.openCardstack(f);
       else if (k === 'manuscript') await host.shelf.openManuscript(f);
-      else if (k === 'text') await this.openFile(f);
+      else if (k === 'text' || k === 'script') await this.openFile(f);
       else await host.workspace.openFile(f);   // a canvas and the rest open in a new tab, like the Materials page
     }, k, true);
   }
@@ -374,7 +377,7 @@ class HomeUI {
     for (const [key, icon, label, tip] of DESK_RAIL) rbtn(icon, label, tip, open[key]);
     rbtn('plus', 'New', 'Create something new', (ev) => {
       const m = new Menu(host);
-      m.addItem((i) => i.setTitle('Chapter').setIcon('file-text').onClick(() => this.createKind('text', folder, path)));
+      m.addItem((i) => i.setTitle(unit === 'scene' ? 'Scene' : 'Chapter').setIcon(unit === 'scene' ? 'clapperboard' : 'file-text').onClick(() => this.createKind('text', folder, path)));
       m.addSeparator();
       for (const [k, label, icon] of [['cards', 'Cards', 'layout-grid'], ['wiki', 'Wiki entry', 'users']]) m.addItem((i) => i.setTitle(label).setIcon(icon).onClick(() => this.createKind(k, folder, path)));
       m.addSeparator();
@@ -383,7 +386,7 @@ class HomeUI {
     }).addClass('is-new');
     // the open book: contents on the left page; the right page turns between the chapter preview, Materials and Progress
     const academic = (host.files.frontmatter(marker) || {}).kind === 'academic';
-    const unit = academic ? 'section' : 'chapter', UNIT = unit.toUpperCase();
+    const unit = academic ? 'section' : this.isScreenplay(path) ? 'scene' : 'chapter', UNIT = unit.toUpperCase();
     const chSet = new Set(chapters.map((f) => f.path));
     const mats = this.materials(path, chSet);
     const matCount = mats.manuscript.length + mats.cards.length + mats.canvas.length + mats.other.length;

@@ -161,6 +161,9 @@ function newProjectDialog(host) {
         if (ex && ex.wiki) rowOf(ex.wiki).toggle(!ac);
         if (ch1Label) ch1Label.setText(ac ? ' Open the manuscript when it is ready' : kind.value === 'screenplay' ? ' Create the first scene now and open it' : ' Create the first chapter now and open it');
         name.placeholder = ac ? 'My Paper' : 'My Book';
+        const sp = kind.value === 'screenplay';
+        rowOf(word).querySelector('.wr-ex-lab').setText(sp ? 'Scene name' : 'Chapter name');
+        rowOf(count).querySelector('.wr-ex-lab').setText(sp ? 'Planned scenes' : 'Planned chapters');
       };
       kind.addEventListener('change', () => { fill(); academicFields(); });
       style.addEventListener('change', academicFields);

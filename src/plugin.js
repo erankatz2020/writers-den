@@ -890,6 +890,12 @@ module.exports = class WritersDen extends Plugin {
     this.addCommand({ id: 'notepad-slide', name: 'Notepad: slide in/out', callback: () => this.slideNotepad() });
     this.app.workspace.onLayoutReady(() => { if (this.settings.slideEdge) this.makeOverlay(); if (this.settings.shelfEdge) this.makeShelfOverlay(); this.ensurePanels(); });
     this.addCommand({ id: 'new-project', name: 'New Project', callback: () => newProjectDialog(this.host) });
+    this.addCommand({ id: 'new-script-scene', name: 'New script scene (Fountain)', callback: async () => {
+      const pf = this.projectFolder(this.contextFile());
+      if (!pf) { new Notice('Open a note inside a project first.'); return; }
+      const folder = await this.host.outline.newChapterFolder(pf);
+      newFileDialog(this.host, folder, async (o) => { const f = await this.host.shelf.createKindFile(folder, o); if (f) await this.app.workspace.getLeaf(false).openFile(f); }, 'script', true);
+    } });
     this.addCommand({ id: 'make-project', name: 'Make this note\'s folder a project (own notepad)', callback: () => this.makeProject() });
     this.registerEvent(this.app.workspace.on('editor-menu', (menu, editor) => {
       const t = editor.getSelection();
