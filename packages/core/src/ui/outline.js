@@ -57,6 +57,11 @@ class OutlineUI {
       } while (this._again);
     } finally { this._busy = false; }
   }
+  // A screenplay project calls its parts scenes.
+  t(text) {
+    const mk = this.folder ? this.host.files.get(this.host.files.normalizePath(this.folder.path + '/_project.md')) : null;
+    return mk && (this.host.files.frontmatter(mk) || {}).kind === 'screenplay' ? text.replace(/chapter/g, 'scene').replace(/Chapter/g, 'Scene') : text;
+  }
   render() {
     const c = this.contentEl, host = this.host;
     c.empty(); c.addClass('wr-ol-view'); applyDir(host, c, this.scope);
@@ -75,7 +80,7 @@ class OutlineUI {
     if (!this.file) {
       const box = c.createDiv({ cls: 'wr-og-empty' });
       box.createDiv({ text: 'This project has no outline yet.' });
-      const b = box.createEl('button', { text: 'Create an outline from the current chapters', cls: 'mod-cta' });
+      const b = box.createEl('button', { text: this.t('Create an outline from the current chapters'), cls: 'mod-cta' });
       b.addEventListener('click', async () => { const f = await host.outline.create(this.folder); if (f) { this.filePath = f.path; this.draw(); } });
       return;
     }
@@ -88,11 +93,11 @@ class OutlineUI {
     this.btn(tb, 'plus', 'Add act', 'Add an act (# heading)', () => this.addAct());
     this.btn(tb, 'undo-2', '', 'Undo (Ctrl/Cmd+Z)', () => this.step(-1));
     this.btn(tb, 'redo-2', '', 'Redo (Ctrl/Cmd+Shift+Z)', () => this.step(1));
-    const db = this.btn(tb, 'align-left', 'Details', 'Show or hide the details under each chapter', () => { this.details = !this.details; this.render(); });
+    const db = this.btn(tb, 'align-left', 'Details', this.t('Show or hide the details under each chapter'), () => { this.details = !this.details; this.render(); });
     if (this.details) db.addClass('is-on');
     this.btn(tb, 'file-text', 'Edit as text', 'Open the outline note', () => host.outline.openRaw(this.file));
     this.statusEl = tb.createSpan({ cls: 'wr-og-status', text: this.msg });
-    tb.createSpan({ cls: 'wr-ol-hint', text: host.settings.get().outlineOwnsOrder ? 'The outline sets the chapter order.' : 'Chapter order is not synced (turn it on in settings).' });
+    tb.createSpan({ cls: 'wr-ol-hint', text: host.settings.get().outlineOwnsOrder ? this.t('The outline sets the chapter order.') : this.t('Chapter order is not synced (turn it on in settings).') });
 
     const wrap = c.createDiv({ cls: 'wr-ol-wrap' });
     wrap.tabIndex = 0;
@@ -101,11 +106,11 @@ class OutlineUI {
       const es = wrap.createDiv({ cls: 'wr-ol-empty' });
       const ic = es.createDiv({ cls: 'wr-ol-empty-ic' }); host.ui.icon(ic, 'list-tree');
       es.createDiv({ cls: 'wr-ol-empty-t', text: 'Start your outline' });
-      es.createDiv({ cls: 'wr-ol-empty-s', text: 'Acts hold chapters, and chapters can hold details. Plan first, create the files when you are ready.' });
+      es.createDiv({ cls: 'wr-ol-empty-s', text: this.t('Acts hold chapters, and chapters can hold details. Plan first, create the files when you are ready.') });
       const eb = es.createEl('button', { text: 'Add your first act', cls: 'mod-cta' });
       eb.addEventListener('click', () => this.addAct());
       const hints = es.createDiv({ cls: 'wr-ol-empty-h' });
-      for (const [k, t] of [['Enter', 'new chapter below'], ['Tab', 'make it a detail of the chapter above'], ['Alt + ↑ ↓', 'move a chapter'], ['Ctrl/Cmd + Z', 'undo']]) { const r = hints.createDiv(); r.createEl('kbd', { text: k }); r.createSpan({ text: ' ' + t }); }
+      for (const [k, t] of [['Enter', this.t('new chapter below')], ['Tab', this.t('make it a detail of the chapter above')], ['Alt + ↑ ↓', this.t('move a chapter')], ['Ctrl/Cmd + Z', 'undo']]) { const r = hints.createDiv(); r.createEl('kbd', { text: k }); r.createSpan({ text: ' ' + t }); }
     }
     acts.forEach((a, ai) => this.drawAct(wrap, a, ai));
     const linked = new Set();
@@ -115,7 +120,7 @@ class OutlineUI {
     if (unlisted.length) {
       const box = wrap.createDiv({ cls: 'wr-ol-unlisted' });
       const bh = box.createDiv({ cls: 'wr-ol-unhead' });
-      bh.createSpan({ cls: 'wr-ol-empty-s', text: 'Chapter files not in the outline' });
+      bh.createSpan({ cls: 'wr-ol-empty-s', text: this.t('Chapter files not in the outline') });
       const all = bh.createEl('button', { text: 'Import all (' + unlisted.length + ')', cls: 'wr-og-btn' });
       all.addEventListener('click', () => this.addUnlisted(unlisted.map((f) => f.basename)));
       for (const f of unlisted) {
@@ -151,8 +156,8 @@ class OutlineUI {
       chev.addEventListener('click', () => { if (closed) this.collapsed.delete(key); else this.collapsed.add(key); this.render(); });
       h.createSpan({ cls: 'wr-ol-atitle', text: a.title, attr: { dir: 'auto' } });
       const w = a.chapters.reduce((s, ch) => s + ch.words, 0);
-      h.createSpan({ cls: 'wr-ol-acount', text: a.chapters.length + (a.chapters.length === 1 ? ' chapter' : ' chapters') + (w ? ' · ' + fmtN(w) + ' words' : '') });
-      const add = h.createSpan({ cls: 'wr-ol-iconbtn', attr: { 'aria-label': 'Add chapter' } }); this.host.ui.icon(add, 'plus');
+      h.createSpan({ cls: 'wr-ol-acount', text: a.chapters.length + this.t(a.chapters.length === 1 ? ' chapter' : ' chapters') + (w ? ' · ' + fmtN(w) + ' words' : '') });
+      const add = h.createSpan({ cls: 'wr-ol-iconbtn', attr: { 'aria-label': this.t('Add chapter') } }); this.host.ui.icon(add, 'plus');
       add.addEventListener('click', (e) => { e.stopPropagation(); this.addChapter(ai); });
       const more = h.createSpan({ cls: 'wr-ol-iconbtn', attr: { 'aria-label': 'More' } }); this.host.ui.icon(more, 'more-horizontal');
       more.addEventListener('click', (e) => { e.stopPropagation(); this.actMenu(e, ai); });
@@ -175,7 +180,7 @@ class OutlineUI {
     if (closed) return;
     const list = box.createDiv({ cls: 'wr-ol-chs' });
     a.chapters.forEach((ch, ci) => this.drawChapter(list, a, ai, ch, ci));
-    if (!a.chapters.length) list.createDiv({ cls: 'wr-ol-none', text: 'No chapters yet' });
+    if (!a.chapters.length) list.createDiv({ cls: 'wr-ol-none', text: this.t('No chapters yet') });
     list.addEventListener('dragover', (e) => { if (this.drag && this.drag.kind === 'chapter' && e.target === list) { e.preventDefault(); this.clearDrop(); list.addClass('is-drop-into'); } });
     list.addEventListener('drop', (e) => { if (this.drag && this.drag.kind === 'chapter' && e.target === list) { e.preventDefault(); const d = this.drag; this.drag = null; this.clearDrop(); this.moveChapter(d, ai, a.chapters.length); } });
   }
@@ -190,7 +195,7 @@ class OutlineUI {
     const grip = row.createDiv({ cls: 'wr-ol-grip' }); this.host.ui.icon(grip, 'grip-vertical');
     const main = row.createDiv({ cls: 'wr-ol-main' });
     const tl = main.createDiv({ cls: 'wr-ol-titleline' });
-    tl.createSpan({ cls: 'wr-ol-num', text: String(this.chapterNumber(ai, ci)), attr: { 'aria-label': 'Chapter number, from the outline order' } });
+    tl.createSpan({ cls: 'wr-ol-num', text: String(this.chapterNumber(ai, ci)), attr: { 'aria-label': this.t('Chapter number, from the outline order') } });
     const shown = ch.link ? (ch.link.alias || ch.link.target.split('/').pop()) : ch.text;
     const tt = tl.createSpan({ cls: 'wr-ol-title', text: shown, attr: { dir: 'auto' } });
     tt.addEventListener('click', (e) => { if (this.cur === ai + ':' + ci) { e.stopPropagation(); this.renameChapter(tl, tt, ai, ci, ch, shown); } });
@@ -308,7 +313,7 @@ class OutlineUI {
     this.host.ui.askName('New act', '', (v) => this.mutate((m) => { m.acts.push({ raw: '# ' + v, title: v, notes: [], chapters: [] }); }));
   }
   addChapter(ai, at) {
-    this.host.ui.askName('New chapter (planned, no file yet)', '', (v) => this.mutate((m) => { const l = m.acts[ai].chapters; l.splice(at == null ? l.length : at, 0, makeChapter('## ' + v, v)); }));
+    this.host.ui.askName(this.t('New chapter (planned, no file yet)'), '', (v) => this.mutate((m) => { const l = m.acts[ai].chapters; l.splice(at == null ? l.length : at, 0, makeChapter('## ' + v, v)); }));
   }
   addDetail(ai, ci) {
     this.host.ui.askName('New detail', '', (v) => this.mutate((m) => { m.acts[ai].chapters[ci].body.push('- ' + v); }));
@@ -377,11 +382,11 @@ class OutlineUI {
     }
     m.addSeparator();
     m.addItem((i) => i.setTitle('Add detail').setIcon('list-plus').onClick(() => this.addDetail(ai, ci)));
-    if (!ch.file) m.addItem((i) => i.setTitle('Rename').setIcon('pencil').onClick(() => this.host.ui.askName('Rename chapter', ch.text, (v) => this.mutate((mm) => { const c = mm.acts[ai].chapters[ci]; c.raw = '## ' + v; c.text = v; c.link = null; }))));
+    if (!ch.file) m.addItem((i) => i.setTitle('Rename').setIcon('pencil').onClick(() => this.host.ui.askName(this.t('Rename chapter'), ch.text, (v) => this.mutate((mm) => { const c = mm.acts[ai].chapters[ci]; c.raw = '## ' + v; c.text = v; c.link = null; }))));
     m.addItem((i) => i.setTitle('Move up').setIcon('arrow-up').onClick(() => { if (ci > 0) this.moveChapter({ a: ai, c: ci }, ai, ci - 1); else if (ai > 0) this.moveChapter({ a: ai, c: ci }, ai - 1, this.model.acts[ai - 1].chapters.length); }));
     m.addItem((i) => i.setTitle('Move down').setIcon('arrow-down').onClick(() => { const n = this.model.acts[ai].chapters.length; if (ci < n - 1) this.moveChapter({ a: ai, c: ci }, ai, ci + 2); else if (ai < this.model.acts.length - 1) this.moveChapter({ a: ai, c: ci }, ai + 1, 0); }));
     m.addItem((i) => i.setTitle('Remove from outline').setIcon('trash').onClick(() => this.mutate((mm) => { mm.acts[ai].chapters.splice(ci, 1); })));
-    if (ch.file) m.addItem((i) => i.setTitle('Delete chapter file…').setIcon('trash-2').onClick(() => this.host.nt.askDelete([ch.file], {
+    if (ch.file) m.addItem((i) => i.setTitle(this.t('Delete chapter file…')).setIcon('trash-2').onClick(() => this.host.nt.askDelete([ch.file], {
       extra: { label: 'Delete note and remove from outline' },
       after: (_deleted, alsoHeading) => { if (alsoHeading) this.mutate((mm) => { const a = mm.acts[ai]; if (a && a.chapters[ci]) a.chapters.splice(ci, 1); }); },
     })));
@@ -389,7 +394,7 @@ class OutlineUI {
   }
   actMenu(e, ai) {
     const m = new Menu(this.host);
-    m.addItem((i) => i.setTitle('Add chapter').setIcon('plus').onClick(() => this.addChapter(ai)));
+    m.addItem((i) => i.setTitle(this.t('Add chapter')).setIcon('plus').onClick(() => this.addChapter(ai)));
     m.addItem((i) => i.setTitle('Rename act').setIcon('pencil').onClick(() => this.host.ui.askName('Rename act', this.model.acts[ai].title, (v) => this.mutate((mm) => { mm.acts[ai].title = v; mm.acts[ai].raw = '# ' + v; }))));
     m.addItem((i) => i.setTitle('Move up').setIcon('arrow-up').onClick(() => { if (ai > 0) this.mutate((mm) => { const [x] = mm.acts.splice(ai, 1); mm.acts.splice(ai - 1, 0, x); }); }));
     m.addItem((i) => i.setTitle('Move down').setIcon('arrow-down').onClick(() => { if (ai < this.model.acts.length - 1) this.mutate((mm) => { const [x] = mm.acts.splice(ai, 1); mm.acts.splice(ai + 1, 0, x); }); }));

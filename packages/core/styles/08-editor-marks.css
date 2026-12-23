@@ -40,3 +40,17 @@
 
 .wr-sh-empty-trash { margin: 4px 0 8px; }
 
+
+/* Scripts (Fountain): one class per line, by element (packages/core/src/editor/script-marks.js). Margins in logical units. */
+.cm-line.wd-sc { font-family: "Courier Prime", "Courier New", Courier, monospace; }
+.cm-line.wd-sc-heading { font-weight: 700; text-transform: uppercase; margin-block-start: 1.2em; }
+.markdown-source-view.mod-cm6 .cm-content > .cm-line.wd-sc-character { text-transform: uppercase; padding-inline-start: 38%; margin-block-start: .6em; }
+.markdown-source-view.mod-cm6 .cm-content > .cm-line.wd-sc-parenthetical { padding-inline-start: 30%; padding-inline-end: 28%; font-style: italic; }
+.markdown-source-view.mod-cm6 .cm-content > .cm-line.wd-sc-dialogue { padding-inline-start: 20%; padding-inline-end: 20%; }
+.cm-line.wd-sc-transition { text-align: end; text-transform: uppercase; margin-block-start: .6em; }
+.cm-line.wd-sc-centered { text-align: center; }
+.cm-line.wd-sc-section { font-weight: 700; color: var(--wd-text-muted); }
+.cm-line.wd-sc-synopsis, .cm-line.wd-sc-note, .cm-line.wd-sc-boneyard { color: var(--wd-text-faint); font-style: italic; }
+.cm-line.wd-sc-pagebreak { color: var(--wd-text-faint); border-block-end: 1px dashed var(--wd-background-modifier-border); }
+.wd-sc-badge { font-family: var(--font-interface); padding: 2px 12px; font: 12px var(--wd-font-ui, inherit); color: var(--wd-text-muted); border-block-start: 1px solid var(--wd-background-modifier-border); background: var(--wd-background-secondary); }
+.wd-sc-badge.is-hidden { display: none; }

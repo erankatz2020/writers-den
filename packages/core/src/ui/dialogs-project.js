@@ -106,7 +106,7 @@ function newProjectDialog(host) {
       host.ui.folderSuggest(loc);
       loc.value = s.projectFolder || '';
       const sel = (l, opts) => { const x = row(l).createEl('select', { cls: 'dropdown' }); for (const [v, t] of opts) x.createEl('option', { value: v, text: t }); return x; };
-      const kind = sel('Kind', [['book', 'Book or story'], ['academic', 'Academic or non-fiction (with citations)']]);
+      const kind = sel('Kind', [['book', 'Book or story'], ['screenplay', 'Screenplay (Fountain, one file per scene)'], ['academic', 'Academic or non-fiction (with citations)']]);
       // The starting names, in any language: a ready-made set to begin from, then the names themselves, which the writer can change.
       // What was changed is remembered per language (settings.newNames) and offered again next time.
       const mem = s.newNames || (s.newNames = {});
@@ -129,8 +129,8 @@ function newProjectDialog(host) {
       const acts = row('Act names').createEl('textarea', { cls: 'wr-ex-in wr-ex-names', attr: { rows: '3', dir: 'auto' } });
       const secs = row('Section names').createEl('textarea', { cls: 'wr-ex-in wr-ex-names', attr: { rows: '7', dir: 'auto' } });
       // the ready-made names for what is chosen now, and the writer's own where there are some
-      const std = () => { const n = NAMES[lang.value]; return { word: n.chapter, acts: n.acts.join('\n'), secs: sectionNames(ACADEMIC_TEMPLATES[template.value].keys, lang.value).join('\n') }; };
-      const keyOf = { word: () => 'word:' + lang.value, acts: () => 'acts:' + lang.value, secs: () => 'secs:' + template.value + ':' + lang.value };
+      const std = () => { const n = NAMES[lang.value]; return { word: kind.value === 'screenplay' ? 'Scene' : n.chapter, acts: n.acts.join('\n'), secs: sectionNames(ACADEMIC_TEMPLATES[template.value].keys, lang.value).join('\n') }; };
+      const keyOf = { word: () => 'word:' + (kind.value === 'screenplay' ? 'script:' : '') + lang.value, acts: () => 'acts:' + lang.value, secs: () => 'secs:' + template.value + ':' + lang.value };
       const boxes = { word, acts, secs };
       const fill = () => { const d = std(); for (const k of Object.keys(boxes)) boxes[k].value = (mem.own || {})[keyOf[k]()] || d[k]; };
       let langPicked = false;
@@ -159,10 +159,13 @@ function newProjectDialog(host) {
         srcRow.toggle(ac);
         rowOf(styleId).toggle(ac && style.value === 'other');
         if (ex && ex.wiki) rowOf(ex.wiki).toggle(!ac);
-        if (ch1Label) ch1Label.setText(ac ? ' Open the manuscript when it is ready' : ' Create the first chapter now and open it');
+        if (ch1Label) ch1Label.setText(ac ? ' Open the manuscript when it is ready' : kind.value === 'screenplay' ? ' Create the first scene now and open it' : ' Create the first chapter now and open it');
         name.placeholder = ac ? 'My Paper' : 'My Book';
+        const sp = kind.value === 'screenplay';
+        rowOf(word).querySelector('.wr-ex-lab').setText(sp ? 'Scene name' : 'Chapter name');
+        rowOf(count).querySelector('.wr-ex-lab').setText(sp ? 'Planned scenes' : 'Planned chapters');
       };
-      kind.addEventListener('change', academicFields);
+      kind.addEventListener('change', () => { fill(); academicFields(); });
       style.addEventListener('change', academicFields);
       const chk = (l, on) => { const r = c.createDiv({ cls: 'wr-ex-row' }); const lb = r.createEl('label'); const i = lb.createEl('input', { attr: { type: 'checkbox' } }); i.checked = !!on; lb.createSpan({ text: ' ' + l }); return i; };
       c.createDiv({ cls: 'wr-ex-status', text: 'Extras' });
