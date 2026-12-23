@@ -31,6 +31,7 @@ function scriptExtensions(plugin) {
     return { line, type, afterCharacter: afterCharacter && (type === 'dialogue' || type === 'parenthetical') };
   }
   const arm = (view, from, type) => armed.set(view, { from, type });
+  plugin.scriptHere = (view) => (isScriptView(view) ? here(view) : null);   // for the suggestions (src/script-suggest.js)
 
   const styling = ViewPlugin.fromClass(class {
     constructor(view) { this.decorations = this.build(view); }
@@ -47,6 +48,8 @@ function scriptExtensions(plugin) {
       if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || !plugin.settings.script.flow || !isScriptView(view)) return false;
       const sel = view.state.selection.main;
       if (!sel.empty) return false;
+      const sg = plugin.scriptSuggest;
+      if (sg) { sg.noteKey(e.key); if (e.key === 'Enter' && sg.wantsEnter()) return false; }   // Enter picks a suggestion
       if (e.key === 'Tab') {
         const h = here(view);
         let to = nextOnTab(h.type, h.afterCharacter);
@@ -54,6 +57,7 @@ function scriptExtensions(plugin) {
         const text = convert(h.line.text, to);
         arm(view, h.line.from, to);   // before the change, so the badge it triggers already shows the new element
         view.dispatch({ changes: { from: h.line.from, to: h.line.to, insert: text }, selection: { anchor: h.line.from + text.length } });
+        if (sg) sg.retrigger();
         e.preventDefault(); return true;
       }
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -63,6 +67,7 @@ function scriptExtensions(plugin) {
         const ins = '\n' + (rule[1] ? '\n' : '');
         arm(view, sel.head + ins.length, rule[0]);
         view.dispatch({ changes: { from: sel.head, insert: ins }, selection: { anchor: sel.head + ins.length } });
+        if (sg) sg.retrigger();
         e.preventDefault(); return true;
       }
       return false;

@@ -54,3 +54,8 @@
 .cm-line.wd-sc-pagebreak { color: var(--wd-text-faint); border-block-end: 1px dashed var(--wd-background-modifier-border); }
 .wd-sc-badge { font-family: var(--font-interface); padding: 2px 12px; font: 12px var(--wd-font-ui, inherit); color: var(--wd-text-muted); border-block-start: 1px solid var(--wd-background-modifier-border); background: var(--wd-background-secondary); }
 .wd-sc-badge.is-hidden { display: none; }
+
+/* The suggestion list on a script's Character and scene heading lines. */
+.wd-sc-sug { display: flex; justify-content: space-between; gap: var(--wd-gap, 16px); align-items: baseline; }
+.wd-sc-sug-name { font-family: 'Courier Prime', 'Courier New', monospace; }
+.wd-sc-sug-note { color: var(--wd-text-muted); font-size: var(--font-ui-smaller, 0.85em); white-space: nowrap; }
