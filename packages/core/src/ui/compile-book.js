@@ -7,6 +7,7 @@ const { exEpub, exBook, exDocx, exFootnotes, exHtmlDoc, exIsRtl, exMarkdown, exN
 const { parseNotepad } = require('../logic/notepad');
 const { compileFountain } = require('../logic/script-compile');
 const { scriptHtml, scriptDocx } = require('../logic/script-export');
+const { scriptFdx } = require('../logic/script-fdx');
 
 class CompileBook {
   constructor(host, hooks) { this.host = host; this.hooks = hooks || {}; }
@@ -50,7 +51,7 @@ class CompileBook {
     });
     return added;
   }
-  // A script: the chosen scenes as one Fountain file, a screenplay PDF or a Word file in the project's _export folder.
+  // A script: the chosen scenes as one Fountain file, a screenplay PDF, a Word file or a Final Draft file in the project's _export folder.
   async compileScript(folder, chosen, o) {
     const ad = this.host.raw, scenes = [];
     for (const ch of chosen) scenes.push({ name: ch.name, text: await this.host.files.read(ch.file) });
@@ -59,6 +60,7 @@ class CompileBook {
     const base = o.title.replace(/[\\/:*?"<>|]/g, '-').trim() || 'Script', path = (ext) => dir + '/' + base + '.' + ext;
     const lay = { title: o.title, author: o.author, titlePage: o.titlePage, sceneNumbers: o.sceneNumbers, paper: o.paper };
     const plain = compileFountain(scenes, { sceneNumbers: false });   // the notes joined; the layout numbers the scenes itself
+    if (o.format === 'fdx') { const p = path('fdx'); await ad.write(p, scriptFdx(plain, lay)); return { path: p }; }
     if (o.format === 'docx') { const p = path('docx'); await ad.writeBinary(p, scriptDocx(plain, lay).buffer); return { path: p }; }
     if (o.format === 'pdf') {
       const hp = path('html'); await ad.write(hp, scriptHtml(plain, lay));

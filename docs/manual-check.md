@@ -218,3 +218,5 @@ Write the date, version and anything that failed at the bottom of each run:
 - [ ] Screenplay PDF (Letter and A4): Courier, heading/action at the left margin, character, dialogue and parentheticals in their columns, page numbers top right from page 2, no number on page 1, scene numbers in both margins when ticked, title page when ticked.
 - [ ] A long speech that crosses a page ends with (MORE) and the next page starts with the name and (CONT'D); a scene heading is never alone at the foot of a page.
 - [ ] Screenplay Word file opens in Word with the same columns and page numbers from page 2; the title page has no number.
+- [ ] Screenplay Compile / export has Final Draft (.fdx); the file opens in Final Draft (or Highland, Fade In, WriterDuet) with scene headings, characters, dialogue and styles right.
+- [ ] Command "Import a script (Final Draft or Fountain)" (and Home's New > Import a script): a .fdx or .fountain file becomes one note per scene after the existing ones; the scenes read the same as the file.

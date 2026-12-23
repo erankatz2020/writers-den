@@ -32,6 +32,7 @@ const { ManuscriptUI, msCollect } = require('../packages/core/src/ui/manuscript'
 const { commentDialog, proseLegendDialog, writingLogDialog } = require('../packages/core/src/ui/dialogs-misc');
 const { citeDialog, citeEditDialog, citeStyleDialog, sourcesDialog } = require('../packages/core/src/ui/dialogs-cite');
 const { wikiCategoryDialog, wikiMentionsDialog, wikiSpellingDialog } = require('../packages/core/src/ui/dialogs-wiki');
+const { importScriptDialog } = require('../packages/core/src/ui/script-import');
 const { newFileDialog, newProjectDialog, compileDialog, chapterMoveDialog, canvasChaptersDialog } = require('../packages/core/src/ui/dialogs-project');
 const { askName, editText, askKind, askDeleteEvent, pickNote, askFolder, pickChapterFile } = require('../packages/core/src/ui/dialogs');
 const { HomeUI } = require('../packages/core/src/ui/home');
@@ -896,6 +897,11 @@ module.exports = class WritersDen extends Plugin {
       if (!pf) { new Notice('Open a note inside a project first.'); return; }
       const folder = await this.host.outline.newChapterFolder(pf);
       newFileDialog(this.host, folder, async (o) => { const f = await this.host.shelf.createKindFile(folder, o); if (f) await this.app.workspace.getLeaf(false).openFile(f); }, 'script', true);
+    } });
+    this.addCommand({ id: 'import-script', name: 'Import a script (Final Draft or Fountain)', callback: async () => {
+      const pf = this.projectFolder(this.contextFile());
+      if (!pf) { new Notice('Open a note inside a project first.'); return; }
+      importScriptDialog(this.host, await this.host.outline.newChapterFolder(pf));
     } });
     this.addCommand({ id: 'make-project', name: 'Make this note\'s folder a project (own notepad)', callback: () => this.makeProject() });
     this.registerEvent(this.app.workspace.on('editor-menu', (menu, editor) => {
