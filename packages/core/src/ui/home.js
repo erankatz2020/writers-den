@@ -14,6 +14,7 @@ const { TYPE_ICONS } = require('../logic/shelf');
 const { DESK_RAIL } = require('../logic/desk');
 const { scriptLength, stripFrontmatter, fmtPages, fmtLength } = require('../logic/script-compile');
 const { Menu } = require('./menu');
+const { importScriptDialog } = require('./script-import');
 const { newFileDialog, chapterMoveDialog } = require('./dialogs-project');
 
 class HomeUI {
@@ -381,6 +382,7 @@ class HomeUI {
       m.addItem((i) => i.setTitle(unit === 'scene' ? 'Scene' : 'Chapter').setIcon(unit === 'scene' ? 'clapperboard' : 'file-text').onClick(() => this.createKind('text', folder, path)));
       m.addSeparator();
       for (const [k, label, icon] of [['cards', 'Cards', 'layout-grid'], ['wiki', 'Wiki entry', 'users']]) m.addItem((i) => i.setTitle(label).setIcon(icon).onClick(() => this.createKind(k, folder, path)));
+      if (unit === 'scene') { m.addSeparator(); m.addItem((i) => i.setTitle('Import a script…').setIcon('file-input').onClick(async () => importScriptDialog(host, await host.outline.newChapterFolder(folder)))); }
       m.addSeparator();
       for (const [k, label] of [['grid', 'Blank canvas']]) m.addItem((i) => i.setTitle(label).setIcon('layout-dashboard').onClick(() => this.createKind(k, folder, path)));
       m.showAtMouseEvent(ev);

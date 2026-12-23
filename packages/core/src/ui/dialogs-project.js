@@ -221,7 +221,7 @@ function compileDialog(host, folder, chapters) {
       const pfile = host.files.get(host.files.normalizePath(folder.path + '/_project.md'));
       const script = !!pfile && !pfile.children && (host.files.frontmatter(pfile) || {}).kind === 'screenplay';   // a screenplay: scenes, one .fountain file
       const unit = script ? 'scene' : 'chapter';
-      const FORMATS = script ? { pdf: 'PDF (screenplay layout)', docx: 'Word (.docx, screenplay layout)', fountain: 'Fountain script (.fountain)' } : EX_FORMATS;
+      const FORMATS = script ? { pdf: 'PDF (screenplay layout)', docx: 'Word (.docx, screenplay layout)', fdx: 'Final Draft (.fdx)', fountain: 'Fountain script (.fountain)' } : EX_FORMATS;
       c.addClass('wr-ex');
       const field = (label) => { const r = c.createDiv({ cls: 'wr-ex-row' }); r.createSpan({ cls: 'wr-ex-lab', text: label }); return r; };
       const t = field('Title').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto' } }); t.value = folder.name;
