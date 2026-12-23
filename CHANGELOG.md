@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
-Screenwriting, part 1: write a script in Fountain, the plain-text screenplay format.
+Screenwriting: write a script in Fountain, the plain-text screenplay format, and take it out as a PDF, Word, Final Draft or plain text. Also stage plays and comic scripts.
 
 - **Screenwriting, part 4b: stage play and comic script.** New Project > **Stage play** (one note per scene) and **Comic script** (one note per page). A note reads by its project's kind, or by the property `den-script: stage` / `comic` / `screenplay`. A stage play: `ACT ONE` and `SCENE 2 - THE KITCHEN` lines (in capitals) are centred headings, stage directions are indented in italics, names are centred; Tab cycles stage direction, character, act / scene. A comic script: `PAGE ONE`, `PANEL 1`, description, `NAME (OS): words`, `CAPTION: …`, `SFX: …`; Tab cycles description, dialogue, caption, sound effect, panel, page, and Return goes to the next likely line. Compile / export writes PDF, Word or plain text in that layout (no Final Draft for these). Home shows pages and minutes for a stage play and comic pages and panels for a comic script; dialogue focus and the reports work for comic dialogue too.
 - **Screenwriting, part 4a: dialogue focus and character reports.** Command "Script: dialogue focus": pick a character (the list shows words and speeches, most first) and everything in the scripts except that character's speeches dims; the badge at the foot says "Focus: NAME"; run it again and pick "Show everything again". "Script: character report" writes a **Character report** note in the project (a table: speeches, words, scenes and links to the scenes, and to the Wiki entry when there is one). "Script: one character's dialogue as a note" writes **Dialogue - NAME**, that character's lines scene by scene, for a read-through. In a report, a link to a Wiki character opens that entry in the Wiki view (a Cmd/Ctrl click in the editor), not the note's file. Making a report again replaces its note.
