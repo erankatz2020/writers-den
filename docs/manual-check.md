@@ -220,3 +220,5 @@ Write the date, version and anything that failed at the bottom of each run:
 - [ ] Screenplay Word file opens in Word with the same columns and page numbers from page 2; the title page has no number.
 - [ ] Screenplay Compile / export has Final Draft (.fdx); the file opens in Final Draft (or Highland, Fade In, WriterDuet) with scene headings, characters, dialogue and styles right.
 - [ ] Command "Import a script (Final Draft or Fountain)" (and Home's New > Import a script): a .fdx or .fountain file becomes one note per scene after the existing ones; the scenes read the same as the file.
+- [ ] Script: dialogue focus dims everything except the chosen character's speeches (name, parentheticals, dialogue) in every open script; the badge shows Focus; "Show everything again" restores it.
+- [ ] Script: character report and one character's dialogue write a note in the project folder (and replace it the next time); links go to the scenes and to Wiki characters.

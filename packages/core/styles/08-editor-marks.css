@@ -53,6 +53,7 @@
 .cm-line.wd-sc-synopsis, .cm-line.wd-sc-note, .cm-line.wd-sc-boneyard { color: var(--wd-text-faint); font-style: italic; }
 .cm-line.wd-sc-pagebreak { color: var(--wd-text-faint); border-block-end: 1px dashed var(--wd-background-modifier-border); }
 .cm-line.wd-sc .wd-sc-force { opacity: .22; }   /* the @ . ! > of a forced element: faded, full on the line being edited */
+.cm-line.wd-sc-dim { opacity: .2; }   /* dialogue focus: everything but one character's speeches */
 .wd-sc-badge { font-family: var(--font-interface); padding: 2px 12px; font: 12px var(--wd-font-ui, inherit); color: var(--wd-text-muted); border-block-start: 1px solid var(--wd-background-modifier-border); background: var(--wd-background-secondary); }
 .wd-sc-badge.is-hidden { display: none; }
 
