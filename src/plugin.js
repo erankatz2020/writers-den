@@ -899,6 +899,21 @@ module.exports = class WritersDen extends Plugin {
       const folder = await this.host.outline.newChapterFolder(pf);
       newFileDialog(this.host, folder, async (o) => { const f = await this.host.shelf.createKindFile(folder, o); if (f) await this.app.workspace.getLeaf(false).openFile(f); }, 'script', true);
     } });
+    // A link to a Wiki entry in a report note (character report) opens that entry in the Wiki view, not the note's file.
+    this.registerDomEvent(document, 'click', (e) => {
+      const t = e.target, el = t && t.closest ? (t.closest('a.internal-link') || t.closest('.cm-hmd-internal-link')) : null;
+      if (!el || (!el.matches('a.internal-link') && !(e.metaKey || e.ctrlKey))) return;   // in the editor only a Cmd/Ctrl click follows a link
+      let file = null;
+      this.app.workspace.iterateAllLeaves((l) => { if (!file && l.view instanceof MarkdownView && l.view.file && l.view.containerEl.contains(el)) file = l.view.file; });
+      const fm = file && (this.app.metadataCache.getFileCache(file) || {}).frontmatter;
+      if (!fm || String(fm.type || '').toLowerCase() !== 'report') return;
+      const raw = el.matches('a.internal-link') ? (el.getAttribute('data-href') || '') : el.textContent || '';
+      const dest = this.app.metadataCache.getFirstLinkpathDest(raw.split('|')[0].split('#')[0].trim(), file.path);
+      const pf = dest && this.projectFolder(file);
+      if (!pf || !this.wikiEntryList(pf.path).some((x) => x.file.path === dest.path)) return;
+      e.preventDefault(); e.stopPropagation();
+      this.openWiki(pf.path, dest.path);
+    }, true);
     // Script tools (part 4a): look at one character's dialogue, and reports.
     const scriptProject = () => { const pf = this.projectFolder(this.contextFile()); if (!pf) new Notice('Open a note inside a project first.'); return pf; };
     const refreshScripts = () => this.app.workspace.iterateAllLeaves((l) => { if (l.view instanceof MarkdownView && l.view.editor && l.view.editor.cm) { try { l.view.editor.cm.dispatch({}); } catch { /* ignore */ } } });
