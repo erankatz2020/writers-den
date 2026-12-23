@@ -7,7 +7,7 @@ const { Prec } = require('@codemirror/state');
 const { editorInfoField } = require('obsidian');
 const { isScript, lineTypes } = require('../packages/core/src/logic/fountain');
 const { label, onReturn, nextOnTab, convert, needsMark, CAPITALS } = require('../packages/core/src/logic/script-flow');
-const { scriptLineMarks, forceMarks } = require('../packages/core/src/editor/script-marks');
+const { scriptLineMarks, forceMarks, focusMarks } = require('../packages/core/src/editor/script-marks');
 
 function scriptExtensions(plugin) {
   const armed = new WeakMap();   // view -> { from (start of the line), type }: an element chosen with Tab or Return on a line with no text yet
@@ -41,7 +41,8 @@ function scriptExtensions(plugin) {
       const marks = scriptLineMarks(view.state.doc, view.visibleRanges, caretLine(view).number);
       const open = caretLine(view).number;
       const fade = forceMarks(view.state.doc, view.visibleRanges, open).map((m) => Decoration.mark({ class: 'wd-sc-force' }).range(m.from, m.to));
-      return Decoration.set(marks.map((m) => Decoration.line({ class: m.cls }).range(m.from)).concat(fade), true);
+      const dim = focusMarks(view.state.doc, view.visibleRanges, plugin.scriptFocus || '').map((m) => Decoration.line({ class: 'wd-sc-dim' }).range(m.from));   // dialogue focus
+      return Decoration.set(marks.map((m) => Decoration.line({ class: m.cls }).range(m.from)).concat(fade, dim), true);
     }
   }, { decorations: (v) => v.decorations });
 
@@ -98,7 +99,7 @@ function scriptExtensions(plugin) {
       const on = isScriptView(v); dom.classList.toggle('is-hidden', !on);
       if (!on) return;
       const h = here(v);
-      dom.textContent = label(h.type) + (plugin.settings.script.flow ? '  ·  Tab: ' + label(nextOnTab(h.type, h.afterCharacter)) : '');
+      dom.textContent = label(h.type) + (plugin.settings.script.flow ? '  ·  Tab: ' + label(nextOnTab(h.type, h.afterCharacter)) : '') + (plugin.scriptFocus ? '  ·  Focus: ' + plugin.scriptFocus : '');
     };
     paint(view);
     return { dom, update: (u) => paint(u.view) };

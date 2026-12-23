@@ -32,6 +32,7 @@ const { ManuscriptUI, msCollect } = require('../packages/core/src/ui/manuscript'
 const { commentDialog, proseLegendDialog, writingLogDialog } = require('../packages/core/src/ui/dialogs-misc');
 const { citeDialog, citeEditDialog, citeStyleDialog, sourcesDialog } = require('../packages/core/src/ui/dialogs-cite');
 const { wikiCategoryDialog, wikiMentionsDialog, wikiSpellingDialog } = require('../packages/core/src/ui/dialogs-wiki');
+const { makeReport, projectSpeakers } = require('../packages/core/src/ui/script-report');
 const { importScriptDialog } = require('../packages/core/src/ui/script-import');
 const { newFileDialog, newProjectDialog, compileDialog, chapterMoveDialog, canvasChaptersDialog } = require('../packages/core/src/ui/dialogs-project');
 const { askName, editText, askKind, askDeleteEvent, pickNote, askFolder, pickChapterFile } = require('../packages/core/src/ui/dialogs');
@@ -898,6 +899,33 @@ module.exports = class WritersDen extends Plugin {
       const folder = await this.host.outline.newChapterFolder(pf);
       newFileDialog(this.host, folder, async (o) => { const f = await this.host.shelf.createKindFile(folder, o); if (f) await this.app.workspace.getLeaf(false).openFile(f); }, 'script', true);
     } });
+    // A link to a Wiki entry in a report note (character report) opens that entry in the Wiki view, not the note's file.
+    this.registerDomEvent(document, 'click', (e) => {
+      const t = e.target, el = t && t.closest ? (t.closest('a.internal-link') || t.closest('.cm-hmd-internal-link')) : null;
+      if (!el || (!el.matches('a.internal-link') && !(e.metaKey || e.ctrlKey))) return;   // in the editor only a Cmd/Ctrl click follows a link
+      let file = null;
+      this.app.workspace.iterateAllLeaves((l) => { if (!file && l.view instanceof MarkdownView && l.view.file && l.view.containerEl.contains(el)) file = l.view.file; });
+      const fm = file && (this.app.metadataCache.getFileCache(file) || {}).frontmatter;
+      if (!fm || String(fm.type || '').toLowerCase() !== 'report') return;
+      const raw = el.matches('a.internal-link') ? (el.getAttribute('data-href') || '') : el.textContent || '';
+      const dest = this.app.metadataCache.getFirstLinkpathDest(raw.split('|')[0].split('#')[0].trim(), file.path);
+      const pf = dest && this.projectFolder(file);
+      if (!pf || !this.wikiEntryList(pf.path).some((x) => x.file.path === dest.path)) return;
+      e.preventDefault(); e.stopPropagation();
+      this.openWiki(pf.path, dest.path);
+    }, true);
+    // Script tools (part 4a): look at one character's dialogue, and reports.
+    const scriptProject = () => { const pf = this.projectFolder(this.contextFile()); if (!pf) new Notice('Open a note inside a project first.'); return pf; };
+    const refreshScripts = () => this.app.workspace.iterateAllLeaves((l) => { if (l.view instanceof MarkdownView && l.view.editor && l.view.editor.cm) { try { l.view.editor.cm.dispatch({}); } catch { /* ignore */ } } });
+    const pickSpeaker = async (placeholder, extra, onChoose) => {
+      const pf = scriptProject(); if (!pf) return;
+      const people = await projectSpeakers(this.host, pf);
+      if (!people.length && !extra.length) { new Notice('Nobody speaks in this project yet.'); return; }
+      this.host.ui.pick({ placeholder, items: () => extra.concat(people), text: (p) => (p.off ? p.name : p.name + '  (' + p.words + ' words, ' + p.speeches + ' speeches)'), onChoose: (p) => onChoose(p, pf) });
+    };
+    this.addCommand({ id: 'script-focus', name: 'Script: dialogue focus (dim everything but one character)', callback: () => pickSpeaker('Whose dialogue?', this.scriptFocus ? [{ name: 'Show everything again', off: true }] : [], (p) => { this.scriptFocus = p.off ? '' : p.name; refreshScripts(); new Notice(this.scriptFocus ? 'Dialogue focus: ' + this.scriptFocus : 'Dialogue focus off.'); }) });
+    this.addCommand({ id: 'script-character-report', name: 'Script: character report (who speaks, how much, where)', callback: () => { const pf = scriptProject(); if (pf) makeReport(this.host, pf, 'characters'); } });
+    this.addCommand({ id: 'script-dialogue-of', name: 'Script: one character\u2019s dialogue as a note', callback: () => pickSpeaker('Whose dialogue?', [], (p, pf) => makeReport(this.host, pf, 'dialogue', p.name)) });
     this.addCommand({ id: 'import-script', name: 'Import a script (Final Draft or Fountain)', callback: async () => {
       const pf = this.projectFolder(this.contextFile());
       if (!pf) { new Notice('Open a note inside a project first.'); return; }
