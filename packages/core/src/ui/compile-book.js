@@ -6,6 +6,7 @@ const { dirMode } = require('../logic/direction');
 const { exEpub, exBook, exDocx, exFootnotes, exHtmlDoc, exIsRtl, exMarkdown, exNotes, exPlain } = require('../logic/export');
 const { parseNotepad } = require('../logic/notepad');
 const { compileFountain } = require('../logic/script-compile');
+const { scriptHtml, scriptDocx } = require('../logic/script-export');
 
 class CompileBook {
   constructor(host, hooks) { this.host = host; this.hooks = hooks || {}; }
@@ -49,19 +50,28 @@ class CompileBook {
     });
     return added;
   }
-  // A script: the chosen scenes as one Fountain file in the project's _export folder.
+  // A script: the chosen scenes as one Fountain file, a screenplay PDF or a Word file in the project's _export folder.
   async compileScript(folder, chosen, o) {
     const ad = this.host.raw, scenes = [];
     for (const ch of chosen) scenes.push({ name: ch.name, text: await this.host.files.read(ch.file) });
-    const text = compileFountain(scenes, { titlePage: o.titlePage, sceneNumbers: o.sceneNumbers, title: o.title, author: o.author, credit: o.author ? 'Written by' : '' });
     const dir = this.host.files.normalizePath(folder.path + '/_export');
     if (!(await ad.exists(dir))) await ad.mkdir(dir);
-    const p = dir + '/' + (o.title.replace(/[\\/:*?"<>|]/g, '-').trim() || 'Script') + '.fountain';
-    await ad.write(p, text);
+    const base = o.title.replace(/[\\/:*?"<>|]/g, '-').trim() || 'Script', path = (ext) => dir + '/' + base + '.' + ext;
+    const lay = { title: o.title, author: o.author, titlePage: o.titlePage, sceneNumbers: o.sceneNumbers, paper: o.paper };
+    const plain = compileFountain(scenes, { sceneNumbers: false });   // the notes joined; the layout numbers the scenes itself
+    if (o.format === 'docx') { const p = path('docx'); await ad.writeBinary(p, scriptDocx(plain, lay).buffer); return { path: p }; }
+    if (o.format === 'pdf') {
+      const hp = path('html'); await ad.write(hp, scriptHtml(plain, lay));
+      let pdf = null; try { pdf = await this.hooks.pdf(hp, false); } catch (e) { console.error('PDF', e); }
+      if (pdf) { const p = path('pdf'); await ad.writeBinary(p, pdf); try { await ad.remove(hp); } catch { /* keep it */ } return { path: p }; }
+      return { path: hp, note: 'Could not make the PDF directly here, so I saved a web page instead: ' + hp + '. Open it in a browser and print to PDF (no margins).' };
+    }
+    const p = path('fountain');
+    await ad.write(p, compileFountain(scenes, { titlePage: o.titlePage, sceneNumbers: o.sceneNumbers, title: o.title, author: o.author, credit: o.author ? 'Written by' : '' }));
     return { path: p };
   }
   async compileBook(folder, chosen, o) {
-    if (o.format === 'fountain') return this.compileScript(folder, chosen, o);
+    if (o.script) return this.compileScript(folder, chosen, o);
     const ad = this.host.raw;
     let notepad = null;
     if (o.comments || o.tasks) {
