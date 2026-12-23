@@ -12,6 +12,7 @@ const { parseManuscript } = require('../logic/manuscript');
 const { parseCards } = require('../logic/cards');
 const { TYPE_ICONS } = require('../logic/shelf');
 const { DESK_RAIL } = require('../logic/desk');
+const { scriptLength, stripFrontmatter, fmtPages, fmtLength } = require('../logic/script-compile');
 const { Menu } = require('./menu');
 const { newFileDialog, chapterMoveDialog } = require('./dialogs-project');
 
@@ -408,8 +409,13 @@ class HomeUI {
     const book = mid.createDiv({ cls: 'wr-np-book' });
     const lp = book.createDiv({ cls: 'wr-np-page wr-np-left' });
     const rp = book.createDiv({ cls: 'wr-np-page wr-np-right' });
-    const wc = new Map(); let words = 0;
-    for (const f of chapters) { let n = 0; try { n = host.project.countWords(await host.files.cachedRead(f)); } catch { /* skip */ } wc.set(f.path, n); words += n; }
+    const wc = new Map(), pg = new Map(), texts = []; let words = 0;
+    const screenplay = this.isScreenplay(path);   // a script shows pages and minutes next to the words
+    for (const f of chapters) {
+      let n = 0;
+      try { const t = await host.files.cachedRead(f); n = host.project.countWords(t); if (screenplay) { texts.push(stripFrontmatter(t)); pg.set(f.path, fmtPages(scriptLength(t).pages)); } } catch { /* skip */ }
+      wc.set(f.path, n); words += n;
+    }
     lp.createDiv({ cls: 'wr-np-eyebrow', text: academic ? 'SECTIONS' : 'CONTENTS' });
     lp.createEl('h1', { cls: 'wr-np-title', text: name }).setAttribute('dir', 'auto');
     if (!chapters.length) lp.createDiv({ cls: 'wr-hm-sub', text: 'No ' + unit + 's yet.' });
@@ -420,7 +426,7 @@ class HomeUI {
       if (f === latest) host.ui.icon(r.createSpan({ cls: 'wr-np-here', attr: { 'aria-label': 'Last edited' } }), 'bookmark');
       if (this.offOutline && this.offOutline.has(f.path)) r.createSpan({ cls: 'wr-np-off', text: 'not in the outline' });
       r.createSpan({ cls: 'wr-np-dots' });
-      r.createSpan({ cls: 'wr-np-words', text: (wc.get(f.path) || 0).toLocaleString() });
+      r.createSpan({ cls: 'wr-np-words', text: screenplay ? (pg.get(f.path) || '') : (wc.get(f.path) || 0).toLocaleString() });
       r.addEventListener('click', () => show(f));
       r.addEventListener('dblclick', () => this.openFile(f));
       r.addEventListener('contextmenu', (e) => { e.preventDefault(); const m = new Menu(host); m.addItem((i) => i.setTitle('Open').setIcon('file-text').onClick(() => this.openFile(f))); m.addSeparator(); m.addItem((i) => i.setTitle('Delete…').setIcon('trash-2').onClick(() => host.nt.askDelete([f]))); m.showAtMouseEvent(e); });
@@ -462,7 +468,7 @@ class HomeUI {
     // under the book: today and the streak as one italic line, and the way into Progress
     const today = this.progressFigures(rows);
     const foot = mid.createDiv({ cls: 'wr-np-foot' });
-    foot.createSpan({ text: words.toLocaleString() + ' words so far' });
+    foot.createSpan({ text: screenplay ? fmtLength(scriptLength(texts.join('\n\n'))) : words.toLocaleString() + ' words so far' });
     foot.createSpan({ text: 'Today ' + today.words.toLocaleString() + ' words' });
     if (today.streak > 1) foot.createSpan({ text: today.streak + '-day streak' });
     foot.createEl('button', { cls: 'wr-dk-link', text: 'Progress ›' }).addEventListener('click', () => { this.bookTab = 'progress'; this.draw(); });
