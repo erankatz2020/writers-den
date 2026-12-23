@@ -22,7 +22,7 @@ test('New file: a name is needed; the kind, description and tags come back in wh
   D.newFileDialog(h, h.state.vault.get('Book'), (o) => got.push(o));
   const { el } = h.state.dialog;
   assert.equal(el.all().find((e) => e.tag === 'h3').text, 'New file');
-  assert.equal(el.byClass('wr-sh-kind').length, 6);
+  assert.equal(el.byClass('wr-sh-kind').length, 7);
   btn(el, 'Create').click();
   assert.deepEqual(got, [], 'no name, nothing made');
   el.byClass('wr-sh-kind').find((k) => k.textAll().includes('Outline')).click();

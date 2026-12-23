@@ -191,3 +191,13 @@ Write the date, version and anything that failed at the bottom of each run:
 - [ ] A shared Event: its date is set per project, on each project's timeline.
 - [ ] Rename a shared character that both projects mention: the question covers both; Replace lists the notes of both.
 - [ ] Open (in the window) shows the shared wiki by itself; Rename keeps its projects.
+
+## Scripts (Fountain)
+- [ ] New project > Screenplay: a Scenes folder with Scene 1 (properties show den-type: script) that starts with INT. LOCATION - DAY. It opens; the Outline, Corkboard and Organizer list the scenes.
+- [ ] In a script note, a scene heading is bold capitals, a character name is indented, dialogue under it is indented less, a "CUT TO:" line sits at the right. An ordinary chapter note looks as before.
+- [ ] Return at the end of a scene heading: a blank line and a new Action line. Return after a character: Dialogue on the next line.
+- [ ] Tab on an empty line: Character, then Scene heading (INT. is added), then Transition (CUT TO:), then Action. Shift+Tab goes back. Typing on these lines gives capitals. The bar under the text names the element and what Tab gives.
+- [ ] In a script, Tab after a character line toggles Dialogue and Parenthetical, and a parenthetical is put in round brackets.
+- [ ] Settings > Scripts: turn the flow off, Tab and Return behave as usual; turn styling off, the script note looks plain.
+- [ ] A Hebrew line is not turned into a character by capitals; "@" before it forces one.
+

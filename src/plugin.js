@@ -13,6 +13,7 @@ const { countWords } = require('../packages/core/src/logic/words');
 const { projectDirection, refreshDir } = require('../packages/core/src/ui/direction');
 const { EditorView, Decoration, ViewPlugin, WidgetType } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
+const { scriptExtensions } = require('./script-extension');
 // Plain logic that works without Obsidian lives in packages/core/src/logic/ (bundled into main.js by esbuild).
 const { parseLog, parseLogFiles } = require('../packages/core/src/logic/log');
 const { WritingLogUI } = require('../packages/core/src/ui/writing-log');
@@ -52,6 +53,7 @@ const DEFAULTS = {
   bubble: true,                   // selection bubble (comment, task, notepad, link, highlight)
   wiki: { on: true, nameAliases: true, underline: 'one' },   // underline wiki names in chapters; a character's first and last names become aliases
   cite: { on: true, hover: true, formatted: true, color: '', style: 'apa', url: 'http://127.0.0.1:23119', keys: {}, recent: [], file: '' },   // citations from Zotero, or from a reference file (.bib, .json, .ris)
+  script: { on: true, flow: true },   // scripts (Fountain): styling per element, Tab and Return flow
   prose: { on: false, seen: false, long: true, longN: 20, vlong: 30, adv: true, pas: true, fill: true, dup: true },   // Prose check
   scope: 'pinned',      // 'pinned' = only the pinned writing pane, 'all' = every note pane
   glow: { on: true, strength: 50, size: 50, vignette: true },   // lamp glow around the focus band, and a soft shadow at the pane edges
@@ -646,6 +648,7 @@ module.exports = class WritersDen extends Plugin {
     { const mig = { paper: 'parchment', sepia: 'parchment', night: 'lamplight' }; if (mig[this.settings.paper]) this.settings.paper = mig[this.settings.paper]; }
     this.settings.hem = Object.assign({}, DEFAULTS.hem, saved.hem || {});
     this.settings.prose = Object.assign({}, DEFAULTS.prose, saved.prose || {});
+    this.settings.script = Object.assign({}, DEFAULTS.script, saved.script || {});
     this.settings.wiki = Object.assign({}, DEFAULTS.wiki, saved.wiki || {});
     this.settings.cite = Object.assign({}, DEFAULTS.cite, saved.cite || {});
     this.settings.glow = Object.assign({}, DEFAULTS.glow, saved.glow || {});
@@ -666,6 +669,7 @@ module.exports = class WritersDen extends Plugin {
     this.registerEditorExtension(this.proseExtension());
     this.initProseTip();
     this.registerEditorExtension(this.wikiExtension());
+    this.registerEditorExtension(scriptExtensions(this));
     this.registerEditorExtension(EditorView.updateListener.of((update) => {
       const host = update.view.dom.closest('.workspace-leaf-content');
       if (!shouldCenter({
@@ -2961,6 +2965,11 @@ class WritersDenSettings extends PluginSettingTab {
     proseToggle('long', 'Long sentences'); proseToggle('adv', 'Adverbs (English)'); proseToggle('pas', 'Passive voice (English)'); proseToggle('fill', 'Filler words (English)'); proseToggle('dup', 'Doubled words');
     new Setting(containerEl).setName('Long sentence from (words)').addSlider((sl) => sl.setLimits(10, 40, 1).setValue(s.prose.longN).setDynamicTooltip().onChange(async (v) => { s.prose.longN = v; await p.saveSettings(); p.refreshProse(); }));
     new Setting(containerEl).setName('Very long sentence from (words)').addSlider((sl) => sl.setLimits(20, 60, 1).setValue(s.prose.vlong).setDynamicTooltip().onChange(async (v) => { s.prose.vlong = v; await p.saveSettings(); p.refreshProse(); }));
+    new Setting(containerEl).setName('Scripts').setHeading();
+    new Setting(containerEl).setName('Style scripts').setDesc('Notes written in Fountain (a name ending in .fountain.md, or the property den-type: script) show a scene heading, action, character, dialogue and so on in screenplay layout. The files stay plain text.')
+      .addToggle((t) => t.setValue(s.script.on).onChange(async (v) => { s.script.on = v; await p.saveSettings(); p.refreshProse(); }));
+    new Setting(containerEl).setName('Tab and Return flow').setDesc('Return after a scene heading gives Action, after a character gives Dialogue. Tab turns the line into the next element (Action, Character, Scene heading, Transition); a badge shows what it is.')
+      .addToggle((t) => t.setValue(s.script.flow).onChange(async (v) => { s.script.flow = v; await p.saveSettings(); p.refreshProse(); }));
     new Setting(containerEl).setName('Selection bubble').setHeading();
     new Setting(containerEl).setName('Show the bubble when text is selected').setDesc('Buttons: comment, task, send to Notepad, make a [[link]], highlight. Comments and tasks are kept in the Notepad (Comments tab); the passage is highlighted in the text and nothing extra is written into the note.')
       .addToggle((t) => t.setValue(s.bubble).onChange(async (v) => { s.bubble = v; await p.saveSettings(); }));

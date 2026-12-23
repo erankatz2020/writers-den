@@ -7,6 +7,7 @@ const KINDS = [
   ['manuscript', 'Manuscript', 'book-open', ''],
   ['outline', 'Outline', 'list-tree', '# Act One\n\n## Chapter one\n'],
   ['wiki', 'Wiki', 'users', ''],   // a wiki note starts with its category's template from the settings (empty if none)
+  ['script', 'Script scene', 'clapperboard', 'INT. LOCATION - DAY\n\n'],   // Fountain; marked den-type: script rather than type
   ['cards', 'Cards', 'layout-grid', '## Section 1\n'],
   ['grid', 'Blank canvas', 'layout-dashboard', ''],
 ];

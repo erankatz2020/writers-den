@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Screenwriting, part 1: write a script in Fountain, the plain-text screenplay format.
+
+- **Scripts stay plain text.** A note is a script when its name ends in `.fountain.md` or it has the property `den-type: script`, so prose and script notes can share a project. Highland, Final Draft and other script apps read the same text.
+- **Screenplay layout as you type.** Scene headings, action, characters, parentheticals, dialogue, transitions, centred text, sections and notes each get their own look (Courier, indents). A line in capital letters is a character only in a language that has capitals; use `@` to force a character name in any other.
+- **Tab and Return flow.** Return after a scene heading gives Action, after a character gives Dialogue, after dialogue gives Action. Tab turns the line into the next element (Action, Character, Scene heading, Transition; after a character: Parenthetical). A small bar under the text says which element you are on and what Tab gives. Switch both off in Settings > Scripts.
+- **Screenplay project.** *New project* > *Screenplay* makes a Scenes folder with one note per scene; *New file* > *Script scene* adds one. Scenes appear in the Outline, Corkboard and Organizer like chapters.
+
 ## 1.2.0
 
 One wiki for a whole series, or for everything you write.

@@ -66,7 +66,8 @@ class WikiTools {
     else {
       const kind = KINDS.find((x) => x[0] === o.kind);
       const fm = [];
-      if (o.kind !== 'text') fm.push('type: ' + o.kind);
+      if (o.kind === 'script') fm.push('den-type: script');
+      else if (o.kind !== 'text') fm.push('type: ' + o.kind);
       if (o.kind === 'wiki' && o.cat) fm.push(WK_CAT_PROP + ': ' + wkYamlValue(o.cat));
       if (o.fm) fm.push(...o.fm);
       if (o.desc) fm.push('description: "' + o.desc.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '\\n') + '"');
