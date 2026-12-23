@@ -221,7 +221,7 @@ function compileDialog(host, folder, chapters) {
       const pfile = host.files.get(host.files.normalizePath(folder.path + '/_project.md'));
       const script = !!pfile && !pfile.children && (host.files.frontmatter(pfile) || {}).kind === 'screenplay';   // a screenplay: scenes, one .fountain file
       const unit = script ? 'scene' : 'chapter';
-      const FORMATS = script ? { fountain: 'Fountain script (.fountain)' } : EX_FORMATS;
+      const FORMATS = script ? { pdf: 'PDF (screenplay layout)', docx: 'Word (.docx, screenplay layout)', fountain: 'Fountain script (.fountain)' } : EX_FORMATS;
       c.addClass('wr-ex');
       const field = (label) => { const r = c.createDiv({ cls: 'wr-ex-row' }); r.createSpan({ cls: 'wr-ex-lab', text: label }); return r; };
       const t = field('Title').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto' } }); t.value = folder.name;
@@ -229,8 +229,15 @@ function compileDialog(host, folder, chapters) {
       a.addEventListener('change', async () => { s.exportAuthor = a.value.trim(); await host.settings.save(); });
       const f = field('Format').createEl('select', { cls: 'dropdown' });
       for (const [k, l] of Object.entries(FORMATS)) f.createEl('option', { text: l, attr: { value: k } });
-      f.value = FORMATS[s.exportFormat] ? s.exportFormat : Object.keys(FORMATS)[0];
-      f.addEventListener('change', async () => { if (!script) { s.exportFormat = f.value; await host.settings.save(); } });
+      f.value = script ? (FORMATS[s.exportScriptFormat] ? s.exportScriptFormat : 'pdf') : (FORMATS[s.exportFormat] ? s.exportFormat : 'docx');
+      f.addEventListener('change', async () => { if (script) s.exportScriptFormat = f.value; else s.exportFormat = f.value; await host.settings.save(); });
+      let paperSel = null;
+      if (script) {
+        paperSel = field('Paper').createEl('select', { cls: 'dropdown' });
+        paperSel.createEl('option', { text: 'US Letter', attr: { value: 'letter' } }); paperSel.createEl('option', { text: 'A4', attr: { value: 'a4' } });
+        paperSel.value = s.exportPaper === 'a4' ? 'a4' : 'letter';
+        paperSel.addEventListener('change', async () => { s.exportPaper = paperSel.value; await host.settings.save(); });
+      }
       let list = null, count = null;
       const drawList = () => {
         list.empty();
@@ -254,7 +261,7 @@ function compileDialog(host, folder, chapters) {
         i.addEventListener('change', async () => { s[key] = i.checked; await host.settings.save(); if (onChange) onChange(); });
       };
       chk('Title page', 'exportTitlePage');
-      if (script) chk('Scene numbers (added to each scene heading as #1#)', 'exportSceneNumbers');
+      if (script) chk('Scene numbers (in the margins of the PDF and Word file, as #1# in Fountain)', 'exportSceneNumbers');
       else chk('Page numbers (Word and PDF)', 'exportPageNumbers');
       chk('Skip ' + unit + 's flagged Draft', 'exportSkipDrafts', () => drawList());
       if (!script) {
@@ -281,7 +288,7 @@ function compileDialog(host, folder, chapters) {
         if (!chosen.length) { warn(status, 'Pick at least one ' + unit + '.'); return; }
         go.disabled = true; say(status, 'Working…');
         try {
-          const out = await host.project.compile(folder, chosen, { title: t.value.trim() || folder.name, author: a.value.trim(), format: f.value, titlePage: !!s.exportTitlePage, sceneNumbers: !!s.exportSceneNumbers, pageNumbers: !!s.exportPageNumbers, comments: !!s.exportComments, tasks: !!s.exportTasks });
+          const out = await host.project.compile(folder, chosen, { title: t.value.trim() || folder.name, author: a.value.trim(), format: f.value, titlePage: !!s.exportTitlePage, sceneNumbers: !!s.exportSceneNumbers, script, paper: paperSel ? paperSel.value : '', pageNumbers: !!s.exportPageNumbers, comments: !!s.exportComments, tasks: !!s.exportTasks });
           host.ui.notice(out.note || 'Exported ' + chosen.length + ' ' + unit + (chosen.length === 1 ? '' : 's') + ' to ' + out.path, 8000);
           ctl.close();
           host.workspace.showInFolder(out.path);

@@ -113,7 +113,7 @@ const DEFAULTS = {
   exportPageNumbers: true,
   newNames: {},         // New project: the language and direction chosen last, and the starting names the writer changed (per language)
   projectFolder: '',    // where "New project" puts the new folder (empty = vault root)
-  exportFormat: 'docx', exportAuthor: '', exportTitlePage: true, exportSceneNumbers: false, exportSkipDrafts: false, exportComments: false, exportTasks: false,
+  exportFormat: 'docx', exportAuthor: '', exportTitlePage: true, exportSceneNumbers: false, exportScriptFormat: 'pdf', exportPaper: 'letter', exportSkipDrafts: false, exportComments: false, exportTasks: false,
   zenCount: true,       // a faint word count in the corner while in Zen
   zenCountMode: 'chapter', // 'chapter' | 'session' | 'both'
 };

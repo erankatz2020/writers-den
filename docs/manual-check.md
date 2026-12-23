@@ -215,3 +215,6 @@ Write the date, version and anything that failed at the bottom of each run:
 - [ ] Scene numbers on: each heading ends in `#1#`, `#2#`… and exporting again does not double them.
 - [ ] The project's Home shows pages per scene, and under the book "N pages · about M min".
 - [ ] A book project's Compile window is unchanged.
+- [ ] Screenplay PDF (Letter and A4): Courier, heading/action at the left margin, character, dialogue and parentheticals in their columns, page numbers top right from page 2, no number on page 1, scene numbers in both margins when ticked, title page when ticked.
+- [ ] A long speech that crosses a page ends with (MORE) and the next page starts with the name and (CONT'D); a scene heading is never alone at the foot of a page.
+- [ ] Screenplay Word file opens in Word with the same columns and page numbers from page 2; the title page has no number.
