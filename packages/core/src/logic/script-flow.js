@@ -19,13 +19,17 @@ function nextOnTab(type, afterCharacter) {
   return CYCLE[(i + 1) % CYCLE.length];
 }
 
+// A name with no capitals to tell it apart (letters with no upper and lower case) is a character only with Fountain's "@", so the
+// mark is put there for the writer, as other script software does; it is faded in the editor (editor/script-marks.js).
+const needsMark = (t) => !!t && /\S/.test(t) && !t.startsWith('@') && t.toLowerCase() === t.toUpperCase();
+
 // The text of a line once it becomes `to`. Capitals for heading, character and transition; the starting words of a heading and
 // a transition when the line is empty; round brackets for a parenthetical.
 function convert(text, to) {
   let t = String(text).trim().replace(/^[.@!>]/, '').replace(/<$/, '').replace(/^\((.*)\)$/, '$1').trim();
   if (/^(?:INT|EXT|EST|INT\.?\s?\/\s?EXT|I\s?\/\s?E)\.?$|^CUT TO:$/i.test(t)) t = '';   // only the starting words a Tab put there
   if (to === 'heading') return (t ? t.toUpperCase() : 'INT. ');
-  if (to === 'character') return t.toUpperCase();
+  if (to === 'character') return needsMark(t) ? '@' + t : t.toUpperCase();
   if (to === 'transition') return !t ? 'CUT TO:' : /TO:$/i.test(t) ? t.toUpperCase() : '> ' + t.toUpperCase();   // "> " forces one that does not end in TO:
   if (to === 'parenthetical') return '(' + t + ')';
   if (to === 'centered') return '>' + t + '<';
@@ -34,4 +38,4 @@ function convert(text, to) {
 // The elements whose typing is shown in capitals as it is typed.
 const CAPITALS = new Set(['heading', 'character', 'transition']);
 
-module.exports = { label, onReturn, nextOnTab, convert, CAPITALS };
+module.exports = { label, onReturn, nextOnTab, convert, needsMark, CAPITALS };

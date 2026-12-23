@@ -23,4 +23,36 @@ function scriptLineMarks(doc, visibleRanges, open) {
   return out;
 }
 
-module.exports = { scriptLineMarks };
+// The forced-element mark at the start of a line (@ character, . heading, ! action, > transition): the text is in the file as
+// Fountain needs it, but like Highland, Beat and Fade In the editor fades it, except on the line being edited. Returns the length
+// of the mark (0 for none) for a line of this type.
+function forceLen(text, type) {
+  const t = text.trimStart(), at = text.length - t.length;
+  if (type === 'character' && t.startsWith('@')) return at + 1;
+  if (type === 'heading' && /^\.(?!\.)/.test(t)) return at + 1;
+  if (type === 'action' && t.startsWith('!')) return at + 1;
+  if (type === 'transition' && t.startsWith('>')) return at + 1;
+  return 0;
+}
+
+// [{ from, to }] of each forced-element mark in view, leaving out the line `open` (from 1), where the writer is typing.
+function forceMarks(doc, visibleRanges, open) {
+  const lines = []; for (let n = 1; n <= doc.lines; n++) lines.push(doc.line(n).text);
+  const ty = lineTypes(lines, open ? open - 1 : -1), out = [], seen = new Set();
+  for (const { from, to } of visibleRanges) {
+    let pos = from;
+    while (pos <= to) {
+      const line = doc.lineAt(pos);
+      if (!seen.has(line.number)) {
+        seen.add(line.number);
+        const n = line.number === open ? 0 : forceLen(line.text, ty[line.number - 1]);
+        if (n) out.push({ from: line.from + n - 1, to: line.from + n });
+      }
+      if (line.to >= to) break;
+      pos = line.to + 1;
+    }
+  }
+  return out;
+}
+
+module.exports = { scriptLineMarks, forceMarks, forceLen };

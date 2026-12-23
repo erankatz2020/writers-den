@@ -199,7 +199,7 @@ Write the date, version and anything that failed at the bottom of each run:
 - [ ] Tab on an empty line: Character, then Scene heading (INT. is added), then Transition (CUT TO:), then Action. Shift+Tab goes back. Typing on these lines gives capitals. The bar under the text names the element and what Tab gives.
 - [ ] In a script, Tab after a character line toggles Dialogue and Parenthetical, and a parenthetical is put in round brackets.
 - [ ] Settings > Scripts: turn the flow off, Tab and Return behave as usual; turn styling off, the script note looks plain.
-- [ ] A Hebrew line is not turned into a character by capitals; "@" before it forces one.
+- [ ] A Hebrew line is not turned into a character by capitals: Tab makes it one, and Return puts "@" in front for you. The "@" (and "." ! > on forced lines) is faded unless the caret is on that line.
 
 ### Scripts: Wiki suggestions
 - Project with a Wiki character (with an alias) and a Wiki location. In a scene, Tab on an empty line to Character: a list shows the first row "next to speak?" when two people have spoken, then Wiki characters, then aliases ("also called …").
