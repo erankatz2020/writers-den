@@ -3,7 +3,7 @@
 // any New file kind, the wiki's entries and categories (and moving old folder-categories to the property), a character's
 // name parts as aliases, the Wiki tab's hints, and attaching a timeline character to its note.
 // Moved out of src/plugin.js (phase 6). The plugin keeps thin delegates with the same names.
-const { KINDS } = require('../logic/project');
+const { KINDS, scriptKindOf } = require('../logic/project');
 const { parseOutline } = require('../logic/outline');
 const { WK_CAT_PROP, wkAliasesToAdd, wkFindNames, wkKey, wkOptions, wkPlan, wkYamlValue } = require('../logic/wiki');
 const { TL_FILE } = require('../logic/timeline');
@@ -72,7 +72,9 @@ class WikiTools {
       if (o.fm) fm.push(...o.fm);
       if (o.desc) fm.push('description: "' + o.desc.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '\\n') + '"');
       if (o.tags.length) fm.push('tags:\n' + o.tags.map((t) => '  - ' + t).join('\n'));
-      const body = o.body != null ? o.body : o.kind === 'wiki' ? this.host.pc.wikiTemplate(o.cat) : kind ? kind[3] : '';
+      let sbody = null;   // a new scene of a stage play or page of a comic script starts with its own words
+      if (o.kind === 'script' && o.body == null) { const pf = this.host.project.folderOf(folder), mk = pf && this.host.files.get(this.host.files.normalizePath(pf.path + '/_project.md')), sk = mk && !mk.children ? scriptKindOf(this.host.files.frontmatter(mk)) : null; if (sk) sbody = sk.next; }
+      const body = o.body != null ? o.body : sbody != null ? sbody : o.kind === 'wiki' ? this.host.pc.wikiTemplate(o.cat) : kind ? kind[3] : '';
       const text = (fm.length ? '---\n' + fm.join('\n') + '\n---\n\n' : '') + body;
       f = await this.host.files.create(path, text);
       // a new event entry goes on the project's timeline at once, with its date, and the note gets its timeline-id

@@ -5,8 +5,8 @@
 const { EditorView, Decoration, ViewPlugin, showPanel } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
 const { editorInfoField } = require('obsidian');
-const { isScript, lineTypes } = require('../packages/core/src/logic/fountain');
-const { label, onReturn, nextOnTab, convert, needsMark, CAPITALS } = require('../packages/core/src/logic/script-flow');
+const { isScript, lineTypes, scriptMode } = require('../packages/core/src/logic/fountain');
+const { label, onReturn, nextOnTab, convert, needsMark, capitalsFor } = require('../packages/core/src/logic/script-flow');
 const { scriptLineMarks, forceMarks, focusMarks } = require('../packages/core/src/editor/script-marks');
 
 function scriptExtensions(plugin) {
@@ -18,17 +18,25 @@ function scriptExtensions(plugin) {
     const c = plugin.app.metadataCache.getFileCache(f);
     return isScript(f.path, c && c.frontmatter);
   };
+  // The element set of the note in this editor: its den-script property, else its project's kind (stage play, comic), else screenplay.
+  const modeOf = (view) => {
+    const f = fileOf(view); if (!f) return 'screenplay';
+    const fm = (plugin.app.metadataCache.getFileCache(f) || {}).frontmatter, pf = plugin.projectFolder(f);
+    const pm = pf ? plugin.app.vault.getAbstractFileByPath(pf.path + '/_project.md') : null;
+    return scriptMode(fm, pm ? (plugin.app.metadataCache.getFileCache(pm) || {}).frontmatter : null);
+  };
+  plugin.scriptModeOf = (view) => modeOf(view);
   const docLines = (view) => { const d = view.state.doc, a = []; for (let n = 1; n <= d.lines; n++) a.push(d.line(n).text); return a; };
   const caretLine = (view) => view.state.doc.lineAt(view.state.selection.main.head);
   // The element of the caret's line, and the one before it (a character before makes the line dialogue).
   function here(view) {
-    const line = caretLine(view), lines = docLines(view), ty = lineTypes(lines, line.number - 1);
+    const line = caretLine(view), lines = docLines(view), mode = modeOf(view), ty = lineTypes(lines, line.number - 1, mode);
     const a = armed.get(view), on = a && a.from === line.from;
     const prev = line.number > 1 ? ty[line.number - 2] : 'blank';
     const afterCharacter = prev === 'character' || prev === 'parenthetical';
     let type = on ? a.type : ty[line.number - 1];
-    if (type === 'blank') type = afterCharacter ? 'dialogue' : 'action';
-    return { line, type, afterCharacter: afterCharacter && (type === 'dialogue' || type === 'parenthetical') };
+    if (type === 'blank') type = mode === 'comic' ? 'description' : afterCharacter ? 'dialogue' : 'action';
+    return { line, type, mode, afterCharacter: mode !== 'comic' && afterCharacter && (type === 'dialogue' || type === 'parenthetical') };
   }
   const arm = (view, from, type) => armed.set(view, { from, type });
   plugin.scriptHere = (view) => (isScriptView(view) ? here(view) : null);   // for the suggestions (src/script-suggest.js)
@@ -38,10 +46,10 @@ function scriptExtensions(plugin) {
     update(u) { if (u.docChanged || u.viewportChanged || u.selectionSet || u.transactions.length) this.decorations = this.build(u.view); }
     build(view) {
       if (!isScriptView(view)) return Decoration.none;
-      const marks = scriptLineMarks(view.state.doc, view.visibleRanges, caretLine(view).number);
+      const mode = modeOf(view), marks = scriptLineMarks(view.state.doc, view.visibleRanges, caretLine(view).number, mode);
       const open = caretLine(view).number;
-      const fade = forceMarks(view.state.doc, view.visibleRanges, open).map((m) => Decoration.mark({ class: 'wd-sc-force' }).range(m.from, m.to));
-      const dim = focusMarks(view.state.doc, view.visibleRanges, plugin.scriptFocus || '').map((m) => Decoration.line({ class: 'wd-sc-dim' }).range(m.from));   // dialogue focus
+      const fade = forceMarks(view.state.doc, view.visibleRanges, open, mode).map((m) => Decoration.mark({ class: 'wd-sc-force' }).range(m.from, m.to));
+      const dim = focusMarks(view.state.doc, view.visibleRanges, plugin.scriptFocus || '', mode).map((m) => Decoration.line({ class: 'wd-sc-dim' }).range(m.from));   // dialogue focus
       return Decoration.set(marks.map((m) => Decoration.line({ class: m.cls }).range(m.from)).concat(fade, dim), true);
     }
   }, { decorations: (v) => v.decorations });
@@ -55,9 +63,9 @@ function scriptExtensions(plugin) {
       if (sg) { sg.noteKey(e.key); if (e.key === 'Enter' && sg.wantsEnter()) return false; }   // Enter picks a suggestion
       if (e.key === 'Tab') {
         const h = here(view);
-        let to = nextOnTab(h.type, h.afterCharacter);
-        if (e.shiftKey) { let t = h.type; for (let i = 0; i < 6; i++) { const n = nextOnTab(t, h.afterCharacter); if (n === h.type) break; t = n; to = t; } }
-        const text = convert(h.line.text, to);
+        let to = nextOnTab(h.type, h.afterCharacter, h.mode);
+        if (e.shiftKey) { let t = h.type; for (let i = 0; i < 6; i++) { const n = nextOnTab(t, h.afterCharacter, h.mode); if (n === h.type) break; t = n; to = t; } }
+        const text = convert(h.line.text, to, h.mode);
         arm(view, h.line.from, to);   // before the change, so the badge it triggers already shows the new element
         view.dispatch({ changes: { from: h.line.from, to: h.line.to, insert: text }, selection: { anchor: h.line.from + text.length } });
         if (sg) sg.retrigger();
@@ -66,7 +74,7 @@ function scriptExtensions(plugin) {
       if (e.key === 'Enter' && !e.shiftKey) {
         const h = here(view);
         if (sel.head !== h.line.to || !h.line.text.trim()) return false;
-        const rule = onReturn(h.type); if (!rule) return false;
+        const rule = onReturn(h.type, h.mode); if (!rule) return false;
         const ins = '\n' + (rule[1] ? '\n' : '');
         const mark = h.type === 'character' && needsMark(h.line.text.trim()) ? 1 : 0;   // a name with no capitals gets Fountain's "@"
         arm(view, sel.head + mark + ins.length, rule[0]);
@@ -81,7 +89,7 @@ function scriptExtensions(plugin) {
   // Capitals as you type on a line made a heading, character or transition with Tab or Return.
   const capitals = EditorView.inputHandler.of((view, from, to, text) => {
     const a = armed.get(view);
-    if (!a || !CAPITALS.has(a.type) || !text || text === text.toUpperCase() || !isScriptView(view)) return false;
+    if (!a || !capitalsFor(modeOf(view)).has(a.type) || !text || text === text.toUpperCase() || !isScriptView(view)) return false;
     const line = view.state.doc.lineAt(from); if (line.from !== a.from) return false;
     view.dispatch({ changes: { from, to, insert: text.toUpperCase() }, selection: { anchor: from + text.length }, userEvent: 'input.type' });
     return true;
@@ -99,7 +107,7 @@ function scriptExtensions(plugin) {
       const on = isScriptView(v); dom.classList.toggle('is-hidden', !on);
       if (!on) return;
       const h = here(v);
-      dom.textContent = label(h.type) + (plugin.settings.script.flow ? '  ·  Tab: ' + label(nextOnTab(h.type, h.afterCharacter)) : '') + (plugin.scriptFocus ? '  ·  Focus: ' + plugin.scriptFocus : '');
+      dom.textContent = label(h.type, h.mode) + (plugin.settings.script.flow ? '  ·  Tab: ' + label(nextOnTab(h.type, h.afterCharacter, h.mode), h.mode) : '') + (plugin.scriptFocus ? '  ·  Focus: ' + plugin.scriptFocus : '');
     };
     paint(view);
     return { dom, update: (u) => paint(u.view) };

@@ -14,6 +14,7 @@ const { TYPE_ICONS } = require('../logic/shelf');
 const { DESK_RAIL } = require('../logic/desk');
 const { scriptLength, stripFrontmatter, fmtPages, fmtLength } = require('../logic/script-compile');
 const { Menu } = require('./menu');
+const { scriptKindOf } = require('../logic/project');
 const { importScriptDialog } = require('./script-import');
 const { newFileDialog, chapterMoveDialog } = require('./dialogs-project');
 
@@ -126,7 +127,7 @@ class HomeUI {
       for (const pr of vis) {
         const r = list.createDiv({ cls: 'wr-hp-row', attr: { role: 'button', tabindex: '0' } });
         r.createSpan({ cls: 'wr-hp-name', text: pr.name }).setAttribute('dir', 'auto');
-        const n = pr.chs.length, w = this.isScreenplay(pr.path) ? 'scene' : 'chapter';
+        const n = pr.chs.length, w = (this.scriptKind(pr.path) || { unit: 'chapter' }).unit;
         r.createSpan({ cls: 'wr-hm-sub wr-hp-meta', text: n + ' ' + w + (n === 1 ? '' : 's') + (pr.last ? ' · ' + this.when(pr.last) : '') });
         r.addEventListener('click', () => this.projectTo(pr.path));
         r.addEventListener('contextmenu', (e) => { e.preventDefault(); const m = new Menu(host); m.addItem((i) => i.setTitle('Delete project…').setIcon('trash-2').onClick(() => host.home.askDeleteProject(pr.path))); m.showAtMouseEvent(e); });
@@ -218,7 +219,9 @@ class HomeUI {
     return n != null ? n : chapters.indexOf(f) + 1;
   }
   // A screenplay project calls its parts scenes, and a new one is a script scene (Fountain), not a plain chapter note.
-  isScreenplay(path) { return (this.host.files.frontmatter(this.host.files.get(this.host.files.normalizePath(path + '/_project.md'))) || {}).kind === 'screenplay'; }
+  // A script project (screenplay, stage play, comic script): its kind, { mode, unit, folder, first }, or null.
+  scriptKind(path) { return scriptKindOf(this.host.files.frontmatter(this.host.files.get(this.host.files.normalizePath(path + '/_project.md')))); }
+  isScreenplay(path) { return !!this.scriptKind(path); }
   // Create something in the project through the usual dialog, then open it. A chapter goes in the chapters folder.
   async createKind(k, folder, path) {
     const host = this.host;
@@ -379,17 +382,17 @@ class HomeUI {
     for (const [key, icon, label, tip] of DESK_RAIL) rbtn(icon, label, tip, open[key]);
     rbtn('plus', 'New', 'Create something new', (ev) => {
       const m = new Menu(host);
-      m.addItem((i) => i.setTitle(unit === 'scene' ? 'Scene' : 'Chapter').setIcon(unit === 'scene' ? 'clapperboard' : 'file-text').onClick(() => this.createKind('text', folder, path)));
+      m.addItem((i) => i.setTitle(unit === 'page' ? 'Page' : unit === 'scene' ? 'Scene' : 'Chapter').setIcon(sk ? 'clapperboard' : 'file-text').onClick(() => this.createKind('text', folder, path)));
       m.addSeparator();
       for (const [k, label, icon] of [['cards', 'Cards', 'layout-grid'], ['wiki', 'Wiki entry', 'users']]) m.addItem((i) => i.setTitle(label).setIcon(icon).onClick(() => this.createKind(k, folder, path)));
-      if (unit === 'scene') { m.addSeparator(); m.addItem((i) => i.setTitle('Import a script…').setIcon('file-input').onClick(async () => importScriptDialog(host, await host.outline.newChapterFolder(folder)))); }
+      if (sk && sk.mode === 'screenplay') { m.addSeparator(); m.addItem((i) => i.setTitle('Import a script…').setIcon('file-input').onClick(async () => importScriptDialog(host, await host.outline.newChapterFolder(folder)))); }
       m.addSeparator();
       for (const [k, label] of [['grid', 'Blank canvas']]) m.addItem((i) => i.setTitle(label).setIcon('layout-dashboard').onClick(() => this.createKind(k, folder, path)));
       m.showAtMouseEvent(ev);
     }).addClass('is-new');
     // the open book: contents on the left page; the right page turns between the chapter preview, Materials and Progress
     const academic = (host.files.frontmatter(marker) || {}).kind === 'academic';
-    const unit = academic ? 'section' : this.isScreenplay(path) ? 'scene' : 'chapter', UNIT = unit.toUpperCase();
+    const sk = academic ? null : this.scriptKind(path), unit = academic ? 'section' : sk ? sk.unit : 'chapter', UNIT = unit.toUpperCase();
     const chSet = new Set(chapters.map((f) => f.path));
     const mats = this.materials(path, chSet);
     const matCount = mats.manuscript.length + mats.cards.length + mats.canvas.length + mats.other.length;
@@ -412,10 +415,10 @@ class HomeUI {
     const lp = book.createDiv({ cls: 'wr-np-page wr-np-left' });
     const rp = book.createDiv({ cls: 'wr-np-page wr-np-right' });
     const wc = new Map(), pg = new Map(), texts = []; let words = 0;
-    const screenplay = this.isScreenplay(path);   // a script shows pages and minutes next to the words
+    const screenplay = this.isScreenplay(path), smode = (this.scriptKind(path) || {}).mode;   // a script shows pages and minutes next to the words
     for (const f of chapters) {
       let n = 0;
-      try { const t = await host.files.cachedRead(f); n = host.project.countWords(t); if (screenplay) { texts.push(stripFrontmatter(t)); pg.set(f.path, fmtPages(scriptLength(t).pages)); } } catch { /* skip */ }
+      try { const t = await host.files.cachedRead(f); n = host.project.countWords(t); if (screenplay) { texts.push(stripFrontmatter(t)); { const L = scriptLength(t, smode); pg.set(f.path, smode === 'comic' ? fmtLength(L, 'comic') : fmtPages(L.pages)); } } } catch { /* skip */ }
       wc.set(f.path, n); words += n;
     }
     lp.createDiv({ cls: 'wr-np-eyebrow', text: academic ? 'SECTIONS' : 'CONTENTS' });
@@ -470,7 +473,7 @@ class HomeUI {
     // under the book: today and the streak as one italic line, and the way into Progress
     const today = this.progressFigures(rows);
     const foot = mid.createDiv({ cls: 'wr-np-foot' });
-    foot.createSpan({ text: screenplay ? fmtLength(scriptLength(texts.join('\n\n'))) : words.toLocaleString() + ' words so far' });
+    foot.createSpan({ text: screenplay ? fmtLength(scriptLength(texts.join('\n\n'), smode), smode) : words.toLocaleString() + ' words so far' });
     foot.createSpan({ text: 'Today ' + today.words.toLocaleString() + ' words' });
     if (today.streak > 1) foot.createSpan({ text: today.streak + '-day streak' });
     foot.createEl('button', { cls: 'wr-dk-link', text: 'Progress ›' }).addEventListener('click', () => { this.bookTab = 'progress'; this.draw(); });

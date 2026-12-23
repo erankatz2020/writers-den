@@ -12,10 +12,23 @@ function isScript(path, fm) {
   return p.endsWith('.fountain.md') || p.endsWith('.fountain') || !!(fm && String(fm['den-type'] || '').toLowerCase() === 'script');
 }
 
+// Element sets. A screenplay is Fountain as it is; a stage play reads ACT / SCENE lines as headings (no INT./EXT.), and a comic script
+// is lines of PAGE, PANEL, description, NAME: speech, CAPTION: and SFX:. A note's set comes from its property den-script
+// (screenplay, stage or comic), else from its project's kind (stageplay, comic), else it is a screenplay.
+const STAGE_HEAD = /^(?:(?:ACT|SCENE)\s+\S[^\n]{0,58}|PROLOGUE|EPILOGUE|INTERMISSION)$/i;
+const KIND_MODE = { stageplay: 'stage', comic: 'comic', screenplay: 'screenplay' };
+function scriptMode(fm, projectFm) {
+  const m = String((fm && fm['den-script']) || '').toLowerCase();
+  if (m === 'stage' || m === 'comic' || m === 'screenplay') return m;
+  return KIND_MODE[String((projectFm && projectFm.kind) || '').toLowerCase()] || 'screenplay';
+}
+
 // The element of every line: 'meta' (the properties), 'blank', 'heading', 'action', 'character', 'parenthetical', 'dialogue',
 // 'transition', 'centered', 'section', 'synopsis', 'note', 'pagebreak', 'lyrics', 'boneyard'.
 // open: the number (from 0) of the line being typed on, so a name still waiting for its dialogue already shows as a character.
-function lineTypes(lines, open) {
+function lineTypes(lines, open, mode) {
+  if (mode === 'comic') return comicTypes(lines);
+  const isHead = mode === 'stage' ? (t) => isCapital(t) && STAGE_HEAD.test(t) : (t) => HEADING.test(t);
   const out = new Array(lines.length).fill('action');
   let i = 0;
   if (lines.length && lines[0].trim() === '---') {
@@ -39,11 +52,37 @@ function lineTypes(lines, open) {
     if (prevBlank && t.startsWith('@')) { out[i] = 'character'; inDialogue = !blankAt(i + 1) || i === open; continue; }
     if (prevBlank && /^\.(?!\.)/.test(t)) { out[i] = 'heading'; continue; }
     if (t.startsWith('>')) { out[i] = t.endsWith('<') ? 'centered' : 'transition'; continue; }
-    if (prevBlank && HEADING.test(t)) { out[i] = 'heading'; continue; }
+    if (prevBlank && isHead(t)) { out[i] = 'heading'; continue; }
     if (prevBlank && isCapital(t) && /TO:$/.test(t) && blankAt(i + 1)) { out[i] = 'transition'; continue; }
     const name = t.replace(/\s*\^$/, '').replace(/\s*\([^)]*\)\s*$/, '');
     if (prevBlank && name && isCapital(name) && (!blankAt(i + 1) || i === open)) { out[i] = 'character'; inDialogue = !blankAt(i + 1); continue; }
     out[i] = 'action';
+  }
+  return out;
+}
+
+// A comic script, line by line: 'page', 'panel', 'speech' (NAME: words), 'caption', 'sfx', 'description' (anything else), plus the
+// same properties, blank, section, synopsis, note and boneyard lines as Fountain.
+function comicTypes(lines) {
+  const out = new Array(lines.length).fill('description');
+  let i = 0, inBone = false;
+  if (lines.length && lines[0].trim() === '---') {
+    for (let j = 1; j < Math.min(lines.length, 200); j++) if (lines[j].trim() === '---') { for (let k = 0; k <= j; k++) out[k] = 'meta'; i = j + 1; break; }
+  }
+  for (; i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (inBone) { out[i] = 'boneyard'; if (t.includes('*/')) inBone = false; continue; }
+    if (t.startsWith('/*') && !t.includes('*/')) { out[i] = 'boneyard'; inBone = true; continue; }
+    if (!t) { out[i] = 'blank'; continue; }
+    if (t.startsWith('#')) { out[i] = 'section'; continue; }
+    if (/^=(?!==)/.test(t)) { out[i] = 'synopsis'; continue; }
+    if (/^\[\[.*\]\]$/.test(t)) { out[i] = 'note'; continue; }
+    if (/^PAGE\s+\S[^\n]{0,38}$/i.test(t)) { out[i] = 'page'; continue; }
+    if (/^PANEL\s+\S/i.test(t) && t.length < 60) { out[i] = 'panel'; continue; }
+    if (/^SFX\s*:/i.test(t)) { out[i] = 'sfx'; continue; }
+    if (/^(?:CAPTION|NARRATION)\s*:/i.test(t)) { out[i] = 'caption'; continue; }
+    const m = /^([^:]{1,40}?)\s*:\s*\S/.exec(t);
+    if (m && (t.startsWith('@') || isCapital(m[1].replace(/^@/, '').replace(/\s*\([^)]*\)\s*$/, '').trim() || '-'))) { out[i] = 'speech'; continue; }
   }
   return out;
 }
@@ -59,4 +98,4 @@ function scenes(lines) {
   return out;
 }
 
-module.exports = { isScript, isCapital, lineTypes, scenes };
+module.exports = { isScript, isCapital, lineTypes, scenes, scriptMode, STAGE_HEAD };

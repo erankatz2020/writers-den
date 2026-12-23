@@ -4,10 +4,10 @@
 // (host.ui.dialog) and for everything else it needs. Nothing looks or works differently.
 const { firstDir, langOf } = require('../logic/direction');
 const { NAMES, nameList, sectionNames } = require('../logic/names');
-const { KINDS, ACADEMIC_TEMPLATES } = require('../logic/project');
+const { KINDS, ACADEMIC_TEMPLATES, SCRIPT_KINDS, scriptKindOf } = require('../logic/project');
 const { CITE_STYLES } = require('../logic/cite');
 const { EX_FORMATS } = require('../logic/export');
-const { scriptLength, fmtPages } = require('../logic/script-compile');
+const { scriptLength, fmtPages, fmtLength } = require('../logic/script-compile');
 const { FLAGS } = require('../logic/organizer');
 const { tlEndProblem } = require('../logic/timeline');
 const { wkKey } = require('../logic/wiki');
@@ -107,7 +107,7 @@ function newProjectDialog(host) {
       host.ui.folderSuggest(loc);
       loc.value = s.projectFolder || '';
       const sel = (l, opts) => { const x = row(l).createEl('select', { cls: 'dropdown' }); for (const [v, t] of opts) x.createEl('option', { value: v, text: t }); return x; };
-      const kind = sel('Kind', [['book', 'Book or story'], ['screenplay', 'Screenplay (Fountain, one file per scene)'], ['academic', 'Academic or non-fiction (with citations)']]);
+      const kind = sel('Kind', [['book', 'Book or story'], ['screenplay', 'Screenplay (Fountain, one file per scene)'], ['stageplay', 'Stage play (one file per scene)'], ['comic', 'Comic script (one file per page)'], ['academic', 'Academic or non-fiction (with citations)']]);
       // The starting names, in any language: a ready-made set to begin from, then the names themselves, which the writer can change.
       // What was changed is remembered per language (settings.newNames) and offered again next time.
       const mem = s.newNames || (s.newNames = {});
@@ -130,8 +130,8 @@ function newProjectDialog(host) {
       const acts = row('Act names').createEl('textarea', { cls: 'wr-ex-in wr-ex-names', attr: { rows: '3', dir: 'auto' } });
       const secs = row('Section names').createEl('textarea', { cls: 'wr-ex-in wr-ex-names', attr: { rows: '7', dir: 'auto' } });
       // the ready-made names for what is chosen now, and the writer's own where there are some
-      const std = () => { const n = NAMES[lang.value]; return { word: kind.value === 'screenplay' ? 'Scene' : n.chapter, acts: n.acts.join('\n'), secs: sectionNames(ACADEMIC_TEMPLATES[template.value].keys, lang.value).join('\n') }; };
-      const keyOf = { word: () => 'word:' + (kind.value === 'screenplay' ? 'script:' : '') + lang.value, acts: () => 'acts:' + lang.value, secs: () => 'secs:' + template.value + ':' + lang.value };
+      const std = () => { const n = NAMES[lang.value]; return { word: SCRIPT_KINDS[kind.value] ? (SCRIPT_KINDS[kind.value].unit === 'page' ? 'Page' : 'Scene') : n.chapter, acts: n.acts.join('\n'), secs: sectionNames(ACADEMIC_TEMPLATES[template.value].keys, lang.value).join('\n') }; };
+      const keyOf = { word: () => 'word:' + (kind.value === 'screenplay' ? 'script:' : SCRIPT_KINDS[kind.value] ? kind.value + ':' : '') + lang.value, acts: () => 'acts:' + lang.value, secs: () => 'secs:' + template.value + ':' + lang.value };
       const boxes = { word, acts, secs };
       const fill = () => { const d = std(); for (const k of Object.keys(boxes)) boxes[k].value = (mem.own || {})[keyOf[k]()] || d[k]; };
       let langPicked = false;
@@ -160,11 +160,11 @@ function newProjectDialog(host) {
         srcRow.toggle(ac);
         rowOf(styleId).toggle(ac && style.value === 'other');
         if (ex && ex.wiki) rowOf(ex.wiki).toggle(!ac);
-        if (ch1Label) ch1Label.setText(ac ? ' Open the manuscript when it is ready' : kind.value === 'screenplay' ? ' Create the first scene now and open it' : ' Create the first chapter now and open it');
+        if (ch1Label) ch1Label.setText(ac ? ' Open the manuscript when it is ready' : SCRIPT_KINDS[kind.value] ? ' Create the first ' + SCRIPT_KINDS[kind.value].unit + ' now and open it' : ' Create the first chapter now and open it');
         name.placeholder = ac ? 'My Paper' : 'My Book';
-        const sp = kind.value === 'screenplay';
-        rowOf(word).querySelector('.wr-ex-lab').setText(sp ? 'Scene name' : 'Chapter name');
-        rowOf(count).querySelector('.wr-ex-lab').setText(sp ? 'Planned scenes' : 'Planned chapters');
+        const su = SCRIPT_KINDS[kind.value] ? SCRIPT_KINDS[kind.value].unit : '';
+        rowOf(word).querySelector('.wr-ex-lab').setText(su === 'page' ? 'Page name' : su ? 'Scene name' : 'Chapter name');
+        rowOf(count).querySelector('.wr-ex-lab').setText(su === 'page' ? 'Planned pages' : su ? 'Planned scenes' : 'Planned chapters');
       };
       kind.addEventListener('change', () => { fill(); academicFields(); });
       style.addEventListener('change', academicFields);
@@ -219,9 +219,9 @@ function compileDialog(host, folder, chapters) {
       const s = host.settings.get();
       const sel = new Set(chapters.map((ch) => ch.file.path));
       const pfile = host.files.get(host.files.normalizePath(folder.path + '/_project.md'));
-      const script = !!pfile && !pfile.children && (host.files.frontmatter(pfile) || {}).kind === 'screenplay';   // a screenplay: scenes, one .fountain file
-      const unit = script ? 'scene' : 'chapter';
-      const FORMATS = script ? { pdf: 'PDF (screenplay layout)', docx: 'Word (.docx, screenplay layout)', fdx: 'Final Draft (.fdx)', fountain: 'Fountain script (.fountain)' } : EX_FORMATS;
+      const sk = pfile && !pfile.children ? scriptKindOf(host.files.frontmatter(pfile)) : null, script = !!sk, screenplay = !!sk && sk.mode === 'screenplay';   // a script: scenes (or pages), one file
+      const unit = sk ? sk.unit : 'chapter';
+      const FORMATS = script && !screenplay ? { pdf: 'PDF (script layout)', docx: 'Word (.docx, script layout)', txt: 'Plain text (.txt)' } : script ? { pdf: 'PDF (screenplay layout)', docx: 'Word (.docx, screenplay layout)', fdx: 'Final Draft (.fdx)', fountain: 'Fountain script (.fountain)' } : EX_FORMATS;
       c.addClass('wr-ex');
       const field = (label) => { const r = c.createDiv({ cls: 'wr-ex-row' }); r.createSpan({ cls: 'wr-ex-lab', text: label }); return r; };
       const t = field('Title').createEl('input', { cls: 'wr-ex-in', attr: { type: 'text', dir: 'auto' } }); t.value = folder.name;
@@ -261,7 +261,7 @@ function compileDialog(host, folder, chapters) {
         i.addEventListener('change', async () => { s[key] = i.checked; await host.settings.save(); if (onChange) onChange(); });
       };
       chk('Title page', 'exportTitlePage');
-      if (script) chk('Scene numbers (in the margins of the PDF and Word file, as #1# in Fountain)', 'exportSceneNumbers');
+      if (screenplay) chk('Scene numbers (in the margins of the PDF and Word file, as #1# in Fountain)', 'exportSceneNumbers');
       else chk('Page numbers (Word and PDF)', 'exportPageNumbers');
       chk('Skip ' + unit + 's flagged Draft', 'exportSkipDrafts', () => drawList());
       if (!script) {
@@ -275,7 +275,7 @@ function compileDialog(host, folder, chapters) {
       all.addEventListener('click', () => { chapters.forEach((ch) => sel.add(ch.file.path)); drawList(); });
       none.addEventListener('click', () => { sel.clear(); drawList(); });
       list = c.createDiv({ cls: 'wr-ex-list' });
-      if (script) Promise.all(chapters.map(async (ch) => { try { ch.pages = fmtPages(scriptLength(await host.files.cachedRead(ch.file)).pages); } catch { /* none */ } })).then(drawList);
+      if (script) Promise.all(chapters.map(async (ch) => { try { const L = scriptLength(await host.files.cachedRead(ch.file), sk.mode); ch.pages = sk.mode === 'comic' ? fmtLength(L, 'comic') : fmtPages(L.pages); } catch { /* none */ } })).then(drawList);
       drawList();
 
       const foot = c.createDiv({ cls: 'wr-ex-foot' });
@@ -288,7 +288,7 @@ function compileDialog(host, folder, chapters) {
         if (!chosen.length) { warn(status, 'Pick at least one ' + unit + '.'); return; }
         go.disabled = true; say(status, 'Working…');
         try {
-          const out = await host.project.compile(folder, chosen, { title: t.value.trim() || folder.name, author: a.value.trim(), format: f.value, titlePage: !!s.exportTitlePage, sceneNumbers: !!s.exportSceneNumbers, script, paper: paperSel ? paperSel.value : '', pageNumbers: !!s.exportPageNumbers, comments: !!s.exportComments, tasks: !!s.exportTasks });
+          const out = await host.project.compile(folder, chosen, { title: t.value.trim() || folder.name, author: a.value.trim(), format: f.value, titlePage: !!s.exportTitlePage, sceneNumbers: screenplay && !!s.exportSceneNumbers, script, mode: sk ? sk.mode : '', paper: paperSel ? paperSel.value : '', pageNumbers: !!s.exportPageNumbers, comments: !!s.exportComments, tasks: !!s.exportTasks });
           host.ui.notice(out.note || 'Exported ' + chosen.length + ' ' + unit + (chosen.length === 1 ? '' : 's') + ' to ' + out.path, 8000);
           ctl.close();
           host.workspace.showInFolder(out.path);
