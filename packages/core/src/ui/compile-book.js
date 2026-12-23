@@ -58,7 +58,7 @@ class CompileBook {
     const dir = this.host.files.normalizePath(folder.path + '/_export');
     if (!(await ad.exists(dir))) await ad.mkdir(dir);
     const base = o.title.replace(/[\\/:*?"<>|]/g, '-').trim() || 'Script', path = (ext) => dir + '/' + base + '.' + ext;
-    const lay = { title: o.title, author: o.author, titlePage: o.titlePage, sceneNumbers: o.sceneNumbers, paper: o.paper };
+    const lay = { title: o.title, author: o.author, titlePage: o.titlePage, sceneNumbers: o.sceneNumbers, paper: o.paper, mode: o.mode };
     const plain = compileFountain(scenes, { sceneNumbers: false });   // the notes joined; the layout numbers the scenes itself
     if (o.format === 'fdx') { const p = path('fdx'); await ad.write(p, scriptFdx(plain, lay)); return { path: p }; }
     if (o.format === 'docx') { const p = path('docx'); await ad.writeBinary(p, scriptDocx(plain, lay).buffer); return { path: p }; }
@@ -68,7 +68,7 @@ class CompileBook {
       if (pdf) { const p = path('pdf'); await ad.writeBinary(p, pdf); try { await ad.remove(hp); } catch { /* keep it */ } return { path: p }; }
       return { path: hp, note: 'Could not make the PDF directly here, so I saved a web page instead: ' + hp + '. Open it in a browser and print to PDF (no margins).' };
     }
-    const p = path('fountain');
+    const p = path(o.format === 'txt' ? 'txt' : 'fountain');
     await ad.write(p, compileFountain(scenes, { titlePage: o.titlePage, sceneNumbers: o.sceneNumbers, title: o.title, author: o.author, credit: o.author ? 'Written by' : '' }));
     return { path: p };
   }

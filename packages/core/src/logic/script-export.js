@@ -2,7 +2,7 @@
 // A script as a PDF page (HTML to print) or a Word file, in screenplay layout: Courier 12pt, 1.5 inches left, 1 inch right, 55 lines a
 // page, page numbers top right from page 2, scene numbers in both margins. Pure text and zip building (no Obsidian, no DOM).
 const { exEsc, exZip } = require('./export');
-const { parseScript, scriptPages, COL, COLS, segText } = require('./script-layout');
+const { parseScript, scriptPages, colOf, COLS, segText } = require('./script-layout');
 
 const PAPER = { letter: { name: 'US Letter', w: '8.5in', h: '11in', tw: 12240, th: 15840 }, a4: { name: 'A4', w: '210mm', h: '297mm', tw: 11906, th: 16838 } };
 const paper = (k) => PAPER[k] || PAPER.letter;
@@ -46,7 +46,7 @@ const joinLines = (lines) => lines.map((l, i) => (i ? '<w:r><w:br/></w:r>' : '')
 // (MORE) or (CONT'D) in it; the PDF has them.
 function scriptDocx(text, o) {
   o = o || {};
-  const pp = paper(o.paper), els = parseScript(text, o), body = [];
+  const pp = paper(o.paper), els = parseScript(text, o), body = [], COL = colOf(o.mode), stage = o.mode === 'stage';
   const mar = (hdr) => '<w:pgSz w:w="' + pp.tw + '" w:h="' + pp.th + '"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1080" w:left="2160" w:header="720" w:footer="720" w:gutter="0"/>' + (hdr || '');
   if (o.titlePage) {
     const c = (t, before, b) => paraX(runX({ text: t, b: false }, { b }), { jc: 'center', before });
@@ -57,17 +57,18 @@ function scriptDocx(text, o) {
   for (const e of els) {
     if (e.t === 'heading') {
       const runs = e.runs.map((r) => runX(r, { b: true })).join('');
-      body.push(paraX(e.sn ? '<w:r><w:rPr>' + FONT + '<w:b/></w:rPr><w:t>' + exEsc(e.sn) + '</w:t></w:r><w:r><w:tab/></w:r>' + runs : runs, { before: 2, keepNext: true, hanging: e.sn ? 720 : 0 }));
-    } else if (e.t === 'action') body.push(paraX(joinLines(e.lines), { before: 1 }));
+      body.push(paraX(e.sn ? '<w:r><w:rPr>' + FONT + '<w:b/></w:rPr><w:t>' + exEsc(e.sn) + '</w:t></w:r><w:r><w:tab/></w:r>' + runs : runs, { before: e.sb == null ? 2 : e.sb, keepNext: true, hanging: e.sn ? 720 : 0 }));
+    } else if (e.t === 'action') body.push(paraX(joinLines(e.lines), { before: 1, left: COL.action[0], right: COLS - COL.action[0] - COL.action[1] }));
+    else if (e.t === 'speech') body.push(paraX(e.runs.map((r) => runX(r)).join(''), { before: 1, left: 4, hanging: twips(4) }));
     else if (e.t === 'dialogue') {
-      body.push(paraX(e.name.map((r) => runX(r)).join(''), { before: 1, left: COL.character[0], keepNext: true }));
+      body.push(paraX(e.name.map((r) => runX(r)).join(''), stage ? { before: 1, jc: 'center', keepNext: true } : { before: 1, left: COL.character[0], keepNext: true }));
       e.parts.forEach((p, i) => {
         const last = i === e.parts.length - 1;
         if (p.t === 'parenthetical') body.push(paraX(p.runs.map((r) => runX(r)).join(''), { left: COL.parenthetical[0], right: COLS - COL.parenthetical[0] - COL.parenthetical[1], keepNext: !last }));
         else body.push(paraX(joinLines(p.lines), { left: COL.dialogue[0], right: COLS - COL.dialogue[0] - COL.dialogue[1] }));
       });
     } else if (e.t === 'transition') body.push(paraX(e.runs.map((r) => runX(r)).join(''), { before: 1, jc: 'right' }));
-    else if (e.t === 'centered') body.push(paraX(joinLines(e.lines), { before: 1, jc: 'center' }));
+    else if (e.t === 'centered') body.push(paraX(joinLines(e.lines), { before: e.sb == null ? 1 : e.sb, jc: 'center' }));
     else if (e.t === 'break') body.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
   }
   const sect = '<w:sectPr><w:headerReference w:type="default" r:id="rId2"/><w:headerReference w:type="first" r:id="rId3"/>' + mar('<w:pgNumType w:start="1"/><w:titlePg/>') + '</w:sectPr>';

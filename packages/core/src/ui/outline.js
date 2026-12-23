@@ -12,6 +12,7 @@ const { FLAGS } = require('../logic/organizer');
 const { fmtN } = require('../logic/format');
 const { OL_LINK, plannedDesc, makeChapter, parseOutline, serializeOutline, safeName } = require('../logic/outline');
 const { Menu } = require('./menu');
+const { scriptKindOf } = require('../logic/project');
 
 class OutlineUI {
   constructor(host, el) {
@@ -60,7 +61,8 @@ class OutlineUI {
   // A screenplay project calls its parts scenes.
   t(text) {
     const mk = this.folder ? this.host.files.get(this.host.files.normalizePath(this.folder.path + '/_project.md')) : null;
-    return mk && (this.host.files.frontmatter(mk) || {}).kind === 'screenplay' ? text.replace(/chapter/g, 'scene').replace(/Chapter/g, 'Scene') : text;
+    const k = mk ? scriptKindOf(this.host.files.frontmatter(mk)) : null, w = k ? k.unit : '';
+    return w ? text.replace(/chapter/g, w).replace(/Chapter/g, w[0].toUpperCase() + w.slice(1)) : text;
   }
   render() {
     const c = this.contentEl, host = this.host;

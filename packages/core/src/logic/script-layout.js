@@ -9,6 +9,9 @@ const { stripFrontmatter } = require('./script-compile');
 const COLS = 60, CAP = 55;
 // Where each element starts (in characters from the text margin) and how wide it is. Final Draft's defaults.
 const COL = { action: [0, 60], heading: [0, 60], character: [22, 38], parenthetical: [16, 25], dialogue: [10, 35], transition: [0, 60], centered: [0, 60] };
+// A stage play: stage directions indented, names centred, dialogue wider (no centred-name column).
+const COL_STAGE = { action: [12, 40], heading: [0, 60], character: [0, 60], parenthetical: [10, 40], dialogue: [5, 50], transition: [0, 60], centered: [0, 60] };
+const colOf = (mode) => (mode === 'stage' ? COL_STAGE : COL);
 const SKIP = new Set(['blank', 'meta', 'section', 'synopsis', 'note', 'boneyard']);
 
 // *italic*, **bold**, ***bold italic***, _underline_ as runs [{ text, b, i, u }]; \* and \_ are the characters themselves.
@@ -29,20 +32,26 @@ const runsText = (runs) => runs.map((r) => r.text).join('');
 // has one, otherwise its count. Not printed: sections, synopses, notes, the boneyard.
 function parseScript(text, o) {
   o = o || {};
-  const lines = stripFrontmatter(text).split(/\r?\n/), ty = lineTypes(lines), out = [];
+  const lines = stripFrontmatter(text).split(/\r?\n/), ty = lineTypes(lines, undefined, o.mode), out = [], mode = o.mode;
+  const bold = (runs) => runs.map((r) => Object.assign({}, r, { b: true })), ital = (runs) => runs.map((r) => Object.assign({}, r, { i: true }));
   let n = 0;
   for (let i = 0; i < lines.length; i++) {
     const t = ty[i], raw = lines[i].trim();
     if (SKIP.has(t)) continue;
-    if (t === 'heading') {
+    if (t === 'page' || t === 'panel') out.push({ t: 'heading', runs: bold(t === 'page' ? upper(inlineRuns(raw)) : inlineRuns(raw)), sn: '', sb: t === 'page' ? 2 : 1 });
+    else if (t === 'speech' || t === 'caption' || t === 'sfx') {
+      const m = /^@?([^:]+?)\s*:\s*([\s\S]*)$/.exec(raw) || [raw, '', raw];
+      out.push({ t: 'speech', runs: [{ text: upper(inlineRuns(m[1]))[0] ? runsText(upper(inlineRuns(m[1]))) + ':' : ':', b: true, i: false, u: false }, { text: ' ', b: false, i: false, u: false }].concat(inlineRuns(m[2])) });
+    } else if (t === 'heading' && mode === 'stage') out.push({ t: 'centered', lines: [bold(upper(inlineRuns(raw.replace(/^\.(?!\.)/, ''))))], sb: 2 });
+    else if (t === 'heading') {
       n++;
       const m = /\s*#([^#\s]+)#\s*$/.exec(raw);
       const body = raw.replace(/\s*#[^#\s]+#\s*$/, '').replace(/^\.(?!\.)/, '');
       out.push({ t: 'heading', runs: upper(inlineRuns(body)), sn: m ? m[1] : o.sceneNumbers ? String(n) : '' });
-    } else if (t === 'action' || t === 'lyrics') {
+    } else if (t === 'action' || t === 'lyrics' || t === 'description') {
       const src = lines[i].replace(/\s+$/, '').replace(/^!/, '').replace(/^~/, ''), r = inlineRuns(src);
       const last = out[out.length - 1];
-      const run = t === 'lyrics' ? r.map((x) => Object.assign({}, x, { i: true })) : r;
+      const run = t === 'lyrics' || mode === 'stage' ? ital(r) : r;
       if (last && last.t === 'action' && last.end === i - 1) { last.lines.push(run); last.end = i; } else out.push({ t: 'action', lines: [run], end: i });
     } else if (t === 'character') {
       const name = raw.replace(/^@/, '').replace(/\s*\^$/, '');
@@ -83,26 +92,29 @@ const segLen = (segs) => segs.reduce((a, s) => a + [...s.text].length, 0);
 const segText = (segs) => segs.map((s) => s.text).join('');
 
 // Elements to blocks of lines: { kind, sb (blank lines above), lines: [{ ind, segs, sn?, part? }], head? }.
-function layoutBlocks(elements) {
-  const wrap = (runs, role, extra) => wrapRuns(runs, COL[role][1]).map((segs) => Object.assign({ ind: COL[role][0], segs }, extra));
+function layoutBlocks(elements, mode) {
+  const col = colOf(mode), stage = mode === 'stage', mid = (segs) => Math.max(0, Math.floor((COLS - segLen(segs)) / 2));
+  const wrap = (runs, role, extra) => wrapRuns(runs, col[role][1]).map((segs) => Object.assign({ ind: col[role][0], segs }, extra));
   const blocks = [];
   for (const e of elements) {
     if (e.t === 'heading') {
       const ls = wrap(e.runs, 'heading').map((l) => ({ ind: 0, segs: l.segs.map((s) => Object.assign({}, s, { b: true })) }));
       if (e.sn && ls.length) ls[0].sn = e.sn;
-      blocks.push({ kind: 'heading', sb: 2, lines: ls });
+      blocks.push({ kind: 'heading', sb: e.sb == null ? 2 : e.sb, lines: ls });
     } else if (e.t === 'action') blocks.push({ kind: 'action', sb: 1, lines: [].concat(...e.lines.map((r) => wrap(r, 'action'))) });
     else if (e.t === 'dialogue') {
-      const head = wrap(e.name, 'character'), lines = head.slice();
+      const head = wrap(e.name, 'character').map((l) => (stage ? Object.assign(l, { ind: mid(l.segs) }) : l)), lines = head.slice();
       for (const p of e.parts) {
         if (p.t === 'parenthetical') lines.push(...wrap(p.runs, 'parenthetical', { part: 'paren' }));
         else for (const r of p.lines) lines.push(...wrap(r, 'dialogue', { part: 'dialogue' }));
       }
-      blocks.push({ kind: 'dialogue', sb: 1, head: head.length, lines });
+      blocks.push({ kind: 'dialogue', sb: 1, head: head.length, lines, moreInd: stage ? 27 : col.character[0] });
+    } else if (e.t === 'speech') {
+      blocks.push({ kind: 'speech', sb: 1, lines: wrapRuns(e.runs, COLS - 4).map((segs, i) => ({ ind: i ? 4 : 0, segs })) });
     } else if (e.t === 'transition') {
       blocks.push({ kind: 'transition', sb: 1, lines: wrapRuns(e.runs, 15).map((segs) => ({ ind: Math.max(0, COLS - segLen(segs)), segs })) });
     } else if (e.t === 'centered') {
-      blocks.push({ kind: 'centered', sb: 1, lines: [].concat(...e.lines.map((r) => wrapRuns(r, COL.centered[1]).map((segs) => ({ ind: Math.max(0, Math.floor((COLS - segLen(segs)) / 2)), segs })))) });
+      blocks.push({ kind: 'centered', sb: e.sb == null ? 1 : e.sb, lines: [].concat(...e.lines.map((r) => wrapRuns(r, col.centered[1]).map((segs) => ({ ind: Math.max(0, Math.floor((COLS - segLen(segs)) / 2)), segs })))) });
     } else if (e.t === 'break') blocks.push({ kind: 'break', sb: 0, lines: [] });
   }
   return blocks;
@@ -132,7 +144,7 @@ function paginate(blocks, cap) {
         let k = -1;
         for (let c = kmax; c >= b.head + 2; c--) { if (lines[c - 1].part === 'paren') continue; if (k < 0) k = c; if (/[.?!…:"”)]\s*$/.test(segText(lines[c - 1].segs))) { k = c; break; } }
         if (k > 0) {
-          put(pre, lines.slice(0, k)); cur.push({ ind: COL.character[0], segs: [{ text: '(MORE)' }] });
+          put(pre, lines.slice(0, k)); cur.push({ ind: b.moreInd == null ? COL.character[0] : b.moreInd, segs: [{ text: '(MORE)' }] });
           const name = lines[0].segs.concat([{ text: " (CONT'D)" }]);
           lines = [Object.assign({}, lines[0], { segs: name })].concat(lines.slice(k)); b = Object.assign({}, b, { head: 1 });
           endPage(); continue;
@@ -147,6 +159,6 @@ function paginate(blocks, cap) {
 }
 
 // Everything at once: the pages of a script text.
-function scriptPages(text, o) { return paginate(layoutBlocks(parseScript(text, o))); }
+function scriptPages(text, o) { return paginate(layoutBlocks(parseScript(text, o), o && o.mode)); }
 
-module.exports = { COLS, CAP, COL, inlineRuns, parseScript, wrapRuns, layoutBlocks, paginate, scriptPages, runsText, segLen, segText };
+module.exports = { COLS, CAP, COL, COL_STAGE, colOf, inlineRuns, parseScript, wrapRuns, layoutBlocks, paginate, scriptPages, runsText, segLen, segText };

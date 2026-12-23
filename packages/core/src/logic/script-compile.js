@@ -5,6 +5,8 @@ const { lineTypes } = require('./fountain');
 
 const PAGE_LINES = 55;   // lines on a US Letter page in Courier 12pt, the usual rule of thumb: a page is about a minute on screen
 // Text widths in characters of a Courier 12pt page, per element (Final Draft's defaults).
+const WIDTH_STAGE = { heading: 60, action: 40, character: 60, parenthetical: 40, dialogue: 50, transition: 60, centered: 60, lyrics: 40 };
+const WIDTH_COMIC = { description: 60, page: 60, panel: 60, speech: 56, caption: 56, sfx: 56 };
 const WIDTH = { heading: 60, action: 60, character: 38, parenthetical: 25, dialogue: 35, transition: 15, centered: 60, lyrics: 60 };
 
 function stripFrontmatter(text) {
@@ -31,8 +33,8 @@ function wrapLines(text, width) {
 
 // The length of a script: { lines, pages, minutes }. Blank lines between elements count one line each; headings and the like that
 // the page does not print (sections, synopses, notes, the boneyard) count nothing; a page break fills the page it is on.
-function scriptLength(text) {
-  const src = stripFrontmatter(text).split(/\r?\n/), ty = lineTypes(src);
+function scriptLength(text, mode) {
+  const src = stripFrontmatter(text).split(/\r?\n/), ty = lineTypes(src, undefined, mode), widths = mode === 'stage' ? WIDTH_STAGE : mode === 'comic' ? WIDTH_COMIC : WIDTH;
   let lines = 0, blank = true;
   src.forEach((raw, i) => {
     const t = ty[i];
@@ -41,15 +43,18 @@ function scriptLength(text) {
     if (t === 'pagebreak') { lines += (PAGE_LINES - (lines % PAGE_LINES)) % PAGE_LINES; blank = true; return; }
     const p = printed(raw);
     if (!p && t !== 'character') return;
-    lines += wrapLines(p, WIDTH[t] || WIDTH.action); blank = false;
+    lines += wrapLines(p, widths[t] || widths.action || widths.description); blank = false;
   });
   if (blank && lines) lines--;   // a trailing blank line is not a line of the script
   const pages = lines / PAGE_LINES;
-  return { lines, pages, minutes: Math.round(pages) };
+  return { lines, pages, minutes: Math.round(pages), comicPages: ty.filter((t) => t === 'page').length, panels: ty.filter((t) => t === 'panel').length };
 }
 // "12 pages" / "1.5 pages", and "about 12 min".
 function fmtPages(p) { const v = p < 10 ? Math.round(p * 10) / 10 : Math.round(p); return v + (v === 1 ? ' page' : ' pages'); }
-function fmtLength(len) { return len.lines ? fmtPages(len.pages) + ' · about ' + Math.max(1, len.minutes) + ' min' : 'No pages yet'; }
+function fmtLength(len, mode) {
+  if (mode === 'comic') return len.comicPages || len.panels ? len.comicPages + (len.comicPages === 1 ? ' comic page' : ' comic pages') + ' · ' + len.panels + (len.panels === 1 ? ' panel' : ' panels') : 'No pages yet';
+  return len.lines ? fmtPages(len.pages) + ' · about ' + Math.max(1, len.minutes) + ' min' : 'No pages yet';
+}
 
 // The title page as Fountain's keys. Only what is given is written.
 function titlePage(o) {
