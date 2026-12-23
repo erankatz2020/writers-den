@@ -110,3 +110,26 @@ test('scriptLineMarks gives a class per visible line and leaves properties and b
   assert.deepEqual(m.map((x) => x.cls), ['wd-sc wd-sc-heading', 'wd-sc wd-sc-action']);
   assert.equal(m[0].from, lines[3].from);
 });
+
+test('forced marks are found for fading, not on the open line', () => {
+  const { forceMarks, forceLen } = require('../src/editor/script-marks');
+  assert.equal(forceLen('@Danny', 'character'), 1);
+  assert.equal(forceLen('.OPENING', 'heading'), 1);
+  assert.equal(forceLen('..', 'heading'), 0);
+  assert.equal(forceLen('Danny', 'character'), 0);
+  const lines = ['', '@Danny', 'Hi.'];
+  const doc = { lines: 3, line: (n) => ({ text: lines[n - 1], number: n, from: lines.slice(0, n - 1).join('\n').length + (n > 1 ? 1 : 0), to: 0 }), lineAt: () => null };
+  doc.line = (n) => { const from = lines.slice(0, n - 1).reduce((a, l) => a + l.length + 1, 0); return { text: lines[n - 1], number: n, from, to: from + lines[n - 1].length }; };
+  doc.lineAt = (pos) => { for (let n = 1; n <= 3; n++) { const l = doc.line(n); if (pos <= l.to) return l; } return doc.line(3); };
+  assert.deepEqual(forceMarks(doc, [{ from: 0, to: 11 }], 0), [{ from: 1, to: 2 }]);
+  assert.deepEqual(forceMarks(doc, [{ from: 0, to: 11 }], 2), []);
+});
+
+test('a name with no capitals gets @ when it becomes a character', () => {
+  const { convert, needsMark } = require('../src/logic/script-flow');
+  assert.equal(convert('Danny', 'character'), 'DANNY');
+  assert.equal(needsMark('דני'), true);
+  assert.equal(needsMark('DANNY'), false);
+  assert.equal(convert('דני', 'character'), '@דני');
+  assert.equal(convert('@דני', 'action'), 'דני');
+});

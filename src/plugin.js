@@ -14,6 +14,7 @@ const { projectDirection, refreshDir } = require('../packages/core/src/ui/direct
 const { EditorView, Decoration, ViewPlugin, WidgetType } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
 const { scriptExtensions } = require('./script-extension');
+const { ScriptSuggest } = require('./script-suggest');
 // Plain logic that works without Obsidian lives in packages/core/src/logic/ (bundled into main.js by esbuild).
 const { parseLog, parseLogFiles } = require('../packages/core/src/logic/log');
 const { WritingLogUI } = require('../packages/core/src/ui/writing-log');
@@ -53,7 +54,7 @@ const DEFAULTS = {
   bubble: true,                   // selection bubble (comment, task, notepad, link, highlight)
   wiki: { on: true, nameAliases: true, underline: 'one' },   // underline wiki names in chapters; a character's first and last names become aliases
   cite: { on: true, hover: true, formatted: true, color: '', style: 'apa', url: 'http://127.0.0.1:23119', keys: {}, recent: [], file: '' },   // citations from Zotero, or from a reference file (.bib, .json, .ris)
-  script: { on: true, flow: true },   // scripts (Fountain): styling per element, Tab and Return flow
+  script: { on: true, flow: true, suggest: true },   // scripts (Fountain): styling per element, Tab and Return flow
   prose: { on: false, seen: false, long: true, longN: 20, vlong: 30, adv: true, pas: true, fill: true, dup: true },   // Prose check
   scope: 'pinned',      // 'pinned' = only the pinned writing pane, 'all' = every note pane
   glow: { on: true, strength: 50, size: 50, vignette: true },   // lamp glow around the focus band, and a soft shadow at the pane edges
@@ -1835,6 +1836,8 @@ module.exports = class WritersDen extends Plugin {
     this.citeStore = new CiteStore(this.host, () => this.refreshCite());
     this.registerEditorExtension(this.citeExtension());
     this.registerEditorSuggest(new CiteSuggest(this));
+    this.scriptSuggest = new ScriptSuggest(this);
+    this.registerEditorSuggest(this.scriptSuggest);
     this.registerMarkdownPostProcessor((el, ctx) => this.citeReadingView(el, ctx));
     this.addCommand({ id: 'cite-insert', name: 'Insert citation', callback: () => this.openCite() });
     this.addCommand({ id: 'cite-insert-narrative', name: 'Insert citation with the author in the sentence: Smith (2020)', callback: () => this.openCite(null, true) });
@@ -2976,6 +2979,8 @@ class WritersDenSettings extends PluginSettingTab {
       .addToggle((t) => t.setValue(s.script.on).onChange(async (v) => { s.script.on = v; await p.saveSettings(); p.refreshProse(); }));
     new Setting(containerEl).setName('Tab and Return flow').setDesc('Return after a scene heading gives Action, after a character gives Dialogue. Tab turns the line into the next element (Action, Character, Scene heading, Transition); a badge shows what it is.')
       .addToggle((t) => t.setValue(s.script.flow).onChange(async (v) => { s.script.flow = v; await p.saveSettings(); p.refreshProse(); }));
+    new Setting(containerEl).setName('Wiki suggestions').setDesc('On a Character line, a list of the project’s Wiki characters (and their other names) and who already speaks in the scene, with a guess at who answers. On a scene heading, the Wiki locations and the time of day.')
+      .addToggle((t) => t.setValue(s.script.suggest).onChange(async (v) => { s.script.suggest = v; await p.saveSettings(); }));
     new Setting(containerEl).setName('Selection bubble').setHeading();
     new Setting(containerEl).setName('Show the bubble when text is selected').setDesc('Buttons: comment, task, send to Notepad, make a [[link]], highlight. Comments and tasks are kept in the Notepad (Comments tab); the passage is highlighted in the text and nothing extra is written into the note.')
       .addToggle((t) => t.setValue(s.bubble).onChange(async (v) => { s.bubble = v; await p.saveSettings(); }));

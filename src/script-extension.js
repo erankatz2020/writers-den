@@ -6,8 +6,8 @@ const { EditorView, Decoration, ViewPlugin, showPanel } = require('@codemirror/v
 const { Prec } = require('@codemirror/state');
 const { editorInfoField } = require('obsidian');
 const { isScript, lineTypes } = require('../packages/core/src/logic/fountain');
-const { label, onReturn, nextOnTab, convert, CAPITALS } = require('../packages/core/src/logic/script-flow');
-const { scriptLineMarks } = require('../packages/core/src/editor/script-marks');
+const { label, onReturn, nextOnTab, convert, needsMark, CAPITALS } = require('../packages/core/src/logic/script-flow');
+const { scriptLineMarks, forceMarks } = require('../packages/core/src/editor/script-marks');
 
 function scriptExtensions(plugin) {
   const armed = new WeakMap();   // view -> { from (start of the line), type }: an element chosen with Tab or Return on a line with no text yet
@@ -31,6 +31,7 @@ function scriptExtensions(plugin) {
     return { line, type, afterCharacter: afterCharacter && (type === 'dialogue' || type === 'parenthetical') };
   }
   const arm = (view, from, type) => armed.set(view, { from, type });
+  plugin.scriptHere = (view) => (isScriptView(view) ? here(view) : null);   // for the suggestions (src/script-suggest.js)
 
   const styling = ViewPlugin.fromClass(class {
     constructor(view) { this.decorations = this.build(view); }
@@ -38,7 +39,9 @@ function scriptExtensions(plugin) {
     build(view) {
       if (!isScriptView(view)) return Decoration.none;
       const marks = scriptLineMarks(view.state.doc, view.visibleRanges, caretLine(view).number);
-      return Decoration.set(marks.map((m) => Decoration.line({ class: m.cls }).range(m.from)), true);
+      const open = caretLine(view).number;
+      const fade = forceMarks(view.state.doc, view.visibleRanges, open).map((m) => Decoration.mark({ class: 'wd-sc-force' }).range(m.from, m.to));
+      return Decoration.set(marks.map((m) => Decoration.line({ class: m.cls }).range(m.from)).concat(fade), true);
     }
   }, { decorations: (v) => v.decorations });
 
@@ -47,6 +50,8 @@ function scriptExtensions(plugin) {
       if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || !plugin.settings.script.flow || !isScriptView(view)) return false;
       const sel = view.state.selection.main;
       if (!sel.empty) return false;
+      const sg = plugin.scriptSuggest;
+      if (sg) { sg.noteKey(e.key); if (e.key === 'Enter' && sg.wantsEnter()) return false; }   // Enter picks a suggestion
       if (e.key === 'Tab') {
         const h = here(view);
         let to = nextOnTab(h.type, h.afterCharacter);
@@ -54,6 +59,7 @@ function scriptExtensions(plugin) {
         const text = convert(h.line.text, to);
         arm(view, h.line.from, to);   // before the change, so the badge it triggers already shows the new element
         view.dispatch({ changes: { from: h.line.from, to: h.line.to, insert: text }, selection: { anchor: h.line.from + text.length } });
+        if (sg) sg.retrigger();
         e.preventDefault(); return true;
       }
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -61,8 +67,11 @@ function scriptExtensions(plugin) {
         if (sel.head !== h.line.to || !h.line.text.trim()) return false;
         const rule = onReturn(h.type); if (!rule) return false;
         const ins = '\n' + (rule[1] ? '\n' : '');
-        arm(view, sel.head + ins.length, rule[0]);
-        view.dispatch({ changes: { from: sel.head, insert: ins }, selection: { anchor: sel.head + ins.length } });
+        const mark = h.type === 'character' && needsMark(h.line.text.trim()) ? 1 : 0;   // a name with no capitals gets Fountain's "@"
+        arm(view, sel.head + mark + ins.length, rule[0]);
+        const ch = [{ from: sel.head, insert: ins }]; if (mark) ch.unshift({ from: h.line.from, insert: '@' });
+        view.dispatch({ changes: ch, selection: { anchor: sel.head + mark + ins.length } });
+        if (sg) sg.retrigger();
         e.preventDefault(); return true;
       }
       return false;

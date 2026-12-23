@@ -199,5 +199,13 @@ Write the date, version and anything that failed at the bottom of each run:
 - [ ] Tab on an empty line: Character, then Scene heading (INT. is added), then Transition (CUT TO:), then Action. Shift+Tab goes back. Typing on these lines gives capitals. The bar under the text names the element and what Tab gives.
 - [ ] In a script, Tab after a character line toggles Dialogue and Parenthetical, and a parenthetical is put in round brackets.
 - [ ] Settings > Scripts: turn the flow off, Tab and Return behave as usual; turn styling off, the script note looks plain.
-- [ ] A Hebrew line is not turned into a character by capitals; "@" before it forces one.
+- [ ] A Hebrew line is not turned into a character by capitals: Tab makes it one, and Return puts "@" in front for you. The "@" (and "." ! > on forced lines) is faded unless the caret is on that line.
+
+### Scripts: Wiki suggestions
+- Project with a Wiki character (with an alias) and a Wiki location. In a scene, Tab on an empty line to Character: a list shows the first row "next to speak?" when two people have spoken, then Wiki characters, then aliases ("also called …").
+- Type the start of a name: the list narrows. Enter picks the top row when it finishes the name; Down arrow then Enter picks another row.
+- Type a full name that is already complete, press Enter: goes to Dialogue (no extra pick).
+- Type a new name: the last row says "Add … to the Wiki as a character"; pick it: the Wiki has a new Character note.
+- Scene heading: Tab to INT. : Wiki locations and places used in this script are listed; pick one, " - " is added and the times of day follow.
+- Settings > Scripts > Wiki suggestions off: no lists. A normal chapter note never shows the list.
 
