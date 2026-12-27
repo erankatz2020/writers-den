@@ -2,6 +2,7 @@
 // The desktop app's main process: it opens the window. Only packages/desktop imports electron.
 const path = require('path');
 const { app, BrowserWindow, nativeTheme } = require('electron');
+const { serveLibrary } = require('./library-ipc');
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -12,7 +13,7 @@ function createWindow() {
     title: "Writer's Den",
     // The paper's colour, so the window does not flash white before the page draws.
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#2a1f18' : '#f8f1e1',
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   // The window shows the app's own page and nothing else.
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -21,6 +22,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  serveLibrary();
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });

@@ -8,7 +8,9 @@ A long-form writing tool on plain markdown files. One repo, three packages:
   the settings tab, and host-obsidian.js. Only this package imports obsidian.
 - packages/desktop: the Electron app. `npm run desktop` builds and opens it (scripts/build-desktop.js).
   src/main.js opens the window; src/renderer.js is the page's script; src/dom-helpers.js gives the core
-  the createDiv-style helpers Obsidian would; src/desktop-vars.css says what each --wd-* name is. Only this
+  the createDiv-style helpers Obsidian would; src/desktop-vars.css says what each --wd-* name is. The library
+  folder: src/vault.js is the Host's `files` and `raw` groups (tree, properties, links, rename), src/library-fs.js
+  is the disk and watcher (main process), src/library-ipc.js and src/preload.js join them. Only this
   package imports electron, except the PDF export call in host-obsidian.js.
 
 ## Where code goes
