@@ -212,3 +212,8 @@ button.wd-find-button + .wd-slot-right { margin-inline-start: 0; }
 /* The menu over selected text stays under Find and under dialogs. */
 .cm-editor .cm-tooltip.wd-bubble { z-index: 10; }
 .modal .wr-rp { min-width: 0; }
+
+.wd-find-scopes { display: flex; gap: 4px; }
+.wd-find-scopes button { flex: 1; cursor: pointer; }
+.wd-find-scopes button[aria-pressed='true'] { background: var(--wd-background-modifier-hover); border-color: var(--wd-interactive-accent); font-weight: 600; }
+.wd-find-scopes button:disabled { opacity: 0.45; cursor: default; }

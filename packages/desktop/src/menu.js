@@ -19,7 +19,7 @@ function setMenu() {
       { role: 'undo' }, { role: 'redo' }, { type: 'separator' },
       { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'delete' }, { role: 'selectAll' },
       { type: 'separator' },
-      { label: 'Find in This Book…', accelerator: 'Shift+CmdOrCtrl+F', click: send('find') },
+      { label: 'Find…', accelerator: 'CmdOrCtrl+F', click: send('find') },
       { label: 'Replace in This Book…', accelerator: 'Shift+CmdOrCtrl+H', click: send('replace') },
     ] },
     // No Reload: it would throw away what is not saved yet.

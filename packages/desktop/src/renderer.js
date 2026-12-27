@@ -67,7 +67,8 @@ async function openLibrary(folder) {
     if (context) left.draw(context, file).catch(failedDraw);
     if (listed) list.select(file);
     if (context || listed) right.show(context);
-    findButton.toggle(!!context);  }
+    if (finder) finder.refresh();   // "This chapter" and "This book" are the ones now in front
+  }
 
   const host = createDesktopHost({ vault: next, settings, doc: document, app: {
     openNote,
@@ -85,20 +86,20 @@ async function openLibrary(folder) {
     openHere: openNote,
     pickUp: (file) => tabs.openAtEnd(file),
   });
-  const panel = createFindPanel({ host, doc: document, openSelecting: (file, find) => tabs.openSelecting(file, find) });
-  // Find and Replace are about the book in front. With text selected, it is what they start with.
+  const panel = createFindPanel({ host, doc: document, openSelecting: (file, find) => tabs.openSelecting(file, find), currentBook: () => (context && next.files.get(context)) || null, activeFile: () => tabs.activeFile(), flush: () => tabs.flush() });
+  // Find looks in the book in front, or wider; Replace is about that book only. With text selected, they start with it.
   const search = (replacing) => {
-    const book = context && next.files.get(context);
-    if (!book) { host.ui.notice('Open a book or a chapter first.'); return; }
+    const book = (context && next.files.get(context)) || null;
     // A window already open keeps its own keys.
     if (document.querySelector('.modal-container')) return;
     const picked = String(window.getSelection()).trim(), typed = picked && !picked.includes('\n') ? picked : panel.query();
-    if (!replacing) { panel.open(book, picked); return; }
+    if (!replacing) { panel.open(picked); return; }
+    if (!book) { host.ui.notice('Open a book or a chapter first.'); return; }
     panel.close();
     host.replace.open(book, typed ? { find: typed } : undefined);
   };
-  finder = { close: panel.close, find: () => search(false), replace: () => search(true) };
-  const findButton = createEl('button', { cls: 'wd-find-button', attr: { 'aria-label': 'Find in this book', title: 'Find in this book (Cmd+Shift+F)' } });
+  finder = { close: panel.close, refresh: panel.refresh, find: () => search(false), replace: () => search(true) };
+  const findButton = createEl('button', { cls: 'wd-find-button', attr: { 'aria-label': 'Find', title: 'Find (Cmd+F)' } });
   setIcon(findButton, 'search');
   findButton.addEventListener('click', finder.find);
   const title = () => (home && home.projectPath ? home.projectPath.split('/').pop() : 'Library');
@@ -143,7 +144,6 @@ async function openLibrary(folder) {
       if (structure) list.draw();
       structure = false;
       sidebars();
-      panel.refresh();
     }, 400);
   });
 }
