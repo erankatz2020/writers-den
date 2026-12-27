@@ -1,12 +1,17 @@
 'use strict';
 // The settings the screens read, kept in the library's own hidden folder (.writers-den), so they travel
-// with the library. Only what the screens built so far use; the Settings window (step 12) adds the rest.
+// with the library. The Settings window (settings-window.js) changes them.
 const FILE = '.writers-den/settings.json';
 
 const defaults = () => ({
   projectFolder: '',        // where New project puts the new folder (empty: the library folder itself)
+  paper: 'auto', denDark: 'lamplight', fontSize: 0, textWidth: 680, lineHeight: 1.7, font: '',   // Appearance
+  bubble: true,             // the formatting menu over selected text
+  keys: {},                 // shortcuts the writer changed (shortcuts.js)
+  notepadPath: 'Notepad.md',
+  timelineOrient: 'h', timelineRes: 'years', timelineArcSpacing: 'even', timelineWeekStart: 1,
   cite: { on: true, hover: true, formatted: true, color: '', style: 'apa', url: 'http://127.0.0.1:23119', keys: {}, recent: [], file: '' },
-  wiki: { on: true, nameAliases: true, cats: {}, templates: {} },
+  wiki: { on: true, hints: true, nameAliases: true, cats: {}, templates: {} },
   logPath: 'Writing Log.md',
   outlineOwnsOrder: true,
   exportFormat: 'docx', exportAuthor: '', exportTitlePage: true, exportPageNumbers: true, exportSkipDrafts: false,
