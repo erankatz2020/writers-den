@@ -1,0 +1,120 @@
+'use strict';
+// The tabs over the editor, one editor shared between them, and the bar that says when a note cannot be saved.
+const { createDocuments } = require('./documents');
+const { newState, EditorView } = require('./editor');
+
+const WORDS = {
+  changed: 'This note was changed outside the app, and you have changes that are not saved.',
+  gone: 'This note was deleted or moved outside the app.',
+  error: 'This note could not be saved: ',
+};
+
+function createTabs(el, vault, { onActive = () => {}, confirm = (m) => window.confirm(m) } = {}) {
+  const bar = el.createDiv({ cls: 'wd-tabs', attr: { role: 'tablist' } });
+  const warning = el.createDiv({ cls: 'wd-warning', attr: { role: 'alert' } });
+  const host = el.createDiv({ cls: 'wd-editor' });
+  const none = el.createDiv({ cls: 'wd-none', text: 'Choose a note to open it.' });
+  const view = new EditorView({ parent: host });
+  const tabs = [];   // { doc, state, scroll }
+  let active = null;
+
+  const docs = createDocuments(vault.files, { onState: () => draw(), onReload: reload });
+
+  const stateFor = (tab) => newState(tab.doc.text(), (state) => {
+    tab.state = state;
+    const text = state.doc;
+    docs.change(tab.doc, () => text.toString());
+  });
+
+  // New text from the disk: a fresh state, with the caret where it was.
+  function reload(doc) {
+    const tab = tabs.find((t) => t.doc === doc);
+    if (!tab) return;
+    const old = tab === active ? view.state : tab.state;
+    const at = old.selection.main.head;
+    tab.state = stateFor(tab);
+    tab.state = tab.state.update({ selection: { anchor: Math.min(at, tab.state.doc.length) } }).state;
+    if (tab === active) { const top = view.scrollDOM.scrollTop; view.setState(tab.state); view.scrollDOM.scrollTop = top; }
+  }
+
+  function draw() {
+    bar.empty();
+    for (const tab of tabs) {
+      const item = bar.createDiv({ cls: 'wd-tab' + (tab === active ? ' is-active' : ''), attr: { role: 'tab', 'aria-selected': String(tab === active), title: tab.doc.file.path } });
+      item.createSpan({ text: tab.doc.file.basename, attr: { dir: 'auto' } });
+      if (tab.doc.dirty) item.createSpan({ cls: 'wd-dot', text: '●', attr: { 'aria-label': 'Not saved yet' } });
+      const x = item.createEl('button', { text: '×', attr: { 'aria-label': 'Close ' + tab.doc.file.basename } });
+      x.addEventListener('click', (e) => { e.stopPropagation(); close(tab); });
+      item.addEventListener('click', () => show(tab));
+    }
+    warning.empty();
+    const doc = active && active.doc;
+    warning.toggle(!!(doc && doc.problem));
+    if (doc && doc.problem) {
+      warning.createSpan({ text: WORDS[doc.problem] + (doc.problem === 'error' ? doc.message : '') });
+      const button = (text, run) => warning.createEl('button', { text }).addEventListener('click', () => run().catch((e) => { doc.problem = 'error'; doc.message = e.message; draw(); }));
+      if (doc.problem === 'changed') {
+        button('Keep my text', () => docs.keepMine(doc));
+        button('Use the other version', async () => { if (confirm('Replace your unsaved changes with the version on disk?')) await docs.takeDisk(doc); });
+      }
+      if (doc.problem === 'gone') button('Save it again', () => docs.keepMine(doc));
+      if (doc.problem === 'error') button('Try again', () => docs.save(doc));
+    }
+    host.toggle(!!active);
+    none.toggle(!active);
+  }
+
+  function show(tab) {
+    if (active !== tab) {
+      if (active) { active.state = view.state; active.scroll = view.scrollDOM.scrollTop; docs.save(active.doc); }
+      active = tab;
+      view.setState(tab.state);
+      view.requestMeasure({ read: () => null, write: () => { view.scrollDOM.scrollTop = tab.scroll; } });
+      onActive(tab.doc.file);
+    }
+    draw();
+    view.focus();
+  }
+
+  async function openFile(file) {
+    const doc = await docs.open(file);
+    let tab = tabs.find((t) => t.doc === doc);
+    if (!tab) {
+      tab = { doc, scroll: 0 };
+      tab.state = stateFor(tab);
+      tabs.push(tab);
+    }
+    show(tab);
+  }
+
+  async function close(tab) {
+    if (!tab) return;
+    if (!(await docs.close(tab.doc))) {
+      if (!confirm('“' + tab.doc.file.basename + '” has changes that could not be saved. Close it and lose them?')) { show(tab); return; }
+      await docs.close(tab.doc, true);
+    }
+    const i = tabs.indexOf(tab);
+    if (i < 0) return;
+    tabs.splice(i, 1);
+    if (tab === active) {
+      active = null;
+      const next = tabs[Math.min(i, tabs.length - 1)];
+      if (next) { show(next); return; }
+      onActive(null);
+    }
+    draw();
+  }
+
+  vault.files.onChange((type, file) => { docs.changed(type, file).catch((e) => console.error(e)); });
+  draw();
+
+  return {
+    open: openFile,
+    closeActive: () => close(active),
+    saveActive: () => (active ? docs.save(active.doc) : Promise.resolve(true)),
+    flush: () => docs.flush(),
+    destroy() { docs.stop(); view.destroy(); el.empty(); },
+  };
+}
+
+module.exports = { createTabs };

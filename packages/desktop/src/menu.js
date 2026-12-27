@@ -1,0 +1,25 @@
+'use strict';
+// The menu bar. Commands about notes are passed to the page.
+const { app, Menu } = require('electron');
+
+function setMenu() {
+  const mac = process.platform === 'darwin';
+  const send = (name) => (item, win) => { if (win) win.webContents.send('app:command', name); };
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...(mac ? [{ role: 'appMenu' }] : []),
+    { label: 'File', submenu: [
+      { label: 'Open Library Folder…', accelerator: 'CmdOrCtrl+O', click: send('open-folder') },
+      { type: 'separator' },
+      { label: 'Save', accelerator: 'CmdOrCtrl+S', click: send('save') },
+      { label: 'Close Tab', accelerator: 'CmdOrCtrl+W', click: send('close-tab') },
+      { label: 'Close Window', accelerator: 'Shift+CmdOrCtrl+W', role: 'close' },
+      ...(mac ? [] : [{ type: 'separator' }, { role: 'quit' }]),
+    ] },
+    { role: 'editMenu' },
+    // No Reload: it would throw away what is not saved yet.
+    { label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }])] },
+    { role: 'windowMenu' },
+  ]));
+}
+
+module.exports = { setMenu };

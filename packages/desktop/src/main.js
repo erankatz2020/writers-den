@@ -3,6 +3,8 @@
 const path = require('path');
 const { app, BrowserWindow, nativeTheme } = require('electron');
 const { serveLibrary } = require('./library-ipc');
+const { setMenu } = require('./menu');
+const { saveOnClose } = require('./save-on-close');
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -15,6 +17,7 @@ function createWindow() {
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#2a1f18' : '#f8f1e1',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  saveOnClose(win);
   // The window shows the app's own page and nothing else.
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -23,6 +26,7 @@ function createWindow() {
 
 app.whenReady().then(() => {
   serveLibrary();
+  setMenu();
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });
