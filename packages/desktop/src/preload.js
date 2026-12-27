@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('library', {
   onCommand: (fn) => { ipcRenderer.on('app:command', (e, name) => fn(name)); },
   onFlush: (fn) => { ipcRenderer.on('app:flush', () => fn()); },
   setKeys: (keys) => ipcRenderer.send('app:keys', keys),
+  setFullScreen: (on) => ipcRenderer.send('app:fullscreen', on),
   recordKeys: (on) => ipcRenderer.send('app:record', on),
   flushed: (ok) => ipcRenderer.send('app:flushed', ok),
 });

@@ -209,6 +209,9 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
 
   return {
     pane: host,
+    focus: () => view.focus(),
+    activeText: () => (active && active.doc ? view.state.doc.toString().replace(/^---\n[\s\S]*?\n---\n?/, '') : ''),
+    toEnd: () => { if (active && active.doc) { view.dispatch({ selection: { anchor: view.state.doc.length }, scrollIntoView: true }); view.focus(); } },
     insert,
     editorTarget,
     repaint,

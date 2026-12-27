@@ -45,6 +45,21 @@ function sections(actions) {
       toggle('Page frame', '', 'pageLook'),
       toggle('Justify text on the page', 'Page frame only: even left and right edges, like a printed page.', 'pageJustify'),
     ]],
+    ['Writing room', 'Zen', 'Hide everything but the page. Turn it on from the View menu; Esc comes back.', [
+      toggle('Zen hides the sidebars', '', 'zenHidesSidebars'),
+      toggle('Word count in Zen', 'A faint count of this chapter in the bottom corner.', 'zenCount'),
+      toggle('Zen also goes full screen', '', 'zenFullscreen'),
+    ]],
+    ['Writing tools', 'Hemingway mode', 'Locks the keys below, so a first draft only goes forward. Turn it on from the View menu.', [
+      toggle('Lock backspace and delete', 'Includes delete word and delete line.', 'hem.backspace'),
+      toggle('Lock undo and redo', '', 'hem.undo'),
+      toggle('Lock cut', '', 'hem.cut'),
+      toggle('Lock paste', 'Off by default: pasting research notes is often fine.', 'hem.paste'),
+      toggle('Lock arrows and jump keys', 'Arrows, Home, End, Page Up and Down.', 'hem.nav'),
+      toggle('Lock select all', '', 'hem.selectAll'),
+      toggle('Lock mouse clicks in the text', 'Scrolling still works.', 'hem.mouse'),
+      toggle('Flash when a key is blocked', 'A brief flash around the page.', 'hemFlash'),
+    ]],
     ['Writing tools', 'Selection menu', 'What appears when you select text.', [
       toggle('Show the formatting menu when text is selected', '', 'bubble'),
     ]],

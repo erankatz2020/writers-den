@@ -10,6 +10,8 @@ const defaults = () => ({
   // The writing room: focus band (frame), how strongly it covers (dim), typewriter, lamp glow, Page frame (pageLook).
   frame: true, bandLines: 9, dim: 0.9, grips: 'visible', typewriter: true, twTopSpace: false,
   glow: { on: true, strength: 50, size: 50, vignette: true }, pageLook: false, pageJustify: false,
+  zenHidesSidebars: true, zenCount: true, zenFullscreen: false,
+  hem: { backspace: true, undo: true, cut: true, paste: false, nav: true, selectAll: true, mouse: true }, hemFlash: true,
   keys: {},                 // shortcuts the writer changed (shortcuts.js)
   notepadPath: 'Notepad.md',
   timelineOrient: 'h', timelineRes: 'years', timelineArcSpacing: 'even', timelineWeekStart: 1,
