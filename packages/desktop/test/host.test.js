@@ -141,3 +141,13 @@ test('the timeline is read and written through the host, and follows a renamed c
   await host.pbk.tlFollow(vault.files.get(to), null, () => false);   // waits for the follow-up to finish
   assert.strictEqual((await host.timeline.read(folder)).data.events[0].chapter, to);
 });
+
+test('a canvas opens as a board, and chapters can be added to it', async (t) => {
+  const { host, vault, calls } = await library(t, { ...BOOK, 'Heist/Plan.canvas': '{}' }, { screen: (kind, book, file) => calls.push([kind, book, file && file.name].join(':')) });
+  const canvas = vault.files.get('Heist/Plan.canvas');
+  host.workspace.openFile(canvas);
+  assert.ok(calls.includes('board:Heist:Plan.canvas'));
+  const chapters = (await host.project.canvasItems(canvas)).find((g) => g.label === 'Chapters').items;
+  assert.strictEqual(await host.project.addChaptersToCanvas(canvas, chapters.map((c) => c.file.path)), chapters.length);
+  assert.strictEqual(JSON.parse(await vault.files.read(canvas)).nodes.length, chapters.length);
+});

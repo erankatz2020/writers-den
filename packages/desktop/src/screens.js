@@ -1,5 +1,5 @@
 'use strict';
-// The planning screens: the core's Outline, Organizer, Corkboard, Wiki and Timeline, each in a tab of its own, one per kind.
+// The planning screens: the core's Outline, Organizer, Corkboard, Wiki and Timeline, and the board, each in a tab of its own, one per kind.
 // Opened for another book, the same tab turns to that book. It is drawn again when brought forward and after
 // files change, but never under a box being typed in.
 const { OutlineUI } = require('../../core/src/ui/outline');
@@ -7,6 +7,7 @@ const { OrganizerUI } = require('../../core/src/ui/organizer');
 const { CorkboardUI } = require('../../core/src/ui/corkboard');
 const { WikiUI } = require('../../core/src/ui/wiki');
 const { TimelineUI } = require('../../core/src/ui/timeline');
+const { BoardUI } = require('../../core/src/ui/board');
 
 const KINDS = {
   outline: { title: 'Outline', UI: OutlineUI },
@@ -14,6 +15,7 @@ const KINDS = {
   corkboard: { title: 'Corkboard', UI: CorkboardUI },
   wiki: { title: 'Wiki', UI: WikiUI },
   timeline: { title: 'Timeline', UI: TimelineUI },
+  board: { title: 'Board', UI: BoardUI },
 };
 
 function createScreens({ host, tabs, win }) {
@@ -28,11 +30,13 @@ function createScreens({ host, tabs, win }) {
     const { title, UI } = KINDS[kind];
     const el = createDiv({ cls: 'wd-screen' });
     const view = { kind, title, el, ui: null, book: '' };
-    const cls = { outline: 'wr-og-view wr-ol-view', wiki: 'wr-wk', timeline: 'wr-tl' }[kind];
+    const cls = { outline: 'wr-og-view wr-ol-view', wiki: 'wr-wk', timeline: 'wr-tl', board: 'wr-bd' }[kind];
     view.ui = new UI(host, el.createDiv(cls ? { cls } : {}));
     // The Wiki keeps what is typed in an entry for a moment before writing it.
     if (kind === 'wiki') view.flush = () => view.ui.flushBody().catch((e) => console.error(e));
     if (view.ui.start) view.ui.start();
+    // A card's text is written when the writer leaves it, or here.
+    if (kind === 'board') view.flush = () => view.ui.commit().catch((e) => console.error(e));
     // The Timeline saves a moment after a change, and reads its file again when brought forward.
     if (kind === 'timeline') view.flush = () => view.ui.flush().catch((e) => console.error(e));
     view.shown = kind === 'timeline' ? () => view.ui.flush().then(() => view.ui.load()).catch((e) => console.error(e)) : () => draw(view);
@@ -56,6 +60,12 @@ function createScreens({ host, tabs, win }) {
       if (view.book !== book) { ui.sel = null; ui.calKey = null; ui.relPick = []; ui.data = null; }
       view.book = ui.projectPath = book;
       if (sel) { ui.sel = sel; ui._reveal = true; }
+    } else if (kind === 'board') {
+      // file: the .canvas to show.
+      await view.flush();
+      view.book = book;
+      ui.file = file;
+      view.title = file.basename;
     } else if (view.book !== book) {
       view.book = book;
       ui.scope = book; ui.manual = true;
@@ -78,7 +88,7 @@ function createScreens({ host, tabs, win }) {
 
   function changed() {
     win.clearTimeout(timer);
-    timer = win.setTimeout(() => { const view = tabs.activeView(); if (view && view.kind !== 'timeline' && !typing(view)) draw(view); }, 500);
+    timer = win.setTimeout(() => { const view = tabs.activeView(); if (view && view.kind !== 'timeline' && !view.ui.busy && !typing(view)) draw(view); }, 500);
   }
 
   return { show, changed, fileChanged, timelineTab };

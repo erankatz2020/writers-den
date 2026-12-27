@@ -7,6 +7,7 @@ const { createProjectCreate } = require('../../core/src/ui/project-create');
 const { createSharedWikis } = require('../../core/src/ui/shared-wikis');
 const { ProjectBookkeeping } = require('../../core/src/ui/project-bookkeeping');
 const { WikiTools } = require('../../core/src/ui/wiki-tools');
+const { CompileBook } = require('../../core/src/ui/compile-book');
 const { createReplace } = require('../../core/src/ui/replace');
 const { addFilesToFolder } = require('../../core/src/ui/add-files');
 const { wikiCategoryDialog } = require('../../core/src/ui/dialogs-wiki');
@@ -46,7 +47,8 @@ function createDesktopHost({ vault, settings, doc, app }) {
   const open = (file) => {
     if (!isFile(file)) return undefined;
     if (file.extension === 'md') return app.openNote(file);
-    later(file.extension === 'canvas' ? 'The canvas board' : 'Opening this kind of file');
+    if (file.extension === 'canvas') { const book = folderOf(file); return app.screen('board', book ? book.path : '', file); }
+    later('Opening this kind of file');
     return undefined;
   };
 
@@ -146,6 +148,8 @@ function createDesktopHost({ vault, settings, doc, app }) {
     project: {
       folderOf,
       countWords,
+      canvasItems: (file) => host.cbook.canvasItems(file),
+      addChaptersToCanvas: (file, paths) => host.cbook.addChaptersToCanvas(file, paths),
       statCache: () => statCache,
       readDescs: (folder) => host.pbk.readDescs(folder),
       writeDescFile: (file, text) => host.pbk.writeDescFile(file, text),
@@ -251,6 +255,7 @@ function createDesktopHost({ vault, settings, doc, app }) {
     const run = host.replace[name];
     host.replace[name] = async (...args) => { await app.flush(); return run(...args); };
   }
+  host.cbook = new CompileBook(host);
   host.sw = createSharedWikis(host);
   host.pf = createProjectFiles(host);
   host.nt = createNoteTrash(host);
