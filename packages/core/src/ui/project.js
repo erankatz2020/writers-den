@@ -12,6 +12,16 @@ const isFile = (f) => !!f && f.children === undefined && f.extension !== undefin
 const dirOf = (folder) => (folder && folder.path && folder.path !== '/' ? folder.path + '/' : '');
 
 function createProjectFiles(host) {
+  // A project's chapters and scenes, by path: what the timeline can link to and the wiki looks for names in.
+  function projectChapters(projectPath) {
+    const p = projectPath + '/';
+    return host.files.markdown().filter((f) => {
+      if (!f.path.startsWith(p) || f.path.slice(p.length).split('/').some((x) => x.startsWith('_') || x.startsWith('.'))) return false;
+      const fm = host.files.frontmatter(f);
+      return ['', 'chapter', 'scene'].includes(fm && fm.type ? String(fm.type) : '');
+    }).sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: 'base' }));
+  }
+
   const files = host.files, np = (p) => files.normalizePath(p);
   const api = {
     // Every outline / manuscript note in a folder and below (skipping folders that start with a dot).
@@ -166,6 +176,7 @@ function createProjectFiles(host) {
       return out;
     },
     countWords,
+    projectChapters,
   };
   return api;
 }

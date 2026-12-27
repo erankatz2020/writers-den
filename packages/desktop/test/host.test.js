@@ -117,3 +117,12 @@ test('the book screen opens the planning screens in their tabs, making an outlin
   host.shelf.openOutline(vault.files.get('Heist/Outline.md'));
   assert.deepStrictEqual(calls.filter((c) => !c.startsWith('book:')), ['outline:Heist', 'organizer:Heist', 'corkboard:Heist', 'outline:Heist']);
 });
+
+test('the Wiki screen gets its tab, and finds names and categories through the host', async (t) => {
+  const { host, calls } = await library(t, BOOK, { screen: (kind, book) => calls.push(kind + ':' + book) });
+  await host.home.openWiki('Heist');
+  assert.ok(calls.includes('wiki:Heist'));
+  await host.wiki.addCat('Heist', 'weapon');
+  assert.ok(host.wiki.extraCats('Heist').includes('weapon'));
+  assert.ok(await host.wiki.hints('Heist'));
+});

@@ -1265,13 +1265,7 @@ module.exports = class WritersDen extends Plugin {
   async tlDataFor(projectPath) { return this.pbk.tlDataFor(projectPath); }
   // The timeline event a wiki note is linked to by its timeline-id, or null. Reads an open Timeline tab first, so unsaved edits count.
   // An entry of a shared wiki can be on several timelines: projectPath says which, and the event is found by its note.
-  async wikiEventOf(f, projectPath) {
-    const shared = this.host.sw.ofPath(f.path), pf = shared ? (projectPath ? this.app.vault.getAbstractFileByPath(projectPath) : null) : this.projectFolder(f), fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
-    const id = !shared && fm && fm['timeline-id'] != null ? String(fm['timeline-id']) : '';
-    if (!pf) return null;
-    const r = await this.tlDataFor(pf.path);
-    return r.data ? (id && r.data.events.find((e) => e.id === id)) || r.data.events.find((e) => e.note === f.path) || null : null;
-  }
+  wikiEventOf(f, projectPath) { return this.pbk.wikiEventOf(f, projectPath); }
   // Links a wiki event note to the project's timeline: sets the date of its event, or (no event yet) adds one named
   // after the note and writes its timeline-id into the note. o: { date (undefined leaves it), end (the same; null removes it), summary, id (the
   // timeline-id when the cache may not have it yet) }. Returns the event id, or '' when the timeline can't be changed.
@@ -1309,14 +1303,7 @@ module.exports = class WritersDen extends Plugin {
   // Event notes by the timeline-id in their properties: Map of event id to note path.
   tlNoteIds(projectPath) { return this.pbk.tlNoteIds(projectPath); }
   // The notes of a project that count as chapters, in name order: [TFile].
-  projectChapters(projectPath) {
-    const p = projectPath + '/';
-    return this.app.vault.getMarkdownFiles().filter((f) => {
-      if (!f.path.startsWith(p) || f.path.slice(p.length).split('/').some((x) => x.startsWith('_') || x.startsWith('.'))) return false;
-      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
-      return ['', 'chapter', 'scene'].includes(fm && fm.type ? String(fm.type) : '');
-    }).sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: 'base' }));
-  }
+  projectChapters(projectPath) { return this.host.pf.projectChapters(projectPath); }
   // Timeline: add event at cursor. The new event links the chapter you are in; selected text becomes its title.
   async tlAddAtCursor() {
     const f = this.contextFile(), ed = this.app.workspace.activeEditor && this.app.workspace.activeEditor.editor;
