@@ -2,7 +2,7 @@
 // The only door from the page to the computer: the library calls, the menu's commands and saving before closing.
 const { contextBridge, ipcRenderer } = require('electron');
 
-const METHODS = ['stat', 'scan', 'read', 'readBinary', 'write', 'create', 'mkdir', 'rename', 'remove', 'trash', 'list', 'openPdf'];
+const METHODS = ['stat', 'scan', 'read', 'readBinary', 'write', 'create', 'mkdir', 'rename', 'remove', 'trash', 'list', 'openPdf', 'printPdf', 'showItem'];
 
 contextBridge.exposeInMainWorld('library', {
   // The disk calls name the folder they are meant for, so none can land in a folder opened afterwards.

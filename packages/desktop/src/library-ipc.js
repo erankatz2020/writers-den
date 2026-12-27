@@ -7,6 +7,17 @@ const { createLibraryFs } = require('./library-fs');
 
 const CALLS = ['stat', 'scan', 'read', 'readBinary', 'write', 'create', 'mkdir', 'rename', 'remove', 'trash', 'list'];
 
+// An exported page printed by the app's own browser, out of sight. It runs no scripts and goes nowhere.
+async function printPdf(file, pageNumbers) {
+  const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false } });
+  try {
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    await win.loadFile(file);
+    const buf = await win.webContents.printToPDF({ pageSize: 'A4', printBackground: false, preferCSSPageSize: true, displayHeaderFooter: !!pageNumbers, headerTemplate: '<span></span>', footerTemplate: '<div style="width:100%;text-align:center;font-size:9px;font-family:serif;color:#444"><span class="pageNumber"></span></div>' });
+    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  } finally { win.destroy(); }
+}
+
 function serveLibrary() {
   const memory = () => path.join(app.getPath('userData'), 'library.json');
   let folder = null, disk = null, stop = null;
@@ -39,6 +50,8 @@ function serveLibrary() {
     if (!disk || wanted !== folder) throw new Error('That library folder is no longer open');
     // Handing a file to the computer can run it, so only a PDF goes.
     if (method === 'openPdf') return shell.openPath(disk.pdfPath(args[0])).then((failed) => { if (failed) throw new Error(failed); });
+    if (method === 'showItem') return shell.showItemInFolder(disk.itemPath(args[0]));
+    if (method === 'printPdf') return printPdf(disk.htmlPath(args[0]), args[1]);
     if (!CALLS.includes(method)) throw new Error('No such call: ' + method);
     return disk[method](...args);
   });

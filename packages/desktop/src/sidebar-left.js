@@ -57,6 +57,7 @@ function createLeftSidebar(el, { host, home, nav }) {
     row('quote', 'Sources', () => nav.sources());
     group('Progress');
     row('trending-up', 'Writing log', () => nav.bookTab(book, 'progress'));
+    row('file-output', 'Export', () => nav.exportBook(book));
     tree.scrollTop = scrolled;
   }
 

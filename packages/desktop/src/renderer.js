@@ -19,7 +19,7 @@ installDomHelpers(window);
 followSystemPaper(window);
 
 const page = document.body.createDiv({ cls: 'wd-app' });
-let vault = null, tabs = null, list = null, home = null, layout = null, finder = null;
+let vault = null, tabs = null, list = null, home = null, layout = null, finder = null, exportBook = null;
 
 function message(text) {
   page.empty();
@@ -38,7 +38,7 @@ async function openLibrary(folder) {
   if (home) home.close();
   if (tabs) tabs.destroy();
   if (layout) layout.destroy();
-  tabs = null; home = null; layout = null; finder = null;
+  tabs = null; home = null; layout = null; finder = null; exportBook = null;
   message('Reading ' + folder.name + '…');
   const io = window.library.io(folder.path);
   const next = createVault(io);
@@ -87,6 +87,8 @@ async function openLibrary(folder) {
     screen: (kind, book, file, sel) => screens.show(kind, book, file, sel),
     timelineTab: (book) => (screens ? screens.timelineTab(book) : null),
     openPdf: (path) => io.openPdf(path),
+    printPdf: (path, pageNumbers) => io.printPdf(path, pageNumbers),
+    showItem: (path) => io.showItem(path),
   } });
   home = new HomeUI(host, screen, {
     retitle: () => { tabs.redraw(); sidebars(); },
@@ -120,7 +122,10 @@ async function openLibrary(folder) {
 
   screens = createScreens({ host, tabs, win: window });
   const showBook = (path) => { tabs.goHome(); home.projectTo(path); };
+  // A window already open keeps its own keys.
+  exportBook = async (path) => { if (!document.querySelector('.modal-container')) await host.shelf.openCompile(path ? next.files.get(path) : null); };
   const nav = {
+    exportBook: (path) => exportBook(path).catch(failed),
     open: openNote,
     book: showBook,
     library: () => showBook(null),
@@ -172,6 +177,7 @@ window.library.onCommand((name) => {
   if (name === 'open-folder') choose().catch(failed);
   if (!tabs) return;
   if (name === 'save') tabs.saveActive();
+  if (name === 'export' && exportBook) exportBook().catch(failed);
   if (name === 'find' && finder) finder.find();
   if (name === 'replace' && finder) finder.replace();  if (name === 'close-tab') tabs.closeActive();
   if (name === 'left-sidebar') layout.toggle('left');

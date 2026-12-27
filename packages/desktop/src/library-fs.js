@@ -48,6 +48,8 @@ function createLibraryFs(root, trashItem) {
   return {
     stat,
     scan,
+    itemPath: (rel) => inside(rel),
+    htmlPath(rel) { const file = inside(rel); if (path.extname(file).toLowerCase() !== '.html') throw new Error('Not a web page: ' + rel); return file; },
     pdfPath(rel) { const file = inside(rel); if (path.extname(file).toLowerCase() !== '.pdf') throw new Error('Not a PDF: ' + rel); return file; },
     read: async (rel) => fs.promises.readFile(full(rel), 'utf8'),
     readBinary: async (rel) => { const b = await fs.promises.readFile(full(rel)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); },
