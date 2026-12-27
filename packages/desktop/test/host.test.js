@@ -151,3 +151,17 @@ test('a canvas opens as a board, and chapters can be added to it', async (t) => 
   assert.strictEqual(await host.project.addChaptersToCanvas(canvas, chapters.map((c) => c.file.path)), chapters.length);
   assert.strictEqual(JSON.parse(await vault.files.read(canvas)).nodes.length, chapters.length);
 });
+
+test('a PDF opens in its tab', async (t) => {
+  const { host, vault, calls } = await library(t, { ...BOOK, 'Heist/Plan.pdf': '%PDF-1.4' }, { screen: (kind, book, file) => calls.push([kind, book, file && file.name].join(':')) });
+  host.workspace.openFile(vault.files.get('Heist/Plan.pdf'));
+  assert.ok(calls.includes('pdf:Heist:Plan.pdf'));
+});
+
+test('only a PDF inside the library can be handed to another app', () => {
+  const { createLibraryFs } = require('../src/library-fs');
+  const disk = createLibraryFs('/tmp/lib', async () => {});
+  assert.ok(disk.pdfPath('A/b.PDF').endsWith('b.PDF'));
+  assert.throws(() => disk.pdfPath('A/run.command'));
+  assert.throws(() => disk.pdfPath('../x.pdf'));
+});

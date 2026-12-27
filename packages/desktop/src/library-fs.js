@@ -48,6 +48,7 @@ function createLibraryFs(root, trashItem) {
   return {
     stat,
     scan,
+    pdfPath(rel) { const file = inside(rel); if (path.extname(file).toLowerCase() !== '.pdf') throw new Error('Not a PDF: ' + rel); return file; },
     read: async (rel) => fs.promises.readFile(full(rel), 'utf8'),
     readBinary: async (rel) => { const b = await fs.promises.readFile(full(rel)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); },
     // Written beside the file and renamed over it, so a crash never leaves half a chapter.

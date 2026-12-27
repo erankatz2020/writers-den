@@ -40,7 +40,8 @@ async function openLibrary(folder) {
   if (layout) layout.destroy();
   tabs = null; home = null; layout = null; finder = null;
   message('Reading ' + folder.name + '…');
-  const next = createVault(window.library.io(folder.path));
+  const io = window.library.io(folder.path);
+  const next = createVault(io);
   vault = next;
   await next.load();
   const settings = await loadSettings(next.raw);
@@ -85,6 +86,7 @@ async function openLibrary(folder) {
     flush: () => tabs.flush(),
     screen: (kind, book, file, sel) => screens.show(kind, book, file, sel),
     timelineTab: (book) => (screens ? screens.timelineTab(book) : null),
+    openPdf: (path) => io.openPdf(path),
   } });
   home = new HomeUI(host, screen, {
     retitle: () => { tabs.redraw(); sidebars(); },
