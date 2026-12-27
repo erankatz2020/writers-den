@@ -6,6 +6,7 @@ const { createWritingRoom } = require('./writing-room');
 const { createModes } = require('./modes');
 const { createDenBar } = require('./den-bar');
 const { createProse } = require('./prose');
+const { createSession } = require('./session');
 const { typewriterExtension } = require('../../core/src/editor/writing-modes-extension');
 const { createPopups } = require('./popups');
 const { openSettings } = require('./settings-window');
@@ -27,7 +28,7 @@ const { HomeUI } = require('../../core/src/ui/home');
 
 installDomHelpers(window);
 // The writing page's own look follows the paper too.
-let room = null, modes = null, denBar = null, prose = null;
+let room = null, modes = null, denBar = null, prose = null, session = null;
 const paper = createPaper(window, () => { if (room) room.apply(); });
 
 const page = document.body.createDiv({ cls: 'wd-app' });
@@ -54,6 +55,7 @@ async function openLibrary(folder) {
   if (modes) { modes.destroy(); modes = null; }
   if (denBar) { denBar.destroy(); denBar = null; }
   if (prose) { prose.destroy(); prose = null; }
+  if (session) { session.destroy().catch((e) => console.error(e)); session = null; }
   if (room) { room.destroy(); room = null; }
   if (cards) { cards.dispose(); cards = null; }
   message('Reading ' + folder.name + '…');
@@ -109,6 +111,7 @@ async function openLibrary(folder) {
     printPdf: (path, pageNumbers) => io.printPdf(path, pageNumbers),
     showItem: (path) => io.showItem(path),
     zoteroGet: (url, headers) => io.zoteroGet(url, headers),
+    flushLog: () => (session ? session.flush() : Promise.resolve()),
     editorTarget: () => (tabs ? tabs.editorTarget() : null),
     repaint: () => { if (tabs) tabs.repaint(); if (denBar) denBar.draw(); },
     hoverAt: (el) => { if (cards) cards.citeHoverAt(el); },
@@ -139,18 +142,24 @@ async function openLibrary(folder) {
   findButton.addEventListener('click', finder.find);
   const title = () => (home && home.projectPath ? home.projectPath.split('/').pop() : 'Library');
   let shown = null, screens = null;
-  modes = createModes({ win: window, settings, host, tabs: () => tabs, fullscreen: (on) => window.library.setFullScreen(on), onChange: () => { if (denBar) denBar.draw(); } });
+  modes = createModes({ win: window, settings, host, tabs: () => tabs, fullscreen: (on) => window.library.setFullScreen(on), written: () => (session ? session.words : 0), onChange: () => { if (denBar) denBar.draw(); } });
   prose = createProse({ win: window, settings, host, tabs: () => tabs, onChange: () => { if (denBar) denBar.draw(); } });
-  tabs = createTabs(main, next, { editor: { settings: () => settings.get(), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions], complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
+  session = createSession({
+    win: window, settings, host, tabs: () => tabs,
+    anchor: () => (denBar ? denBar.sessionButton : null),
+    openLog: () => { const book = context; if (book) nav.bookTab(book, 'progress'); else host.ui.notice('The writing log of a book is on its Progress tab.'); },
+    onChange: () => { if (denBar) denBar.tick(); if (modes) modes.drawCount(); },
+  });
+  tabs = createTabs(main, next, { editor: { settings: () => settings.get(), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions, ...session.extensions], complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
     if (!file && !screenTab && shown) home.draw();   // back from a note or a screen: the last lines and counts are new
     shown = file || screenTab;
     // The tabs are still changing hands while this runs; look once they have.
-    setTimeout(() => { if (modes) modes.changed(file); if (denBar) denBar.show(!!file); if (prose) prose.count(0); }, 0);
+    setTimeout(() => { if (modes) modes.changed(file); if (denBar) denBar.show(!!file); if (prose) prose.count(0); if (session) session.opened(file); }, 0);
     setTimeout(sidebars, 0);
   } });
 
   room = createWritingRoom(tabs.pane, settings, window);
-  denBar = createDenBar(main, { settings, modes, prose, run: (name) => {
+  denBar = createDenBar(main, { settings, modes, prose, session, run: (name) => {
     if (name === 'cite') citeCommand(name);
     else if (name === 'prose-legend') prose.legend();
     else toggleLook(name);
@@ -179,6 +188,7 @@ async function openLibrary(folder) {
     screens.changed();
     sidebars();
     if (path.startsWith('prose.')) prose.refresh();
+    session.refresh(path);
     denBar.draw();
   };
   showSettings = () => {
@@ -199,6 +209,8 @@ async function openLibrary(folder) {
     else if (name === 'toggle-zen') { modes.setZen(!modes.zen); return; }
     else if (name === 'toggle-hemingway') { modes.setForward(!modes.forward); return; }
     else if (name === 'toggle-prose') { prose.toggle(); return; }
+    else if (name === 'toggle-session') { session.togglePanel(); return; }
+    else if (name === 'toggle-timer') { session.toggleTimer(); return; }
     else if (name === 'next-paper') {
       const papers = ['auto', 'lamplight', 'parchment', 'library'];
       s.paper = papers[(papers.indexOf(s.paper) + 1) % papers.length];
@@ -263,6 +275,7 @@ window.library.onCommand((name) => {
   if (!tabs) return;
   if (name === 'settings' && showSettings) showSettings();
   if (name.startsWith('toggle-') && toggleLook) toggleLook(name);
+  if (name === 'new-session' && session) session.newSession();
   if (name === 'save') tabs.saveActive();
   if (name.startsWith('cite') && citeCommand) citeCommand(name);
   if (name === 'export' && exportBook) exportBook().catch(failed);
@@ -276,6 +289,7 @@ window.library.onCommand((name) => {
 window.library.onFlush(async () => {
   let ok = false;
   try { ok = !tabs || !(await tabs.flush()).length; } catch (e) { console.error(e); }
+  try { if (session) await session.flush(); } catch (e) { console.error(e); }
   window.library.flushed(ok);
 });
 window.addEventListener('blur', () => { if (tabs) tabs.flush().catch((e) => console.error(e)); });

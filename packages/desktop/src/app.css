@@ -279,3 +279,9 @@ button.wd-hemingway { position: absolute; z-index: 10; inset-block-end: 12px; in
 .wr-denbar button.wr-chip { flex: none; min-height: 0; padding: 0 2px; border: 0; background: none; font: inherit; color: inherit; }
 .wr-denbar button.wr-chip.is-on { color: var(--wd-text-accent); }
 body:not(.wr-zen) button.wd-hemingway { display: none; }
+
+/* The session panel is small: its boxes and buttons are too. */
+.wr-sess-panel button, .wr-sess-panel input, .wr-sess-panel select { min-height: 0; height: 28px; padding: 0 8px; }
+.wr-sess-panel .wr-sess-row { gap: 4px; }
+.wr-sess-panel .wr-sess-new { margin-block-start: 4px; }
+.wr-sess-panel input.wr-sess-num { width: 62px; }

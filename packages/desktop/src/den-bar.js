@@ -2,10 +2,19 @@
 // The Den bar under the page: a button for each writing-room feature, lit while it is on. The look is the core's
 // (.wr-denbar, .wr-chip); in Zen it follows the "Den bar in Zen" setting.
 
-/** @param {HTMLElement} el The column the editor is in. @param {object} o settings, modes, prose, run(command), citing(). */
-function createDenBar(el, { settings, modes, prose, run, citing }) {
+/** @param {HTMLElement} el The column the editor is in. @param {object} o settings, modes, prose, session, run(command), citing(). */
+function createDenBar(el, { settings, modes, prose, session, run, citing }) {
   const bar = el.createDiv({ cls: 'wr-denbar', attr: { role: 'toolbar', 'aria-label': 'Writing room' } });
   bar.hide();
+  // Kept between drawings: the timer changes its words every second.
+  const sessionButton = createEl('button', { cls: 'wr-chip wr-session-chip', attr: { title: 'Writing session: timer and word goal' } });
+  sessionButton.addEventListener('mousedown', (e) => e.preventDefault());
+  sessionButton.addEventListener('click', () => run('toggle-session'));
+  function tick() {
+    sessionButton.setText(session.label());
+    sessionButton.toggleClass('is-on', session.running);
+    sessionButton.toggle(settings.get().sessionChip !== false);
+  }
 
   function chip(label, on, title, command) {
     const button = bar.createEl('button', { cls: 'wr-chip' + (on ? ' is-on' : ''), text: label, attr: { title, 'aria-pressed': String(!!on) } });
@@ -32,10 +41,12 @@ function createDenBar(el, { settings, modes, prose, run, citing }) {
     if (citing()) chip('Cite', false, 'Insert a citation at the cursor', 'cite');
     sep();
     chip('Zen', modes.zen, 'Zen on or off: only the page', 'toggle-zen');
+    bar.createSpan({ cls: 'wr-bar-right' }).appendChild(sessionButton);
+    tick();
   }
 
   return {
-    draw,
+    draw, tick, sessionButton,
     // Only under a note: the other screens have no page to dress.
     show(on) { bar.toggle(on); if (on) draw(); },
     destroy() { bar.remove(); },

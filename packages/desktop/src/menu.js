@@ -48,6 +48,10 @@ function setMenu(saved) {
       item('Zen', 'toggle-zen'),
       item('Hemingway Mode', 'toggle-hemingway'),
       item('Prose Check', 'toggle-prose'),
+      { type: 'separator' },
+      item('Writing Session…', 'toggle-session'),
+      item('Start or Pause Timer', 'toggle-timer'),
+      item('New Session', 'new-session'),
       { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }])] },
     { role: 'windowMenu' },
   ]));
