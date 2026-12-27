@@ -1,31 +1,30 @@
 'use strict';
 // Writing a script in the editor: styling per element, the Tab/Return flow and a small badge that says which element the line is
-// and what Tab gives next. The rules are in the core (logic/fountain.js, logic/script-flow.js, editor/script-marks.js); this file
-// only joins them to CodeMirror. Only notes that are scripts (see isScript) are touched, and only while Settings > Scripts is on.
+// and what Tab gives next. The rules are in logic/fountain.js, logic/script-flow.js and script-marks.js; this file only joins
+// them to CodeMirror. Only notes that are scripts (see isScript) are touched, and only while Settings > Scripts is on.
 const { EditorView, Decoration, ViewPlugin, showPanel } = require('@codemirror/view');
 const { Prec } = require('@codemirror/state');
-const { editorInfoField } = require('obsidian');
-const { isScript, lineTypes, scriptMode } = require('../packages/core/src/logic/fountain');
-const { label, onReturn, nextOnTab, convert, needsMark, capitalsFor } = require('../packages/core/src/logic/script-flow');
-const { scriptLineMarks, forceMarks, focusMarks } = require('../packages/core/src/editor/script-marks');
+const { isScript, lineTypes, scriptMode } = require('../logic/fountain');
+const { label, onReturn, nextOnTab, convert, needsMark, capitalsFor } = require('../logic/script-flow');
+const { scriptLineMarks, forceMarks, focusMarks } = require('./script-marks');
 
-function scriptExtensions(plugin) {
+/** hooks: focus() is the character whose speeches are in focus (or ''); suggest() is the host's suggestion list, or null;
+ * expose({ modeOf, here }) hands the host what its suggestions need to know about a line. */
+function scriptExtensions(host, hooks) {
   const armed = new WeakMap();   // view -> { from (start of the line), type }: an element chosen with Tab or Return on a line with no text yet
-  const fileOf = (view) => { try { const i = view.state.field(editorInfoField, false); if (i && i.file) return i.file; } catch { /* none */ } return null; };
+  const fileOf = (view) => host.editor.fileOf(view);
   const isScriptView = (view) => {
-    const s = plugin.settings.script; if (!s || !s.on) return false;
+    const s = host.settings.get().script; if (!s || !s.on) return false;
     const f = fileOf(view); if (!f) return false;
-    const c = plugin.app.metadataCache.getFileCache(f);
-    return isScript(f.path, c && c.frontmatter);
+    return isScript(f.path, host.files.frontmatter(f));
   };
   // The element set of the note in this editor: its den-script property, else its project's kind (stage play, comic), else screenplay.
   const modeOf = (view) => {
     const f = fileOf(view); if (!f) return 'screenplay';
-    const fm = (plugin.app.metadataCache.getFileCache(f) || {}).frontmatter, pf = plugin.projectFolder(f);
-    const pm = pf ? plugin.app.vault.getAbstractFileByPath(pf.path + '/_project.md') : null;
-    return scriptMode(fm, pm ? (plugin.app.metadataCache.getFileCache(pm) || {}).frontmatter : null);
+    const pf = host.project.folderOf(f);
+    const pm = pf ? host.files.get(pf.path + '/_project.md') : null;
+    return scriptMode(host.files.frontmatter(f), pm ? host.files.frontmatter(pm) : null);
   };
-  plugin.scriptModeOf = (view) => modeOf(view);
   const docLines = (view) => { const d = view.state.doc, a = []; for (let n = 1; n <= d.lines; n++) a.push(d.line(n).text); return a; };
   const caretLine = (view) => view.state.doc.lineAt(view.state.selection.main.head);
   // The element of the caret's line, and the one before it (a character before makes the line dialogue).
@@ -39,7 +38,7 @@ function scriptExtensions(plugin) {
     return { line, type, mode, afterCharacter: mode !== 'comic' && afterCharacter && (type === 'dialogue' || type === 'parenthetical') };
   }
   const arm = (view, from, type) => armed.set(view, { from, type });
-  plugin.scriptHere = (view) => (isScriptView(view) ? here(view) : null);   // for the suggestions (src/script-suggest.js)
+  hooks.expose({ modeOf, here: (view) => (isScriptView(view) ? here(view) : null) });
 
   const styling = ViewPlugin.fromClass(class {
     constructor(view) { this.decorations = this.build(view); }
@@ -49,17 +48,17 @@ function scriptExtensions(plugin) {
       const mode = modeOf(view), marks = scriptLineMarks(view.state.doc, view.visibleRanges, caretLine(view).number, mode);
       const open = caretLine(view).number;
       const fade = forceMarks(view.state.doc, view.visibleRanges, open, mode).map((m) => Decoration.mark({ class: 'wd-sc-force' }).range(m.from, m.to));
-      const dim = focusMarks(view.state.doc, view.visibleRanges, plugin.scriptFocus || '', mode).map((m) => Decoration.line({ class: 'wd-sc-dim' }).range(m.from));   // dialogue focus
+      const dim = focusMarks(view.state.doc, view.visibleRanges, hooks.focus() || '', mode).map((m) => Decoration.line({ class: 'wd-sc-dim' }).range(m.from));   // dialogue focus
       return Decoration.set(marks.map((m) => Decoration.line({ class: m.cls }).range(m.from)).concat(fade, dim), true);
     }
   }, { decorations: (v) => v.decorations });
 
   const flow = Prec.high(EditorView.domEventHandlers({
     keydown: (e, view) => {
-      if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || !plugin.settings.script.flow || !isScriptView(view)) return false;
+      if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || !host.settings.get().script.flow || !isScriptView(view)) return false;
       const sel = view.state.selection.main;
       if (!sel.empty) return false;
-      const sg = plugin.scriptSuggest;
+      const sg = hooks.suggest();
       if (sg) { sg.noteKey(e.key); if (e.key === 'Enter' && sg.wantsEnter()) return false; }   // Enter picks a suggestion
       if (e.key === 'Tab') {
         const h = here(view);
@@ -107,7 +106,7 @@ function scriptExtensions(plugin) {
       const on = isScriptView(v); dom.classList.toggle('is-hidden', !on);
       if (!on) return;
       const h = here(v);
-      dom.textContent = label(h.type, h.mode) + (plugin.settings.script.flow ? '  ·  Tab: ' + label(nextOnTab(h.type, h.afterCharacter, h.mode), h.mode) : '') + (plugin.scriptFocus ? '  ·  Focus: ' + plugin.scriptFocus : '');
+      dom.textContent = label(h.type, h.mode) + (host.settings.get().script.flow ? '  ·  Tab: ' + label(nextOnTab(h.type, h.afterCharacter, h.mode), h.mode) : '') + (hooks.focus() ? '  ·  Focus: ' + hooks.focus() : '');
     };
     paint(view);
     return { dom, update: (u) => paint(u.view) };

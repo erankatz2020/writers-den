@@ -34,6 +34,7 @@
  * @property {HostProject} project
  * @property {HostWorkspace} workspace
  * @property {HostSettings} settings
+ * @property {HostEditor} editor
  * @property {HostNotepad} notepad
  * @property {HostOutline} outline
  * @property {HostTimeline} timeline
@@ -150,6 +151,12 @@
  * @property {(projectPath:string, sel?:string) => any} openWiki   Open the project's Wiki tab (with an entry selected if given).
  * @property {(projectPath:string) => void} askDeleteProject   Ask whether to delete a project (with an Undo afterwards).
  * @property {() => Promise<any>} flushLog   Write the writing log of the open session to its file now.
+ *
+ * @typedef {object} HostEditor   The editor an extension (core/src/editor/) is running in; `view` is CodeMirror's.
+ * @property {(view:any) => (FileRef|null)} fileOf        The note the editor shows.
+ * @property {() => (FileRef|null)} activeFile            The note in front, for an editor that does not say.
+ * @property {(view:any) => boolean} livePreview          Is the editor showing formatted text rather than the source?
+ * @property {(view:any) => (HTMLElement|null)} pane      The pane the editor is in (writing modes mark it with classes).
  *
  * @typedef {object} HostSettings
  * @property {() => any} get    The live settings object.
