@@ -1,0 +1,14 @@
+/* The desktop app's own page, after the core's styles. */
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--wd-background-primary);
+  color: var(--wd-text-normal);
+  font: var(--wd-font-ui-medium) var(--wd-font-interface);
+}
+.wd-empty {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--wd-text-muted);
+  font: italic var(--wd-font-ui-large) var(--wd-font-text);
+}

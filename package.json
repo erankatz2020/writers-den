@@ -8,6 +8,8 @@
   ],
   "scripts": {
     "build": "node scripts/build.js",
+    "build:desktop": "node scripts/build-desktop.js",
+    "desktop": "npm run build:desktop && npm start --workspace @writers-den/desktop",
     "lint": "eslint .",
     "test": "node --test"
   },

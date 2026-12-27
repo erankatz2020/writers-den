@@ -7,7 +7,7 @@ import obsidianmd from "eslint-plugin-obsidianmd";
 import globals from "globals";
 
 export default defineConfig([
-  globalIgnores(["node_modules", "eslint.config.mjs", "main.js"]),
+  globalIgnores(["node_modules", "eslint.config.mjs", "main.js", "packages/desktop/dist"]),
   ...obsidianmd.configs.recommended,
   {
     files: ["src/plugin.js", "src/host-obsidian.js", "packages/core/src/**/*.js"],
@@ -16,7 +16,7 @@ export default defineConfig([
       globals: { ...globals.browser, ...globals.node },
       // The core modules have no tsconfig of their own yet (they get one when the packages do, in phase 3), so they are linted
       // through the default project. typescript-eslint stops at 8 such files unless told otherwise.
-      parserOptions: { projectService: { allowDefaultProject: ["src/plugin.js", "src/host-obsidian.js", "packages/core/src/logic/*.js", "packages/core/src/ui/*.js", "packages/core/src/editor/*.js", "packages/core/src/host.js"], maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 120 } },
+      parserOptions: { projectService: { allowDefaultProject: ["src/plugin.js", "src/host-obsidian.js", "packages/core/src/logic/*.js", "packages/core/src/ui/*.js", "packages/core/src/editor/*.js", "packages/core/src/host.js", "packages/desktop/src/*.js"], maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 120 } },
     },
     rules: {
       // Obsidian loads main.js inside a function, so top-level declarations are not globals.
@@ -25,6 +25,22 @@ export default defineConfig([
       "no-redeclare": ["error", { builtinGlobals: false }],
       // obsidian and @codemirror/* are supplied by Obsidian at runtime, not installed.
       "import/no-extraneous-dependencies": "off",
+    },
+  },
+  {
+    // The desktop app is its own program, not an Obsidian plugin: Obsidian's rules about the page and Node do not apply.
+    files: ["packages/desktop/src/**/*.js"],
+    languageOptions: {
+      sourceType: "commonjs",
+      globals: { ...globals.browser, ...globals.node },
+    },
+    rules: {
+      "no-implicit-globals": "off",
+      "import/no-extraneous-dependencies": "off",
+      "import/no-nodejs-modules": "off",
+      // The helpers set element.style.display, as Obsidian's own show() and hide() do.
+      "obsidianmd/no-static-styles-assignment": "off",
+      "no-undef": "error",
     },
   },
   {
