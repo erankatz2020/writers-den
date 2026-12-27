@@ -22,7 +22,7 @@ function replaceDialog(host, folder, init) {
       const o = Object.assign({ find: '', replace: '', wholeWord: true, matchCase: false, wiki: false }, rp.opts() || {}, init || {});
       let plan = [], expanded = new Set(), run = 0, timer = null, wiki = null;
       const alsoFor = o.find, also = (o.also || []).filter((x) => x && x !== o.find);
-      let list, wikiBox, alsoBox, count, status, btn;
+      let list, how, wikiBox, alsoBox, count, status, btn;
       // The other spellings, while Find is still what they were given for.
       const extra = () => (o.find === alsoFor ? also : []);
       const chosen = () => plan.map((it) => ({ file: it.file, text: it.text, matches: it.matches.filter((m) => m.on) })).filter((it) => it.matches.length);
@@ -65,6 +65,7 @@ function replaceDialog(host, folder, init) {
       function drawList() {
         const l = list; if (!l) return;
         l.empty();
+        how.toggle(plan.length > 0);
         const total = plan.reduce((n, it) => n + it.matches.length, 0), picked = chosen(), np = picked.reduce((n, it) => n + it.matches.length, 0);
         if (!o.find.trim()) l.createDiv({ cls: 'wr-og-empty', text: 'Type the text to find.' });
         else if (!plan.length) l.createDiv({ cls: 'wr-og-empty', text: 'Not found in this project.' });
@@ -77,6 +78,7 @@ function replaceDialog(host, folder, init) {
           i.addEventListener('click', (e) => e.stopPropagation());
           i.addEventListener('change', () => { it.matches.forEach((m) => { m.on = i.checked; }); drawList(); });
           row.createSpan({ cls: 'wr-ex-name', text: (folder.folders ? it.file.path : it.file.path.slice(folder.path.length + 1)).replace(/\.md$/, ''), attr: { dir: 'auto' } });
+          if (!on) row.createSpan({ cls: 'wr-rp-left', text: 'left as it is' });
           row.createSpan({ cls: 'wr-ex-words', text: (on === it.matches.length ? '' : on + ' of ') + it.matches.length + (it.matches.length === 1 ? ' match' : ' matches') });
           row.addEventListener('click', () => { if (shown) expanded.delete(it.file.path); else expanded.add(it.file.path); drawList(); });
           if (!shown) continue;
@@ -131,6 +133,8 @@ function replaceDialog(host, folder, init) {
       const all = head.createEl('button', { text: 'All' }), none = head.createEl('button', { text: 'None' });
       all.addEventListener('click', () => { plan.forEach((it) => it.matches.forEach((m) => { m.on = true; })); drawList(); });
       none.addEventListener('click', () => { plan.forEach((it) => it.matches.forEach((m) => { m.on = false; })); drawList(); });
+      how = c.createDiv({ cls: 'wr-np-hint', text: 'Everything ticked will change. Untick a chapter or a match to leave it as it is.' });
+      how.toggle(false);
       list = c.createDiv({ cls: 'wr-ex-list wr-rp-list' });
       wikiBox = c.createDiv({ cls: 'wr-rp-wiki' });
       alsoBox = c.createDiv({ cls: 'wr-np-hint' });

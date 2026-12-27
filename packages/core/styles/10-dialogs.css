@@ -24,6 +24,7 @@
 .wr-rp { min-width: 520px; }
 .wr-rp-list { max-height: 340px; }
 .wr-rp-file { font-weight: 600; }
+.wr-rp-left { font-weight: 400; font-style: italic; color: var(--wd-text-muted); }
 .wr-rp-tw { display: inline-flex; color: var(--wd-text-faint); }
 .wr-rp-tw svg { width: 14px; height: 14px; }
 .wr-rp-hit { padding-inline-start: 32px; font-size: var(--wd-font-ui-small); align-items: flex-start; }

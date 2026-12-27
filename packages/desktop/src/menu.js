@@ -15,7 +15,13 @@ function setMenu() {
       { label: 'Close Window', accelerator: 'Shift+CmdOrCtrl+W', role: 'close' },
       ...(mac ? [] : [{ type: 'separator' }, { role: 'quit' }]),
     ] },
-    { role: 'editMenu' },
+    { label: 'Edit', submenu: [
+      { role: 'undo' }, { role: 'redo' }, { type: 'separator' },
+      { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'delete' }, { role: 'selectAll' },
+      { type: 'separator' },
+      { label: 'Find…', accelerator: 'CmdOrCtrl+F', click: send('find') },
+      { label: 'Replace in This Book…', accelerator: 'Shift+CmdOrCtrl+H', click: send('replace') },
+    ] },
     // No Reload: it would throw away what is not saved yet.
     { label: 'View', submenu: [
       { label: 'Show or Hide Left Sidebar', accelerator: 'CmdOrCtrl+\\', click: send('left-sidebar') },

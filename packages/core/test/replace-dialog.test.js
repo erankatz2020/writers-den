@@ -129,3 +129,13 @@ test('the command: opens for the project the open note is in, or says to open a 
   h.replace.openFromContext({ find: 'x' });
   assert.equal(h.state.dialogTitle, 'Replace in Book');
 });
+
+test('says how to leave something out, and marks a note whose matches are all unticked', async () => {
+  const h = open({ find: 'Anna', replace: 'Lena' });
+  await tick(); await tick();
+  const { el } = h.state.dialog;
+  assert.match(el.textAll(), /Untick a chapter or a match to leave it as it is/);
+  assert.equal(el.byClass('wr-rp-left').length, 0);
+  const box = el.byClass('wr-rp-file')[0].all().find((e) => e.tag === 'input'); box.checked = false; box.dispatchEvent({ type: 'change' });
+  assert.equal(el.byClass('wr-rp-left').length, 1);
+});

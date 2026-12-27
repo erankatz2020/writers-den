@@ -62,6 +62,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
       x.addEventListener('click', (e) => { e.stopPropagation(); close(tab); });
       item.addEventListener('click', () => show(tab));
     }
+    if (ends && ends.find) bar.appendChild(ends.find);
     if (ends) bar.appendChild(ends.right);
     warning.empty();
     const doc = active && active.doc;
