@@ -1,0 +1,44 @@
+'use strict';
+// The main process's answers to the page about the library folder: which folder, its files, and changes.
+const fs = require('fs');
+const path = require('path');
+const { app, dialog, ipcMain, shell, BrowserWindow } = require('electron');
+const { createLibraryFs } = require('./library-fs');
+
+const CALLS = ['stat', 'scan', 'read', 'readBinary', 'write', 'create', 'mkdir', 'rename', 'remove', 'trash', 'list'];
+
+function serveLibrary() {
+  const memory = () => path.join(app.getPath('userData'), 'library.json');
+  let folder = null, disk = null, stop = null;
+
+  const remembered = () => { try { return JSON.parse(fs.readFileSync(memory(), 'utf8')).folder; } catch { return null; } };
+  const isFolder = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+
+  function open(next) {
+    if (stop) stop();
+    folder = next;
+    disk = createLibraryFs(folder, (full) => shell.trashItem(full));
+    try {
+      stop = disk.watch((paths) => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('library:changed', paths); });
+    } catch (e) { stop = null; console.error('Cannot watch the library:', e.message); }
+    return { path: folder, name: path.basename(folder) };
+  }
+
+  ipcMain.handle('library:current', () => {
+    const last = folder || remembered();
+    return last && isFolder(last) ? open(last) : null;
+  });
+  // Only the writer can point the app at a folder, through the computer's own window.
+  ipcMain.handle('library:choose', async (e) => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Open library folder', properties: ['openDirectory', 'createDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    fs.writeFileSync(memory(), JSON.stringify({ folder: r.filePaths[0] }));
+    return open(r.filePaths[0]);
+  });
+  ipcMain.handle('library:call', (e, method, args) => {
+    if (!disk || !CALLS.includes(method)) throw new Error('No such call: ' + method);
+    return disk[method](...args);
+  });
+}
+
+module.exports = { serveLibrary };

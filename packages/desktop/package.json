@@ -11,5 +11,8 @@
   },
   "devDependencies": {
     "electron": "^45.8.2"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
   }
 }
