@@ -260,3 +260,8 @@ button.wd-settings-keys { min-width: 90px; }
 /* Scrollbars, menus and sliders in the colours of the paper. */
 body.theme-dark { color-scheme: dark; }
 body { accent-color: var(--wd-interactive-accent); }
+
+/* The writing room's overlays sit on the editor's pane. */
+.wd-editor { position: relative; }
+/* Page frame: some ground stays around the sheet, however narrow the window. */
+.wd-editor.wr-page .cm-content { max-width: min(var(--wd-writing-width, 70ch), calc(100% - 72px)); }

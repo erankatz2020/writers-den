@@ -208,6 +208,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
   }
 
   return {
+    pane: host,
     insert,
     editorTarget,
     repaint,

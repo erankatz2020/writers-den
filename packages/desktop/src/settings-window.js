@@ -6,7 +6,8 @@ const { CITE_STYLES } = require('../../core/src/logic/cite');
 
 const toggle = (name, desc, path) => ({ type: 'toggle', name, desc, path });
 const choice = (name, desc, path, options) => ({ type: 'choice', name, desc, path, options });
-const slider = (name, desc, path, min, max, step) => ({ type: 'slider', name, desc, path, min, max, step });
+// more: show(value) and keep(number), where what is shown is not what is stored.
+const slider = (name, desc, path, min, max, step, more) => Object.assign({ type: 'slider', name, desc, path, min, max, step }, more);
 const input = (name, desc, path, placeholder) => ({ type: 'input', name, desc, path, placeholder });
 const button = (name, desc, label, run) => ({ type: 'button', name, desc, label, run });
 
@@ -26,6 +27,24 @@ function sections(actions) {
     ]],
     ['App', 'Keyboard shortcuts', 'Click a shortcut, then press the new keys. Esc cancels, Backspace leaves it with none.',
       SHORTCUTS.map((s) => ({ type: 'keys', name: s.name, desc: '', id: s.id, group: s.group }))],
+    ['Writing room', 'Focus and typewriter', 'How the page behaves while you write.', [
+      toggle('Focus band', 'Cover the text above and below a band in the middle of the page.', 'frame'),
+      slider('Band height (lines)', '', 'bandLines', 3, 25, 1),
+      slider('Transparency of the covered text (%)', '', 'dim', 0, 100, 5, { show: (dim) => Math.round((1 - dim) * 100), keep: (v) => (100 - v) / 100 }),
+      choice('Resize handles', 'Drag them to change the band and the text width.', 'grips', [['visible', 'Always show'], ['hover', 'Show on hover'], ['off', 'Hide']]),
+      toggle('Typewriter scrolling', 'Keep the line you are typing in the middle of the page.', 'typewriter'),
+      toggle('Typewriter: room above the first line', '', 'twTopSpace'),
+    ]],
+    ['Writing room', 'Lamp glow', 'A soft pool of warm light around the line you are writing. Its colour follows the paper.', [
+      toggle('Lamp glow', '', 'glow.on'),
+      slider('Glow strength', '', 'glow.strength', 0, 100, 5),
+      slider('Glow size', '', 'glow.size', 0, 100, 5),
+      toggle('Edge shadow', 'The edges of the writing page fall softly into shadow.', 'glow.vignette'),
+    ]],
+    ['Writing room', 'Page frame', 'The text as a sheet on a darker background. Works with any paper.', [
+      toggle('Page frame', '', 'pageLook'),
+      toggle('Justify text on the page', 'Page frame only: even left and right edges, like a printed page.', 'pageJustify'),
+    ]],
     ['Writing tools', 'Selection menu', 'What appears when you select text.', [
       toggle('Show the formatting menu when text is selected', '', 'bubble'),
     ]],
@@ -102,11 +121,12 @@ function openSettings({ dialog, settings, changed, recording, mac, actions }) {
           select.value = String(value === undefined ? r.options[0][0] : value);
           select.addEventListener('change', () => set(r.path, r.options.find((x) => String(x[0]) === select.value)[0]));
         } else if (r.type === 'slider') {
-          const now = Number(value) || (r.path === 'fontSize' ? 18 : r.min);
+          const stored = value === undefined ? r.min : Number(value);
+          const now = r.show ? r.show(stored) : r.path === 'fontSize' && !stored ? 18 : stored;
           const range = control.createEl('input', { attr: { type: 'range', min: r.min, max: r.max, step: r.step, 'aria-label': r.name } });
           const shown = control.createSpan({ cls: 'wd-settings-value', text: String(now) });
           range.value = String(now);
-          range.addEventListener('input', () => { shown.setText(range.value); set(r.path, Number(range.value)); });
+          range.addEventListener('input', () => { shown.setText(range.value); set(r.path, r.keep ? r.keep(Number(range.value)) : Number(range.value)); });
         } else if (r.type === 'input') {
           const box = control.createEl('input', { attr: { type: 'text', placeholder: r.placeholder || '', dir: 'auto', 'aria-label': r.name } });
           box.value = String(value || '');
