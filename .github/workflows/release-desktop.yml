@@ -1,0 +1,68 @@
+name: Release (desktop app)
+
+# Push a tag "desktop-X.Y.Z" that matches the version in packages/desktop/package.json and this builds the
+# installers (Mac and Windows) and puts them in a draft release, which someone then publishes by hand.
+# It is marked a pre-release, so the plugin's release stays the one GitHub calls "Latest".
+# Run by hand (Actions > this workflow > Run workflow) it only builds, and keeps the installers for a few days.
+on:
+  push:
+    tags: ["desktop-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    # One Mac builds both: the .dmg needs a Mac, and the Windows setup can be made there too.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Tag matches the app's version
+        if: github.ref_type == 'tag'
+        run: |
+          v=$(node -p "require('./packages/desktop/package.json').version")
+          [ "$GITHUB_REF_NAME" = "desktop-$v" ] || { echo "Tag $GITHUB_REF_NAME does not match version $v (expected desktop-$v)"; exit 1; }
+      - run: npm ci
+      - run: npm test
+      - name: Build the installers
+        run: npm run dist:desktop
+      - name: Keep the installers
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers
+          path: |
+            packages/desktop/release/*.dmg
+            packages/desktop/release/*.exe
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/attest-build-provenance@v2
+        if: github.ref_type == 'tag'
+        with:
+          subject-path: |
+            packages/desktop/release/*.dmg
+            packages/desktop/release/*.exe
+      - name: Draft the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${GITHUB_REF_NAME#desktop-}"
+          {
+            echo "Writer's Den desktop app $v."
+            echo
+            echo "- Mac with Apple Silicon (M1 and later): the mac-arm64.dmg file."
+            echo "- Older Intel Mac: the mac-x64.dmg file."
+            echo "- Windows: the win-x64.exe file."
+            echo
+            echo "The app is not signed yet. On a Mac, after the first try to open it, go to System Settings > Privacy & Security and choose Open Anyway. On Windows, if SmartScreen appears, choose More info, then Run anyway."
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" packages/desktop/release/*.dmg packages/desktop/release/*.exe \
+            --verify-tag --draft --prerelease --title "Desktop app $v" --notes-file notes.md

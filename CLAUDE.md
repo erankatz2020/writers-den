@@ -17,7 +17,8 @@ A long-form writing tool on plain markdown files. One repo, three packages:
   package imports electron, except the PDF export call in host-obsidian.js.
   Installers: `npm run dist:desktop` puts a Mac .dmg (arm64 and x64) and a Windows setup .exe in packages/desktop/release (not stored).
   The settings are the `build` field of its package.json; the icon is build/icon.svg, with icon.png drawn from it. They are not signed with
-  an Apple or Windows certificate (the Mac app has an ad-hoc signature).
+  an Apple or Windows certificate (the Mac app has an ad-hoc signature). To release the app, push a tag `desktop-<version>`:
+  .github/workflows/release-desktop.yml makes a draft pre-release with the installers.
 
 ## Where code goes
 - Pure functions (citations, reference files, timeline maths, chapters, wiki names,

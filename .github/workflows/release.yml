@@ -5,7 +5,7 @@ name: Release
 # which is what Obsidian installs from.
 on:
   push:
-    tags: ["*.*.*"]
+    tags: ["*.*.*", "!desktop-*"]   # desktop-X.Y.Z is the app: release-desktop.yml
 
 permissions:
   contents: write
