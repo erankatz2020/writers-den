@@ -191,3 +191,24 @@ button.wd-book-name { justify-content: flex-start; }
   .wr-np-book { flex-wrap: wrap; height: auto; }
   .wr-np-page { flex-basis: 100%; }
 }
+
+/* Find in this book: over the page, without covering all of it. */
+.wd-find { position: fixed; z-index: 20; inset-block-start: 44px; inset-inline-end: 22px; display: flex; flex-direction: column; gap: 6px; width: min(430px, 94vw); max-height: 80vh; box-sizing: border-box; padding: 14px 16px; background: var(--wd-background-primary); border: 1px solid var(--wd-background-modifier-border); border-radius: var(--wd-radius-l); box-shadow: var(--wd-shadow-s); font: var(--wd-font-ui-small) var(--wd-font-interface); }
+.wd-find-top, .wd-find-row, .wd-find-chk, .wd-find-note { display: flex; align-items: center; gap: 8px; }
+.wd-find-top h3 { flex: 1; min-width: 0; margin: 0; font: 600 var(--wd-font-ui-large) var(--wd-font-text); }
+button.wd-find-x { border: 0; background: none; box-shadow: none; font-size: 18px; }
+.wd-find-row input { flex: 1; min-width: 0; }
+.wd-find-count { color: var(--wd-text-muted); }
+.wd-find-list { min-height: 0; overflow: auto; }
+.wd-find-note { justify-content: space-between; margin-block-start: 8px; font-weight: 600; }
+.wd-find-n, .wd-find-hint { color: var(--wd-text-faint); font-weight: 400; }
+button.wd-find-hit { display: block; width: 100%; height: auto; min-height: 0; padding: 4px 8px; border: 0; background: none; box-shadow: none; text-align: start; white-space: normal; color: var(--wd-text-muted); cursor: pointer; }
+button.wd-find-hit:hover { background: var(--wd-background-modifier-hover); }
+.wd-find-hit mark { background: rgba(var(--wd-color-green-rgb), 0.25); color: var(--wd-text-normal); }
+button.wd-find-button { flex: none; width: 36px; min-height: 0; margin-inline-start: auto; border: 0; background: none; box-shadow: none; display: grid; place-items: center; color: var(--wd-text-muted); cursor: pointer; }
+button.wd-find-button svg { width: 18px; height: 18px; }
+button.wd-find-button:hover { color: var(--wd-text-normal); background: var(--wd-background-modifier-hover); }
+button.wd-find-button + .wd-slot-right { margin-inline-start: 0; }
+/* The menu over selected text stays under Find and under dialogs. */
+.cm-editor .cm-tooltip.wd-bubble { z-index: 10; }
+.modal .wr-rp { min-width: 0; }

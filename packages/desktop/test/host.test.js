@@ -13,7 +13,7 @@ const { createDesktopHost } = require('../src/host');
 const { renderMarkdown } = require('../src/markdown-view');
 const { HomeUI } = require('../../core/src/ui/home');
 
-async function library(t, contents) {
+async function library(t, contents, extra) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wd-host-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   for (const [rel, text] of Object.entries(contents)) {
@@ -30,6 +30,7 @@ async function library(t, contents) {
     currentProject: () => 'Heist',
     closeUnder: async (inside) => calls.push('close:' + inside('Heist/Chapters/One.md')),
   };
+  Object.assign(app, { flush: async () => [] }, extra);
   const host = createDesktopHost({ vault, settings, doc: { body: new FakeEl('body'), defaultView: { setTimeout: () => 0, clearTimeout() {} } }, app });
   const there = (rel) => fs.existsSync(path.join(dir, rel));
   return { dir, vault, host, settings, calls, there };
@@ -93,4 +94,16 @@ test('the Notepad follows the book in front, and looking at it makes no file', a
   await host.notepad.update((m) => { m.tasks.push({ done: false, text: 'Check the vault' }); });
   assert.match(await host.notepad.read(), /- \[ \] Check the vault/);
   assert.ok(there('Heist/_notepad.md'));
+});
+
+test('Replace saves what is open first, changes the chapters, and can be undone', async (t) => {
+  const { host, vault, dir, calls } = await library(t, BOOK, { flush: async () => calls.push('flush') });
+  const book = vault.files.get('Heist'), read = () => fs.readFileSync(path.join(dir, 'Heist/Chapters/One.md'), 'utf8');
+  const found = await host.replace.scan(book, 'first', { wholeWord: true });
+  assert.deepStrictEqual(found.map((it) => it.file.path), ['Heist/Chapters/One.md']);
+  const { rec } = await host.replace.replace(found, 'last', 'first');
+  assert.match(read(), /The last line/);
+  await host.replace.undo(rec);
+  assert.match(read(), /The first line/);
+  assert.deepStrictEqual(calls, ['flush', 'flush', 'flush']);
 });

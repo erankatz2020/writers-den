@@ -9,6 +9,8 @@ const { createLayout } = require('./layout');
 const { createLeftSidebar } = require('./sidebar-left');
 const { createRightSidebar } = require('./sidebar-right');
 const { createDesktopHost } = require('./host');
+const { createFindPanel } = require('./find-panel');
+const { setIcon } = require('./icons');
 const { loadSettings } = require('./settings');
 const { HomeUI } = require('../../core/src/ui/home');
 
@@ -16,7 +18,7 @@ installDomHelpers(window);
 followSystemPaper(window);
 
 const page = document.body.createDiv({ cls: 'wd-app' });
-let vault = null, tabs = null, list = null, home = null, layout = null;
+let vault = null, tabs = null, list = null, home = null, layout = null, finder = null;
 
 function message(text) {
   page.empty();
@@ -31,10 +33,11 @@ function welcome() {
 
 async function openLibrary(folder) {
   if (!folder) return welcome();
+  if (finder) finder.close();
   if (home) home.close();
   if (tabs) tabs.destroy();
   if (layout) layout.destroy();
-  tabs = null; home = null; layout = null;
+  tabs = null; home = null; layout = null; finder = null;
   message('Reading ' + folder.name + '…');
   const next = createVault(window.library.io(folder.path));
   vault = next;
@@ -64,7 +67,7 @@ async function openLibrary(folder) {
     if (context) left.draw(context, file).catch(failedDraw);
     if (listed) list.select(file);
     if (context || listed) right.show(context);
-  }
+    findButton.toggle(!!context);  }
 
   const host = createDesktopHost({ vault: next, settings, doc: document, app: {
     openNote,
@@ -76,15 +79,31 @@ async function openLibrary(folder) {
     insert: (text) => tabs.insert(text),
     openSelecting: (file, find) => tabs.openSelecting(file, find),
     redrawNotepad: () => right.refresh(),
-  } });
+    flush: () => tabs.flush(),  } });
   home = new HomeUI(host, screen, {
     retitle: () => { tabs.redraw(); sidebars(); },
     openHere: openNote,
     pickUp: (file) => tabs.openAtEnd(file),
   });
+  const panel = createFindPanel({ host, doc: document, openSelecting: (file, find) => tabs.openSelecting(file, find) });
+  // Find and Replace are about the book in front. With text selected, it is what they start with.
+  const search = (replacing) => {
+    const book = context && next.files.get(context);
+    if (!book) { host.ui.notice('Open a book or a chapter first.'); return; }
+    // A window already open keeps its own keys.
+    if (document.querySelector('.modal-container')) return;
+    const picked = String(window.getSelection()).trim(), typed = picked && !picked.includes('\n') ? picked : panel.query();
+    if (!replacing) { panel.open(book, picked); return; }
+    panel.close();
+    host.replace.open(book, typed ? { find: typed } : undefined);
+  };
+  finder = { close: panel.close, find: () => search(false), replace: () => search(true) };
+  const findButton = createEl('button', { cls: 'wd-find-button', attr: { 'aria-label': 'Find in this book', title: 'Find in this book (Cmd+Shift+F)' } });
+  setIcon(findButton, 'search');
+  findButton.addEventListener('click', finder.find);
   const title = () => (home && home.projectPath ? home.projectPath.split('/').pop() : 'Library');
   let shown = null;
-  tabs = createTabs(main, next, { home: { el: screen, title }, ends: layout.slots, onActive: (file) => {
+  tabs = createTabs(main, next, { home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file) => {
     if (!file && shown) home.draw();   // back from a note: the last lines and counts are new
     shown = file;
     // The tabs are still changing hands while this runs; look once they have.
@@ -124,6 +143,7 @@ async function openLibrary(folder) {
       if (structure) list.draw();
       structure = false;
       sidebars();
+      panel.refresh();
     }, 400);
   });
 }
@@ -142,7 +162,8 @@ window.library.onCommand((name) => {
   if (name === 'open-folder') choose().catch(failed);
   if (!tabs) return;
   if (name === 'save') tabs.saveActive();
-  if (name === 'close-tab') tabs.closeActive();
+  if (name === 'find' && finder) finder.find();
+  if (name === 'replace' && finder) finder.replace();  if (name === 'close-tab') tabs.closeActive();
   if (name === 'left-sidebar') layout.toggle('left');
   if (name === 'right-sidebar') layout.toggle('right');
 });

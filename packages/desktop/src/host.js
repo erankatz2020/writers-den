@@ -7,6 +7,7 @@ const { createProjectCreate } = require('../../core/src/ui/project-create');
 const { createSharedWikis } = require('../../core/src/ui/shared-wikis');
 const { ProjectBookkeeping } = require('../../core/src/ui/project-bookkeeping');
 const { WikiTools } = require('../../core/src/ui/wiki-tools');
+const { createReplace } = require('../../core/src/ui/replace');
 const { pickNote, editText } = require('../../core/src/ui/dialogs');
 const { passageRegex } = require('../../core/src/editor/comment-marks');
 const { parseNotepad } = require('../../core/src/logic/notepad');
@@ -23,7 +24,7 @@ const today = () => new Date().toLocaleDateString('en-CA');
  * @param {object} o vault (createVault), settings (loadSettings), doc (the page), and `app`, what only the window can do:
  *   openNote(file), showBook(projectPath), currentProject(), closeUnder(inside); and for the Notepad in the right
  *   sidebar: contextProject() (the book of the note in front), activeFile(), insert(text), openSelecting(file, find),
- *   redrawNotepad().
+ *   redrawNotepad(); and for Find and Replace: flush() (save what is open).
  */
 function createDesktopHost({ vault, settings, doc, app }) {
   const files = vault.files;
@@ -198,6 +199,12 @@ function createDesktopHost({ vault, settings, doc, app }) {
     },
   });
 
+  host.replace = createReplace(host);
+  // Replace reads and writes the files, so what is typed but not yet saved goes to disk first.
+  for (const name of ['scan', 'replace', 'undo']) {
+    const run = host.replace[name];
+    host.replace[name] = async (...args) => { await app.flush(); return run(...args); };
+  }
   host.sw = createSharedWikis(host);
   host.pf = createProjectFiles(host);
   host.nt = createNoteTrash(host);
