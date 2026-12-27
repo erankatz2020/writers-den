@@ -9,7 +9,8 @@ const { ProjectBookkeeping } = require('../../core/src/ui/project-bookkeeping');
 const { WikiTools } = require('../../core/src/ui/wiki-tools');
 const { createReplace } = require('../../core/src/ui/replace');
 const { addFilesToFolder } = require('../../core/src/ui/add-files');
-const { askName, pickChapterFile, pickNote, editText } = require('../../core/src/ui/dialogs');
+const { wikiCategoryDialog } = require('../../core/src/ui/dialogs-wiki');
+const { askKind, askName, pickChapterFile, pickNote, editText } = require('../../core/src/ui/dialogs');
 const { passageRegex } = require('../../core/src/editor/comment-marks');
 const { parseNotepad } = require('../../core/src/logic/notepad');
 const { newFileDialog, newProjectDialog } = require('../../core/src/ui/dialogs-project');
@@ -116,6 +117,8 @@ function createDesktopHost({ vault, settings, doc, app }) {
       icon: setIcon,
       askName: (title, value, onSubmit, allowEmpty) => askName(host, title, value, onSubmit, allowEmpty),
       pickChapterFile: (folder, taken, onChoose) => pickChapterFile(host, folder, taken, onChoose),
+      askKind: (onSubmit) => askKind(host, onSubmit),
+      askWikiCategories: (projectPath, done) => wikiCategoryDialog(host, projectPath, done),
       notice: popups.notice,
       dialog: popups.dialog,
       menu: popups.menu,
@@ -160,6 +163,7 @@ function createDesktopHost({ vault, settings, doc, app }) {
       openFile: open,
       openRaw: open,
       openInEditor: open,
+      openInDen: open,
       showInFolder: () => {},
       currentFile: () => app.activeFile(),
       openLink: (link, sourcePath) => { const f = files.resolveLink(link, sourcePath); if (f) open(f); },
@@ -196,7 +200,7 @@ function createDesktopHost({ vault, settings, doc, app }) {
       },
       openOrganizer: () => app.screen('organizer', bookOf()),
       openCorkboard: () => app.screen('corkboard', bookOf()),
-      openWiki: (projectPath, sel) => (sel ? open(files.get(sel)) : later('The Wiki screen')),
+      openWiki: (projectPath, sel) => app.screen('wiki', bookOf(projectPath), sel ? files.get(sel) : null),
       askDeleteProject: (path) => host.pbk.askDeleteProject(path),
       flushLog: async () => {},   // the desktop app does not keep a writing log yet
     },
@@ -205,11 +209,29 @@ function createDesktopHost({ vault, settings, doc, app }) {
       open: () => later('The Timeline'),
       edit: (projectPath, fn, create) => host.pbk.tlEdit(projectPath, fn, create),
       noteIds: (projectPath) => host.pbk.tlNoteIds(projectPath),
+      read: (folder) => host.pbk.readTimeline(folder),
+      dataFor: (projectPath) => host.pbk.tlDataFor(projectPath),
+      projectChapters: (projectPath) => host.pf.projectChapters(projectPath),
+      wikiEntries: (projectPath, category) => host.wk.tlWikiEntries(projectPath, category),
+      createWikiNote: (projectPath, opts) => host.wk.createWikiNote(projectPath, opts),
+      attachNote: (projectPath, kind, id, path) => host.wk.tlAttachNote(projectPath, kind, id, path),
     },
 
     wiki: {
       newEntry: (projectPath, cat, done) => host.wk.newWikiEntry(projectPath, cat, done),
       namesOf: (file) => host.wk.namesOf(file),
+      extraCats: (projectPath) => host.wk.wikiExtraCats(projectPath),
+      addCat: (projectPath, key) => host.wk.wikiAddCat(projectPath, key),
+      dropCat: (projectPath, key) => host.wk.wikiDropCat(projectPath, key),
+      migrationPlan: (projectPath) => host.wk.wikiMigrationPlan(projectPath),
+      applyPlan: (plan) => host.wk.wikiApplyPlan(plan),
+      undoPlan: (done) => host.wk.wikiUndoPlan(done),
+      hints: (projectPath) => host.wk.wikiHints(projectPath),
+      hideHint: (projectPath, name) => host.wk.wikiHideHint(projectPath, name),
+      addNameAliases: (file, cat) => host.wk.wikiAddNameAliases(file, cat),
+      addNameAliasesAll: (projectPath) => host.wk.wikiAddNameAliasesAll(projectPath),
+      linkEvent: (file, patch, projectPath) => host.pc.wikiLinkEvent(file, patch, projectPath),
+      eventOf: (file, projectPath) => host.pbk.wikiEventOf(file, projectPath),
     },
 
     // Citations are step 11. New project only shows where the sources come from.

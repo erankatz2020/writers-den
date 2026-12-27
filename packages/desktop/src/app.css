@@ -223,3 +223,9 @@ button.wd-find-button + .wd-slot-right { margin-inline-start: 0; }
 .wd-screen > div { height: 100%; box-sizing: border-box; }
 .wr-ol-view .wr-og-btn.is-on { color: var(--wd-text-normal); }
 .wd-screen { accent-color: var(--wd-interactive-accent); }
+
+/* The entry's name is a box, but reads as a title: the titles' font, also for scripts that font lacks. */
+input.wr-wk-title { font-family: var(--wd-font-text); }
+
+/* The core's screens are laid out for boxes whose width includes their padding, as Obsidian's are. */
+.wd-screen *, .wd-screen *::before, .wd-screen *::after { box-sizing: border-box; }

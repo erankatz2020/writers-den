@@ -19,6 +19,16 @@ class ProjectBookkeeping {
   constructor(host, hooks) { this.host = host; this.hooks = hooks || {}; }
   get np() { return this.host.files.normalizePath; }
 
+  // The timeline event a wiki note is linked to by its timeline-id, or null. Reads an open Timeline tab first, so unsaved edits count.
+  // An entry of a shared wiki can be on several timelines: projectPath says which, and the event is found by its note.
+  async wikiEventOf(f, projectPath) {
+    const host = this.host, shared = host.sw.ofPath(f.path), pf = shared ? (projectPath ? host.files.get(projectPath) : null) : host.project.folderOf(f), fm = host.files.frontmatter(f);
+    const id = !shared && fm && fm['timeline-id'] != null ? String(fm['timeline-id']) : '';
+    if (!pf) return null;
+    const r = await this.tlDataFor(pf.path);
+    return r.data ? (id && r.data.events.find((e) => e.id === id)) || r.data.events.find((e) => e.note === f.path) || null : null;
+  }
+
   // ---- descriptions of files that cannot hold properties ----
   descFilePath(folder) { return (folder.path && folder.path !== '/' ? folder.path + '/' : '') + '_descriptions.json'; }
   async readDescs(folder) {

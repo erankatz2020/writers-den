@@ -52,7 +52,7 @@ function createLeftSidebar(el, { host, home, nav }) {
     row('layout-grid', 'Corkboard', () => nav.screen('corkboard', book), { on: screen === 'corkboard' });
     row('clock', 'Timeline', () => host.timeline.open(book));
     group('World');
-    row('users', 'Wiki', () => host.home.openWiki(book), { count: entries || '' });
+    row('users', 'Wiki', () => nav.screen('wiki', book), { on: screen === 'wiki', count: entries || '' });
     row('library', 'Materials', () => nav.bookTab(book, 'materials'), { count: materials || '' });
     row('quote', 'Sources', () => nav.sources());
     group('Progress');

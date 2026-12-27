@@ -333,7 +333,7 @@ class WikiUI {
     const bodyText = (mm ? raw.slice(mm[0].length) : raw).replace(/^\s*\n/, '');
     const ta = m.createEl('textarea', { cls: 'wr-wk-text', attr: { dir: 'auto', placeholder: 'Write about this entry…', spellcheck: 'true' } });
     ta.value = bodyText;
-    this._ta = { f, ta };
+    this._ta = { f, ta, seen: ta.value };
     if (relBox) { ta.after(relBox); this.drawRelations(relBox, f).catch((e) => console.error('Writer’s Den character relationships', e)); }   // the description comes first; the graph sits below it
     ta.addEventListener('input', () => { window.clearTimeout(this._save); this._save = window.setTimeout(() => this.flushBody(), 700); });
     ta.addEventListener('blur', () => this.flushBody());
@@ -513,6 +513,8 @@ class WikiUI {
     window.clearTimeout(this._save); this._save = null;
     const t = this._ta; if (!t || !t.ta.isConnected) { this._ta = null; return; }
     const val = t.ta.value;
+    if (val === t.seen) return;   // nothing typed here, so the note may have newer text than this box
+    t.seen = val;
     await this.host.files.process(t.f, (raw) => {
       const mm = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/.exec(raw);
       const head = mm ? mm[0] : '';

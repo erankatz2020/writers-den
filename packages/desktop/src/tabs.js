@@ -101,6 +101,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
 
   // The note in front, if one is, keeps its place and is saved. Gives back the saving.
   function leave() {
+    if (active && active.view && active.view.flush) return active.view.flush();
     if (!active || !active.doc) return Promise.resolve();
     active.state = view.state; active.scroll = view.scrollDOM.scrollTop;
     return docs.save(active.doc);
@@ -146,6 +147,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
 
   async function close(tab) {
     if (!tab) return;
+    if (tab.view && tab.view.flush) await tab.view.flush();
     if (tab.doc && !(await docs.close(tab.doc))) {
       if (!confirm('“' + tab.doc.file.basename + '” has changes that could not be saved. Close it and lose them?')) { show(tab); return; }
       await docs.close(tab.doc, true);
@@ -202,8 +204,12 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     // Close the notes of a folder that is about to go.
     closeUnder: async (inside) => { for (const t of tabs.slice()) if (inside(t.doc ? t.doc.file.path : t.view.book)) await close(t); },
     closeActive: () => close(active),
-    saveActive: () => (active && active.doc ? docs.save(active.doc) : Promise.resolve(true)),
-    flush: () => docs.flush(),
+    saveActive: () => (active && active.doc ? docs.save(active.doc) : active && active.view && active.view.flush ? active.view.flush() : Promise.resolve(true)),
+    // Everything typed goes to disk; gives back the notes that could not be saved.
+    flush: async () => {
+      for (const tab of tabs) if (tab.view && tab.view.flush) await tab.view.flush();
+      return docs.flush();
+    },
     destroy() { docs.stop(); view.destroy(); el.empty(); },
   };
 }
