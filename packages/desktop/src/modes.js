@@ -4,8 +4,8 @@
 const { EditorView } = require('@codemirror/view');
 const { hemingway } = require('../../core/src/editor/writing-modes-extension');
 
-/** @param {object} o win, settings, host, tabs() (the tabs, once made), fullscreen(on), onChange(). */
-function createModes({ win, settings, host, tabs, fullscreen, onChange = () => {} }) {
+/** @param {object} o win, settings, host, tabs() (the tabs, once made), fullscreen(on), onChange(), written() (the session's words). */
+function createModes({ win, settings, host, tabs, fullscreen, onChange = () => {}, written = () => 0 }) {
   const doc = win.document, body = doc.body;
   let zen = false, forward = false, wentFull = false, badge = null, count = null;
   const hem = hemingway(host, { on: () => forward });
@@ -14,7 +14,10 @@ function createModes({ win, settings, host, tabs, fullscreen, onChange = () => {
     if (!zen || settings.get().zenCount === false) { if (count) { count.remove(); count = null; } return; }
     if (!count) count = body.createDiv({ cls: 'wr-zen-count' });
     const words = host.project.countWords(text !== undefined ? text : (tabs() ? tabs().activeText() : ''));
-    count.setText(words.toLocaleString() + (words === 1 ? ' word' : ' words'));
+    const mode = settings.get().zenCountMode || 'chapter', parts = [], session = written();
+    if (mode !== 'session') parts.push(words.toLocaleString() + (words === 1 ? ' word' : ' words'));
+    if (mode !== 'chapter') parts.push((session >= 0 ? '+' : '') + session + ' today');
+    count.setText(parts.join('  ·  '));
   }
 
   function setZen(on) {
@@ -61,7 +64,7 @@ function createModes({ win, settings, host, tabs, fullscreen, onChange = () => {
     extensions: [hem.extensions(), EditorView.updateListener.of((u) => { if (zen && u.docChanged) drawCount(u.state.doc.toString()); })],
     get zen() { return zen; },
     get forward() { return forward; },
-    setZen, setForward,
+    setZen, setForward, drawCount,
     // Another note came in front, or none did.
     changed(file) {
       if (!file) { setZen(false); return; }

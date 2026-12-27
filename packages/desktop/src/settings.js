@@ -13,6 +13,7 @@ const defaults = () => ({
   zenHidesSidebars: true, zenCount: true, zenFullscreen: false, zenBar: 'hover',
   hem: { backspace: true, undo: true, cut: true, paste: false, nav: true, selectAll: true, mouse: true }, hemFlash: true,
   prose: { on: false, seen: false, long: true, longN: 20, vlong: 30, adv: true, pas: true, fill: true, dup: true },
+  sessionChip: true, timerMinutes: 0, goalWords: 0, goalScope: 'day', logEnabled: true, zenCountMode: 'chapter',
   keys: {},                 // shortcuts the writer changed (shortcuts.js)
   notepadPath: 'Notepad.md',
   timelineOrient: 'h', timelineRes: 'years', timelineArcSpacing: 'even', timelineWeekStart: 1,

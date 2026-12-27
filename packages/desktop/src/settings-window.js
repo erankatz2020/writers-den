@@ -9,6 +9,7 @@ const choice = (name, desc, path, options) => ({ type: 'choice', name, desc, pat
 // more: show(value) and keep(number), where what is shown is not what is stored.
 const slider = (name, desc, path, min, max, step, more) => Object.assign({ type: 'slider', name, desc, path, min, max, step }, more);
 const input = (name, desc, path, placeholder) => ({ type: 'input', name, desc, path, placeholder });
+const number = (name, desc, path, placeholder) => ({ type: 'number', name, desc, path, placeholder });
 const button = (name, desc, label, run) => ({ type: 'button', name, desc, label, run });
 
 /** @param {object} actions folderName, changeFolder(), sources(), proseLegend() */
@@ -49,6 +50,7 @@ function sections(actions) {
       toggle('Zen hides the sidebars', '', 'zenHidesSidebars'),
       choice('Den bar in Zen', 'The row of writing buttons under the page. On hover: it appears when the mouse goes to the bottom edge.', 'zenBar', [['hover', 'Show on hover'], ['show', 'Always show'], ['hide', 'Hide']]),
       toggle('Word count in Zen', 'A faint count of this chapter in the bottom corner.', 'zenCount'),
+      choice('Zen count shows', '', 'zenCountMode', [['chapter', 'This chapter'], ['session', 'Words written this session'], ['both', 'Both']]),
       toggle('Zen also goes full screen', '', 'zenFullscreen'),
     ]],
     ['Writing tools', 'Hemingway mode', 'Locks the keys below, so a first draft only goes forward. Turn it on from the View menu.', [
@@ -71,6 +73,13 @@ function sections(actions) {
       toggle('Passive voice (English)', '', 'prose.pas'),
       toggle('Filler words (English)', '', 'prose.fill'),
       toggle('Doubled words', '', 'prose.dup'),
+    ]],
+    ['Writing tools', 'Session and word goal', 'The timer and countdown are in the session panel: click Session on the bar under the page.', [
+      toggle('Show the session on the bar', 'The timer and the word count.', 'sessionChip'),
+      number('Word goal', '0 = no goal. Counts words added to your chapters; deleted words count against it.', 'goalWords', '0'),
+      choice('Goal counts', '', 'goalScope', [['day', 'Words today'], ['session', 'Words this session']]),
+      toggle('Keep a writing log', 'Words and minutes per day, saved in each book as _writing-log.md.', 'logEnabled'),
+      input('Log file outside books', '', 'logPath', 'Writing Log.md'),
     ]],
     ['Writing tools', 'Selection menu', 'What appears when you select text.', [
       toggle('Show the formatting menu when text is selected', '', 'bubble'),
@@ -158,6 +167,10 @@ function openSettings({ dialog, settings, changed, recording, mac, actions }) {
           const box = control.createEl('input', { attr: { type: 'text', placeholder: r.placeholder || '', dir: 'auto', 'aria-label': r.name } });
           box.value = String(value || '');
           box.addEventListener('change', () => set(r.path, box.value.trim()));
+        } else if (r.type === 'number') {
+          const box = control.createEl('input', { attr: { type: 'number', min: '0', placeholder: r.placeholder || '', 'aria-label': r.name } });
+          box.value = value ? String(value) : '';
+          box.addEventListener('change', () => set(r.path, Math.max(0, parseInt(box.value, 10) || 0)));
         } else if (r.type === 'button') {
           control.createEl('button', { text: r.label }).addEventListener('click', () => { ctl.close(); r.run(); });
         } else if (r.type === 'keys') keysRow(r, control, desc);

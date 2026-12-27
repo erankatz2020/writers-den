@@ -230,7 +230,7 @@ function createDesktopHost({ vault, settings, doc, app }) {
       openCorkboard: () => app.screen('corkboard', bookOf()),
       openWiki: (projectPath, sel) => app.screen('wiki', bookOf(projectPath), sel ? files.get(sel) : null),
       askDeleteProject: (path) => host.pbk.askDeleteProject(path),
-      flushLog: async () => {},   // the desktop app does not keep a writing log yet
+      flushLog: () => (app.flushLog ? app.flushLog() : Promise.resolve()),
     },
 
     timeline: {

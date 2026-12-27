@@ -6,6 +6,7 @@ const { EditorSuggest, Plugin, PluginSettingTab, Setting, Notice, MarkdownView, 
 const { Menu } = require('../packages/core/src/ui/menu');
 const { wikiExtension } = require('../packages/core/src/editor/wiki-extension');
 const { proseStats } = require('../packages/core/src/editor/prose');
+const { SessionPanel } = require('../packages/core/src/ui/session-panel');
 const { proseExtension, proseTip } = require('../packages/core/src/editor/prose-extension');
 const { citeExtension } = require('../packages/core/src/editor/cite-extension');
 const { passageRegex } = require('../packages/core/src/editor/comment-marks');
@@ -1984,6 +1985,7 @@ module.exports = class WritersDen extends Plugin {
   today() { return new Date().toLocaleDateString('en-CA'); }
   initSessions() {
     this.sessions = new WritingSessions(this.host, { changed: () => this.updateSessionUI(), logSaved: () => this.refreshLogViews(), chime: () => this.chime(), wake: () => this.audio() });
+    this.sessionPanel = new SessionPanel(this.host, this.sessions, { anchor: () => this.sessionEl, openLog: () => writingLogDialog(this.host) });
     document.querySelectorAll('.wr-session-chip').forEach((n) => n.remove());   // leftovers from earlier loads
     this.sessionEl = this.addStatusBarItem();
     this.sessionEl.addClass('wr-session-chip');
@@ -2070,86 +2072,17 @@ module.exports = class WritersDen extends Plugin {
     const s = this.settings, t = this.ss.timer, el = this.sessionEl;
     if (el) {
       el.style.display = s.sessionChip ? '' : 'none';
-      const parts = [];
-      if (t.running || t.elapsed > 0) parts.push(this.timerText());
-      if (s.goalWords) parts.push(this.goalValue() + '/' + s.goalWords);
-      else if (this.ss.words) parts.push((this.ss.words > 0 ? '+' : '') + this.ss.words + ' words');
-      el.setText(parts.length ? parts.join(' · ') : 'Session');
+      el.setText(SessionPanel.label(this.sessions, s));
       el.toggleClass('is-on', t.running);
       el.setAttribute('aria-label', 'Writing session: timer and word goal');
     }
     this.refreshSessionPanel();
   }
-  toggleSessionPanel() {
-    if (this.sp) { this.closeSessionPanel(); return; }
-    const s = this.settings, ss = this.ss;
-    const el = document.body.createDiv({ cls: 'wr-sess-panel' });
-    const head = el.createDiv({ cls: 'wr-sess-head' });
-    head.createSpan({ text: 'Writing session', cls: 'wr-sess-title' });
-    const x = head.createDiv({ cls: 'clickable-icon' });
-    setIcon(x, 'x');
-    x.addEventListener('click', () => this.closeSessionPanel());
-
-    const time = el.createDiv({ cls: 'wr-sess-time' });
-    const row = el.createDiv({ cls: 'wr-sess-row' });
-    const start = row.createEl('button', { cls: 'mod-cta' });
-    start.addEventListener('click', () => this.timerToggle());
-    const reset = row.createEl('button', { text: 'Reset timer' });
-    reset.addEventListener('click', () => { ss.timer.running = false; ss.timer.elapsed = 0; this.updateSessionUI(); });
-
-    const presets = el.createDiv({ cls: 'wr-sess-row' });
-    presets.createSpan({ cls: 'wr-sess-label', text: 'Countdown' });
-    const setMin = async (m) => { s.timerMinutes = m; ss.timer.duration = m * 60000; ss.timer.elapsed = 0; ss.timer.running = false; await this.saveSettings(); this.updateSessionUI(); };
-    const pb = [];
-    for (const m of [0, 15, 25, 45, 60]) {
-      const b = presets.createEl('button', { cls: 'wr-sess-chip-btn', text: m ? String(m) : 'Off' });
-      b.addEventListener('click', () => setMin(m));
-      pb.push([m, b]);
-    }
-    const custom = presets.createEl('input', { cls: 'wr-sess-num', attr: { type: 'number', min: '0', placeholder: 'min' } });
-    custom.addEventListener('change', () => setMin(Math.max(0, parseInt(custom.value, 10) || 0)));
-
-    el.createDiv({ cls: 'wr-sess-sep' });
-    const words = el.createDiv({ cls: 'wr-sess-words' });
-    const goalRow = el.createDiv({ cls: 'wr-sess-row' });
-    goalRow.createSpan({ cls: 'wr-sess-label', text: 'Word goal' });
-    const goalIn = goalRow.createEl('input', { cls: 'wr-sess-num', attr: { type: 'number', min: '0', placeholder: '0 = none' } });
-    goalIn.value = s.goalWords ? String(s.goalWords) : '';
-    goalIn.addEventListener('change', async () => { s.goalWords = Math.max(0, parseInt(goalIn.value, 10) || 0); this.ss.goalHit = false; await this.saveSettings(); this.updateSessionUI(); this.checkGoal(); });
-    const scope = goalRow.createEl('select', { cls: 'dropdown' });
-    for (const [k, l] of [['day', 'per day'], ['session', 'this session']]) { const o = scope.createEl('option', { text: l, value: k }); if (s.goalScope === k) o.selected = true; }
-    scope.addEventListener('change', async () => { s.goalScope = scope.value; this.ss.goalHit = false; await this.saveSettings(); this.updateSessionUI(); });
-    const bar = el.createDiv({ cls: 'wr-sess-bar' });
-    const fill = bar.createDiv({ cls: 'wr-sess-fill' });
-    const ns = el.createEl('button', { text: 'New session', cls: 'wr-sess-new' });
-    ns.addEventListener('click', () => this.newSession());
-    const lg = el.createEl('button', { text: 'Writing log', cls: 'wr-sess-new' });
-    lg.addEventListener('click', () => { this.closeSessionPanel(); writingLogDialog(this.host); });
-
-    this.sp = { el, time, start, words, fill, pb, custom };
-    this._spOut = (e) => { if (this.sp && !el.contains(e.target) && !(this.sessionEl && this.sessionEl.contains(e.target))) this.closeSessionPanel(); };
-    this._spKey = (e) => { if (e.key === 'Escape' && this.sp) this.closeSessionPanel(); };
-    window.setTimeout(() => { document.addEventListener('mousedown', this._spOut, true); document.addEventListener('keydown', this._spKey, true); }, 0);
-    this.refreshSessionPanel();
-  }
-  closeSessionPanel() {
-    if (!this.sp) return;
-    this.sp.el.remove(); this.sp = null;
-    document.removeEventListener('mousedown', this._spOut, true);
-    document.removeEventListener('keydown', this._spKey, true);
-  }
-  refreshSessionPanel() {
-    const p = this.sp;
-    if (!p) return;
-    const s = this.settings, t = this.ss.timer;
-    p.time.setText(this.timerText());
-    p.start.setText(t.running ? 'Pause' : (t.elapsed > 0 && !(t.duration && t.elapsed >= t.duration) ? 'Resume' : 'Start'));
-    for (const [m, b] of p.pb) b.toggleClass('is-active', (s.timerMinutes || 0) === m);
-    const w = this.ss.words;
-    p.words.setText('Written: ' + (w > 0 ? '+' : '') + w + ' this session · ' + this.dayWords() + ' today');
-    const g = s.goalWords;
-    p.fill.style.width = g ? Math.min(100, Math.round(this.goalValue() / g * 100)) + '%' : '0%';
-  }
+  // The session panel is drawn by the core (ui/session-panel.js).
+  get sp() { return this.sessionPanel.open; }
+  toggleSessionPanel() { this.sessionPanel.toggle(); }
+  closeSessionPanel() { if (this.sessionPanel) this.sessionPanel.close(); }
+  refreshSessionPanel() { this.sessionPanel.refresh(); }
 
   // Text size for the writing pane only (Cmd +/- in Obsidian scales the whole interface).
   async bumpFont(dir) {
