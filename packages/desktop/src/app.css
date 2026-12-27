@@ -82,3 +82,37 @@ input.wd-task { accent-color: var(--wd-interactive-accent); margin: 0; vertical-
 .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--wd-background-modifier-hover); color: var(--wd-text-accent); }
 .cm-completionLabel { unicode-bidi: plaintext; }
 .cm-completionDetail { margin-inline-start: auto; color: var(--wd-text-faint); font-style: normal; unicode-bidi: plaintext; }
+/* The Library and book screens */
+.wd-home { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; overflow-y: auto; margin-inline: auto; }
+.wd-home svg.svg-icon { width: 16px; height: 16px; }
+.wd-tab-home { cursor: pointer; }
+/* What Obsidian gives every screen. :where() keeps these weaker than any rule of the core's. */
+:where(button) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 4px 12px; border: 1px solid var(--wd-background-modifier-border); border-radius: var(--wd-radius-s); background: var(--wd-background-primary); color: var(--wd-text-normal); font: var(--wd-font-ui-small) var(--wd-font-interface); cursor: pointer; }
+:where(button:hover) { background: var(--wd-background-modifier-hover); }
+:where(button:disabled) { opacity: .5; cursor: default; }
+button.mod-cta { background: var(--wd-interactive-accent); color: var(--wd-text-on-accent); border-color: transparent; }
+button.mod-warning { color: var(--wd-text-error); border-color: var(--wd-text-error); }
+:where(input:not([type="checkbox"]), select, textarea) { min-height: 30px; padding: 4px 8px; border: 1px solid var(--wd-background-modifier-border); border-radius: var(--wd-radius-s); background: var(--wd-background-primary); color: var(--wd-text-normal); font: var(--wd-font-ui-small) var(--wd-font-interface); }
+:where(input[type="checkbox"]) { accent-color: var(--wd-interactive-accent); }
+:where(h1, h2, h3) { font-family: var(--wd-font-text); }
+.modal-container { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; }
+.modal-bg { position: absolute; inset: 0; background: #0007; }
+.modal { position: relative; display: flex; flex-direction: column; width: min(560px, 92vw); max-height: 86vh; box-sizing: border-box; padding: 16px 20px; overflow: auto; background: var(--wd-background-primary); border: 1px solid var(--wd-background-modifier-border); border-radius: var(--wd-radius-l); box-shadow: var(--wd-shadow-s); }
+.modal-title { font: 600 var(--wd-font-ui-large) var(--wd-font-interface); margin-block-end: 12px; }
+.modal-title:empty { display: none; }
+button.modal-close-button { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; border: 0; background: none; font-size: 18px; }
+.modal-button-container { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-block-start: 16px; }
+.menu { position: fixed; z-index: 40; min-width: 190px; padding: 4px; background: var(--wd-background-primary); border: 1px solid var(--wd-background-modifier-border); border-radius: var(--wd-radius-m); box-shadow: var(--wd-shadow-s); }
+button.menu-item { display: flex; justify-content: flex-start; width: 100%; border: 0; text-align: start; }
+.menu-item-icon { display: inline-flex; width: 16px; }
+.menu-item-icon svg, .wr-sh-kind-icon svg { width: 16px; height: 16px; }
+.wr-sh-kind-icon svg { width: 24px; height: 24px; }
+.menu-item-check { margin-inline-start: auto; }
+.menu-separator { height: 1px; margin: 4px; background: var(--wd-background-modifier-border); }
+.notice-container { position: fixed; z-index: 50; inset-block-start: 16px; inset-inline-end: 16px; display: flex; flex-direction: column; gap: 8px; width: min(340px, 80vw); }
+.notice { padding: 10px 14px; background: var(--wd-background-secondary); border: 1px solid var(--wd-background-modifier-border); border-radius: var(--wd-radius-m); box-shadow: var(--wd-shadow-s); font: var(--wd-font-ui-small) var(--wd-font-interface); }
+.wd-pick-input { width: 100%; box-sizing: border-box; }
+.wd-pick-list { margin-block-start: 8px; overflow: auto; }
+.wr-ex-new .wr-ex-row:has(.setting-item-description) { display: none !important; }   /* sources: with citations (step 11) */
+.modal :where(input, textarea, select) { box-sizing: border-box; max-width: 100%; }
+.wr-ex-new .wr-ex-row:has(input[type="checkbox"]):has(+ .wr-ex-status) { display: none; }   /* "Turn the Den on": the desktop app has no Den yet */

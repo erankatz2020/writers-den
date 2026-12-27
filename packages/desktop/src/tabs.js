@@ -10,10 +10,12 @@ const WORDS = {
   error: 'This note could not be saved: ',
 };
 
-function createTabs(el, vault, { onActive = () => {}, confirm = (m) => window.confirm(m) } = {}) {
+// home: { el, title() } - the first tab, which cannot be closed: the Library, or the book it has open.
+function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m) => window.confirm(m) } = {}) {
   const bar = el.createDiv({ cls: 'wd-tabs', attr: { role: 'tablist' } });
   const warning = el.createDiv({ cls: 'wd-warning', attr: { role: 'alert' } });
   const host = el.createDiv({ cls: 'wd-editor' });
+  if (home) el.appendChild(home.el);
   const none = el.createDiv({ cls: 'wd-none', text: 'Choose a note to open it.' });
   const view = new EditorView({ parent: host });
   const tabs = [];   // { doc, state, scroll }
@@ -46,6 +48,11 @@ function createTabs(el, vault, { onActive = () => {}, confirm = (m) => window.co
 
   function draw() {
     bar.empty();
+    if (home) {
+      const item = bar.createDiv({ cls: 'wd-tab wd-tab-home' + (active ? '' : ' is-active'), attr: { role: 'tab', 'aria-selected': String(!active) } });
+      item.createSpan({ text: home.title(), attr: { dir: 'auto' } });
+      item.addEventListener('click', () => goHome());
+    }
     for (const tab of tabs) {
       const item = bar.createDiv({ cls: 'wd-tab' + (tab === active ? ' is-active' : ''), attr: { role: 'tab', 'aria-selected': String(tab === active), title: tab.doc.file.path } });
       item.createSpan({ text: tab.doc.file.basename, attr: { dir: 'auto' } });
@@ -68,7 +75,15 @@ function createTabs(el, vault, { onActive = () => {}, confirm = (m) => window.co
       if (doc.problem === 'error') button('Try again', () => docs.save(doc));
     }
     host.toggle(!!active);
-    none.toggle(!active);
+    none.toggle(!active && !home);
+    if (home) home.el.toggle(!active);
+  }
+
+  // Leave the note that is showing (saving it) for the first tab.
+  function goHome() {
+    if (active) { active.state = view.state; active.scroll = view.scrollDOM.scrollTop; docs.save(active.doc); active = null; }
+    onActive(null);
+    draw();
   }
 
   function show(tab) {
@@ -106,7 +121,7 @@ function createTabs(el, vault, { onActive = () => {}, confirm = (m) => window.co
     if (tab === active) {
       active = null;
       const next = tabs[Math.min(i, tabs.length - 1)];
-      if (next) { show(next); return; }
+      if (next && !home) { show(next); return; }
       onActive(null);
     }
     draw();
@@ -115,8 +130,20 @@ function createTabs(el, vault, { onActive = () => {}, confirm = (m) => window.co
   vault.files.onChange((type, file) => { docs.changed(type, file).catch((e) => console.error(e)); });
   draw();
 
+  // Open a note with the caret at its very end, ready to carry on.
+  async function openAtEnd(file) {
+    await openFile(file);
+    view.dispatch({ selection: { anchor: view.state.doc.length }, scrollIntoView: true });
+  }
+
   return {
     open: openFile,
+    openAtEnd,
+    goHome,
+    redraw: draw,
+    onHome: () => !active,
+    // Close the notes of a folder that is about to go.
+    closeUnder: async (inside) => { for (const t of tabs.slice()) if (inside(t.doc.file.path)) await close(t); },
     closeActive: () => close(active),
     saveActive: () => (active ? docs.save(active.doc) : Promise.resolve(true)),
     flush: () => docs.flush(),

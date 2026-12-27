@@ -1,0 +1,86 @@
+'use strict';
+// The desktop Host on a real folder: what the Library and book screens ask of it.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { FakeEl } = require('../../core/test/fake-dom');
+const { createLibraryFs } = require('../src/library-fs');
+const { createVault } = require('../src/vault');
+const { loadSettings, FILE } = require('../src/settings');
+const { createDesktopHost } = require('../src/host');
+const { renderMarkdown } = require('../src/markdown-view');
+const { HomeUI } = require('../../core/src/ui/home');
+
+async function library(t, contents) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wd-host-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const [rel, text] of Object.entries(contents)) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), text);
+  }
+  const vault = createVault(createLibraryFs(dir, async (full) => fs.rmSync(full, { recursive: true })));
+  await vault.load();
+  const settings = await loadSettings(vault.raw);
+  const calls = [];
+  const app = {
+    openNote: async (f) => calls.push('open:' + f.path),
+    showBook: (p) => calls.push('book:' + p),
+    currentProject: () => 'Heist',
+    closeUnder: async (inside) => calls.push('close:' + inside('Heist/Chapters/One.md')),
+  };
+  const host = createDesktopHost({ vault, settings, doc: { body: new FakeEl('body'), defaultView: { setTimeout: () => 0, clearTimeout() {} } }, app });
+  const there = (rel) => fs.existsSync(path.join(dir, rel));
+  return { dir, vault, host, settings, calls, there };
+}
+
+const BOOK = {
+  'Heist/_project.md': '---\ntype: project\n---\n',
+  'Heist/Chapters/One.md': '---\nchapter: 1\n---\nThe first line.',
+  'Heist/_writing-log.md': '---\ntype: writing-log\n---\n\n| Date | Words | Minutes | Added | Deleted |\n|---|---|---|---|---|\n| 2026-03-15 | 300 | 40 | 320 | 20 |\n',
+};
+
+test('the book screen draws from a real folder', async (t) => {
+  const { host } = await library(t, BOOK);
+  host.ui.icon = () => {};   // the icons need a real page
+  assert.deepStrictEqual(host.allProjects(), [{ name: 'Heist', path: 'Heist' }]);
+  assert.strictEqual((await host.logSources())[0].key, 'Heist');
+  const el = new FakeEl();
+  const ui = new HomeUI(host, el, { retitle() {} });
+  ui.projectPath = 'Heist';
+  await ui.draw();
+  assert.deepStrictEqual(el.byClass('wr-np-chname').map((e) => e.text), ['One']);
+});
+
+test('New project makes the folders and notes, and opens the first chapter', async (t) => {
+  const { host, calls, there } = await library(t, {});
+  const ok = await host.project.create({ kind: 'book', name: 'Tides', location: '', lang: 'en', structure: 'chapters', count: 2, chapter1: true, extras: {} });
+  assert.strictEqual(ok, true);
+  assert.ok(there('Tides/_project.md') && there('Tides/Outline.md') && there('Tides/Chapters/Chapter 1.md'));
+  assert.deepStrictEqual(calls, ['book:Tides', 'open:Tides/Chapters/Chapter 1.md']);
+});
+
+test('deleting a project closes its notes and removes the folder', async (t) => {
+  const { host, calls, there } = await library(t, BOOK);
+  await host.pbk.deleteProject('Heist');
+  assert.strictEqual(there('Heist'), false);
+  assert.ok(calls.includes('close:true'));
+});
+
+test('settings are kept in the library\'s hidden folder', async (t) => {
+  const { vault, settings, there } = await library(t, {});
+  settings.get().projectFolder = 'Books';
+  await settings.save();
+  assert.ok(there(FILE));
+  assert.strictEqual((await loadSettings(vault.raw)).get().projectFolder, 'Books');
+});
+
+test('markdown is shown as elements, never as HTML', () => {
+  const el = new FakeEl();
+  renderMarkdown('## Title\n\nA **bold** [[Margo|her]] <img src=x>\n%% not shown %%', el);
+  const tags = el.all().filter((e) => e.tag).map((e) => e.tag);
+  assert.deepStrictEqual(tags, ['h2', 'p', 'strong', 'span']);
+  assert.match(el.textAll(), /<img src=x>/);
+  assert.doesNotMatch(el.textAll(), /not shown/);
+});
