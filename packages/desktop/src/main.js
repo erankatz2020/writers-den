@@ -1,7 +1,7 @@
 'use strict';
 // The desktop app's main process: it opens the window. Only packages/desktop imports electron.
 const path = require('path');
-const { app, BrowserWindow, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, nativeTheme } = require('electron');
 const { serveLibrary } = require('./library-ipc');
 const { setMenu } = require('./menu');
 const { saveOnClose } = require('./save-on-close');
@@ -27,6 +27,9 @@ function createWindow() {
 app.whenReady().then(() => {
   serveLibrary();
   setMenu();
+  // The writer's own shortcuts, and keeping the menu quiet while a new one is pressed.
+  ipcMain.on('app:keys', (e, keys) => { try { setMenu(keys); } catch (err) { console.error(err); setMenu(); } });
+  ipcMain.on('app:record', (e, on) => e.sender.setIgnoreMenuShortcuts(!!on));
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });

@@ -118,7 +118,7 @@ function createCite(host, app) {
   });
 
   return {
-    cite, editorHooks, complete, load, open,
+    cite, editorHooks, complete, load, open, repaint,
     sources: () => sourcesDialog(host),
     library: () => libraryDialog(host, target() ? (it) => store.insertCite(target(), [it], false, []).catch((e) => console.error(e)) : undefined),
     style: () => citeStyleDialog(host, projectFile(app.activeFile()), null),

@@ -1,0 +1,187 @@
+'use strict';
+// The Settings window: the sections on one side, their rows on the other, and a search over all of them.
+// It holds only what the app already does; a row's value is read and written through the live settings.
+const { SHORTCUTS, keysFor, fromEvent, refusal, pretty } = require('./shortcuts');
+const { CITE_STYLES } = require('../../core/src/logic/cite');
+
+const toggle = (name, desc, path) => ({ type: 'toggle', name, desc, path });
+const choice = (name, desc, path, options) => ({ type: 'choice', name, desc, path, options });
+const slider = (name, desc, path, min, max, step) => ({ type: 'slider', name, desc, path, min, max, step });
+const input = (name, desc, path, placeholder) => ({ type: 'input', name, desc, path, placeholder });
+const button = (name, desc, label, run) => ({ type: 'button', name, desc, label, run });
+
+/** @param {object} actions folderName, changeFolder(), sources() */
+function sections(actions) {
+  return [
+    ['App', 'General', 'Where your books live.', [
+      button('Library folder', 'Now: ' + actions.folderName + '. Each book is a folder of Markdown files in it.', 'Change…', actions.changeFolder),
+    ]],
+    ['App', 'Appearance', 'The paper and the text of the writing area.', [
+      choice('Paper', 'Auto follows your computer: a dark paper when it is dark, Parchment when it is light.', 'paper', [['auto', 'Auto'], ['parchment', 'Parchment (light, cream)'], ['lamplight', 'Lamplight (dark, amber)'], ['library', 'Library (dark, green and brass)']]),
+      choice('Dark paper for Auto', '', 'denDark', [['lamplight', 'Lamplight (walnut and amber)'], ['library', 'Library (deep green and brass)']]),
+      slider('Text size (px)', '', 'fontSize', 12, 32, 1),
+      slider('Text width (px)', '', 'textWidth', 400, 1000, 20),
+      slider('Line spacing', '', 'lineHeight', 1, 2.4, 0.1),
+      input('Writing font', 'Any font installed on your computer, e.g. Palatino, Menlo or Arial Hebrew. Empty = the default.', 'font', 'Georgia'),
+    ]],
+    ['App', 'Keyboard shortcuts', 'Click a shortcut, then press the new keys. Esc cancels, Backspace leaves it with none.',
+      SHORTCUTS.map((s) => ({ type: 'keys', name: s.name, desc: '', id: s.id, group: s.group }))],
+    ['Writing tools', 'Selection menu', 'What appears when you select text.', [
+      toggle('Show the formatting menu when text is selected', '', 'bubble'),
+    ]],
+    ['Book and project', 'New projects', '', [
+      input('Default folder for new projects', 'Where “New project” creates the book folder. Empty = the library folder.', 'projectFolder', ''),
+    ]],
+    ['Book and project', 'Outline', '', [
+      toggle('The outline sets the chapter order', 'A note with type: outline lists chapters as ## [[links]]. When it changes, those chapters are renumbered.', 'outlineOwnsOrder'),
+    ]],
+    ['Book and project', 'Wiki', '', [
+      toggle('Names of characters become aliases', 'When a character is made or renamed, each word of its name becomes an alias.', 'wiki.nameAliases'),
+      toggle('Suggest missing wiki entries', 'The Wiki lists names your chapters use again and again that have no entry.', 'wiki.hints'),
+    ]],
+    ['Book and project', 'Timeline', 'How a timeline looks the first time it is opened.', [
+      choice('Direction', '', 'timelineOrient', [['h', 'Horizontal'], ['v', 'Vertical']]),
+      choice('Scale', '', 'timelineRes', [['years', 'Years'], ['months', 'Months'], ['weeks', 'Weeks'], ['days', 'Days']]),
+      choice('Arc beats are spaced', '', 'timelineArcSpacing', [['even', 'Evenly'], ['scale', 'In proportion to the time between events']]),
+      choice('Weeks start on', '', 'timelineWeekStart', [[1, 'Monday'], [0, 'Sunday']]),
+    ]],
+    ['Book and project', 'Citations', 'Where the citation picker finds your sources, for every book.', [
+      button('Sources', 'Zotero, a reference file, or both.', 'Choose and update…', actions.sources),
+      toggle('Colour citations in the text', 'An unknown key gets a red wavy underline.', 'cite.on'),
+      input('Citation colour', 'Like #8a4b2a. Empty = the accent colour.', 'cite.color', ''),
+      toggle('Show the source on hover', '', 'cite.hover'),
+      toggle('Show citations formatted', '[@katz2026] shows as (Katz et al., 2026) in the book’s reference style.', 'cite.formatted'),
+      choice('Default reference style', 'Each book picks its own style the first time you cite in it.', 'cite.style', CITE_STYLES.map((s) => [s[0], s[1]])),
+    ]],
+    ['Notepad', 'Notepad', 'Comments, tasks and passages you keep.', [
+      input('General notepad file', 'Used when the note you are in is not inside a book.', 'notepadPath', 'Notepad.md'),
+    ]],
+  ].map(([group, name, about, rows]) => ({ group, name, about, rows }));
+}
+
+const read = (s, path) => path.split('.').reduce((o, k) => (o ? o[k] : undefined), s);
+const write = (s, path, value) => {
+  const keys = path.split('.'), last = keys.pop();
+  let o = s;
+  for (const k of keys) o = o[k] || (o[k] = {});
+  o[last] = value;
+};
+
+/** @param {object} o dialog (popups), settings, changed(path), recording(on), mac, and the actions of sections(). */
+function openSettings({ dialog, settings, changed, recording, mac, actions }) {
+  const all = sections(actions);
+  let current = all[0].name, query = '', stopKeys = null;
+  const set = (path, value) => {
+    write(settings.get(), path, value);
+    settings.save().catch((e) => console.error(e));
+    changed(path);
+  };
+
+  dialog({
+    cls: 'wd-settings',
+    onClose: () => { if (stopKeys) stopKeys(); },
+    build(el, ctl) {
+      const side = el.createDiv({ cls: 'wd-settings-side' });
+      const search = side.createEl('input', { cls: 'wd-settings-search', attr: { type: 'search', placeholder: 'Search settings' } });
+      const nav = side.createDiv();
+      const main = el.createDiv({ cls: 'wd-settings-main' });
+
+      function row(r, note) {
+        const item = main.createDiv({ cls: 'setting-item' }), info = item.createDiv({ cls: 'setting-item-info' });
+        info.createDiv({ cls: 'setting-item-name', text: r.name });
+        const desc = info.createDiv({ cls: 'setting-item-description', text: r.desc || '' });
+        const control = item.createDiv({ cls: 'setting-item-control' });
+        const value = r.path ? read(settings.get(), r.path) : undefined;
+        if (r.type === 'toggle') {
+          const box = control.createEl('input', { attr: { type: 'checkbox', 'aria-label': r.name } });
+          box.checked = value !== false;
+          box.addEventListener('change', () => set(r.path, box.checked));
+        } else if (r.type === 'choice') {
+          const select = control.createEl('select', { attr: { 'aria-label': r.name } });
+          for (const [v, label] of r.options) select.createEl('option', { text: label, attr: { value: String(v) } });
+          select.value = String(value === undefined ? r.options[0][0] : value);
+          select.addEventListener('change', () => set(r.path, r.options.find((x) => String(x[0]) === select.value)[0]));
+        } else if (r.type === 'slider') {
+          const now = Number(value) || (r.path === 'fontSize' ? 18 : r.min);
+          const range = control.createEl('input', { attr: { type: 'range', min: r.min, max: r.max, step: r.step, 'aria-label': r.name } });
+          const shown = control.createSpan({ cls: 'wd-settings-value', text: String(now) });
+          range.value = String(now);
+          range.addEventListener('input', () => { shown.setText(range.value); set(r.path, Number(range.value)); });
+        } else if (r.type === 'input') {
+          const box = control.createEl('input', { attr: { type: 'text', placeholder: r.placeholder || '', dir: 'auto', 'aria-label': r.name } });
+          box.value = String(value || '');
+          box.addEventListener('change', () => set(r.path, box.value.trim()));
+        } else if (r.type === 'button') {
+          control.createEl('button', { text: r.label }).addEventListener('click', () => { ctl.close(); r.run(); });
+        } else if (r.type === 'keys') keysRow(r, control, desc);
+        if (note) desc.setText(note + (r.desc ? ' · ' + r.desc : ''));
+      }
+
+      function keysRow(r, control, desc) {
+        const keys = keysFor(settings.get().keys)[r.id];
+        const b = control.createEl('button', { cls: 'wd-settings-keys', text: pretty(keys, mac) || 'None', attr: { 'aria-label': 'Shortcut for ' + r.name } });
+        const own = settings.get().keys && typeof settings.get().keys[r.id] === 'string';
+        if (own) control.createEl('button', { text: 'Reset' }).addEventListener('click', () => {
+          const rest = Object.assign({}, settings.get().keys);
+          delete rest[r.id];
+          const start = SHORTCUTS.find((s) => s.id === r.id).keys, no = start && refusal(start, r.id, rest);
+          if (no) desc.setText(no);
+          else { set('keys', rest); draw(); }
+        });
+        b.addEventListener('click', () => {
+          if (stopKeys) stopKeys();
+          b.setText('Press the keys…');
+          recording(true);   // the menu must not act on them
+          const doc = el.ownerDocument;
+          const onKey = (e) => {
+            e.preventDefault(); e.stopPropagation();
+            if (e.key === 'Escape') { stopKeys(); draw(); return; }
+            const next = e.key === 'Backspace' && !e.metaKey && !e.ctrlKey ? '' : fromEvent(e, mac);
+            if (!next && e.key !== 'Backspace') return;   // a modifier alone, or plain typing
+            const no = next && refusal(next, r.id, settings.get().keys);
+            if (no) { desc.setText(no); return; }
+            stopKeys();
+            set('keys', Object.assign({}, settings.get().keys, { [r.id]: next }));
+            draw();
+          };
+          doc.addEventListener('keydown', onKey, true);
+          stopKeys = () => { stopKeys = null; doc.removeEventListener('keydown', onKey, true); recording(false); };
+        });
+      }
+
+      function draw() {
+        if (stopKeys) stopKeys();
+        nav.empty(); main.empty();
+        let group = '';
+        for (const s of all) {
+          if (s.group !== group) { group = s.group; nav.createEl('h4', { text: group }); }
+          const item = nav.createEl('button', { cls: 'wd-settings-nav' + (!query && s.name === current ? ' is-selected' : ''), text: s.name });
+          item.addEventListener('click', () => { current = s.name; query = ''; search.value = ''; draw(); });
+        }
+        if (!query) {
+          const s = all.find((x) => x.name === current);
+          main.createEl('h2', { text: s.name });
+          if (s.about) main.createDiv({ cls: 'setting-item-description', text: s.about });
+          let part = '';
+          for (const r of s.rows) {
+            if (r.group && r.group !== part) { part = r.group; main.createEl('h4', { text: part }); }
+            row(r);
+          }
+          return;
+        }
+        let found = 0;
+        for (const s of all) for (const r of s.rows) {
+          if (!(r.name + ' ' + r.desc + ' ' + s.name).toLowerCase().includes(query)) continue;
+          found++;
+          row(r, s.name);
+        }
+        if (!found) main.createDiv({ cls: 'setting-item-description', text: 'No setting matches.' });
+      }
+
+      search.addEventListener('input', () => { query = search.value.trim().toLowerCase(); draw(); });
+      draw();
+    },
+  });
+}
+
+module.exports = { openSettings, sections };

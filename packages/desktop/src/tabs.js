@@ -28,7 +28,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     tab.state = state;
     const text = state.doc;
     docs.change(tab.doc, () => text.toString());
-  }, { onLink: (target) => follow(target, tab.doc.file), notes: () => linkOptions(vault.files, tab.doc.file), extensions: editor.extensions, complete: editor.complete });
+  }, { onLink: (target) => follow(target, tab.doc.file), notes: () => linkOptions(vault.files, tab.doc.file), extensions: editor.extensions, complete: editor.complete, settings: editor.settings });
 
   // A [[link]] opens the note it names, if there is one.
   function follow(target, source) {

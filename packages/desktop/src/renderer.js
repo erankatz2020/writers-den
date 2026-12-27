@@ -1,7 +1,10 @@
 'use strict';
 // The window's own script, bundled by scripts/build-desktop.js: the library folder, its notes, and the tabs.
 const { installDomHelpers } = require('./dom-helpers');
-const { followSystemPaper } = require('./paper');
+const { createPaper } = require('./paper');
+const { createPopups } = require('./popups');
+const { openSettings } = require('./settings-window');
+const { keysFor, pretty } = require('./shortcuts');
 const { createVault } = require('./vault');
 const { createTabs } = require('./tabs');
 const { createFileList } = require('./file-list');
@@ -18,10 +21,10 @@ const { HoverCards } = require('../../core/src/ui/hover-cards');
 const { HomeUI } = require('../../core/src/ui/home');
 
 installDomHelpers(window);
-followSystemPaper(window);
+const paper = createPaper(window);
 
 const page = document.body.createDiv({ cls: 'wd-app' });
-let vault = null, tabs = null, list = null, home = null, layout = null, finder = null, exportBook = null, cards = null, citeCommand = null;
+let vault = null, tabs = null, list = null, home = null, layout = null, finder = null, exportBook = null, cards = null, citeCommand = null, showSettings = null;
 
 function message(text) {
   page.empty();
@@ -40,7 +43,7 @@ async function openLibrary(folder) {
   if (home) home.close();
   if (tabs) tabs.destroy();
   if (layout) layout.destroy();
-  tabs = null; home = null; layout = null; finder = null; exportBook = null; citeCommand = null;
+  tabs = null; home = null; layout = null; finder = null; exportBook = null; citeCommand = null; showSettings = null;
   if (cards) { cards.dispose(); cards = null; }
   message('Reading ' + folder.name + '…');
   const io = window.library.io(folder.path);
@@ -48,6 +51,8 @@ async function openLibrary(folder) {
   vault = next;
   await next.load();
   const settings = await loadSettings(next.raw);
+  paper.use(settings.get());
+  window.library.setKeys(settings.get().keys);
   page.empty();
   const main = createDiv({ cls: 'wd-main' });
   const screen = createDiv({ cls: 'wr-home wd-home' });
@@ -115,12 +120,14 @@ async function openLibrary(folder) {
     host.replace.open(book, typed ? { find: typed } : undefined);
   };
   finder = { close: panel.close, refresh: panel.refresh, find: () => search(false), replace: () => search(true) };
-  const findButton = createEl('button', { cls: 'wd-find-button', attr: { 'aria-label': 'Find', title: 'Find (Cmd+F)' } });
+  const findButton = createEl('button', { cls: 'wd-find-button', attr: { 'aria-label': 'Find' } });
+  const findTitle = () => { const keys = pretty(keysFor(settings.get().keys).find, /Mac/.test(navigator.platform)); findButton.title = keys ? 'Find (' + keys + ')' : 'Find'; };
+  findTitle();
   setIcon(findButton, 'search');
   findButton.addEventListener('click', finder.find);
   const title = () => (home && home.projectPath ? home.projectPath.split('/').pop() : 'Library');
   let shown = null, screens = null;
-  tabs = createTabs(main, next, { editor: { extensions: [citeExtension(host, host.citations.editorHooks)], complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
+  tabs = createTabs(main, next, { editor: { settings: () => settings.get(), extensions: [citeExtension(host, host.citations.editorHooks)], complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
     if (!file && !screenTab && shown) home.draw();   // back from a note or a screen: the last lines and counts are new
     shown = file || screenTab;
     // The tabs are still changing hands while this runs; look once they have.
@@ -140,6 +147,23 @@ async function openLibrary(folder) {
     else if (name === 'cite-library') host.citations.library();
     else if (name === 'cite-style') host.citations.style();
     else if (name === 'cite-sources') host.citations.sources();
+  };
+  const popups = createPopups(document, { setIcon });
+  // What a changed setting has to draw again at once.
+  const settingChanged = (path) => {
+    paper.use(settings.get());
+    if (path === 'keys') { window.library.setKeys(settings.get().keys); findTitle(); }
+    if (path.startsWith('cite.')) host.citations.repaint();
+    screens.changed();
+    sidebars();
+  };
+  showSettings = () => {
+    if (document.querySelector('.modal-container')) return;
+    openSettings({
+      dialog: popups.dialog, settings, changed: settingChanged, mac: /Mac/.test(navigator.platform),
+      recording: (on) => window.library.recordKeys(on),
+      actions: { folderName: folder.name, changeFolder: () => choose().catch(failed), sources: () => host.citations.sources() },
+    });
   };
   const nav = {
     exportBook: (path) => exportBook(path).catch(failed),
@@ -194,11 +218,13 @@ window.library.onChanged((paths) => { if (vault) vault.refresh(paths).catch((e) 
 window.library.onCommand((name) => {
   if (name === 'open-folder') choose().catch(failed);
   if (!tabs) return;
+  if (name === 'settings' && showSettings) showSettings();
   if (name === 'save') tabs.saveActive();
   if (name.startsWith('cite') && citeCommand) citeCommand(name);
   if (name === 'export' && exportBook) exportBook().catch(failed);
   if (name === 'find' && finder) finder.find();
-  if (name === 'replace' && finder) finder.replace();  if (name === 'close-tab') tabs.closeActive();
+  if (name === 'replace' && finder) finder.replace();
+  if (name === 'close-tab') tabs.closeActive();
   if (name === 'left-sidebar') layout.toggle('left');
   if (name === 'right-sidebar') layout.toggle('right');
 });
