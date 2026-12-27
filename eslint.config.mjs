@@ -7,7 +7,7 @@ import obsidianmd from "eslint-plugin-obsidianmd";
 import globals from "globals";
 
 export default defineConfig([
-  globalIgnores(["node_modules", "eslint.config.mjs", "main.js", "packages/desktop/dist"]),
+  globalIgnores(["node_modules", "eslint.config.mjs", "main.js", "packages/desktop/dist", "packages/desktop/release"]),
   ...obsidianmd.configs.recommended,
   {
     files: ["src/plugin.js", "src/host-obsidian.js", "packages/core/src/**/*.js"],
