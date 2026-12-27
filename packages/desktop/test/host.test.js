@@ -126,3 +126,18 @@ test('the Wiki screen gets its tab, and finds names and categories through the h
   assert.ok(host.wiki.extraCats('Heist').includes('weapon'));
   assert.ok(await host.wiki.hints('Heist'));
 });
+
+test('the timeline is read and written through the host, and follows a renamed chapter', async (t) => {
+  const { host, vault, there, calls } = await library(t, BOOK, { screen: (kind, book, file, sel) => calls.push([kind, book, sel].join(':')) });
+  host.timeline.open('Heist', 'e1');
+  assert.ok(calls.includes('timeline:Heist:e1'));
+  const folder = vault.files.get('Heist'), chapter = host.timeline.projectChapters('Heist')[0];
+  const { data } = await host.timeline.read(folder);
+  data.events.push({ id: 'e1', title: 'Arrival', date: null, chapter: chapter.path });
+  await host.timeline.write(folder, data);
+  assert.ok(there(host.timeline.path(folder)));
+  const to = chapter.path.replace(/\.md$/, ' again.md');
+  await vault.files.move(chapter, to);
+  await host.pbk.tlFollow(vault.files.get(to), null, () => false);   // waits for the follow-up to finish
+  assert.strictEqual((await host.timeline.read(folder)).data.events[0].chapter, to);
+});

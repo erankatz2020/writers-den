@@ -83,7 +83,8 @@ async function openLibrary(folder) {
     openSelecting: (file, find) => tabs.openSelecting(file, find),
     redrawNotepad: () => right.refresh(),
     flush: () => tabs.flush(),
-    screen: (kind, book, file) => screens.show(kind, book, file),
+    screen: (kind, book, file, sel) => screens.show(kind, book, file, sel),
+    timelineTab: (book) => (screens ? screens.timelineTab(book) : null),
   } });
   home = new HomeUI(host, screen, {
     retitle: () => { tabs.redraw(); sidebars(); },
@@ -140,7 +141,8 @@ async function openLibrary(folder) {
 
   // After changes on disk, draw again what shows them (a note being typed in only changes its own counts).
   let pending = 0, structure = false;
-  next.files.onChange((type) => {
+  next.files.onChange((type, file) => {
+    if (screens && vault === next && type === 'modify') screens.fileChanged(file);
     if (tabs && vault === next && tabs.onHome()) home.later();
     if (type !== 'modify') structure = true;
     clearTimeout(pending);

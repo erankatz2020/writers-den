@@ -1,17 +1,19 @@
 'use strict';
-// The planning screens: the core's Outline, Organizer, Corkboard and Wiki, each in a tab of its own, one per kind.
+// The planning screens: the core's Outline, Organizer, Corkboard, Wiki and Timeline, each in a tab of its own, one per kind.
 // Opened for another book, the same tab turns to that book. It is drawn again when brought forward and after
 // files change, but never under a box being typed in.
 const { OutlineUI } = require('../../core/src/ui/outline');
 const { OrganizerUI } = require('../../core/src/ui/organizer');
 const { CorkboardUI } = require('../../core/src/ui/corkboard');
 const { WikiUI } = require('../../core/src/ui/wiki');
+const { TimelineUI } = require('../../core/src/ui/timeline');
 
 const KINDS = {
   outline: { title: 'Outline', UI: OutlineUI },
   organizer: { title: 'Organizer', UI: OrganizerUI },
   corkboard: { title: 'Corkboard', UI: CorkboardUI },
   wiki: { title: 'Wiki', UI: WikiUI },
+  timeline: { title: 'Timeline', UI: TimelineUI },
 };
 
 function createScreens({ host, tabs, win }) {
@@ -26,18 +28,20 @@ function createScreens({ host, tabs, win }) {
     const { title, UI } = KINDS[kind];
     const el = createDiv({ cls: 'wd-screen' });
     const view = { kind, title, el, ui: null, book: '' };
-    const cls = { outline: 'wr-og-view wr-ol-view', wiki: 'wr-wk' }[kind];
+    const cls = { outline: 'wr-og-view wr-ol-view', wiki: 'wr-wk', timeline: 'wr-tl' }[kind];
     view.ui = new UI(host, el.createDiv(cls ? { cls } : {}));
     // The Wiki keeps what is typed in an entry for a moment before writing it.
     if (kind === 'wiki') view.flush = () => view.ui.flushBody().catch((e) => console.error(e));
     if (view.ui.start) view.ui.start();
-    view.shown = () => draw(view);
+    // The Timeline saves a moment after a change, and reads its file again when brought forward.
+    if (kind === 'timeline') view.flush = () => view.ui.flush().catch((e) => console.error(e));
+    view.shown = kind === 'timeline' ? () => view.ui.flush().then(() => view.ui.load()).catch((e) => console.error(e)) : () => draw(view);
     view.closed = () => open.delete(kind);
     return view;
   }
 
-  // file: for the Outline, which of the book's outline notes.
-  async function show(kind, book, file) {
+  // file: for the Outline, which of the book's outline notes; for the Wiki, the entry. sel: the Timeline's event.
+  async function show(kind, book, file, sel) {
     let view = open.get(kind);
     if (!view) { view = make(kind); open.set(kind, view); }
     const ui = view.ui;
@@ -47,6 +51,11 @@ function createScreens({ host, tabs, win }) {
       if (view.book !== book) { ui.sel = null; ui.q = ''; ui.curCat = ''; ui.hints = null; ui.collapsed.clear(); }
       view.book = ui.projectPath = book;
       if (file) ui.sel = file.path;
+    } else if (kind === 'timeline') {
+      await view.flush();
+      if (view.book !== book) { ui.sel = null; ui.calKey = null; ui.relPick = []; ui.data = null; }
+      view.book = ui.projectPath = book;
+      if (sel) { ui.sel = sel; ui._reveal = true; }
     } else if (view.book !== book) {
       view.book = book;
       ui.scope = book; ui.manual = true;
@@ -58,12 +67,21 @@ function createScreens({ host, tabs, win }) {
   }
 
   // Something changed on disk: draw the one in front again, once it has been quiet for a moment.
-  function changed() {
-    win.clearTimeout(timer);
-    timer = win.setTimeout(() => { const view = tabs.activeView(); if (view && !typing(view)) draw(view); }, 500);
+  // The open timeline of a book, so an edit from elsewhere lands on what it holds and not under it.
+  function timelineTab(book) { const view = open.get('timeline'); return view && view.book === book && view.ui.data ? view.ui : null; }
+
+  // One file was written: the Timeline reads its own again, also while another tab is in front.
+  function fileChanged(file) {
+    const view = open.get('timeline');
+    if (view) Promise.resolve(view.ui.onFileModified(file)).catch((e) => console.error(e));
   }
 
-  return { show, changed };
+  function changed() {
+    win.clearTimeout(timer);
+    timer = win.setTimeout(() => { const view = tabs.activeView(); if (view && view.kind !== 'timeline' && !typing(view)) draw(view); }, 500);
+  }
+
+  return { show, changed, fileChanged, timelineTab };
 }
 
 module.exports = { createScreens };

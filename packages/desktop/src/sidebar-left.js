@@ -50,7 +50,7 @@ function createLeftSidebar(el, { host, home, nav }) {
     row('list-tree', 'Outline', () => nav.screen('outline', book), { on: screen === 'outline' || at(outline) });
     row('table-properties', 'Organizer', () => nav.screen('organizer', book), { on: screen === 'organizer' });
     row('layout-grid', 'Corkboard', () => nav.screen('corkboard', book), { on: screen === 'corkboard' });
-    row('clock', 'Timeline', () => host.timeline.open(book));
+    row('clock', 'Timeline', () => nav.screen('timeline', book), { on: screen === 'timeline' });
     group('World');
     row('users', 'Wiki', () => nav.screen('wiki', book), { on: screen === 'wiki', count: entries || '' });
     row('library', 'Materials', () => nav.bookTab(book, 'materials'), { count: materials || '' });
