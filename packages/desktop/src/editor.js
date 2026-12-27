@@ -9,6 +9,7 @@ const { markdown, markdownKeymap, markdownLanguage } = require('@codemirror/lang
 const { tags } = require('@lezer/highlight');
 const { livePreview } = require('./live-preview');
 const { formatting } = require('./format');
+const { linkSuggest } = require('./link-suggest');
 
 const look = HighlightStyle.define([
   { tag: tags.heading, fontWeight: '700' },
@@ -34,8 +35,8 @@ const lineDirection = ViewPlugin.fromClass(class {
   }
 }, { decorations: (v) => v.decorations });
 
-/** A fresh state for a note; onEdit(state) runs after every change of its text, onLink(target) on a [[link]]. */
-function newState(text, onEdit, { onLink } = {}) {
+/** A fresh state for a note; onEdit(state) runs after every change of its text, onLink(target) on a [[link]], notes() lists what [[ can offer. */
+function newState(text, onEdit, { onLink, notes = () => [] } = {}) {
   return EditorState.create({
     doc: text,
     extensions: [
@@ -47,6 +48,7 @@ function newState(text, onEdit, { onLink } = {}) {
       markdown({ base: markdownLanguage }),
       livePreview({ onLink }),
       formatting,
+      linkSuggest(notes),
       syntaxHighlighting(look),
       keymap.of([...markdownKeymap, ...historyKeymap, ...defaultKeymap, indentWithTab]),
       EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'on' }),

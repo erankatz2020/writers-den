@@ -2,12 +2,15 @@
 // The formatting keys, and the small menu that shows over selected text. The rules are the core's.
 const { StateField } = require('@codemirror/state');
 const { EditorView, keymap, showTooltip, ViewPlugin } = require('@codemirror/view');
+const { startCompletion } = require('@codemirror/autocomplete');
 const { toggleInline, cycleHeading, toggleQuote } = require('../../core/src/editor/formatting');
 
 const command = (rule) => (view) => {
   const { from, to } = view.state.selection.main;
   const r = rule(view.state.doc.toString(), from, to);
   view.dispatch({ changes: r.changes, selection: r.selection, userEvent: 'input.format', scrollIntoView: true });
+  // An empty link waits for its name: offer the notes.
+  if (r.changes.length === 1 && r.changes[0].insert === '[[]]') startCompletion(view);
   return true;
 };
 const inline = (kind) => command((text, from, to) => toggleInline(text, from, to, kind));

@@ -2,6 +2,7 @@
 // The tabs over the editor, one editor shared between them, and the bar that says when a note cannot be saved.
 const { createDocuments } = require('./documents');
 const { newState, EditorView } = require('./editor');
+const { linkOptions } = require('./link-suggest');
 
 const WORDS = {
   changed: 'This note was changed outside the app, and you have changes that are not saved.',
@@ -24,7 +25,7 @@ function createTabs(el, vault, { onActive = () => {}, confirm = (m) => window.co
     tab.state = state;
     const text = state.doc;
     docs.change(tab.doc, () => text.toString());
-  }, { onLink: (target) => follow(target, tab.doc.file) });
+  }, { onLink: (target) => follow(target, tab.doc.file), notes: () => linkOptions(vault.files, tab.doc.file) });
 
   // A [[link]] opens the note it names, if there is one.
   function follow(target, source) {

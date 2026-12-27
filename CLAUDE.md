@@ -13,7 +13,7 @@ A long-form writing tool on plain markdown files. One repo, three packages:
   is the disk and watcher (main process), src/library-ipc.js and src/preload.js join them. Editing:
   src/documents.js (open notes and saving: never over text the writer has not seen), src/tabs.js, src/editor.js
   (CodeMirror), src/save-on-close.js, src/live-preview.js (hides the Markdown marks away from the caret) and src/format.js
-  (formatting keys and the menu over selected text; the rules are core/src/editor/formatting.js). src/file-list.js is temporary until the Library screen and sidebars. Only this
+  (formatting keys and the menu over selected text; the rules are core/src/editor/formatting.js), src/link-suggest.js (the notes offered after [[). src/file-list.js is temporary until the Library screen and sidebars. Only this
   package imports electron, except the PDF export call in host-obsidian.js.
 
 ## Where code goes
