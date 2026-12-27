@@ -5,6 +5,7 @@ const { createPaper } = require('./paper');
 const { createWritingRoom } = require('./writing-room');
 const { createModes } = require('./modes');
 const { createDenBar } = require('./den-bar');
+const { createProse } = require('./prose');
 const { typewriterExtension } = require('../../core/src/editor/writing-modes-extension');
 const { createPopups } = require('./popups');
 const { openSettings } = require('./settings-window');
@@ -26,7 +27,7 @@ const { HomeUI } = require('../../core/src/ui/home');
 
 installDomHelpers(window);
 // The writing page's own look follows the paper too.
-let room = null, modes = null, denBar = null;
+let room = null, modes = null, denBar = null, prose = null;
 const paper = createPaper(window, () => { if (room) room.apply(); });
 
 const page = document.body.createDiv({ cls: 'wd-app' });
@@ -52,6 +53,7 @@ async function openLibrary(folder) {
   tabs = null; home = null; layout = null; finder = null; exportBook = null; citeCommand = null; showSettings = null;
   if (modes) { modes.destroy(); modes = null; }
   if (denBar) { denBar.destroy(); denBar = null; }
+  if (prose) { prose.destroy(); prose = null; }
   if (room) { room.destroy(); room = null; }
   if (cards) { cards.dispose(); cards = null; }
   message('Reading ' + folder.name + '…');
@@ -138,16 +140,21 @@ async function openLibrary(folder) {
   const title = () => (home && home.projectPath ? home.projectPath.split('/').pop() : 'Library');
   let shown = null, screens = null;
   modes = createModes({ win: window, settings, host, tabs: () => tabs, fullscreen: (on) => window.library.setFullScreen(on), onChange: () => { if (denBar) denBar.draw(); } });
-  tabs = createTabs(main, next, { editor: { settings: () => settings.get(), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions], complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
+  prose = createProse({ win: window, settings, host, tabs: () => tabs, onChange: () => { if (denBar) denBar.draw(); } });
+  tabs = createTabs(main, next, { editor: { settings: () => settings.get(), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions], complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
     if (!file && !screenTab && shown) home.draw();   // back from a note or a screen: the last lines and counts are new
     shown = file || screenTab;
     // The tabs are still changing hands while this runs; look once they have.
-    setTimeout(() => { if (modes) modes.changed(file); if (denBar) denBar.show(!!file); }, 0);
+    setTimeout(() => { if (modes) modes.changed(file); if (denBar) denBar.show(!!file); if (prose) prose.count(0); }, 0);
     setTimeout(sidebars, 0);
   } });
 
   room = createWritingRoom(tabs.pane, settings, window);
-  denBar = createDenBar(main, { settings, modes, run: (name) => (name === 'cite' ? citeCommand(name) : toggleLook(name)), citing: () => !!(settings.get().cite.on && host.cite.loaded()) });
+  denBar = createDenBar(main, { settings, modes, prose, run: (name) => {
+    if (name === 'cite') citeCommand(name);
+    else if (name === 'prose-legend') prose.legend();
+    else toggleLook(name);
+  }, citing: () => !!(settings.get().cite.on && host.cite.loaded()) });
   screens = createScreens({ host, tabs, win: window });
   const showBook = (path) => { tabs.goHome(); home.projectTo(path); };
   // A window already open keeps its own keys.
@@ -171,6 +178,7 @@ async function openLibrary(folder) {
     if (path.startsWith('cite.')) host.citations.repaint();
     screens.changed();
     sidebars();
+    if (path.startsWith('prose.')) prose.refresh();
     denBar.draw();
   };
   showSettings = () => {
@@ -178,7 +186,7 @@ async function openLibrary(folder) {
     openSettings({
       dialog: popups.dialog, settings, changed: settingChanged, mac: /Mac/.test(navigator.platform),
       recording: (on) => window.library.recordKeys(on),
-      actions: { folderName: folder.name, changeFolder: () => choose().catch(failed), sources: () => host.citations.sources() },
+      actions: { folderName: folder.name, changeFolder: () => choose().catch(failed), sources: () => host.citations.sources(), proseLegend: () => prose.legend() },
     });
   };
   // The View menu's switches for the writing page.
@@ -190,6 +198,7 @@ async function openLibrary(folder) {
     else if (name === 'toggle-page') s.pageLook = !s.pageLook;
     else if (name === 'toggle-zen') { modes.setZen(!modes.zen); return; }
     else if (name === 'toggle-hemingway') { modes.setForward(!modes.forward); return; }
+    else if (name === 'toggle-prose') { prose.toggle(); return; }
     else if (name === 'next-paper') {
       const papers = ['auto', 'lamplight', 'parchment', 'library'];
       s.paper = papers[(papers.indexOf(s.paper) + 1) % papers.length];

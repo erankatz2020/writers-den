@@ -47,6 +47,7 @@ function setMenu(saved) {
       { type: 'separator' },
       item('Zen', 'toggle-zen'),
       item('Hemingway Mode', 'toggle-hemingway'),
+      item('Prose Check', 'toggle-prose'),
       { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }])] },
     { role: 'windowMenu' },
   ]));

@@ -12,6 +12,7 @@ const defaults = () => ({
   glow: { on: true, strength: 50, size: 50, vignette: true }, pageLook: false, pageJustify: false,
   zenHidesSidebars: true, zenCount: true, zenFullscreen: false, zenBar: 'hover',
   hem: { backspace: true, undo: true, cut: true, paste: false, nav: true, selectAll: true, mouse: true }, hemFlash: true,
+  prose: { on: false, seen: false, long: true, longN: 20, vlong: 30, adv: true, pas: true, fill: true, dup: true },
   keys: {},                 // shortcuts the writer changed (shortcuts.js)
   notepadPath: 'Notepad.md',
   timelineOrient: 'h', timelineRes: 'years', timelineArcSpacing: 'even', timelineWeekStart: 1,

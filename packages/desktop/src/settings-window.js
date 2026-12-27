@@ -11,7 +11,7 @@ const slider = (name, desc, path, min, max, step, more) => Object.assign({ type:
 const input = (name, desc, path, placeholder) => ({ type: 'input', name, desc, path, placeholder });
 const button = (name, desc, label, run) => ({ type: 'button', name, desc, label, run });
 
-/** @param {object} actions folderName, changeFolder(), sources() */
+/** @param {object} actions folderName, changeFolder(), sources(), proseLegend() */
 function sections(actions) {
   return [
     ['App', 'General', 'Where your books live.', [
@@ -60,6 +60,17 @@ function sections(actions) {
       toggle('Lock select all', '', 'hem.selectAll'),
       toggle('Lock mouse clicks in the text', 'Scrolling still works.', 'hem.mouse'),
       toggle('Flash when a key is blocked', 'A brief flash around the page.', 'hemFlash'),
+    ]],
+    ['Writing tools', 'Prose check', 'Marks long sentences and weak spots as you write, like the Hemingway app. English gets all the checks; other letters get long sentences and doubled words. Nothing is written into your notes.', [
+      toggle('Highlight prose problems', '', 'prose.on'),
+      button('What the colours mean', '', 'Show', actions.proseLegend),
+      toggle('Long sentences', '', 'prose.long'),
+      slider('Long sentence from (words)', '', 'prose.longN', 10, 40, 1),
+      slider('Very long sentence from (words)', '', 'prose.vlong', 20, 60, 1),
+      toggle('Adverbs (English)', '', 'prose.adv'),
+      toggle('Passive voice (English)', '', 'prose.pas'),
+      toggle('Filler words (English)', '', 'prose.fill'),
+      toggle('Doubled words', '', 'prose.dup'),
     ]],
     ['Writing tools', 'Selection menu', 'What appears when you select text.', [
       toggle('Show the formatting menu when text is selected', '', 'bubble'),

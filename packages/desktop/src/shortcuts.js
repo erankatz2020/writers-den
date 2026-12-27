@@ -18,6 +18,7 @@ const SHORTCUTS = [
   ['toggle-page', 'Writing room', 'Page frame on or off', ''],
   ['toggle-zen', 'Writing room', 'Zen on or off', 'Shift+CmdOrCtrl+F'],
   ['toggle-hemingway', 'Writing room', 'Hemingway on or off', ''],
+  ['toggle-prose', 'Writing room', 'Prose check on or off', ''],
   ['open-folder', 'Files', 'Open library folder', 'CmdOrCtrl+O'],
   ['save', 'Files', 'Save', 'CmdOrCtrl+S'],
   ['close-tab', 'Files', 'Close tab', 'CmdOrCtrl+W'],
