@@ -176,7 +176,7 @@ function proseLegendDialog(host) {
         ['wr-pr-dup', 'Doubled word', 'Purple wavy underline: the same word twice in a row, like "the the" (any language).'],
       ];
       for (const [cls, name, desc] of rows) { g.createSpan({ cls: 'wr-pr-sw ' + cls, text: name }); g.createSpan({ text: desc }); }
-      c.createEl('p', { cls: 'wr-np-hint', text: 'Colors can overlap, for example an adverb inside a long sentence. A red wavy line is Obsidian\'s spellchecker; the purple wavy line is a doubled word. Hebrew gets only long sentences and doubled words. Nothing is saved into your notes.' });
+      c.createEl('p', { cls: 'wr-np-hint', text: 'Colors can overlap, for example an adverb inside a long sentence. A red wavy line is the spellchecker; the purple wavy line is a doubled word. Hebrew gets only long sentences and doubled words. Nothing is saved into your notes.' });
     },
   });
 }
