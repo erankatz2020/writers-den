@@ -1,12 +1,15 @@
 'use strict';
-// The CodeMirror side: how a plain Markdown note looks and what the keys do. Live Preview comes in the next step.
+// The CodeMirror side: how a Markdown note looks and what the keys do.
 const { EditorState } = require('@codemirror/state');
 const { EditorView, ViewPlugin, Decoration, keymap, drawSelection } = require('@codemirror/view');
 const commands = require('@codemirror/commands');
 const { historyKeymap, defaultKeymap, indentWithTab } = commands;
 const { syntaxHighlighting, HighlightStyle } = require('@codemirror/language');
-const { markdown, markdownKeymap } = require('@codemirror/lang-markdown');
+const { markdown, markdownKeymap, markdownLanguage } = require('@codemirror/lang-markdown');
 const { tags } = require('@lezer/highlight');
+const { livePreview } = require('./live-preview');
+const { formatting } = require('./format');
+const { linkSuggest } = require('./link-suggest');
 
 const look = HighlightStyle.define([
   { tag: tags.heading, fontWeight: '700' },
@@ -32,8 +35,8 @@ const lineDirection = ViewPlugin.fromClass(class {
   }
 }, { decorations: (v) => v.decorations });
 
-/** A fresh state for a note; onEdit(state) runs after every change of its text. */
-function newState(text, onEdit) {
+/** A fresh state for a note; onEdit(state) runs after every change of its text, onLink(target) on a [[link]], notes() lists what [[ can offer. */
+function newState(text, onEdit, { onLink, notes = () => [] } = {}) {
   return EditorState.create({
     doc: text,
     extensions: [
@@ -42,7 +45,10 @@ function newState(text, onEdit) {
       EditorView.lineWrapping,
       EditorView.perLineTextDirection.of(true),
       lineDirection,
-      markdown(),
+      markdown({ base: markdownLanguage }),
+      livePreview({ onLink }),
+      formatting,
+      linkSuggest(notes),
       syntaxHighlighting(look),
       keymap.of([...markdownKeymap, ...historyKeymap, ...defaultKeymap, indentWithTab]),
       EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'on' }),
