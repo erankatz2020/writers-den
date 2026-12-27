@@ -35,8 +35,9 @@ function serveLibrary() {
     fs.writeFileSync(memory(), JSON.stringify({ folder: r.filePaths[0] }));
     return open(r.filePaths[0]);
   });
-  ipcMain.handle('library:call', (e, method, args) => {
-    if (!disk || !CALLS.includes(method)) throw new Error('No such call: ' + method);
+  ipcMain.handle('library:call', (e, wanted, method, args) => {
+    if (!disk || wanted !== folder) throw new Error('That library folder is no longer open');
+    if (!CALLS.includes(method)) throw new Error('No such call: ' + method);
     return disk[method](...args);
   });
 }

@@ -1,14 +1,20 @@
 'use strict';
-// The only door from the page to the computer: the library calls, and nothing else.
+// The only door from the page to the computer: the library calls, the menu's commands and saving before closing.
 const { contextBridge, ipcRenderer } = require('electron');
 
-const call = (method) => (...args) => ipcRenderer.invoke('library:call', method, args);
-const io = {};
-for (const method of ['stat', 'scan', 'read', 'readBinary', 'write', 'create', 'mkdir', 'rename', 'remove', 'trash', 'list']) io[method] = call(method);
+const METHODS = ['stat', 'scan', 'read', 'readBinary', 'write', 'create', 'mkdir', 'rename', 'remove', 'trash', 'list'];
 
 contextBridge.exposeInMainWorld('library', {
-  io,
+  // The disk calls name the folder they are meant for, so none can land in a folder opened afterwards.
+  io(folder) {
+    const io = {};
+    for (const method of METHODS) io[method] = (...args) => ipcRenderer.invoke('library:call', folder, method, args);
+    return io;
+  },
   current: () => ipcRenderer.invoke('library:current'),
   choose: () => ipcRenderer.invoke('library:choose'),
   onChanged: (fn) => { ipcRenderer.on('library:changed', (e, paths) => fn(paths)); },
+  onCommand: (fn) => { ipcRenderer.on('app:command', (e, name) => fn(name)); },
+  onFlush: (fn) => { ipcRenderer.on('app:flush', () => fn()); },
+  flushed: (ok) => ipcRenderer.send('app:flushed', ok),
 });
