@@ -1,5 +1,5 @@
 'use strict';
-// A plain list of the library's notes, until the Library screen (step 6) and the sidebars (step 7) arrive.
+// A plain list of the library's notes, for the left sidebar when the note in front belongs to no book.
 function createFileList(el, vault, { folder, open, choose }) {
   const unfolded = new Set();
   let current = null;

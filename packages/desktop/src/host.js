@@ -7,6 +7,9 @@ const { createProjectCreate } = require('../../core/src/ui/project-create');
 const { createSharedWikis } = require('../../core/src/ui/shared-wikis');
 const { ProjectBookkeeping } = require('../../core/src/ui/project-bookkeeping');
 const { WikiTools } = require('../../core/src/ui/wiki-tools');
+const { pickNote, editText } = require('../../core/src/ui/dialogs');
+const { passageRegex } = require('../../core/src/editor/comment-marks');
+const { parseNotepad } = require('../../core/src/logic/notepad');
 const { newFileDialog, newProjectDialog } = require('../../core/src/ui/dialogs-project');
 const { countWords } = require('../../core/src/logic/words');
 const { parseLog, parseLogFiles } = require('../../core/src/logic/log');
@@ -18,7 +21,9 @@ const today = () => new Date().toLocaleDateString('en-CA');
 
 /**
  * @param {object} o vault (createVault), settings (loadSettings), doc (the page), and `app`, what only the window can do:
- *   openNote(file), showBook(projectPath), currentProject(), closeUnder(inside).
+ *   openNote(file), showBook(projectPath), currentProject(), closeUnder(inside); and for the Notepad in the right
+ *   sidebar: contextProject() (the book of the note in front), activeFile(), insert(text), openSelecting(file, find),
+ *   redrawNotepad().
  */
 function createDesktopHost({ vault, settings, doc, app }) {
   const files = vault.files;
@@ -38,6 +43,42 @@ function createDesktopHost({ vault, settings, doc, app }) {
     if (file.extension === 'md') return app.openNote(file);
     later(file.extension === 'canvas' ? 'The canvas board' : 'Opening this kind of file');
     return undefined;
+  };
+
+  // The Notepad follows the note in front: its book's _notepad.md, or the general one outside any book.
+  const noteBook = () => files.get((app.contextProject ? app.contextProject() : app.currentProject()) || '');
+  const notepadPath = () => {
+    const book = noteBook();
+    return book ? host.pbk.projectNotepadPath(book.path) : files.normalizePath(settings.get().notepadPath || 'Notepad.md');
+  };
+  const researchKey = () => { const book = noteBook(); return book ? book.path : ''; };
+  const scroll = {};
+
+  const notepad = {
+    // Looking at the Notepad makes no file; the first thing written to it does.
+    read: async () => { const f = files.get(notepadPath()); return isFile(f) ? files.read(f) : '# Notepad\n'; },
+    update: (fn) => host.pbk.notepadUpdateAt(notepadPath(), fn),
+    file: () => host.pbk.notepadFileAt(notepadPath()),
+    label: () => { const book = noteBook(); return book ? book.name : 'General (no project)'; },
+    researchFile: () => { const f = files.get((settings.get().research || {})[researchKey()] || ''); return isFile(f) ? f : null; },
+    setResearch: (f) => {
+      const s = settings.get();
+      s.research = Object.assign({}, s.research, { [researchKey()]: f.path });
+      settings.save().catch((e) => console.error(e));
+      app.redrawNotepad();
+    },
+    jumpToPassage: async (c) => {
+      const f = files.get(c.path);
+      if (!isFile(f)) { popups.notice('That note is gone.'); return; }
+      const re = passageRegex(c.passage);
+      const found = await app.openSelecting(f, (text) => { const m = re && re.exec(text); return m ? { from: m.index, to: m.index + m[0].length } : null; });
+      if (!found) popups.notice('The passage is no longer in the note.');
+    },
+    insertIntoNote: (text) => { if (!app.insert(text)) popups.notice('Open a note and put the cursor where the text should go.'); },
+    overlay: () => null,
+    renderAll: () => app.redrawNotepad(),
+    send: async (text) => { await notepad.update((m) => { m.notes.unshift({ text, comment: '', pinned: false }); }); app.redrawNotepad(); },
+    scrollMemory: () => scroll,
   };
 
   async function logSources() {
@@ -60,6 +101,7 @@ function createDesktopHost({ vault, settings, doc, app }) {
     currentProjectPath: () => app.currentProject() || null,
     allProjects: () => vault.books(),
     logSources,
+    notepad,
     openHistory: () => later('The Writing history screen'),
 
     ui: {
@@ -68,6 +110,8 @@ function createDesktopHost({ vault, settings, doc, app }) {
       dialog: popups.dialog,
       menu: popups.menu,
       pick: popups.pick,
+      pickNote: (onChoose, onDone) => pickNote(host, onChoose, onDone),
+      editText: (title, quote, value, okText, onSubmit) => editText(host, title, quote, value, okText, onSubmit),
       folderSuggest: (input) => {
         const id = 'wd-folders';
         const old = doc.getElementById(id);
@@ -102,6 +146,9 @@ function createDesktopHost({ vault, settings, doc, app }) {
       openFile: open,
       openRaw: open,
       showInFolder: () => {},
+      currentFile: () => app.activeFile(),
+      openLink: (link, sourcePath) => { const f = files.resolveLink(link, sourcePath); if (f) open(f); },
+      noteFromDrag: () => null,
     },
 
     outline: {
