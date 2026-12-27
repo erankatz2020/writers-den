@@ -110,7 +110,7 @@ class CompileBook {
     const path = (ext) => dir + '/' + base + '.' + ext;
     const f = o.format;
     if (f === 'docx') { const p = path('docx'); await ad.writeBinary(p, exDocx(book).buffer); return done({ path: p }); }
-    if (f === 'epub') { const p = path('epub'); await ad.writeBinary(p, exEpub(book, activeWindow.crypto && activeWindow.crypto.randomUUID ? activeWindow.crypto.randomUUID() : '').buffer); return done({ path: p }); }
+    if (f === 'epub') { const p = path('epub'); await ad.writeBinary(p, exEpub(book, typeof window !== 'undefined' && window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : '').buffer); return done({ path: p }); }
     if (f === 'md') { const p = path('md'); await ad.write(p, exMarkdown(book)); return done({ path: p }); }
     if (f === 'txt') { const p = path('txt'); await ad.write(p, exPlain(book)); return done({ path: p }); }
     const hp = path('html'); await ad.write(hp, exHtmlDoc(book));

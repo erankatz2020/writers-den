@@ -9,6 +9,8 @@ const defaults = () => ({
   wiki: { on: true, nameAliases: true, cats: {}, templates: {} },
   logPath: 'Writing Log.md',
   outlineOwnsOrder: true,
+  exportFormat: 'docx', exportAuthor: '', exportTitlePage: true, exportPageNumbers: true, exportSkipDrafts: false,
+  exportComments: false, exportTasks: false, exportSceneNumbers: false, exportScriptFormat: 'pdf', exportPaper: 'letter',
   newNames: {},
 });
 

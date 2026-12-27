@@ -165,3 +165,17 @@ test('only a PDF inside the library can be handed to another app', () => {
   assert.throws(() => disk.pdfPath('A/run.command'));
   assert.throws(() => disk.pdfPath('../x.pdf'));
 });
+
+test('a book can be exported to every format', async (t) => {
+  const printed = [];
+  const { host, vault } = await library(t, BOOK, { flush: async () => {}, printPdf: async (p, numbers) => { printed.push([p, numbers]); return new Uint8Array([37, 80, 68, 70]).buffer; } });
+  const folder = vault.files.get('Heist');
+  const chapters = await host.pf.exCollect(folder);
+  for (const format of ['docx', 'epub', 'md', 'txt', 'pdf']) {
+    const out = await host.project.compile(folder, chapters, { title: 'Out', format, pageNumbers: true });
+    assert.strictEqual(out.path, 'Heist/_export/Out.' + format);
+    assert.ok(await vault.raw.exists(out.path));
+  }
+  assert.deepStrictEqual(printed, [['Heist/_export/Out.html', true]]);
+  assert.ok(!(await vault.raw.exists('Heist/_export/Out.html')));
+});

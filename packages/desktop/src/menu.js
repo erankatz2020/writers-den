@@ -12,6 +12,8 @@ function setMenu() {
       { type: 'separator' },
       { label: 'Save', accelerator: 'CmdOrCtrl+S', click: send('save') },
       { label: 'Close Tab', accelerator: 'CmdOrCtrl+W', click: send('close-tab') },
+      { label: 'Export Book…', accelerator: 'Shift+CmdOrCtrl+E', click: send('export') },
+      { type: 'separator' },
       { label: 'Close Window', accelerator: 'Shift+CmdOrCtrl+W', role: 'close' },
       ...(mac ? [] : [{ type: 'separator' }, { role: 'quit' }]),
     ] },

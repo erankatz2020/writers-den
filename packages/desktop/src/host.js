@@ -14,7 +14,7 @@ const { wikiCategoryDialog } = require('../../core/src/ui/dialogs-wiki');
 const { askDeleteEvent, askKind, askName, pickChapterFile, pickNote, editText } = require('../../core/src/ui/dialogs');
 const { passageRegex } = require('../../core/src/editor/comment-marks');
 const { parseNotepad } = require('../../core/src/logic/notepad');
-const { newFileDialog, newProjectDialog } = require('../../core/src/ui/dialogs-project');
+const { newFileDialog, newProjectDialog, compileDialog } = require('../../core/src/ui/dialogs-project');
 const { countWords } = require('../../core/src/logic/words');
 const { tlForgetPath, tlRemapPath } = require('../../core/src/logic/timeline');
 const { parseLog, parseLogFiles } = require('../../core/src/logic/log');
@@ -29,7 +29,8 @@ const today = () => new Date().toLocaleDateString('en-CA');
  *   openNote(file), showBook(projectPath), currentProject(), closeUnder(inside); and for the Notepad in the right
  *   sidebar: contextProject() (the book of the note in front), activeFile(), insert(text), openSelecting(file, find),
  *   redrawNotepad(); for Find and Replace: flush() (save what is open); and screen(kind, bookPath, file) (a
- *   planning screen's tab), timelineTab(bookPath) (the open timeline of that book, or null), openPdf(path) (in the computer's own app).
+ *   planning screen's tab), timelineTab(bookPath) (the open timeline of that book, or null), openPdf(path) (in the computer's own app),
+ *   printPdf(htmlPath, pageNumbers) (an exported page as PDF bytes) and showItem(path) (in the computer's file window).
  */
 function createDesktopHost({ vault, settings, doc, app }) {
   const files = vault.files;
@@ -104,6 +105,16 @@ function createDesktopHost({ vault, settings, doc, app }) {
   const statCache = new Map(), outlineHistories = new Map();
   const bookOf = (path) => path || app.currentProject() || '';
 
+  // Compile / export: the book given, or the one in front. What is typed but not yet saved goes to disk first.
+  const openCompile = async (folder, only) => {
+    await app.flush();
+    const book = folder || noteBook() || current();
+    if (!book) { popups.notice('Open a book first.'); return; }
+    const chapters = only || await host.pf.exCollect(book);
+    if (!chapters.length) { popups.notice(only ? 'This manuscript has no chapters yet.' : 'No chapters found in ' + book.name + '.'); return; }
+    compileDialog(host, book, chapters);
+  };
+
   Object.assign(host, {
     today,
     backLabel: (path) => (path ? path.split('/').pop() : 'Writing Projects'),
@@ -150,6 +161,8 @@ function createDesktopHost({ vault, settings, doc, app }) {
     project: {
       folderOf,
       countWords,
+      notepadPath: (folderPath) => host.pbk.projectNotepadPath(folderPath),
+      compile: (folder, chosen, o) => host.cbook.compileBook(folder, chosen, o),
       canvasItems: (file) => host.cbook.canvasItems(file),
       addChaptersToCanvas: (file, paths) => host.cbook.addChaptersToCanvas(file, paths),
       statCache: () => statCache,
@@ -172,7 +185,7 @@ function createDesktopHost({ vault, settings, doc, app }) {
       openRaw: open,
       openInEditor: open,
       openInDen: open,
-      showInFolder: () => {},
+      showInFolder: (path) => app.showItem(path),
       currentFile: () => app.activeFile(),
       openLink: (link, sourcePath) => { const f = files.resolveLink(link, sourcePath); if (f) open(f); },
       noteFromDrag: () => null,
@@ -196,6 +209,7 @@ function createDesktopHost({ vault, settings, doc, app }) {
       openOutline: (file) => { const book = folderOf(file); return book ? app.screen('outline', book.path, file) : open(file); },
       openCardstack: open,
       openManuscript: open,
+      openCompile,
     },
 
     home: {
@@ -245,10 +259,13 @@ function createDesktopHost({ vault, settings, doc, app }) {
       eventOf: (file, projectPath) => host.pbk.wikiEventOf(file, projectPath),
     },
 
-    // Citations are step 11. New project only shows where the sources come from.
+    // Citations come next; until then New project only shows where the sources come from, and an export keeps
+    // each [@key] as it is written.
     cite: {
       config: () => ({ source: 'zotero', file: '', zotero: 0, fileCount: 0 }),
+      styleFor: () => 'apa',
     },
+    cb: { citeBook: async () => null, citeRefsChapter: () => null, citeBookNote: () => '' },
   });
 
   host.replace = createReplace(host);
@@ -257,7 +274,7 @@ function createDesktopHost({ vault, settings, doc, app }) {
     const run = host.replace[name];
     host.replace[name] = async (...args) => { await app.flush(); return run(...args); };
   }
-  host.cbook = new CompileBook(host);
+  host.cbook = new CompileBook(host, { pdf: (htmlPath, pageNumbers) => app.printPdf(htmlPath, pageNumbers) });
   host.sw = createSharedWikis(host);
   host.pf = createProjectFiles(host);
   host.nt = createNoteTrash(host);
