@@ -1,21 +1,39 @@
 'use strict';
 // The two sidebars around the page: open or closed (remembered for each book), their buttons, the thin tab left at
 // the edge of a closed one, and floating over the page when the window is too narrow for all three.
+// As in Obsidian, a button stays in its corner of the window: at the top of its sidebar while that is open, at the
+// end of the tab bar while it is closed.
 const LEFT = 236, RIGHT = 288, PAGE = 620;
 
-function createLayout(page, main, { win, setIcon }) {
+// A window with its side column drawn in, filled while that sidebar is open.
+function toggleIcon(doc, side) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = doc.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  for (const [name, attrs] of [['frame', { x: 3, y: 3, width: 18, height: 18, rx: 3 }], ['strip', { x: side === 'left' ? 6.5 : 13.5, y: 7, width: 4, height: 10, rx: 1 }]]) {
+    const rect = doc.createElementNS(NS, 'rect');
+    rect.setAttribute('class', name);
+    for (const [k, v] of Object.entries(attrs)) rect.setAttribute(k, String(v));
+    svg.appendChild(rect);
+  }
+  return svg;
+}
+
+function createLayout(page, main, { win }) {
   const sides = {};
   let book = '', available = { left: false, right: false }, open = { left: true, right: true };
   const key = () => 'wd-sidebars:' + book;
 
-  for (const [side, width, icon, label, shortcut] of [['left', LEFT, 'panel-left', 'Sidebar', '\\'], ['right', RIGHT, 'panel-right', 'Right sidebar', 'Shift+\\']]) {
+  for (const [side, width, label, shortcut] of [['left', LEFT, 'Sidebar', '\\'], ['right', RIGHT, 'Right sidebar', 'Shift+\\']]) {
     const el = createEl('aside', { cls: 'wd-sidebar wd-' + side, attr: { 'aria-label': label } });
     const title = label + ' (' + (win.navigator.platform.startsWith('Mac') ? 'Cmd+' : 'Ctrl+') + shortcut + ')';
     const button = createEl('button', { cls: 'wd-toggle wd-toggle-' + side, attr: { 'aria-label': title, title } });
-    setIcon(button, icon);
+    button.appendChild(toggleIcon(win.document, side));
+    const head = el.createDiv({ cls: 'wd-side-head' });
+    const slot = createSpan({ cls: 'wd-slot wd-slot-' + side });
     const edge = createEl('button', { cls: 'wd-edge wd-edge-' + side, attr: { 'aria-label': title, title } });
     for (const b of [button, edge]) b.addEventListener('click', () => toggle(side));
-    sides[side] = { el, button, edge, width };
+    sides[side] = { el, head, slot, button, edge, width };
   }
   page.appendChild(sides.left.edge);
   page.appendChild(sides.left.el);
@@ -28,6 +46,9 @@ function createLayout(page, main, { win, setIcon }) {
     for (const side of ['left', 'right']) {
       const s = sides[side], shown = available[side] && open[side];
       s.el.toggle(shown);
+      const home = shown ? s.head : s.slot;
+      if (s.button.parentNode !== home) home.appendChild(s.button);
+      s.slot.toggle(available[side] && !shown);
       s.button.toggle(available[side]);
       s.button.toggleClass('is-off', !open[side]);
       s.button.setAttribute('aria-pressed', String(open[side]));
@@ -50,7 +71,8 @@ function createLayout(page, main, { win, setIcon }) {
   return {
     left: sides.left.el,
     right: sides.right.el,
-    buttons: { left: sides.left.button, right: sides.right.button },
+    slots: { left: sides.left.slot, right: sides.right.slot },
+    heads: { left: sides.left.head, right: sides.right.head },
     toggle,
     // name: whose choice to use. left, right: whether there is anything to show on that side here.
     show(name, left, right) {

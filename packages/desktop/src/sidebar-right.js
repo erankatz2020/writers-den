@@ -7,10 +7,10 @@ const { wkLabel } = require('../../core/src/logic/wiki');
 const TABS = [['notes', 'Notes'], ['wiki', 'Wiki'], ['progress', 'Progress']];
 const body = (text) => text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').trim();
 
-function createRightSidebar(el, { host, home, nav }) {
+function createRightSidebar(el, { host, home, nav, head }) {
   let tab = 'notes', book = null, chosen = null, needle = '', turn = 0, drawn = '';
 
-  const bar = el.createDiv({ cls: 'wd-itabs', attr: { role: 'tablist' } });
+  const bar = head.createDiv({ cls: 'wd-itabs', attr: { role: 'tablist' }, prepend: true });
   const buttons = TABS.map(([key, label]) => {
     const b = bar.createEl('button', { text: label, attr: { role: 'tab' } });
     b.addEventListener('click', () => { tab = key; draw(); });

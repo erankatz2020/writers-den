@@ -8,7 +8,6 @@ const { createFileList } = require('./file-list');
 const { createLayout } = require('./layout');
 const { createLeftSidebar } = require('./sidebar-left');
 const { createRightSidebar } = require('./sidebar-right');
-const { setIcon } = require('./icons');
 const { createDesktopHost } = require('./host');
 const { loadSettings } = require('./settings');
 const { HomeUI } = require('../../core/src/ui/home');
@@ -44,7 +43,7 @@ async function openLibrary(folder) {
   page.empty();
   const main = createDiv({ cls: 'wd-main' });
   const screen = createDiv({ cls: 'wr-home wd-home' });
-  layout = createLayout(page, main, { win: window, setIcon });
+  layout = createLayout(page, main, { win: window });
   const openNote = (file) => tabs.open(file).catch((e) => window.alert('The note could not be opened: ' + e.message));
   const failedDraw = (e) => console.error(e);
 
@@ -85,7 +84,7 @@ async function openLibrary(folder) {
   });
   const title = () => (home && home.projectPath ? home.projectPath.split('/').pop() : 'Library');
   let shown = null;
-  tabs = createTabs(main, next, { home: { el: screen, title }, ends: layout.buttons, onActive: (file) => {
+  tabs = createTabs(main, next, { home: { el: screen, title }, ends: layout.slots, onActive: (file) => {
     if (!file && shown) home.draw();   // back from a note: the last lines and counts are new
     shown = file;
     // The tabs are still changing hands while this runs; look once they have.
@@ -109,7 +108,7 @@ async function openLibrary(folder) {
   tree = layout.left.createDiv({ cls: 'wd-pane' });
   loose = layout.left.createDiv({ cls: 'wd-pane wd-side' });
   left = createLeftSidebar(tree, { host, home, nav });
-  right = createRightSidebar(layout.right, { host, home, nav });
+  right = createRightSidebar(layout.right, { host, home, nav, head: layout.heads.right });
   list = createFileList(loose, next, { folder, choose, open: openNote });
   await home.draw();
   sidebars();
