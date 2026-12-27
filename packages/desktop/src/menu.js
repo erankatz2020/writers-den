@@ -39,6 +39,11 @@ function setMenu(saved) {
     { label: 'View', submenu: [
       item('Show or Hide Left Sidebar', 'left-sidebar'),
       item('Show or Hide Right Sidebar', 'right-sidebar'),
+      { type: 'separator' },
+      item('Focus Band', 'toggle-band'),
+      item('Typewriter Scrolling', 'toggle-typewriter'),
+      item('Lamp Glow', 'toggle-glow'),
+      item('Page Frame', 'toggle-page'),
       { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }])] },
     { role: 'windowMenu' },
   ]));

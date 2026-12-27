@@ -4,7 +4,7 @@
 const DARK = ['lamplight', 'library'];
 const NAMED = ['parchment', ...DARK];
 
-function createPaper(win) {
+function createPaper(win, onChange = () => {}) {
   const dark = win.matchMedia('(prefers-color-scheme: dark)');
   let settings = {};
   const apply = () => {
@@ -20,6 +20,7 @@ function createPaper(win) {
     put('--wd-writing-width', settings.textWidth > 0 ? settings.textWidth + 'px' : '');
     put('--wd-writing-line', settings.lineHeight > 0 ? String(settings.lineHeight) : '');
     put('--wd-writing-font', String(settings.font || '').trim());
+    onChange();
   };
   dark.addEventListener('change', apply);
   apply();

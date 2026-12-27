@@ -267,7 +267,7 @@ function createDesktopHost({ vault, settings, doc, app }) {
 
     pluginDir: () => '.writers-den',
     http: { get: (url, headers) => app.zoteroGet(url, headers) },
-    editor: { fileOf: () => app.activeFile(), activeFile: () => app.activeFile(), livePreview: () => true, pane: () => null },
+    editor: { fileOf: () => app.activeFile(), activeFile: () => app.activeFile(), livePreview: () => true, pane: () => (app.pane ? app.pane() : null) },
   });
 
   host.replace = createReplace(host);

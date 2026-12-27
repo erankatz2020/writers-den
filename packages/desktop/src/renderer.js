@@ -2,6 +2,8 @@
 // The window's own script, bundled by scripts/build-desktop.js: the library folder, its notes, and the tabs.
 const { installDomHelpers } = require('./dom-helpers');
 const { createPaper } = require('./paper');
+const { createWritingRoom } = require('./writing-room');
+const { typewriterExtension } = require('../../core/src/editor/writing-modes-extension');
 const { createPopups } = require('./popups');
 const { openSettings } = require('./settings-window');
 const { keysFor, pretty } = require('./shortcuts');
@@ -21,10 +23,12 @@ const { HoverCards } = require('../../core/src/ui/hover-cards');
 const { HomeUI } = require('../../core/src/ui/home');
 
 installDomHelpers(window);
-const paper = createPaper(window);
+// The writing page's own look follows the paper too.
+let room = null;
+const paper = createPaper(window, () => { if (room) room.apply(); });
 
 const page = document.body.createDiv({ cls: 'wd-app' });
-let vault = null, tabs = null, list = null, home = null, layout = null, finder = null, exportBook = null, cards = null, citeCommand = null, showSettings = null;
+let vault = null, tabs = null, list = null, home = null, layout = null, finder = null, exportBook = null, cards = null, citeCommand = null, showSettings = null, toggleLook = null;
 
 function message(text) {
   page.empty();
@@ -44,6 +48,7 @@ async function openLibrary(folder) {
   if (tabs) tabs.destroy();
   if (layout) layout.destroy();
   tabs = null; home = null; layout = null; finder = null; exportBook = null; citeCommand = null; showSettings = null;
+  if (room) { room.destroy(); room = null; }
   if (cards) { cards.dispose(); cards = null; }
   message('Reading ' + folder.name + '…');
   const io = window.library.io(folder.path);
@@ -101,6 +106,7 @@ async function openLibrary(folder) {
     editorTarget: () => (tabs ? tabs.editorTarget() : null),
     repaint: () => { if (tabs) tabs.repaint(); },
     hoverAt: (el) => { if (cards) cards.citeHoverAt(el); },
+    pane: () => (tabs ? tabs.pane : null),
   } });
   home = new HomeUI(host, screen, {
     retitle: () => { tabs.redraw(); sidebars(); },
@@ -127,13 +133,14 @@ async function openLibrary(folder) {
   findButton.addEventListener('click', finder.find);
   const title = () => (home && home.projectPath ? home.projectPath.split('/').pop() : 'Library');
   let shown = null, screens = null;
-  tabs = createTabs(main, next, { editor: { settings: () => settings.get(), extensions: [citeExtension(host, host.citations.editorHooks)], complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
+  tabs = createTabs(main, next, { editor: { settings: () => settings.get(), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true })], complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
     if (!file && !screenTab && shown) home.draw();   // back from a note or a screen: the last lines and counts are new
     shown = file || screenTab;
     // The tabs are still changing hands while this runs; look once they have.
     setTimeout(sidebars, 0);
   } });
 
+  room = createWritingRoom(tabs.pane, settings, window);
   screens = createScreens({ host, tabs, win: window });
   const showBook = (path) => { tabs.goHome(); home.projectTo(path); };
   // A window already open keeps its own keys.
@@ -152,6 +159,7 @@ async function openLibrary(folder) {
   // What a changed setting has to draw again at once.
   const settingChanged = (path) => {
     paper.use(settings.get());
+    room.apply();
     if (path === 'keys') { window.library.setKeys(settings.get().keys); findTitle(); }
     if (path.startsWith('cite.')) host.citations.repaint();
     screens.changed();
@@ -164,6 +172,17 @@ async function openLibrary(folder) {
       recording: (on) => window.library.recordKeys(on),
       actions: { folderName: folder.name, changeFolder: () => choose().catch(failed), sources: () => host.citations.sources() },
     });
+  };
+  // The View menu's switches for the writing page.
+  toggleLook = (name) => {
+    const s = settings.get();
+    if (name === 'toggle-band') s.frame = !s.frame;
+    else if (name === 'toggle-typewriter') s.typewriter = !s.typewriter;
+    else if (name === 'toggle-glow') s.glow.on = !s.glow.on;
+    else if (name === 'toggle-page') s.pageLook = !s.pageLook;
+    else return;
+    settings.save().catch((e) => console.error(e));
+    room.apply();
   };
   const nav = {
     exportBook: (path) => exportBook(path).catch(failed),
@@ -219,6 +238,7 @@ window.library.onCommand((name) => {
   if (name === 'open-folder') choose().catch(failed);
   if (!tabs) return;
   if (name === 'settings' && showSettings) showSettings();
+  if (name.startsWith('toggle-') && toggleLook) toggleLook(name);
   if (name === 'save') tabs.saveActive();
   if (name.startsWith('cite') && citeCommand) citeCommand(name);
   if (name === 'export' && exportBook) exportBook().catch(failed);
