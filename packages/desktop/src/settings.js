@@ -1,0 +1,26 @@
+'use strict';
+// The settings the screens read, kept in the library's own hidden folder (.writers-den), so they travel
+// with the library. Only what the screens built so far use; the Settings window (step 12) adds the rest.
+const FILE = '.writers-den/settings.json';
+
+const defaults = () => ({
+  projectFolder: '',        // where New project puts the new folder (empty: the library folder itself)
+  cite: { style: 'apa' },
+  wiki: { on: true, nameAliases: true, cats: {}, templates: {} },
+  logPath: 'Writing Log.md',
+  outlineOwnsOrder: true,
+  newNames: {},
+});
+
+async function loadSettings(raw) {
+  const out = defaults();
+  let saved = {};
+  // A file that cannot be read is left as it is until something is saved.
+  try { if (await raw.exists(FILE)) saved = JSON.parse(await raw.read(FILE)) || {}; } catch (e) { console.error(e); }
+  for (const key of Object.keys(saved)) {
+    out[key] = out[key] && typeof out[key] === 'object' ? Object.assign(out[key], saved[key]) : saved[key];
+  }
+  return { get: () => out, save: () => raw.write(FILE, JSON.stringify(out, null, 2) + '\n') };
+}
+
+module.exports = { loadSettings, FILE };
