@@ -11,7 +11,7 @@ const WORDS = {
 };
 
 // home: { el, title() } - the first tab, which cannot be closed: the Library, or the book it has open.
-function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m) => window.confirm(m), ends = null } = {}) {
+function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m) => window.confirm(m), ends = null, editor = {} } = {}) {
   const bar = el.createDiv({ cls: 'wd-tabs', attr: { role: 'tablist' } });
   const warning = el.createDiv({ cls: 'wd-warning', attr: { role: 'alert' } });
   const host = el.createDiv({ cls: 'wd-editor' });
@@ -28,7 +28,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     tab.state = state;
     const text = state.doc;
     docs.change(tab.doc, () => text.toString());
-  }, { onLink: (target) => follow(target, tab.doc.file), notes: () => linkOptions(vault.files, tab.doc.file) });
+  }, { onLink: (target) => follow(target, tab.doc.file), notes: () => linkOptions(vault.files, tab.doc.file), extensions: editor.extensions, complete: editor.complete });
 
   // A [[link]] opens the note it names, if there is one.
   function follow(target, source) {
@@ -182,6 +182,23 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     return true;
   }
 
+  // The note in front as the core's citation code writes into one: lines and places in them. Null when no note is.
+  function editorTarget() {
+    if (!active || !active.doc) return null;
+    const doc = active.doc;
+    const here = () => !!active && active.doc === doc;
+    const offset = (p) => view.state.doc.line(p.line + 1).from + p.ch;
+    return { editor: {
+      getCursor: () => { const at = view.state.selection.main.head, line = view.state.doc.lineAt(at); return { line: line.number - 1, ch: at - line.from }; },
+      getLine: (n) => view.state.doc.line(n + 1).text,
+      replaceRange: (text, p) => { if (here()) view.dispatch({ changes: { from: offset(p), insert: text }, userEvent: 'input' }); },
+      setCursor: (p) => { if (here()) view.dispatch({ selection: { anchor: Math.min(offset(p), view.state.doc.length) }, scrollIntoView: true }); },
+      focus: () => view.focus(),
+    } };
+  }
+  // Something the editor's extensions show changed outside the text.
+  const repaint = () => { if (active && active.doc) view.dispatch({}); };
+
   // Open a note and select what find() points at in its text: { from, to }, or null.
   async function openSelecting(file, find) {
     await openFile(file);
@@ -192,6 +209,8 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
 
   return {
     insert,
+    editorTarget,
+    repaint,
     openSelecting,
     activeFile: () => (active && active.doc ? active.doc.file : null),
     openView,

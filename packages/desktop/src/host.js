@@ -18,6 +18,9 @@ const { newFileDialog, newProjectDialog, compileDialog } = require('../../core/s
 const { countWords } = require('../../core/src/logic/words');
 const { tlForgetPath, tlRemapPath } = require('../../core/src/logic/timeline');
 const { parseLog, parseLogFiles } = require('../../core/src/logic/log');
+const { createCiteBook } = require('../../core/src/ui/cite-book');
+const { createCite } = require('./cite');
+const { addSafeHtml } = require('./safe-html');
 const { setIcon } = require('./icons');
 const { createPopups } = require('./popups');
 const { renderMarkdown } = require('./markdown-view');
@@ -30,7 +33,8 @@ const today = () => new Date().toLocaleDateString('en-CA');
  *   sidebar: contextProject() (the book of the note in front), activeFile(), insert(text), openSelecting(file, find),
  *   redrawNotepad(); for Find and Replace: flush() (save what is open); and screen(kind, bookPath, file) (a
  *   planning screen's tab), timelineTab(bookPath) (the open timeline of that book, or null), openPdf(path) (in the computer's own app),
- *   printPdf(htmlPath, pageNumbers) (an exported page as PDF bytes) and showItem(path) (in the computer's file window).
+ *   printPdf(htmlPath, pageNumbers) (an exported page as PDF bytes) and showItem(path) (in the computer's file window); and for citations: zoteroGet(url, headers),
+ *   editorTarget() (the note a citation goes into), repaint() (the citations shown changed) and hoverAt(el).
  */
 function createDesktopHost({ vault, settings, doc, app }) {
   const files = vault.files;
@@ -137,6 +141,8 @@ function createDesktopHost({ vault, settings, doc, app }) {
       askDeleteEvent: (title, noteName, done) => askDeleteEvent(host, title, noteName, done),
       askWikiCategories: (projectPath, done) => wikiCategoryDialog(host, projectPath, done),
       notice: popups.notice,
+      html: addSafeHtml,
+      suggest: popups.suggest,
       dialog: popups.dialog,
       menu: popups.menu,
       pick: popups.pick,
@@ -259,13 +265,9 @@ function createDesktopHost({ vault, settings, doc, app }) {
       eventOf: (file, projectPath) => host.pbk.wikiEventOf(file, projectPath),
     },
 
-    // Citations come next; until then New project only shows where the sources come from, and an export keeps
-    // each [@key] as it is written.
-    cite: {
-      config: () => ({ source: 'zotero', file: '', zotero: 0, fileCount: 0 }),
-      styleFor: () => 'apa',
-    },
-    cb: { citeBook: async () => null, citeRefsChapter: () => null, citeBookNote: () => '' },
+    pluginDir: () => '.writers-den',
+    http: { get: (url, headers) => app.zoteroGet(url, headers) },
+    editor: { fileOf: () => app.activeFile(), activeFile: () => app.activeFile(), livePreview: () => true, pane: () => null },
   });
 
   host.replace = createReplace(host);
@@ -276,6 +278,9 @@ function createDesktopHost({ vault, settings, doc, app }) {
   }
   host.cbook = new CompileBook(host, { pdf: (htmlPath, pageNumbers) => app.printPdf(htmlPath, pageNumbers) });
   host.sw = createSharedWikis(host);
+  host.citations = createCite(host, app);
+  host.cite = host.citations.cite;
+  host.cb = createCiteBook(host);
   host.pf = createProjectFiles(host);
   host.nt = createNoteTrash(host);
   host.pc = createProjectCreate(host);

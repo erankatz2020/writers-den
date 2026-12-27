@@ -5,7 +5,7 @@ const FILE = '.writers-den/settings.json';
 
 const defaults = () => ({
   projectFolder: '',        // where New project puts the new folder (empty: the library folder itself)
-  cite: { style: 'apa' },
+  cite: { on: true, hover: true, formatted: true, color: '', style: 'apa', url: 'http://127.0.0.1:23119', keys: {}, recent: [], file: '' },
   wiki: { on: true, nameAliases: true, cats: {}, templates: {} },
   logPath: 'Writing Log.md',
   outlineOwnsOrder: true,

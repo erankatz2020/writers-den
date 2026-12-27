@@ -23,6 +23,12 @@ function setMenu() {
       { type: 'separator' },
       { label: 'Find…', accelerator: 'CmdOrCtrl+F', click: send('find') },
       { label: 'Replace in This Book…', accelerator: 'Shift+CmdOrCtrl+H', click: send('replace') },
+      { type: 'separator' },
+      { label: 'Insert Citation…', accelerator: 'Shift+CmdOrCtrl+C', click: send('cite') },
+      { label: 'Insert Citation: Smith (2020)…', click: send('cite-narrative') },
+      { label: 'Reference Library…', click: send('cite-library') },
+      { label: 'Reference Style…', click: send('cite-style') },
+      { label: 'Sources…', click: send('cite-sources') },
     ] },
     // No Reload: it would throw away what is not saved yet.
     { label: 'View', submenu: [

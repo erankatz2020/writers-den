@@ -41,6 +41,6 @@ const linkSource = (getOptions) => (context) => {
   };
 };
 
-const linkSuggest = (getOptions) => autocompletion({ override: [linkSource(getOptions)], icons: false });
+const linkSuggest = (getOptions, ...more) => autocompletion({ override: [linkSource(getOptions), ...more], icons: false });   // more: other sources ([@ citations)
 
 module.exports = { linkSuggest, linkSource, linkOptions };
