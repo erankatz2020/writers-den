@@ -229,6 +229,12 @@ function fakeHost(over = {}) {
       citeBookNote: () => '',
       citeRefsChapter: () => null,
     },
+    editor: {
+      fileOf: () => state.editorFile || null,
+      activeFile: () => null,
+      livePreview: () => !!state.livePreview,
+      pane: () => state.pane || null,
+    },
     notepad: {
       send: (text) => { calls.push('notepad.send:' + text); },
       read: async () => state.notepadText,

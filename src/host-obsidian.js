@@ -9,8 +9,9 @@ const { createCiteBook } = require('../packages/core/src/ui/cite-book');
 const { createProjectCreate } = require('../packages/core/src/ui/project-create');
 const { createSharedWikis } = require('../packages/core/src/ui/shared-wikis');
 const { createReplace } = require('../packages/core/src/ui/replace');
+const { citeKeyFixer } = require('../packages/core/src/editor/cite-extension');
 const { pdfToMarkdown } = require('../packages/core/src/logic/import');
-const { requestUrl, Component, MarkdownRenderer, MarkdownView, Menu, Notice, TFile, getAllTags, loadPdfJs, normalizePath, sanitizeHTMLToDom, setIcon } = require('obsidian');
+const { requestUrl, Component, MarkdownRenderer, MarkdownView, Menu, Notice, TFile, editorInfoField, editorLivePreviewField, getAllTags, loadPdfJs, normalizePath, sanitizeHTMLToDom, setIcon } = require('obsidian');
 
 /** @param {any} plugin The Writer's Den plugin. @returns {import('../packages/core/src/host').Host} */
 function createHost(plugin) {
@@ -196,6 +197,14 @@ function createHost(plugin) {
       },
     },
 
+    // What the editor extensions need to know about the editor they are in.
+    editor: {
+      fileOf: (view) => { try { const i = view.state.field(editorInfoField, false); if (i && i.file) return i.file; } catch { /* none */ } return null; },
+      activeFile: () => app.workspace.getActiveFile(),
+      livePreview: (view) => { try { return !!view.state.field(editorLivePreviewField, false); } catch { return false; } },
+      pane: (view) => view.dom.closest('.workspace-leaf-content'),
+    },
+
     settings: {
       get: () => plugin.settings,
       save: () => plugin.saveSettings(),
@@ -291,7 +300,7 @@ function createHost(plugin) {
       projectFile: (file) => plugin.citeProjectFile(file),
       ranges: (text) => plugin.citeRanges(text),
       hoverAt: (el) => plugin.citeHoverAt(el),
-      keyFixer: (el) => plugin.citeKeyFixer(el),
+      keyFixer: (el) => citeKeyFixer(el),
     },
 
     // The project's outline note and what it drives (chapter order and numbers).

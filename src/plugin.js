@@ -2,18 +2,20 @@
 // Writer’s Den: a focus band + typewriter scrolling + a scoped paper look,
 // applied to ONE pinned writing pane or to ALL panes (a setting).
 // Plain JavaScript on purpose: no build step, no dependencies. Obsidian supplies the modules below.
-const { EditorSuggest, Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Modal, FuzzySuggestModal, SuggestModal, TFile, normalizePath, setIcon, editorInfoField, addIcon, AbstractInputSuggest, editorLivePreviewField } = require('obsidian');
+const { EditorSuggest, Plugin, PluginSettingTab, Setting, Notice, MarkdownView, ItemView, Modal, FuzzySuggestModal, SuggestModal, TFile, normalizePath, setIcon, addIcon, AbstractInputSuggest } = require('obsidian');
 const { Menu } = require('../packages/core/src/ui/menu');
-const { wikiMarks } = require('../packages/core/src/editor/wiki-marks');
-const { proseMarks, proseStats } = require('../packages/core/src/editor/prose');
-const { citeMarks } = require('../packages/core/src/editor/cite-marks');
-const { commentMarks, passageRegex } = require('../packages/core/src/editor/comment-marks');
-const { shouldCenter, hemKeyLocked, hemInputLocked } = require('../packages/core/src/editor/writing-modes');
+const { wikiExtension } = require('../packages/core/src/editor/wiki-extension');
+const { proseStats } = require('../packages/core/src/editor/prose');
+const { proseExtension, proseTip } = require('../packages/core/src/editor/prose-extension');
+const { citeExtension } = require('../packages/core/src/editor/cite-extension');
+const { passageRegex } = require('../packages/core/src/editor/comment-marks');
+const { commentExtension } = require('../packages/core/src/editor/comment-extension');
+const { bubbleExtension } = require('../packages/core/src/editor/bubble-extension');
+const { typewriterExtension, hemingway } = require('../packages/core/src/editor/writing-modes-extension');
 const { countWords } = require('../packages/core/src/logic/words');
 const { projectDirection, refreshDir } = require('../packages/core/src/ui/direction');
-const { EditorView, Decoration, ViewPlugin, WidgetType } = require('@codemirror/view');
-const { Prec } = require('@codemirror/state');
-const { scriptExtensions } = require('./script-extension');
+const { EditorView } = require('@codemirror/view');
+const { scriptExtensions } = require('../packages/core/src/editor/script-extension');
 const { ScriptSuggest } = require('./script-suggest');
 // Plain logic that works without Obsidian lives in packages/core/src/logic/ (bundled into main.js by esbuild).
 const { parseLog, parseLogFiles } = require('../packages/core/src/logic/log');
@@ -30,7 +32,7 @@ const { ShelfUI } = require('../packages/core/src/ui/shelf');
 const { MS_FM, MS_LINK } = require('../packages/core/src/logic/shelf');
 const { ManuscriptUI, msCollect } = require('../packages/core/src/ui/manuscript');
 const { commentDialog, proseLegendDialog, writingLogDialog } = require('../packages/core/src/ui/dialogs-misc');
-const { citeDialog, citeEditDialog, citeStyleDialog, sourcesDialog } = require('../packages/core/src/ui/dialogs-cite');
+const { citeDialog, citeStyleDialog, sourcesDialog } = require('../packages/core/src/ui/dialogs-cite');
 const { wikiCategoryDialog, wikiMentionsDialog, wikiSpellingDialog } = require('../packages/core/src/ui/dialogs-wiki');
 const { makeReport, projectSpeakers } = require('../packages/core/src/ui/script-report');
 const { importScriptDialog } = require('../packages/core/src/ui/script-import');
@@ -209,24 +211,6 @@ const SH_VIEW = 'writing-den-shelf';
 
 
 
-// A citation shown formatted in the editor; a click opens it for editing (like a citation in Zotero's Word add-on).
-class CiteWidget extends WidgetType {
-  constructor(plugin, text, tip, key) { super(); this.plugin = plugin; this.text = text; this.tip = tip; this.key = key; }
-  eq(o) { return o.text === this.text && o.tip === this.tip && o.key === this.key; }
-  toDOM(view) {
-    const s = createSpan({ cls: 'wr-cite wr-cite-fmt' + (this.key ? ' wr-cite-key' : ''), text: this.text });
-    s.setAttribute('aria-label', this.tip); s.setAttribute('dir', 'auto');
-    if (this.key) s.setAttribute('data-cite', this.key);
-    s.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return;
-      e.preventDefault(); e.stopPropagation();
-      let pos = -1; try { pos = view.posAtDOM(s); } catch { /* gone */ }
-      if (pos >= 0) this.plugin.editCiteAt(view, pos);
-    });
-    return s;
-  }
-  ignoreEvent() { return true; }
-}
 // Edit one citation: a page for each source, remove a source, add one, or delete the citation.
 // Which reference style a project uses (kept in its _project.md as citation-style).
 
@@ -666,35 +650,29 @@ module.exports = class WritersDen extends Plugin {
     this._raf = null;
     this._sidebarsWereOpen = null;
 
-    // Typewriter scrolling: keep the caret's line in the middle of the pane.
-    // eslint-disable-next-line @typescript-eslint/no-this-alias -- CodeMirror view classes need the plugin
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- the keydown handlers below read the mode as it is then
     const plugin = this;
-    this.registerEditorExtension(this.proseExtension());
-    this.initProseTip();
-    this.registerEditorExtension(this.wikiExtension());
-    this.registerEditorExtension(scriptExtensions(this));
-    this.registerEditorExtension(EditorView.updateListener.of((update) => {
-      const host = update.view.dom.closest('.workspace-leaf-content');
-      if (!shouldCenter({
-        active: plugin.active, typewriter: plugin.settings.typewriter, changed: update.docChanged, moved: update.selectionSet,
-        hasFocus: update.view.hasFocus, paneTw: !!(host && host.classList.contains('wr-tw')),
-        // A mouse click should not yank the page; typing and arrow keys should.
-        pointer: update.transactions.some((t) => t.isUserEvent('select.pointer')),
-      })) return;
-      const head = update.state.selection.main.head;
-      const view = update.view;
-      window.requestAnimationFrame(() => {
-        try { view.dispatch({ effects: EditorView.scrollIntoView(head, { y: 'center' }) }); } catch { /* view gone */ }
-      });
+    this.registerEditorExtension(proseExtension(this.host, { version: () => this.proseVersion }));
+    proseTip({ listen: (type, fn, capture) => this.registerDomEvent(activeDocument, type, fn, capture), register: (fn) => this.register(fn) });
+    this.registerEditorExtension(wikiExtension(this.host, {
+      version: () => this.wikiVersionSeen(), wikiFor: (file) => this.wikiFor(file), homeOf: (f, path) => this.wikiHomeOf(f, path),
+      openWiki: (home, path) => this.openWiki(home, path), openWikiNote: (f) => this.openWikiNote(f),
     }));
+    this.registerEditorExtension(scriptExtensions(this.host, {
+      focus: () => this.scriptFocus, suggest: () => this.scriptSuggest,
+      expose: ({ modeOf, here }) => { this.scriptModeOf = modeOf; this.scriptHere = here; },   // for the suggestions (src/script-suggest.js)
+    }));
+    // Typewriter scrolling: keep the caret's line in the middle of the pane.
+    this.registerEditorExtension(typewriterExtension(this.host, { active: () => this.active }));
 
     // Hemingway: lock the keys that let you go back and fiddle, so a first draft only goes forward.
+    this.hem = hemingway(this.host, { on: () => this.hemingway && this.active });
     this.registerDomEvent(document, 'keydown', (e) => {
       if (!plugin.hemingway) return;
       const t = e.target;
       const dom = t && t.closest ? t.closest('.cm-editor') : null;
       const view = dom ? EditorView.findFromDOM(dom) : null;
-      if (view && plugin.hemKey(e, view)) e.stopImmediatePropagation();
+      if (view && plugin.hem.key(e, view)) e.stopImmediatePropagation();
     }, true);
     // Obsidian closes a dialog on Escape BEFORE our handler runs, so "is a dialog open?" is already false by then.
     // Remember when one was last removed instead (directly under <body>, which is where Obsidian puts them).
@@ -719,15 +697,7 @@ module.exports = class WritersDen extends Plugin {
     this.registerDomEvent(document, 'fullscreenchange', () => {
       if (plugin.zen && plugin._zenFullscreen && !document.fullscreenElement) { plugin._zenFullscreen = false; plugin.toggleZen(); }
     });
-    this.registerEditorExtension(Prec.highest(EditorView.domEventHandlers({
-      mousedown: (e, view) => plugin.hemMouse(e, view),
-      paste: (e, view) => plugin.hemBlock(view, e, plugin.settings.hem.paste),
-      cut: (e, view) => plugin.hemBlock(view, e, plugin.settings.hem.cut),
-      beforeinput: (e, view) => {
-        const bad = hemInputLocked(e.inputType, plugin.settings.hem);
-        return plugin.hemBlock(view, e, bad);
-      },
-    })));
+    this.registerEditorExtension(this.hem.extensions());
 
     this.applyDenTheme();
     this.registerEvent(this.app.workspace.on('css-change', () => this.scheduleRefresh()));
@@ -1091,49 +1061,6 @@ module.exports = class WritersDen extends Plugin {
     ed.focus();
     ed.setCursor(pos);
     try { ed.scrollIntoView({ from: pos, to: pos }, true); } catch { /* ignore */ }
-  }
-
-  // Is this editor one that Hemingway applies to (a targeted pane)?
-  hemApplies(view) {
-    if (!this.hemingway || !this.active) return false;
-    const host = view.dom.closest('.workspace-leaf-content');
-    return !!(host && host.classList.contains('wr-on'));
-  }
-
-  hemBlock(view, e, locked) {
-    if (!locked || !this.hemApplies(view)) return false;
-    e.preventDefault();
-    this.hemFlashPane(view);
-    return true;
-  }
-
-  hemFlashPane(view) {
-    if (!this.settings.hemFlash) return;
-    const host = view.dom.closest('.workspace-leaf-content');
-    if (!host) return;
-    host.classList.add('wr-flash');
-    window.setTimeout(() => host.classList.remove('wr-flash'), 160);
-  }
-
-  hemMouse(e, view) {
-    if (!this.settings.hem.mouse || !this.hemApplies(view)) return false;
-    e.preventDefault();
-    if (!view.hasFocus) {
-      const end = view.state.doc.length;
-      view.focus();
-      view.dispatch({ selection: { anchor: end }, scrollIntoView: true });
-      return true;
-    }
-    this.hemFlashPane(view);
-    return true;
-  }
-
-  hemKey(e, view) {
-    if (!this.hemApplies(view)) return false;
-    if (!hemKeyLocked(e, this.settings.hem)) return false;
-    e.preventDefault();
-    this.hemFlashPane(view);
-    return true;
   }
 
   // The Shelf, Notepad and the other side panes (and their slide-in versions) follow Obsidian's own theme.
@@ -1686,48 +1613,6 @@ module.exports = class WritersDen extends Plugin {
     if (file && ui) { ui.manual = true; ui.scope = file.parent.path; ui.filePath = file.path; await ui.draw(); }
   }
   // ---- prose check ----
-  proseExtension() {
-    // eslint-disable-next-line @typescript-eslint/no-this-alias -- CodeMirror view classes need the plugin
-    const plugin = this;
-    return ViewPlugin.fromClass(class {
-      constructor(view) { this.v = -1; this.decorations = this.build(view); }
-      update(u) { if (u.docChanged || u.viewportChanged || this.v !== plugin.proseVersion) this.decorations = this.build(u.view); }
-      build(view) {
-        this.v = plugin.proseVersion;
-        const ps = plugin.settings.prose;
-        if (!ps || !ps.on) return Decoration.none;
-        const out = proseMarks(view.state.doc, view.visibleRanges, ps);
-        return Decoration.set(out.map((r) => Decoration.mark({ class: r.cls, attributes: { 'data-wr-tip': r.tip } }).range(r.from, r.to)), true);
-      }
-    }, { decorations: (v) => v.decorations });
-  }
-  // The reason a prose-check mark is there, in a card of our own (the browser's own tooltip is small and cannot be styled).
-  initProseTip() {
-    let card = null, forEl = null, timer = null;
-    const hide = () => { window.clearTimeout(timer); forEl = null; if (card) { card.remove(); card = null; } };
-    const show = (el) => {
-      hide(); forEl = el;
-      const text = el.getAttribute('data-wr-tip') || '', nl = text.indexOf('\n'), cut = nl >= 0 ? nl : text.indexOf('. '), gap = nl >= 0 ? 1 : 2;
-      const kind = (/\bwr-(?:pr|cm-hl)-(\w+)/.exec(el.className) || [])[1] || '';
-      card = activeDocument.body.createDiv({ cls: 'wr-pr-tip is-' + kind });
-      card.createDiv({ cls: 'wr-pr-tip-head', text: cut > 0 ? text.slice(0, cut) : text });
-      if (cut > 0) card.createDiv({ cls: 'wr-pr-tip-why', text: text.slice(cut + gap) });
-      const r = el.getBoundingClientRect(), cw = card.offsetWidth, ch = card.offsetHeight;
-      let top = r.bottom + 8;
-      if (top + ch > window.innerHeight - 8) top = Math.max(8, r.top - ch - 8);
-      card.style.left = Math.max(8, Math.min(r.left, window.innerWidth - cw - 8)) + 'px'; card.style.top = top + 'px';
-    };
-    this.registerDomEvent(activeDocument, 'mouseover', (e) => {
-      const t = e.target, el = t && t.closest ? t.closest('[data-wr-tip]') : null;
-      if (!el) { window.clearTimeout(timer); if (card) hide(); return; }
-      if (el === forEl) return;
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => show(el), 300);
-    });
-    this.registerDomEvent(activeDocument, 'keydown', hide);
-    this.registerDomEvent(activeDocument, 'scroll', hide, true);
-    this.register(hide);
-  }
   refreshProse() {
     this.proseVersion = (this.proseVersion || 0) + 1;
     for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
@@ -1804,41 +1689,6 @@ module.exports = class WritersDen extends Plugin {
       new Notice('Wiki hover preview ' + (this.settings.wiki.hover === false ? 'off' : 'on'));
     } });
   }
-  wikiExtension() {
-    // eslint-disable-next-line @typescript-eslint/no-this-alias -- CodeMirror view classes need the plugin
-    const plugin = this;
-    const fileOf = (view) => { try { const i = view.state.field(editorInfoField, false); if (i && i.file) return i.file; } catch { /* fall through */ } return plugin.app.workspace.getActiveFile(); };
-    const pl = ViewPlugin.fromClass(class {
-      constructor(view) { this.v = -1; this.decorations = this.build(view); }
-      update(u) { if (u.docChanged || u.viewportChanged || this.v !== plugin.wikiVersionSeen()) this.decorations = this.build(u.view); }
-      build(view) {
-        this.v = plugin.wikiVersionSeen();
-        if (!plugin.settings.wiki.on) return Decoration.none;
-        const file = fileOf(view);
-        if (!file) return Decoration.none;
-        const w = plugin.wikiFor(file);
-        if (!w.regs.length) return Decoration.none;
-        const marks = wikiMarks(view.state.doc, view.visibleRanges, w, file);
-        const out = marks.map((m) => Decoration.mark(m.color ? { class: m.cls, attributes: { 'data-wiki': m.path, style: '--wr-wiki-c: ' + m.color } } : { class: m.cls, attributes: { 'data-wiki': m.path } }).range(m.from, m.to));
-        return Decoration.set(out, true);
-      }
-    }, { decorations: (v) => v.decorations });
-    const click = EditorView.domEventHandlers({
-      mousedown(e, view) {
-        if (!(e.metaKey || e.ctrlKey)) return false;
-        const el = e.target && e.target.closest ? e.target.closest('.wr-wiki') : null;
-        if (!el) return false;
-        const f = plugin.app.vault.getAbstractFileByPath(el.getAttribute('data-wiki'));
-        if (!(f instanceof TFile)) return false;
-        e.preventDefault();
-        // the entry in the project's Wiki view (not the note's file in a tab)
-        const from = fileOf(view), here = from && plugin.projectFolder(from), home = plugin.wikiHomeOf(f, here ? here.path : null);
-        if (home) plugin.openWiki(home, f.path); else plugin.openWikiNote(f);
-        return true;
-      },
-    });
-    return [pl, click];
-  }
   wikiVersionSeen() { return (this.wikiVer || 0) * 1000 + (this.settings.wiki.on ? 1 : 0) + (this._wikiTick || 0) * 2; }
   refreshWiki() {
     this._wikiTick = (this._wikiTick || 0) + 1;
@@ -1868,7 +1718,10 @@ module.exports = class WritersDen extends Plugin {
   initCite() {
     this._citeTick = 0;
     this.citeStore = new CiteStore(this.host, () => this.refreshCite());
-    this.registerEditorExtension(this.citeExtension());
+    this.registerEditorExtension(citeExtension(this.host, {
+      version: () => this._citeTick, known: () => this.zot.loaded, item: (k) => this.citeItem(k), styleFor: (file) => this.citeStyleFor(file),
+      format: (src, narr, style, need) => this.citeFormat(src, narr, style, need), queue: (style, need) => this.citeFmtQueue(style, need),
+    }));
     this.registerEditorSuggest(new CiteSuggest(this));
     this.scriptSuggest = new ScriptSuggest(this);
     this.registerEditorSuggest(this.scriptSuggest);
@@ -1951,35 +1804,6 @@ module.exports = class WritersDen extends Plugin {
     }
     activeDocument.querySelectorAll('.wr-cite-rd').forEach((sp) => this.citePaintRd(sp));
   }
-  // Colour [@key] tags; keys that are not in the Zotero library get a red wavy underline. In Live Preview a citation
-  // whose sources are all known shows formatted, e.g. (Katz et al., 2026), unless the cursor is in it; a click edits it.
-  citeExtension() {
-    // eslint-disable-next-line @typescript-eslint/no-this-alias -- CodeMirror view classes need the plugin
-    const plugin = this;
-    const fileOf = (view) => { try { const i = view.state.field(editorInfoField, false); if (i && i.file) return i.file; } catch { /* fall through */ } return null; };
-    const live = (view) => { try { return !!view.state.field(editorLivePreviewField, false); } catch { return false; } };
-    return ViewPlugin.fromClass(class {
-      constructor(view) { this.t = -1; this.decorations = this.build(view); }
-      update(u) { if (u.docChanged || u.viewportChanged || u.selectionSet || this.t !== plugin._citeTick || this.lp !== live(u.view)) this.decorations = this.build(u.view); }
-      build(view) {
-        this.t = plugin._citeTick; this.lp = live(view);
-        if (!plugin.settings.cite.on) return Decoration.none;
-        const known = plugin.zot.loaded, col = plugin.settings.cite.color;
-        const look = col && /^#[0-9a-f]{3,8}$/i.test(col) ? { style: '--wr-cite-color: ' + col } : {};
-        const fmtOn = this.lp && known && plugin.settings.cite.formatted !== false;
-        const style = fmtOn ? plugin.citeStyleFor(fileOf(view)) : '';
-        const { marks, need } = citeMarks(view.state.doc, view.visibleRanges, {
-          item: (k) => plugin.citeItem(k), known, fmtOn, style, look, sel: view.state.selection.ranges,
-          format: (src, narr, st, nd) => plugin.citeFormat(src, narr, st, nd),
-        });
-        const out = marks.map((m) => (m.type === 'widget'
-          ? Decoration.replace({ widget: new CiteWidget(plugin, m.text, m.tip, m.key) }).range(m.from, m.to)
-          : Decoration.mark({ class: m.cls, attributes: m.attrs }).range(m.from, m.to)));
-        if (need.length) plugin.citeFmtQueue(style, need);
-        return Decoration.set(out, true);
-      }
-    }, { decorations: (v) => v.decorations });
-  }
   // Reading view: citations shown formatted, in the citation colour, with the hover card for a single source.
   citeReadingView(el, ctx) {
     if (!this.settings.cite.on || !el.textContent.includes('@')) return;
@@ -2029,18 +1853,6 @@ module.exports = class WritersDen extends Plugin {
   citeSourcesName() { return this.host.cb.citeSourcesName(); }
   citeSuggest(key, max) { return this.host.cb.citeSuggest(key, max); }
   citeBookNote(cb) { return this.host.cb.citeBookNote(cb); }
-  // A click on a formatted citation: open it for editing.
-  editCiteAt(view, pos) {
-    const line = view.state.doc.lineAt(pos);
-    const c = citeMatches(line.text).find((x) => pos >= line.from + x.from && pos <= line.from + x.to);
-    if (!c) return;
-    const ed = {
-      slice: (a, b) => view.state.doc.sliceString(a, b),
-      change: (from, to, insert) => view.dispatch({ changes: { from, to, insert } }),
-      caret: (pos) => { try { view.dispatch({ selection: { anchor: pos } }); view.focus(); } catch { /* ignore */ } },
-    };
-    citeEditDialog(this.host, ed, line.from + c.from, line.from + c.to, !c.bracket);
-  }
   // ---- reference style: per project (citation-style in _project.md), else the default in settings ----
   citeProjectFile(file) {
     const proj = file ? this.projectFolder(file) : null;
@@ -2062,20 +1874,6 @@ module.exports = class WritersDen extends Plugin {
     const pf = this.citeProjectFile(file);
     citeStyleDialog(this.host, pf, null);
   }
-  // For a citation shown in the editor: a function that swaps a misspelt key for a suggested one, or null (reading view, chapter boxes).
-  citeKeyFixer(el) {
-    const view = EditorView && EditorView.findFromDOM ? EditorView.findFromDOM(el) : null;
-    if (!view) return null;
-    return (key, k2) => {
-      let pos; try { pos = view.posAtDOM(el); } catch { return; }
-      const line = view.state.doc.lineAt(pos), rel = pos - line.from;
-      let at = line.text.indexOf('@' + key, Math.max(0, rel - 2));
-      if (at < 0) at = line.text.indexOf('@' + key);
-      if (at < 0) return;
-      view.dispatch({ changes: { from: line.from + at + 1, to: line.from + at + 1 + key.length, insert: k2 } });
-      view.focus();
-    };
-  }
   // The hover cards (wiki entry, citation) live in the core (ui/hover-cards.js).
   citeHoverAt(el) { this.cards.citeHoverAt(el); }
   hideCiteCard() { this.cards.hideCiteCard(); }
@@ -2095,8 +1893,12 @@ module.exports = class WritersDen extends Plugin {
   // ---- comments (kept in the notepad, highlighted in the text) and the selection bubble ----
   initComments() {
     this.cmList = []; this.cmVer = 0;
-    this.registerEditorExtension(this.commentExtension());
-    this.registerEditorExtension(this.bubbleExtension());
+    this.registerEditorExtension(commentExtension(this.host, { version: () => this.cmVer, list: () => this.cmList }));
+    this.registerEditorExtension(bubbleExtension(this.host, {
+      comment: (view) => { const ed = this.editorOf(view); if (ed) this.addCommentTo(ed, 'comment'); },
+      task: (view) => { const ed = this.editorOf(view); if (ed) this.addCommentTo(ed, 'task'); },
+      send: (text) => this.sendToNotepad(text),
+    }));
     this.addCommand({ id: 'comment-add', name: 'Comment on selection', editorCallback: (ed) => this.addCommentTo(ed, 'comment') });
     this.addCommand({ id: 'comment-task', name: 'Add a task about the selection', editorCallback: (ed) => this.addCommentTo(ed, 'task') });
     const load = () => this.cmLoad();
@@ -2111,25 +1913,6 @@ module.exports = class WritersDen extends Plugin {
     if (f && f instanceof TFile) { try { list = parseNotepad(await this.app.vault.cachedRead(f)).comments; } catch { list = []; } }
     this.cmList = list; this.cmVer++;
     this.app.workspace.iterateAllLeaves((l) => { if (l.view instanceof MarkdownView && l.view.editor && l.view.editor.cm) { try { l.view.editor.cm.dispatch({}); } catch { /* ignore */ } } });
-  }
-  commentExtension() {
-    // eslint-disable-next-line @typescript-eslint/no-this-alias -- CodeMirror view classes need the plugin
-    const plugin = this;
-    const fileOf = (view) => { try { const i = view.state.field(editorInfoField, false); if (i && i.file) return i.file; } catch { /* fall through */ } return plugin.app.workspace.getActiveFile(); };
-    const pl = ViewPlugin.fromClass(class {
-      constructor(view) { this.v = -1; this.decorations = this.build(view); }
-      update(u) { if (u.docChanged || this.v !== plugin.cmVer) this.decorations = this.build(u.view); }
-      build(view) {
-        this.v = plugin.cmVer;
-        const file = fileOf(view);
-        if (!file) return Decoration.none;
-        const marks = commentMarks(view.state.doc.toString(), plugin.cmList, file.path);
-        if (!marks.length) return Decoration.none;
-        const out = marks.map((m) => Decoration.mark({ class: m.cls, attributes: { 'data-wr-tip': m.tip } }).range(m.from, m.to));
-        return Decoration.set(out, true);
-      }
-    }, { decorations: (v) => v.decorations });
-    return [pl];
   }
   async jumpToPassage(c) {
     const f = this.app.vault.getAbstractFileByPath(c.path);
@@ -2168,46 +1951,6 @@ module.exports = class WritersDen extends Plugin {
       this.notepadUpdate((m) => { m.comments.unshift({ path: f.path, date: this.today(), kind: task ? 'task' : 'comment', passage, text: v.replace(/\n/g, '\n') }); })
         .then(() => new Notice((task ? 'Task added (Notepad > Tasks)' : 'Comment added (Notepad > Comments)')));
     }).open();
-  }
-  bubbleExtension() {
-    // eslint-disable-next-line @typescript-eslint/no-this-alias -- CodeMirror view classes need the plugin
-    const plugin = this;
-    const pl = ViewPlugin.fromClass(class {
-      constructor(view) {
-        this.view = view; this.el = null; this.t = null; this.down = false;
-        this.onUp = () => { if (this.down) { this.down = false; this.sched(); } };
-        this.onDown = (e) => { this.down = true; this.hide(); };
-        view.dom.addEventListener('mousedown', this.onDown);
-        document.addEventListener('mouseup', this.onUp);
-      }
-      update(u) { if (u.selectionSet && !this.down) this.sched(); if (u.docChanged) this.hide(); }
-      sched() { window.clearTimeout(this.t); this.t = window.setTimeout(() => this.show(), 180); }
-      hide() { if (this.el) { this.el.remove(); this.el = null; } }
-      show() {
-        const view = this.view;
-        if (!plugin.settings.bubble || !view.hasFocus) { this.hide(); return; }
-        const r = view.state.selection.main;
-        if (r.empty || view.state.sliceDoc(r.from, r.to).trim().length < 2) { this.hide(); return; }
-        const a = view.coordsAtPos(r.from);
-        if (!a) { this.hide(); return; }
-        this.hide();
-        const el = document.body.createDiv({ cls: 'wr-bubble' });
-        const mk = (icon, tip, fn) => { const b = el.createEl('button', { cls: 'wr-bubble-btn clickable-icon', attr: { 'aria-label': tip } }); setIcon(b, icon); b.addEventListener('mousedown', (e) => e.preventDefault()); b.addEventListener('click', (e) => { e.preventDefault(); fn(); }); };
-        const txt = () => view.state.sliceDoc(r.from, r.to);
-        const wrap = (l, rr) => view.dispatch({ changes: [{ from: r.from, insert: l }, { from: r.to, insert: rr }], selection: { anchor: r.from + l.length, head: r.to + l.length } });
-        mk('message-square', 'Comment', () => { this.hide(); const ed = plugin.editorOf(view); if (ed) plugin.addCommentTo(ed, 'comment'); });
-        mk('list-checks', 'Add a task about this', () => { this.hide(); const ed = plugin.editorOf(view); if (ed) plugin.addCommentTo(ed, 'task'); });
-        mk('clipboard-list', 'Send to Notepad', () => { const t = txt(); this.hide(); plugin.sendToNotepad(t); });
-        mk('link', 'Make a [[link]]', () => { wrap('[[', ']]'); this.hide(); });
-        mk('highlighter', 'Highlight', () => { wrap('==', '=='); this.hide(); });
-        const w = 5 * 30 + 12;
-        el.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, a.left)) + 'px';
-        el.style.top = Math.max(8, a.top - 40) + 'px';
-        this.el = el;
-      }
-      destroy() { window.clearTimeout(this.t); this.hide(); this.view.dom.removeEventListener('mousedown', this.onDown); document.removeEventListener('mouseup', this.onUp); }
-    });
-    return [pl];
   }
   editorOf(cmView) {
     let ed = null;
@@ -2449,7 +2192,7 @@ module.exports = class WritersDen extends Plugin {
     else if (e.key === 'Enter') kind = 'enter';
     else if (e.key === 'Backspace' || e.key === 'Delete') {
       const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-      if (view && this.hemApplies(view) && this.settings.hem.backspace) return;   // Hemingway blocks it: stay silent
+      if (view && this.hem.applies(view) && this.settings.hem.backspace) return;   // Hemingway blocks it: stay silent
       kind = 'back';
     } else if (e.key.length === 1) kind = 'key';
     if (kind) this.playKey(kind, mode);
