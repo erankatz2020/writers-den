@@ -4,8 +4,8 @@
 const { EditorView } = require('@codemirror/view');
 const { hemingway } = require('../../core/src/editor/writing-modes-extension');
 
-/** @param {object} o win, settings, host, tabs() (the tabs, once made), fullscreen(on). */
-function createModes({ win, settings, host, tabs, fullscreen }) {
+/** @param {object} o win, settings, host, tabs() (the tabs, once made), fullscreen(on), onChange(). */
+function createModes({ win, settings, host, tabs, fullscreen, onChange = () => {} }) {
   const doc = win.document, body = doc.body;
   let zen = false, forward = false, wentFull = false, badge = null, count = null;
   const hem = hemingway(host, { on: () => forward });
@@ -26,6 +26,7 @@ function createModes({ win, settings, host, tabs, fullscreen }) {
     if (zen && settings.get().zenFullscreen) { wentFull = true; fullscreen(true); }
     else if (!zen && wentFull) { wentFull = false; fullscreen(false); }
     drawCount();
+    onChange();
     if (zen) { host.ui.notice('Zen: press Esc to come back.'); tabs().focus(); }
   }
 
@@ -40,6 +41,7 @@ function createModes({ win, settings, host, tabs, fullscreen }) {
       badge.addEventListener('click', () => setForward(false));
       tabs().toEnd();   // the caret cannot be moved now, so it starts where the writing goes on
     }
+    onChange();
     host.ui.notice('Hemingway ' + (on ? 'on: forward only' : 'off'));
   }
 

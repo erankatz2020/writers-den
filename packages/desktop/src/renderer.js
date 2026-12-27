@@ -4,6 +4,7 @@ const { installDomHelpers } = require('./dom-helpers');
 const { createPaper } = require('./paper');
 const { createWritingRoom } = require('./writing-room');
 const { createModes } = require('./modes');
+const { createDenBar } = require('./den-bar');
 const { typewriterExtension } = require('../../core/src/editor/writing-modes-extension');
 const { createPopups } = require('./popups');
 const { openSettings } = require('./settings-window');
@@ -25,7 +26,7 @@ const { HomeUI } = require('../../core/src/ui/home');
 
 installDomHelpers(window);
 // The writing page's own look follows the paper too.
-let room = null, modes = null;
+let room = null, modes = null, denBar = null;
 const paper = createPaper(window, () => { if (room) room.apply(); });
 
 const page = document.body.createDiv({ cls: 'wd-app' });
@@ -50,6 +51,7 @@ async function openLibrary(folder) {
   if (layout) layout.destroy();
   tabs = null; home = null; layout = null; finder = null; exportBook = null; citeCommand = null; showSettings = null;
   if (modes) { modes.destroy(); modes = null; }
+  if (denBar) { denBar.destroy(); denBar = null; }
   if (room) { room.destroy(); room = null; }
   if (cards) { cards.dispose(); cards = null; }
   message('Reading ' + folder.name + '…');
@@ -106,7 +108,7 @@ async function openLibrary(folder) {
     showItem: (path) => io.showItem(path),
     zoteroGet: (url, headers) => io.zoteroGet(url, headers),
     editorTarget: () => (tabs ? tabs.editorTarget() : null),
-    repaint: () => { if (tabs) tabs.repaint(); },
+    repaint: () => { if (tabs) tabs.repaint(); if (denBar) denBar.draw(); },
     hoverAt: (el) => { if (cards) cards.citeHoverAt(el); },
     pane: () => (tabs ? tabs.pane : null),
   } });
@@ -135,16 +137,17 @@ async function openLibrary(folder) {
   findButton.addEventListener('click', finder.find);
   const title = () => (home && home.projectPath ? home.projectPath.split('/').pop() : 'Library');
   let shown = null, screens = null;
-  modes = createModes({ win: window, settings, host, tabs: () => tabs, fullscreen: (on) => window.library.setFullScreen(on) });
+  modes = createModes({ win: window, settings, host, tabs: () => tabs, fullscreen: (on) => window.library.setFullScreen(on), onChange: () => { if (denBar) denBar.draw(); } });
   tabs = createTabs(main, next, { editor: { settings: () => settings.get(), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions], complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
     if (!file && !screenTab && shown) home.draw();   // back from a note or a screen: the last lines and counts are new
     shown = file || screenTab;
     // The tabs are still changing hands while this runs; look once they have.
-    setTimeout(() => { if (modes) modes.changed(file); }, 0);
+    setTimeout(() => { if (modes) modes.changed(file); if (denBar) denBar.show(!!file); }, 0);
     setTimeout(sidebars, 0);
   } });
 
   room = createWritingRoom(tabs.pane, settings, window);
+  denBar = createDenBar(main, { settings, modes, run: (name) => (name === 'cite' ? citeCommand(name) : toggleLook(name)), citing: () => !!(settings.get().cite.on && host.cite.loaded()) });
   screens = createScreens({ host, tabs, win: window });
   const showBook = (path) => { tabs.goHome(); home.projectTo(path); };
   // A window already open keeps its own keys.
@@ -168,6 +171,7 @@ async function openLibrary(folder) {
     if (path.startsWith('cite.')) host.citations.repaint();
     screens.changed();
     sidebars();
+    denBar.draw();
   };
   showSettings = () => {
     if (document.querySelector('.modal-container')) return;
@@ -186,9 +190,14 @@ async function openLibrary(folder) {
     else if (name === 'toggle-page') s.pageLook = !s.pageLook;
     else if (name === 'toggle-zen') { modes.setZen(!modes.zen); return; }
     else if (name === 'toggle-hemingway') { modes.setForward(!modes.forward); return; }
-    else return;
+    else if (name === 'next-paper') {
+      const papers = ['auto', 'lamplight', 'parchment', 'library'];
+      s.paper = papers[(papers.indexOf(s.paper) + 1) % papers.length];
+      paper.use(s);
+    } else return;
     settings.save().catch((e) => console.error(e));
     room.apply();
+    denBar.draw();
   };
   const nav = {
     exportBook: (path) => exportBook(path).catch(failed),

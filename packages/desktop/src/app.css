@@ -273,3 +273,9 @@ body.wd-zen-bare .wd-sidebar, body.wd-zen-bare .wd-edge { display: none !importa
 /* Hemingway: a flash when a key is locked, and the sign that it is on. */
 .wd-editor.wr-flash::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 9; box-shadow: inset 0 0 0 4px var(--wd-text-accent); }
 button.wd-hemingway { position: absolute; z-index: 10; inset-block-end: 12px; inset-inline-start: 16px; min-height: 26px; font-size: var(--wd-font-ui-smaller); color: var(--wd-text-accent); }
+
+/* The Den bar under the page. Its chips are plain words; the sign for Hemingway is only needed in Zen, where the bar is away. */
+.wd-main > .wr-denbar { order: 1; }
+.wr-denbar button.wr-chip { flex: none; min-height: 0; padding: 0 2px; border: 0; background: none; font: inherit; color: inherit; }
+.wr-denbar button.wr-chip.is-on { color: var(--wd-text-accent); }
+body:not(.wr-zen) button.wd-hemingway { display: none; }
