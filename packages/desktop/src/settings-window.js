@@ -47,6 +47,7 @@ function sections(actions) {
     ]],
     ['Writing room', 'Zen', 'Hide everything but the page. Turn it on from the View menu; Esc comes back.', [
       toggle('Zen hides the sidebars', '', 'zenHidesSidebars'),
+      choice('Den bar in Zen', 'The row of writing buttons under the page. On hover: it appears when the mouse goes to the bottom edge.', 'zenBar', [['hover', 'Show on hover'], ['show', 'Always show'], ['hide', 'Hide']]),
       toggle('Word count in Zen', 'A faint count of this chapter in the bottom corner.', 'zenCount'),
       toggle('Zen also goes full screen', '', 'zenFullscreen'),
     ]],
