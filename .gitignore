@@ -8,3 +8,6 @@ node_modules/
 # made by "npm run build" (esbuild) from src/plugin.js and src/plugin.css; released, not stored in the repo
 /main.js
 /styles.css
+
+# made by "npm run build:desktop"
+/packages/desktop/dist/

@@ -6,8 +6,10 @@ A long-form writing tool on plain markdown files. One repo, three packages:
   editor extensions, styles. Never import obsidian, electron, or Node's fs/path here.
 - packages/obsidian: the Obsidian plugin. The Plugin class, ItemView and Modal wrappers,
   the settings tab, and host-obsidian.js. Only this package imports obsidian.
-- packages/desktop: the Electron app (not started). Only this package imports electron,
-  except the PDF export call in host-obsidian.js.
+- packages/desktop: the Electron app. `npm run desktop` builds and opens it (scripts/build-desktop.js).
+  src/main.js opens the window; src/renderer.js is the page's script; src/dom-helpers.js gives the core
+  the createDiv-style helpers Obsidian would; src/desktop-vars.css says what each --wd-* name is. Only this
+  package imports electron, except the PDF export call in host-obsidian.js.
 
 ## Where code goes
 - Pure functions (citations, reference files, timeline maths, chapters, wiki names,

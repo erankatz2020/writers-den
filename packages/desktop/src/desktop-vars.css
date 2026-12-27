@@ -1,0 +1,87 @@
+/* The desktop side of the --wd-* names (the plugin's is src/obsidian-vars.css). The colours are the plugin's three looks,
+   chosen by data-paper on the body. packages/desktop/test/desktop-vars.test.js checks no name is left out. */
+body, body[data-paper="parchment"] {
+  --wd-background-primary: #f8f1e1;
+  --wd-background-secondary: #efe5d0;
+  --wd-background-modifier-border: #d6c8ab;
+  --wd-background-modifier-hover: #0000000d;
+  --wd-text-normal: #2b2118;
+  --wd-text-muted: #6b5a48;
+  --wd-text-faint: #9a8a74;
+  --wd-interactive-accent: #9a4f1c;
+  --wd-text-on-accent: #fff8ec;
+  --wd-text-highlight-bg: rgba(255, 200, 40, .35);
+  --wd-shadow-s: 0 10px 30px #3a2a1a33;
+  --wd-text-error: #a52a1f;
+  --wd-text-warning: #8a5a00;
+  --wd-text-success: #2f6b34;
+  --wd-color-red-rgb: 165, 42, 31;
+  --wd-color-green-rgb: 47, 107, 52;
+  --wd-color-orange: #b85c00;
+  --wd-color-yellow: #9a7b00;
+  --wd-color-blue: #2a5d99;
+  --wd-color-pink: #a63d73;
+}
+body[data-paper="lamplight"] {
+  --wd-background-primary: #2a1f18;
+  --wd-background-secondary: #211812;
+  --wd-background-modifier-border: #3a2d24;
+  --wd-background-modifier-hover: #ffffff10;
+  --wd-text-normal: #ecdcc4;
+  --wd-text-muted: #b9a68c;
+  --wd-text-faint: #8a7a64;
+  --wd-interactive-accent: #e8a34a;
+  --wd-text-on-accent: #2a1f18;
+  --wd-text-highlight-bg: rgba(232, 163, 74, .28);
+  --wd-shadow-s: 0 10px 30px #0008;
+}
+body[data-paper="library"] {
+  --wd-background-primary: #182a22;
+  --wd-background-secondary: #13221c;
+  --wd-background-modifier-border: #25392f;
+  --wd-background-modifier-hover: #ffffff10;
+  --wd-text-normal: #d9e6d6;
+  --wd-text-muted: #9fb3a2;
+  --wd-text-faint: #6f8577;
+  --wd-interactive-accent: #c9a14a;
+  --wd-text-on-accent: #182a22;
+  --wd-text-highlight-bg: rgba(201, 161, 74, .28);
+  --wd-shadow-s: 0 10px 30px #0008;
+}
+/* Signal colours on the two dark papers, light enough to read. */
+body[data-paper="lamplight"], body[data-paper="library"] {
+  --wd-text-error: #ff8a7a;
+  --wd-text-warning: #e8c15a;
+  --wd-text-success: #8fcf8a;
+  --wd-color-red-rgb: 255, 138, 122;
+  --wd-color-green-rgb: 143, 207, 138;
+  --wd-color-orange: #f0a050;
+  --wd-color-yellow: #e8c15a;
+  --wd-color-blue: #8ab8ee;
+  --wd-color-pink: #e88bbb;
+}
+/* Names made from the ones above, the same on every paper. */
+body {
+  --wd-background-primary-alt: var(--wd-background-secondary);
+  --wd-background-secondary-alt: var(--wd-background-secondary);
+  --wd-background-modifier-border-hover: var(--wd-text-faint);
+  --wd-background-modifier-active-hover: var(--wd-background-modifier-hover);
+  --wd-text-accent: var(--wd-interactive-accent);
+  --wd-caret-color: var(--wd-text-normal);
+  --wd-inline-title-color: var(--wd-text-normal);
+  --wd-color-red: var(--wd-text-error);
+  --wd-color-green: var(--wd-text-success);
+  --wd-radius-s: 4px;
+  --wd-radius-m: 8px;
+  --wd-radius-l: 12px;
+  --wd-gap: 8px;
+  --wd-font-text: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --wd-font-interface: -apple-system, "Segoe UI", Inter, system-ui, sans-serif;
+  --wd-font-ui: var(--wd-font-interface);
+  --wd-font-monospace: ui-monospace, Menlo, Consolas, monospace;
+  --wd-font-text-size: 18px;
+  --wd-font-ui-smaller: 12px;
+  --wd-font-ui-small: 13px;
+  --wd-font-ui-medium: 15px;
+  --wd-font-ui-large: 20px;
+}
