@@ -40,6 +40,8 @@ export default defineConfig([
       "import/no-nodejs-modules": "off",
       // The helpers set element.style.display, as Obsidian's own show() and hide() do.
       "obsidianmd/no-static-styles-assignment": "off",
+      // There is no Obsidian here to ask which platform this is.
+      "obsidianmd/platform": "off",
       "no-undef": "error",
     },
   },
