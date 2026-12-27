@@ -107,3 +107,13 @@ test('Replace saves what is open first, changes the chapters, and can be undone'
   assert.match(read(), /The first line/);
   assert.deepStrictEqual(calls, ['flush', 'flush', 'flush']);
 });
+
+test('the book screen opens the planning screens in their tabs, making an outline first if there is none', async (t) => {
+  const { host, vault, there, calls } = await library(t, BOOK, { screen: (kind, book) => calls.push(kind + ':' + book) });
+  await host.home.openOutline();
+  assert.ok(there('Heist/Outline.md'));
+  await host.home.openOrganizer();
+  await host.home.openCorkboard();
+  host.shelf.openOutline(vault.files.get('Heist/Outline.md'));
+  assert.deepStrictEqual(calls.filter((c) => !c.startsWith('book:')), ['outline:Heist', 'organizer:Heist', 'corkboard:Heist', 'outline:Heist']);
+});

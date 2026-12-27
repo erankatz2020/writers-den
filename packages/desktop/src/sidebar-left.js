@@ -3,7 +3,7 @@
 function createLeftSidebar(el, { host, home, nav }) {
   let turn = 0;
 
-  async function draw(book, active) {
+  async function draw(book, active, screen) {
     const mine = ++turn;
     const folder = host.files.get(book);
     if (!folder) { el.empty(); return; }
@@ -42,13 +42,14 @@ function createLeftSidebar(el, { host, home, nav }) {
     const outline = host.pf.findOutlines(folder)[0];
     const at = (f) => !!f && !!active && f.path === active.path;
 
-    row('list', 'The book · Contents', () => nav.book(book), { on: !active });
+    row('list', 'The book · Contents', () => nav.book(book), { on: !active && !screen });
     group('Write');
     row('book-open', 'Manuscript', () => nav.manuscript(book), { on: at(manuscript), count: words >= 1000 ? (words / 1000).toFixed(1) + 'k' : words || '' });
     for (const f of chapters) row('file-text', f.basename, () => nav.open(f), { on: at(f) });
     group('Plan');
-    row('list-tree', 'Outline', () => nav.outline(book), { on: at(outline) });
-    row('layout-grid', 'Corkboard', () => host.home.openCorkboard());
+    row('list-tree', 'Outline', () => nav.screen('outline', book), { on: screen === 'outline' || at(outline) });
+    row('table-properties', 'Organizer', () => nav.screen('organizer', book), { on: screen === 'organizer' });
+    row('layout-grid', 'Corkboard', () => nav.screen('corkboard', book), { on: screen === 'corkboard' });
     row('clock', 'Timeline', () => host.timeline.open(book));
     group('World');
     row('users', 'Wiki', () => host.home.openWiki(book), { count: entries || '' });

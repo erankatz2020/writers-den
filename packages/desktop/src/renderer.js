@@ -10,6 +10,7 @@ const { createLeftSidebar } = require('./sidebar-left');
 const { createRightSidebar } = require('./sidebar-right');
 const { createDesktopHost } = require('./host');
 const { createFindPanel } = require('./find-panel');
+const { createScreens } = require('./screens');
 const { setIcon } = require('./icons');
 const { loadSettings } = require('./settings');
 const { HomeUI } = require('../../core/src/ui/home');
@@ -55,8 +56,9 @@ async function openLibrary(folder) {
   let context = null, left = null, right = null, tree = null, loose = null;
   function sidebars() {
     if (!tabs || !left) return;
-    const file = tabs.activeFile();
-    if (file) { const folder = host.project.folderOf(file); if (folder) context = folder.path; }
+    const file = tabs.activeFile(), screenTab = tabs.activeView();
+    if (screenTab) context = screenTab.book || null;
+    else if (file) { const folder = host.project.folderOf(file); if (folder) context = folder.path; }
     else context = home.projectPath;
     if (context && !next.files.get(context)) context = null;
     // Outside any book there is no tree, so the plain list of notes stands in. The Library has the page to itself.
@@ -64,7 +66,7 @@ async function openLibrary(folder) {
     tree.toggle(!!context);
     loose.toggle(listed);
     layout.show(context || '', !!context || listed, !!context || listed);
-    if (context) left.draw(context, file).catch(failedDraw);
+    if (context) left.draw(context, file, screenTab && screenTab.kind).catch(failedDraw);
     if (listed) list.select(file);
     if (context || listed) right.show(context);
     if (finder) finder.refresh();   // "This chapter" and "This book" are the ones now in front
@@ -80,7 +82,9 @@ async function openLibrary(folder) {
     insert: (text) => tabs.insert(text),
     openSelecting: (file, find) => tabs.openSelecting(file, find),
     redrawNotepad: () => right.refresh(),
-    flush: () => tabs.flush(),  } });
+    flush: () => tabs.flush(),
+    screen: (kind, book, file) => screens.show(kind, book, file),
+  } });
   home = new HomeUI(host, screen, {
     retitle: () => { tabs.redraw(); sidebars(); },
     openHere: openNote,
@@ -103,14 +107,15 @@ async function openLibrary(folder) {
   setIcon(findButton, 'search');
   findButton.addEventListener('click', finder.find);
   const title = () => (home && home.projectPath ? home.projectPath.split('/').pop() : 'Library');
-  let shown = null;
-  tabs = createTabs(main, next, { home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file) => {
-    if (!file && shown) home.draw();   // back from a note: the last lines and counts are new
-    shown = file;
+  let shown = null, screens = null;
+  tabs = createTabs(main, next, { home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
+    if (!file && !screenTab && shown) home.draw();   // back from a note or a screen: the last lines and counts are new
+    shown = file || screenTab;
     // The tabs are still changing hands while this runs; look once they have.
     setTimeout(sidebars, 0);
   } });
 
+  screens = createScreens({ host, tabs, win: window });
   const showBook = (path) => { tabs.goHome(); home.projectTo(path); };
   const nav = {
     open: openNote,
@@ -122,7 +127,7 @@ async function openLibrary(folder) {
       if (found) host.shelf.openManuscript(found);
       else await home.createKind('manuscript', folder, path);
     },
-    outline: async (path) => host.workspace.openFile(host.pf.findOutlines(next.files.get(path))[0] || await host.wk.createOutline(next.files.get(path))),
+    screen: (kind, path) => screens.show(kind, path),
     sources: () => host.ui.notice('Sources and citations come in a later version of the desktop app.'),
   };
   tree = layout.left.createDiv({ cls: 'wd-pane' });
@@ -144,6 +149,7 @@ async function openLibrary(folder) {
       if (structure) list.draw();
       structure = false;
       sidebars();
+      screens.changed();
     }, 400);
   });
 }

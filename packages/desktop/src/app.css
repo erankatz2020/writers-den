@@ -217,3 +217,9 @@ button.wd-find-button + .wd-slot-right { margin-inline-start: 0; }
 .wd-find-scopes button { flex: 1; cursor: pointer; }
 .wd-find-scopes button[aria-pressed='true'] { background: var(--wd-background-modifier-hover); border-color: var(--wd-interactive-accent); font-weight: 600; }
 .wd-find-scopes button:disabled { opacity: 0.45; cursor: default; }
+
+/* A planning screen in its tab. */
+.wd-screen { flex: 1; min-height: 0; overflow: hidden; }
+.wd-screen > div { height: 100%; box-sizing: border-box; }
+.wr-ol-view .wr-og-btn.is-on { color: var(--wd-text-normal); }
+.wd-screen { accent-color: var(--wd-interactive-accent); }
