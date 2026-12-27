@@ -102,7 +102,54 @@ function createPopups(doc, { setIcon }) {
     });
   }
 
-  return { dialog, menu, notice, pick };
+  // A search window the core drives: spec has placeholder, instructions, keys ({ modifiers, key, run }), mount(ctl),
+  // suggestions(q), render(item, el) and choose(item). The window stays open until the core closes it.
+  function suggest(spec) {
+    dialog({
+      cls: 'wd-pick',
+      build(c, ctl) {
+        const input = c.createEl('input', { cls: 'wd-pick-input', attr: { type: 'text', placeholder: spec.placeholder || '', dir: 'auto' } });
+        const list = c.createDiv({ cls: 'wd-pick-list' });
+        let shown = [], at = 0;
+        const mark = () => { Array.from(list.children).forEach((el, i) => el.toggleClass('is-selected', i === at)); if (list.children[at]) list.children[at].scrollIntoView({ block: 'nearest' }); };
+        const draw = () => {
+          shown = spec.suggestions(input.value) || [];
+          at = 0;
+          list.empty();
+          shown.forEach((item, i) => {
+            const row = list.createDiv({ cls: 'menu-item wd-suggest-item' });
+            spec.render(item, row);
+            row.addEventListener('mousemove', () => { if (at !== i) { at = i; mark(); } });
+            row.addEventListener('click', () => spec.choose(item));
+          });
+          mark();
+        };
+        const api = {
+          close: ctl.close,
+          inputEl: input,
+          selected: () => shown[at] || null,
+          reset: () => { input.value = ''; draw(); input.focus(); },
+          addAbove: (cls) => { const el = c.createDiv({ cls }); c.insertBefore(el, input); return el; },
+        };
+        if (spec.instructions) {
+          const help = c.createDiv({ cls: 'wd-pick-help' });
+          for (const i of spec.instructions) { const s = help.createSpan(); s.createEl('b', { text: i.command }); s.appendText(' ' + i.purpose); }
+        }
+        input.addEventListener('input', draw);
+        input.addEventListener('keydown', (e) => {
+          const key = (spec.keys || []).find((k) => k.key === e.key && k.modifiers.every((m) => e[m.toLowerCase() + 'Key']));
+          if (key) { e.preventDefault(); key.run(); return; }
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (shown.length) at = (at + (e.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length; mark(); }
+          else if (e.key === 'Enter' && !e.shiftKey && shown[at]) { e.preventDefault(); spec.choose(shown[at]); }
+        });
+        if (spec.mount) spec.mount(api);
+        draw();
+        doc.defaultView.setTimeout(() => input.focus(), 0);
+      },
+    });
+  }
+
+  return { dialog, menu, notice, pick, suggest };
 }
 
 module.exports = { createPopups };

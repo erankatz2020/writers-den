@@ -13,13 +13,15 @@ const { createFindPanel } = require('./find-panel');
 const { createScreens } = require('./screens');
 const { setIcon } = require('./icons');
 const { loadSettings } = require('./settings');
+const { citeExtension } = require('../../core/src/editor/cite-extension');
+const { HoverCards } = require('../../core/src/ui/hover-cards');
 const { HomeUI } = require('../../core/src/ui/home');
 
 installDomHelpers(window);
 followSystemPaper(window);
 
 const page = document.body.createDiv({ cls: 'wd-app' });
-let vault = null, tabs = null, list = null, home = null, layout = null, finder = null, exportBook = null;
+let vault = null, tabs = null, list = null, home = null, layout = null, finder = null, exportBook = null, cards = null, citeCommand = null;
 
 function message(text) {
   page.empty();
@@ -38,7 +40,8 @@ async function openLibrary(folder) {
   if (home) home.close();
   if (tabs) tabs.destroy();
   if (layout) layout.destroy();
-  tabs = null; home = null; layout = null; finder = null; exportBook = null;
+  tabs = null; home = null; layout = null; finder = null; exportBook = null; citeCommand = null;
+  if (cards) { cards.dispose(); cards = null; }
   message('Reading ' + folder.name + '…');
   const io = window.library.io(folder.path);
   const next = createVault(io);
@@ -89,6 +92,10 @@ async function openLibrary(folder) {
     openPdf: (path) => io.openPdf(path),
     printPdf: (path, pageNumbers) => io.printPdf(path, pageNumbers),
     showItem: (path) => io.showItem(path),
+    zoteroGet: (url, headers) => io.zoteroGet(url, headers),
+    editorTarget: () => (tabs ? tabs.editorTarget() : null),
+    repaint: () => { if (tabs) tabs.repaint(); },
+    hoverAt: (el) => { if (cards) cards.citeHoverAt(el); },
   } });
   home = new HomeUI(host, screen, {
     retitle: () => { tabs.redraw(); sidebars(); },
@@ -113,7 +120,7 @@ async function openLibrary(folder) {
   findButton.addEventListener('click', finder.find);
   const title = () => (home && home.projectPath ? home.projectPath.split('/').pop() : 'Library');
   let shown = null, screens = null;
-  tabs = createTabs(main, next, { home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
+  tabs = createTabs(main, next, { editor: { extensions: [citeExtension(host, host.citations.editorHooks)], complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
     if (!file && !screenTab && shown) home.draw();   // back from a note or a screen: the last lines and counts are new
     shown = file || screenTab;
     // The tabs are still changing hands while this runs; look once they have.
@@ -124,6 +131,16 @@ async function openLibrary(folder) {
   const showBook = (path) => { tabs.goHome(); home.projectTo(path); };
   // A window already open keeps its own keys.
   exportBook = async (path) => { if (!document.querySelector('.modal-container')) await host.shelf.openCompile(path ? next.files.get(path) : null); };
+  // The card shown over a citation. The copy of the sources is read in the background, so opening does not wait for it.
+  cards = new HoverCards(host);
+  cards.start();
+  citeCommand = (name) => {
+    if (document.querySelector('.modal-container')) return;
+    if (name === 'cite' || name === 'cite-narrative') host.citations.open(name === 'cite-narrative').catch(failed);
+    else if (name === 'cite-library') host.citations.library();
+    else if (name === 'cite-style') host.citations.style();
+    else if (name === 'cite-sources') host.citations.sources();
+  };
   const nav = {
     exportBook: (path) => exportBook(path).catch(failed),
     open: openNote,
@@ -136,7 +153,7 @@ async function openLibrary(folder) {
       else await home.createKind('manuscript', folder, path);
     },
     screen: (kind, path) => screens.show(kind, path),
-    sources: () => host.ui.notice('Sources and citations come in a later version of the desktop app.'),
+    sources: () => host.citations.sources(),
   };
   tree = layout.left.createDiv({ cls: 'wd-pane' });
   loose = layout.left.createDiv({ cls: 'wd-pane wd-side' });
@@ -145,6 +162,7 @@ async function openLibrary(folder) {
   list = createFileList(loose, next, { folder, choose, open: openNote });
   await home.draw();
   sidebars();
+  host.citations.load().catch(failed);
 
   // After changes on disk, draw again what shows them (a note being typed in only changes its own counts).
   let pending = 0, structure = false;
@@ -177,6 +195,7 @@ window.library.onCommand((name) => {
   if (name === 'open-folder') choose().catch(failed);
   if (!tabs) return;
   if (name === 'save') tabs.saveActive();
+  if (name.startsWith('cite') && citeCommand) citeCommand(name);
   if (name === 'export' && exportBook) exportBook().catch(failed);
   if (name === 'find' && finder) finder.find();
   if (name === 'replace' && finder) finder.replace();  if (name === 'close-tab') tabs.closeActive();

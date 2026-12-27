@@ -179,3 +179,23 @@ test('a book can be exported to every format', async (t) => {
   assert.deepStrictEqual(printed, [['Heist/_export/Out.html', true]]);
   assert.ok(!(await vault.raw.exists('Heist/_export/Out.html')));
 });
+
+test('citations come from a reference file, and an export formats them', async (t) => {
+  const files = { ...BOOK, 'refs.bib': '@book{lev2020, author = {Lev, Dana}, title = {Quiet Rooms}, year = {2020}, publisher = {Kite}}', 'Heist/Chapters/Zed.md': 'As shown [@lev2020].' };
+  const { host, vault } = await library(t, files, { flush: async () => {} });
+  host.settings.get().cite.file = 'refs.bib';
+  host.settings.get().cite.source = 'file';
+  await host.citations.load();
+  assert.strictEqual(host.cite.item('lev2020').t, 'Quiet Rooms');
+  const folder = vault.files.get('Heist');
+  const out = await host.project.compile(folder, await host.pf.exCollect(folder), { title: 'Out', format: 'md' });
+  const text = await vault.raw.read(out.path);
+  assert.match(text, /\(Lev, 2020\)/);
+  assert.match(text, /Quiet Rooms/);
+});
+
+test('only Zotero on this computer can be read', () => {
+  const { zoteroUrl } = require('../src/zotero-http');
+  assert.ok(zoteroUrl('http://127.0.0.1:23119/api/users/0/items'));
+  for (const bad of ['http://example.com/api/x', 'https://localhost/api/x', 'http://127.0.0.1:23119/connector/x', 'file:///etc/passwd']) assert.throws(() => zoteroUrl(bad));
+});

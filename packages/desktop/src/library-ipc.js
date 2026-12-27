@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { app, dialog, ipcMain, shell, BrowserWindow } = require('electron');
 const { createLibraryFs } = require('./library-fs');
+const { zoteroGet } = require('./zotero-http');
 
 const CALLS = ['stat', 'scan', 'read', 'readBinary', 'write', 'create', 'mkdir', 'rename', 'remove', 'trash', 'list'];
 
@@ -50,6 +51,7 @@ function serveLibrary() {
     if (!disk || wanted !== folder) throw new Error('That library folder is no longer open');
     // Handing a file to the computer can run it, so only a PDF goes.
     if (method === 'openPdf') return shell.openPath(disk.pdfPath(args[0])).then((failed) => { if (failed) throw new Error(failed); });
+    if (method === 'zoteroGet') return zoteroGet(args[0], args[1]);
     if (method === 'showItem') return shell.showItemInFolder(disk.itemPath(args[0]));
     if (method === 'printPdf') return printPdf(disk.htmlPath(args[0]), args[1]);
     if (!CALLS.includes(method)) throw new Error('No such call: ' + method);
