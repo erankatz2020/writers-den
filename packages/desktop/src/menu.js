@@ -17,7 +17,10 @@ function setMenu() {
     ] },
     { role: 'editMenu' },
     // No Reload: it would throw away what is not saved yet.
-    { label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }])] },
+    { label: 'View', submenu: [
+      { label: 'Show or Hide Left Sidebar', accelerator: 'CmdOrCtrl+\\', click: send('left-sidebar') },
+      { label: 'Show or Hide Right Sidebar', accelerator: 'Shift+CmdOrCtrl+\\', click: send('right-sidebar') },
+      { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }])] },
     { role: 'windowMenu' },
   ]));
 }

@@ -13,7 +13,7 @@ A long-form writing tool on plain markdown files. One repo, three packages:
   is the disk and watcher (main process), src/library-ipc.js and src/preload.js join them. Editing:
   src/documents.js (open notes and saving: never over text the writer has not seen), src/tabs.js, src/editor.js
   (CodeMirror), src/save-on-close.js, src/live-preview.js (hides the Markdown marks away from the caret) and src/format.js
-  (formatting keys and the menu over selected text; the rules are core/src/editor/formatting.js), src/link-suggest.js (the notes offered after [[). The Library and book screens are the core's HomeUI in the first tab; src/host.js is the desktop's Host (add a group there when a screen needs it), with src/popups.js (dialogs, menus, notices), src/icons.js (lucide), src/markdown-view.js and src/settings.js (kept in the library's .writers-den folder). src/file-list.js is temporary until the sidebars. Only this
+  (formatting keys and the menu over selected text; the rules are core/src/editor/formatting.js), src/link-suggest.js (the notes offered after [[). The Library and book screens are the core's HomeUI in the first tab; src/host.js is the desktop's Host (add a group there when a screen needs it), with src/popups.js (dialogs, menus, notices), src/icons.js (lucide), src/markdown-view.js and src/settings.js (kept in the library's .writers-den folder). The sidebars are src/layout.js (open and closed, remembered per book), src/sidebar-left.js (the book's tree) and src/sidebar-right.js (the core's NotepadUI, a wiki list, progress); src/file-list.js stands in for the tree beside a note that is in no book. Only this
   package imports electron, except the PDF export call in host-obsidian.js.
 
 ## Where code goes

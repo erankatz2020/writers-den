@@ -84,3 +84,13 @@ test('markdown is shown as elements, never as HTML', () => {
   assert.match(el.textAll(), /<img src=x>/);
   assert.doesNotMatch(el.textAll(), /not shown/);
 });
+
+test('the Notepad follows the book in front, and looking at it makes no file', async (t) => {
+  const { host, there } = await library(t, BOOK);
+  assert.strictEqual(host.notepad.label(), 'Heist');
+  assert.strictEqual(await host.notepad.read(), '# Notepad\n');
+  assert.strictEqual(there('Heist/_notepad.md'), false);
+  await host.notepad.update((m) => { m.tasks.push({ done: false, text: 'Check the vault' }); });
+  assert.match(await host.notepad.read(), /- \[ \] Check the vault/);
+  assert.ok(there('Heist/_notepad.md'));
+});

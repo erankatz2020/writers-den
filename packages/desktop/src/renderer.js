@@ -5,6 +5,10 @@ const { followSystemPaper } = require('./paper');
 const { createVault } = require('./vault');
 const { createTabs } = require('./tabs');
 const { createFileList } = require('./file-list');
+const { createLayout } = require('./layout');
+const { createLeftSidebar } = require('./sidebar-left');
+const { createRightSidebar } = require('./sidebar-right');
+const { setIcon } = require('./icons');
 const { createDesktopHost } = require('./host');
 const { loadSettings } = require('./settings');
 const { HomeUI } = require('../../core/src/ui/home');
@@ -13,7 +17,7 @@ installDomHelpers(window);
 followSystemPaper(window);
 
 const page = document.body.createDiv({ cls: 'wd-app' });
-let vault = null, tabs = null, list = null, home = null;
+let vault = null, tabs = null, list = null, home = null, layout = null;
 
 function message(text) {
   page.empty();
@@ -30,45 +34,98 @@ async function openLibrary(folder) {
   if (!folder) return welcome();
   if (home) home.close();
   if (tabs) tabs.destroy();
-  tabs = null; home = null;
+  if (layout) layout.destroy();
+  tabs = null; home = null; layout = null;
   message('Reading ' + folder.name + '…');
   const next = createVault(window.library.io(folder.path));
   vault = next;
   await next.load();
   const settings = await loadSettings(next.raw);
   page.empty();
-  const side = page.createDiv({ cls: 'wd-side' }), main = page.createDiv({ cls: 'wd-main' });
+  const main = createDiv({ cls: 'wd-main' });
   const screen = createDiv({ cls: 'wr-home wd-home' });
+  layout = createLayout(page, main, { win: window, setIcon });
   const openNote = (file) => tabs.open(file).catch((e) => window.alert('The note could not be opened: ' + e.message));
+  const failedDraw = (e) => console.error(e);
+
+  // The book the sidebars are about: that of the note in front, else the one the first tab has open. A note outside
+  // every book (a shared wiki entry, a loose note) keeps the book you came from.
+  let context = null, left = null, right = null, tree = null, loose = null;
+  function sidebars() {
+    if (!tabs || !left) return;
+    const file = tabs.activeFile();
+    if (file) { const folder = host.project.folderOf(file); if (folder) context = folder.path; }
+    else context = home.projectPath;
+    if (context && !next.files.get(context)) context = null;
+    // Outside any book there is no tree, so the plain list of notes stands in. The Library has the page to itself.
+    const listed = !context && !!file;
+    tree.toggle(!!context);
+    loose.toggle(listed);
+    layout.show(context || '', !!context || listed, !!context || listed);
+    if (context) left.draw(context, file).catch(failedDraw);
+    if (listed) list.select(file);
+    if (context || listed) right.show(context);
+  }
+
   const host = createDesktopHost({ vault: next, settings, doc: document, app: {
     openNote,
     showBook: (path) => { tabs.goHome(); home.projectTo(path); },
     currentProject: () => home.projectPath,
     closeUnder: (inside) => tabs.closeUnder(inside),
+    contextProject: () => context,
+    activeFile: () => tabs.activeFile(),
+    insert: (text) => tabs.insert(text),
+    openSelecting: (file, find) => tabs.openSelecting(file, find),
+    redrawNotepad: () => right.refresh(),
   } });
   home = new HomeUI(host, screen, {
-    retitle: () => tabs.redraw(),
+    retitle: () => { tabs.redraw(); sidebars(); },
     openHere: openNote,
     pickUp: (file) => tabs.openAtEnd(file),
   });
   const title = () => (home && home.projectPath ? home.projectPath.split('/').pop() : 'Library');
-  // The list of notes stays beside a note; the Library and the book have the page to themselves.
   let shown = null;
-  tabs = createTabs(main, next, { home: { el: screen, title }, onActive: (file) => {
-    side.toggle(!!file);
-    if (list) list.select(file);
+  tabs = createTabs(main, next, { home: { el: screen, title }, ends: layout.buttons, onActive: (file) => {
     if (!file && shown) home.draw();   // back from a note: the last lines and counts are new
     shown = file;
+    // The tabs are still changing hands while this runs; look once they have.
+    setTimeout(sidebars, 0);
   } });
-  side.toggle(false);
-  list = createFileList(side, next, { folder, choose, open: openNote });
+
+  const showBook = (path) => { tabs.goHome(); home.projectTo(path); };
+  const nav = {
+    open: openNote,
+    book: showBook,
+    library: () => showBook(null),
+    bookTab: (path, name) => { showBook(path); home.bookTab = name; home.draw(); },
+    manuscript: async (path) => {
+      const folder = next.files.get(path), found = host.pf.findManuscripts(folder)[0];
+      if (found) host.shelf.openManuscript(found);
+      else await home.createKind('manuscript', folder, path);
+    },
+    outline: async (path) => host.workspace.openFile(host.pf.findOutlines(next.files.get(path))[0] || await host.wk.createOutline(next.files.get(path))),
+    sources: () => host.ui.notice('Sources and citations come in a later version of the desktop app.'),
+  };
+  tree = layout.left.createDiv({ cls: 'wd-pane' });
+  loose = layout.left.createDiv({ cls: 'wd-pane wd-side' });
+  left = createLeftSidebar(tree, { host, home, nav });
+  right = createRightSidebar(layout.right, { host, home, nav });
+  list = createFileList(loose, next, { folder, choose, open: openNote });
   await home.draw();
-  let pending = false;
+  sidebars();
+
+  // After changes on disk, draw again what shows them (a note being typed in only changes its own counts).
+  let pending = 0, structure = false;
   next.files.onChange((type) => {
     if (tabs && vault === next && tabs.onHome()) home.later();
-    if (pending || type === 'modify') return;
-    pending = true;
-    setTimeout(() => { pending = false; if (vault === next) list.draw(); }, 50);
+    if (type !== 'modify') structure = true;
+    clearTimeout(pending);
+    pending = setTimeout(() => {
+      if (vault !== next) return;
+      if (structure) list.draw();
+      structure = false;
+      sidebars();
+    }, 400);
   });
 }
 
@@ -87,6 +144,8 @@ window.library.onCommand((name) => {
   if (!tabs) return;
   if (name === 'save') tabs.saveActive();
   if (name === 'close-tab') tabs.closeActive();
+  if (name === 'left-sidebar') layout.toggle('left');
+  if (name === 'right-sidebar') layout.toggle('right');
 });
 // The window is closing: save, then say whether everything is on disk.
 window.library.onFlush(async () => {

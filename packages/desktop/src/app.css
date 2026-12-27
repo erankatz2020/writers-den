@@ -25,7 +25,7 @@ button.wd-open {
   font: var(--wd-font-ui-medium) var(--wd-font-interface);
   cursor: pointer;
 }
-.wd-side { width: 250px; flex: none; overflow: auto; padding: 8px; background: var(--wd-background-secondary); border-inline-end: 1px solid var(--wd-background-modifier-border); }
+.wd-side { overflow: auto; padding: 8px; }
 .wd-library { padding: 4px 6px 8px; color: var(--wd-text-muted); font: italic var(--wd-font-ui-large) var(--wd-font-text); }
 button.wd-row { display: flex; gap: 4px; width: 100%; padding: 3px 6px; border: 0; border-radius: var(--wd-radius-s); background: none; color: var(--wd-text-normal); font: var(--wd-font-ui-small) var(--wd-font-interface); text-align: start; cursor: pointer; }
 button.wd-row:hover, button.wd-row.is-active { background: var(--wd-background-modifier-hover); }
@@ -116,3 +116,75 @@ button.menu-item { display: flex; justify-content: flex-start; width: 100%; bord
 .wr-ex-new .wr-ex-row:has(.setting-item-description) { display: none !important; }   /* sources: with citations (step 11) */
 .modal :where(input, textarea, select) { box-sizing: border-box; max-width: 100%; }
 .wr-ex-new .wr-ex-row:has(input[type="checkbox"]):has(+ .wr-ex-status) { display: none; }   /* "Turn the Den on": the desktop app has no Den yet */
+
+/* ---- sidebars ---- */
+.wd-app { position: relative; }
+.wd-sidebar { flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--wd-background-secondary); }
+.wd-left { width: 236px; border-inline-end: 1px solid var(--wd-background-modifier-border); }
+.wd-right { width: 288px; border-inline-start: 1px solid var(--wd-background-modifier-border); }
+.wd-app.is-tight > .wd-sidebar { position: absolute; inset-block: 0; z-index: 20; box-shadow: 0 0 26px #0004; }
+.wd-app.is-tight > .wd-left { inset-inline-start: 0; }
+.wd-app.is-tight > .wd-right { inset-inline-end: 0; }
+.wd-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.wd-pane.wd-side { display: block; }
+.wd-pane[hidden], .wd-sidebar[hidden] { display: none; }
+button.wd-toggle { flex: none; position: sticky; z-index: 1; display: grid; place-items: center; width: 40px; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: var(--wd-background-secondary); color: var(--wd-text-muted); cursor: pointer; }
+button.wd-toggle svg { width: 20px; height: 20px; }
+button.wd-toggle:hover { color: var(--wd-text-normal); }
+button.wd-toggle.is-off { opacity: .55; }
+button.wd-toggle-left { inset-inline-start: 0; }
+button.wd-toggle-right { inset-inline-end: 0; margin-inline-start: auto; }
+button.wd-edge { flex: none; align-self: center; width: 10px; height: 64px; padding: 0; border: 1px solid var(--wd-background-modifier-border); background: var(--wd-background-secondary); box-shadow: none; cursor: pointer; }
+button.wd-edge:hover { background: var(--wd-interactive-accent); }
+button.wd-edge-left { border-radius: 0 8px 8px 0; margin-inline-end: -10px; z-index: 5; }
+button.wd-edge-right { border-radius: 8px 0 0 8px; margin-inline-start: -10px; z-index: 5; }
+
+.wd-book { display: flex; align-items: center; gap: 4px; padding: 8px; border-bottom: 1px solid var(--wd-background-modifier-border); }
+.wd-book button { display: flex; align-items: center; gap: 8px; border: 0; background: none; box-shadow: none; color: var(--wd-text-normal); padding: 4px; cursor: pointer; }
+button.wd-book-name { flex: 1; min-width: 0; text-align: start; font: 600 14px var(--wd-font-text); }
+.wd-book-library { color: var(--wd-text-faint); }
+.wd-tree { flex: 1; overflow: auto; padding: 8px 6px; }
+.wd-tree h4 { margin: 12px 8px 4px; font: 600 10px var(--wd-font-interface); letter-spacing: .08em; text-transform: uppercase; color: var(--wd-text-faint); }
+.wd-tree button.wd-row { align-items: center; gap: 8px; box-shadow: none; }
+.wd-ico { flex: none; display: inline-grid; place-items: center; color: var(--wd-text-muted); }
+.wd-ico svg { width: 15px; height: 15px; }
+.wd-label { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wd-count { color: var(--wd-text-faint); }
+
+.wd-itabs { flex: none; display: flex; border-bottom: 1px solid var(--wd-background-modifier-border); }
+.wd-itabs button { flex: 1; padding: 8px 4px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; color: var(--wd-text-muted); cursor: pointer; }
+.wd-itabs button.is-active { border-bottom-color: var(--wd-interactive-accent); color: var(--wd-text-normal); }
+.wd-ipane { flex: 1; min-height: 0; overflow: auto; padding: 12px; font-size: var(--wd-font-ui-small); }
+.wd-ipane[hidden] { display: none; }
+.wd-ipane .clickable-icon { display: inline-grid; place-items: center; padding: 4px; border-radius: var(--wd-radius-s); color: var(--wd-text-muted); cursor: pointer; }
+.wd-ipane .clickable-icon:hover { background: var(--wd-background-modifier-hover); }
+.wd-ipane .clickable-icon svg { width: 15px; height: 15px; }
+.wd-ipane input:not([type="checkbox"]), .wd-ipane textarea { box-sizing: border-box; }
+input.wd-wsearch { width: 100%; margin-block-end: 8px; }
+button.wd-wrow { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: none; box-shadow: none; color: var(--wd-text-normal); text-align: start; cursor: pointer; }
+button.wd-wrow:hover, button.wd-wrow.is-active { background: var(--wd-background-primary); }
+.wd-wrow em { color: var(--wd-text-faint); }
+button.wd-link { display: block; margin-block-start: 8px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--wd-text-accent); cursor: pointer; }
+.wd-card { margin-block: 8px; padding: 10px 12px; border: 1px solid var(--wd-background-modifier-border); border-radius: var(--wd-radius-m); background: var(--wd-background-primary); }
+.wd-card h4 { margin: 0 0 2px; font: 600 18px var(--wd-font-text); }
+.wd-card small { display: block; color: var(--wd-text-muted); }
+.wd-card b { font-size: 15px; }
+.wd-excerpt { font-family: var(--wd-font-text); }
+.wd-bar { height: 8px; margin-block: 6px; border-radius: 4px; overflow: hidden; background: var(--wd-background-modifier-border); }
+.wd-bar i { display: block; height: 100%; background: var(--wd-interactive-accent); }
+button.wd-book-name { justify-content: flex-start; }
+.wd-ipane .wr-np-tab { white-space: nowrap; padding-inline: 4px; }
+/* The open book beside one or two sidebars: the rail goes above it, and the margins shrink. */
+.wd-home { container-type: inline-size; }
+@container (max-width: 920px) {
+  .wr-dk { gap: 14px; padding: 12px; }
+  .wr-hm-top { margin-bottom: 12px; }
+  .wr-dk-rail { width: 100%; flex-direction: row; flex-wrap: wrap; justify-content: center; padding-top: 0; }
+  .wr-dk-rbtn.is-new { margin-top: 0; }
+  .wr-bk-tabs { padding-inline-start: 0; justify-content: flex-end; }
+  .wr-np-page { padding: 28px 22px; }
+}
+@container (max-width: 500px) {
+  .wr-np-book { flex-wrap: wrap; height: auto; }
+  .wr-np-page { flex-basis: 100%; }
+}

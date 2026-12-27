@@ -11,7 +11,7 @@ const WORDS = {
 };
 
 // home: { el, title() } - the first tab, which cannot be closed: the Library, or the book it has open.
-function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m) => window.confirm(m) } = {}) {
+function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m) => window.confirm(m), ends = null } = {}) {
   const bar = el.createDiv({ cls: 'wd-tabs', attr: { role: 'tablist' } });
   const warning = el.createDiv({ cls: 'wd-warning', attr: { role: 'alert' } });
   const host = el.createDiv({ cls: 'wd-editor' });
@@ -48,6 +48,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
 
   function draw() {
     bar.empty();
+    if (ends) bar.appendChild(ends.left);   // the sidebar buttons, at the two ends of the bar
     if (home) {
       const item = bar.createDiv({ cls: 'wd-tab wd-tab-home' + (active ? '' : ' is-active'), attr: { role: 'tab', 'aria-selected': String(!active) } });
       item.createSpan({ text: home.title(), attr: { dir: 'auto' } });
@@ -61,6 +62,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
       x.addEventListener('click', (e) => { e.stopPropagation(); close(tab); });
       item.addEventListener('click', () => show(tab));
     }
+    if (ends) bar.appendChild(ends.right);
     warning.empty();
     const doc = active && active.doc;
     warning.toggle(!!(doc && doc.problem));
@@ -136,7 +138,26 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     view.dispatch({ selection: { anchor: view.state.doc.length }, scrollIntoView: true });
   }
 
+  // Text from the Notepad, put where the caret is. False when no note is showing.
+  function insert(text) {
+    if (!active) return false;
+    view.dispatch(view.state.replaceSelection(text), { scrollIntoView: true });
+    view.focus();
+    return true;
+  }
+
+  // Open a note and select what find() points at in its text: { from, to }, or null.
+  async function openSelecting(file, find) {
+    await openFile(file);
+    const at = find(view.state.doc.toString());
+    if (at) view.dispatch({ selection: { anchor: at.from, head: at.to }, scrollIntoView: true });
+    return !!at;
+  }
+
   return {
+    insert,
+    openSelecting,
+    activeFile: () => (active ? active.doc.file : null),
     open: openFile,
     openAtEnd,
     goHome,
