@@ -18,7 +18,8 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
   if (home) el.appendChild(home.el);
   const none = el.createDiv({ cls: 'wd-none', text: 'Choose a note to open it.' });
   const view = new EditorView({ parent: host });
-  const tabs = [];   // { doc, state, scroll }
+  // A tab is a note ({ doc, state, scroll }) or a screen ({ view: { el, title, shown(), closed() } }).
+  const tabs = [];
   let active = null;
 
   const docs = createDocuments(vault.files, { onState: () => draw(), onReload: reload });
@@ -55,6 +56,13 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
       item.addEventListener('click', () => goHome());
     }
     for (const tab of tabs) {
+      if (tab.view) {
+        const item = bar.createDiv({ cls: 'wd-tab' + (tab === active ? ' is-active' : ''), attr: { role: 'tab', 'aria-selected': String(tab === active) } });
+        item.createSpan({ text: tab.view.title });
+        item.createEl('button', { text: '×', attr: { 'aria-label': 'Close ' + tab.view.title } }).addEventListener('click', (e) => { e.stopPropagation(); close(tab); });
+        item.addEventListener('click', () => show(tab));
+        continue;
+      }
       const item = bar.createDiv({ cls: 'wd-tab' + (tab === active ? ' is-active' : ''), attr: { role: 'tab', 'aria-selected': String(tab === active), title: tab.doc.file.path } });
       item.createSpan({ text: tab.doc.file.basename, attr: { dir: 'auto' } });
       if (tab.doc.dirty) item.createSpan({ cls: 'wd-dot', text: '●', attr: { 'aria-label': 'Not saved yet' } });
@@ -77,21 +85,39 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
       if (doc.problem === 'gone') button('Save it again', () => docs.keepMine(doc));
       if (doc.problem === 'error') button('Try again', () => docs.save(doc));
     }
-    host.toggle(!!active);
+    host.toggle(!!(active && active.doc));
+    for (const tab of tabs) if (tab.view) tab.view.el.toggle(tab === active);
     none.toggle(!active && !home);
     if (home) home.el.toggle(!active);
   }
 
   // Leave the note that is showing (saving it) for the first tab.
   function goHome() {
-    if (active) { active.state = view.state; active.scroll = view.scrollDOM.scrollTop; docs.save(active.doc); active = null; }
+    leave();
+    active = null;
     onActive(null);
     draw();
   }
 
+  // The note in front, if one is, keeps its place and is saved. Gives back the saving.
+  function leave() {
+    if (!active || !active.doc) return Promise.resolve();
+    active.state = view.state; active.scroll = view.scrollDOM.scrollTop;
+    return docs.save(active.doc);
+  }
+
   function show(tab) {
+    if (tab.view) {
+      const saved = leave();
+      active = tab;
+      onActive(null, tab.view);
+      draw();
+      // After the save, so the screen reads what was just typed.
+      saved.then(() => tab.view.shown()).catch((e) => console.error(e));
+      return;
+    }
     if (active !== tab) {
-      if (active) { active.state = view.state; active.scroll = view.scrollDOM.scrollTop; docs.save(active.doc); }
+      leave();
       active = tab;
       view.setState(tab.state);
       view.requestMeasure({ read: () => null, write: () => { view.scrollDOM.scrollTop = tab.scroll; } });
@@ -112,15 +138,22 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     show(tab);
   }
 
+  function openView(screen) {
+    let tab = tabs.find((t) => t.view === screen);
+    if (!tab) { tab = { view: screen }; tabs.push(tab); el.appendChild(screen.el); }
+    show(tab);
+  }
+
   async function close(tab) {
     if (!tab) return;
-    if (!(await docs.close(tab.doc))) {
+    if (tab.doc && !(await docs.close(tab.doc))) {
       if (!confirm('“' + tab.doc.file.basename + '” has changes that could not be saved. Close it and lose them?')) { show(tab); return; }
       await docs.close(tab.doc, true);
     }
     const i = tabs.indexOf(tab);
     if (i < 0) return;
     tabs.splice(i, 1);
+    if (tab.view) { tab.view.el.detach(); tab.view.closed(); }
     if (tab === active) {
       active = null;
       const next = tabs[Math.min(i, tabs.length - 1)];
@@ -141,7 +174,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
 
   // Text from the Notepad, put where the caret is. False when no note is showing.
   function insert(text) {
-    if (!active) return false;
+    if (!active || !active.doc) return false;
     view.dispatch(view.state.replaceSelection(text), { scrollIntoView: true });
     view.focus();
     return true;
@@ -158,16 +191,18 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
   return {
     insert,
     openSelecting,
-    activeFile: () => (active ? active.doc.file : null),
+    activeFile: () => (active && active.doc ? active.doc.file : null),
+    openView,
+    activeView: () => (active && active.view ? active.view : null),
     open: openFile,
     openAtEnd,
     goHome,
     redraw: draw,
     onHome: () => !active,
     // Close the notes of a folder that is about to go.
-    closeUnder: async (inside) => { for (const t of tabs.slice()) if (inside(t.doc.file.path)) await close(t); },
+    closeUnder: async (inside) => { for (const t of tabs.slice()) if (inside(t.doc ? t.doc.file.path : t.view.book)) await close(t); },
     closeActive: () => close(active),
-    saveActive: () => (active ? docs.save(active.doc) : Promise.resolve(true)),
+    saveActive: () => (active && active.doc ? docs.save(active.doc) : Promise.resolve(true)),
     flush: () => docs.flush(),
     destroy() { docs.stop(); view.destroy(); el.empty(); },
   };

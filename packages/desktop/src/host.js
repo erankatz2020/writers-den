@@ -8,7 +8,8 @@ const { createSharedWikis } = require('../../core/src/ui/shared-wikis');
 const { ProjectBookkeeping } = require('../../core/src/ui/project-bookkeeping');
 const { WikiTools } = require('../../core/src/ui/wiki-tools');
 const { createReplace } = require('../../core/src/ui/replace');
-const { pickNote, editText } = require('../../core/src/ui/dialogs');
+const { addFilesToFolder } = require('../../core/src/ui/add-files');
+const { askName, pickChapterFile, pickNote, editText } = require('../../core/src/ui/dialogs');
 const { passageRegex } = require('../../core/src/editor/comment-marks');
 const { parseNotepad } = require('../../core/src/logic/notepad');
 const { newFileDialog, newProjectDialog } = require('../../core/src/ui/dialogs-project');
@@ -24,7 +25,8 @@ const today = () => new Date().toLocaleDateString('en-CA');
  * @param {object} o vault (createVault), settings (loadSettings), doc (the page), and `app`, what only the window can do:
  *   openNote(file), showBook(projectPath), currentProject(), closeUnder(inside); and for the Notepad in the right
  *   sidebar: contextProject() (the book of the note in front), activeFile(), insert(text), openSelecting(file, find),
- *   redrawNotepad(); and for Find and Replace: flush() (save what is open).
+ *   redrawNotepad(); for Find and Replace: flush() (save what is open); and screen(kind, bookPath, file) (a
+ *   planning screen's tab).
  */
 function createDesktopHost({ vault, settings, doc, app }) {
   const files = vault.files;
@@ -94,10 +96,15 @@ function createDesktopHost({ vault, settings, doc, app }) {
     return out;
   }
 
+  const statCache = new Map(), outlineHistories = new Map();
+  const bookOf = (path) => path || app.currentProject() || '';
+
   Object.assign(host, {
     today,
+    backLabel: (path) => (path ? path.split('/').pop() : 'Writing Projects'),
+    goProject: (el, path) => app.showBook(path || null),
     raw: vault.raw,
-    files,
+    files: Object.assign({}, files, { addDropped: (dropped, destPath) => addFilesToFolder(host, dropped, destPath) }),
     settings,
     currentProjectPath: () => app.currentProject() || null,
     allProjects: () => vault.books(),
@@ -107,6 +114,8 @@ function createDesktopHost({ vault, settings, doc, app }) {
 
     ui: {
       icon: setIcon,
+      askName: (title, value, onSubmit, allowEmpty) => askName(host, title, value, onSubmit, allowEmpty),
+      pickChapterFile: (folder, taken, onChoose) => pickChapterFile(host, folder, taken, onChoose),
       notice: popups.notice,
       dialog: popups.dialog,
       menu: popups.menu,
@@ -132,6 +141,10 @@ function createDesktopHost({ vault, settings, doc, app }) {
     project: {
       folderOf,
       countWords,
+      statCache: () => statCache,
+      readDescs: (folder) => host.pbk.readDescs(folder),
+      writeDescFile: (file, text) => host.pbk.writeDescFile(file, text),
+      renumberFromOrder: (folder, names) => host.pf.renumberFromOrder(folder, names),
       byChapterNumber: (items) => host.pf.byChapterNumber(items),
       chapterMoveCandidates: (folder) => host.pf.chapterMoveCandidates(folder),
       moveChaptersToFolder: (folder, dir, names) => host.pf.moveChaptersToFolder(folder, dir, names),
@@ -146,6 +159,7 @@ function createDesktopHost({ vault, settings, doc, app }) {
     workspace: {
       openFile: open,
       openRaw: open,
+      openInEditor: open,
       showInFolder: () => {},
       currentFile: () => app.activeFile(),
       openLink: (link, sourcePath) => { const f = files.resolveLink(link, sourcePath); if (f) open(f); },
@@ -159,12 +173,15 @@ function createDesktopHost({ vault, settings, doc, app }) {
       newChapterFolder: (folder) => host.pf.newChapterFolder(folder),
       create: (folder) => host.wk.createOutline(folder),
       openRaw: open,
+      syncOrder: (file) => host.pf.syncOutlineOrder(file),
+      syncNumbers: (file) => host.wk.syncChapterNumbers(file),
+      histories: () => outlineHistories,
     },
 
-    // The planning screens are step 9. Until then their notes open as plain text.
+    // Cards and manuscripts still open as plain text.
     shelf: {
       createKindFile: (folder, o) => host.wk.createKindFile(folder, o),
-      openOutline: open,
+      openOutline: (file) => { const book = folderOf(file); return book ? app.screen('outline', book.path, file) : open(file); },
       openCardstack: open,
       openManuscript: open,
     },
@@ -173,10 +190,12 @@ function createDesktopHost({ vault, settings, doc, app }) {
       setContext: () => {},
       openOutline: async () => {
         const folder = current();
-        if (folder) await open(host.pf.findOutlines(folder)[0] || await host.wk.createOutline(folder));
+        if (!folder) return;
+        if (!host.pf.findOutlines(folder).length) await host.wk.createOutline(folder);
+        app.screen('outline', folder.path);
       },
-      openOrganizer: () => later('The Organizer'),
-      openCorkboard: () => later('The Corkboard'),
+      openOrganizer: () => app.screen('organizer', bookOf()),
+      openCorkboard: () => app.screen('corkboard', bookOf()),
       openWiki: (projectPath, sel) => (sel ? open(files.get(sel)) : later('The Wiki screen')),
       askDeleteProject: (path) => host.pbk.askDeleteProject(path),
       flushLog: async () => {},   // the desktop app does not keep a writing log yet
