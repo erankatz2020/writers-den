@@ -15,7 +15,7 @@ function createWindow() {
     title: "Writer's Den",
     // The paper's colour, so the window does not flash white before the page draws.
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#2a1f18' : '#f8f1e1',
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, plugins: true },   // plugins: the built-in PDF viewer
   });
   saveOnClose(win);
   // The window shows the app's own page and nothing else.

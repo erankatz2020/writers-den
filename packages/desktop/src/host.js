@@ -29,7 +29,7 @@ const today = () => new Date().toLocaleDateString('en-CA');
  *   openNote(file), showBook(projectPath), currentProject(), closeUnder(inside); and for the Notepad in the right
  *   sidebar: contextProject() (the book of the note in front), activeFile(), insert(text), openSelecting(file, find),
  *   redrawNotepad(); for Find and Replace: flush() (save what is open); and screen(kind, bookPath, file) (a
- *   planning screen's tab), timelineTab(bookPath) (the open timeline of that book, or null).
+ *   planning screen's tab), timelineTab(bookPath) (the open timeline of that book, or null), openPdf(path) (in the computer's own app).
  */
 function createDesktopHost({ vault, settings, doc, app }) {
   const files = vault.files;
@@ -48,6 +48,7 @@ function createDesktopHost({ vault, settings, doc, app }) {
     if (!isFile(file)) return undefined;
     if (file.extension === 'md') return app.openNote(file);
     if (file.extension === 'canvas') { const book = folderOf(file); return app.screen('board', book ? book.path : '', file); }
+    if (file.extension === 'pdf') { const book = folderOf(file); return app.screen('pdf', book ? book.path : '', file); }
     later('Opening this kind of file');
     return undefined;
   };
@@ -115,6 +116,7 @@ function createDesktopHost({ vault, settings, doc, app }) {
     logSources,
     notepad,
     openHistory: () => later('The Writing history screen'),
+    openPdf: (file) => app.openPdf(file.path),
 
     ui: {
       icon: setIcon,

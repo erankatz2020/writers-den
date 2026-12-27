@@ -37,6 +37,8 @@ function serveLibrary() {
   });
   ipcMain.handle('library:call', (e, wanted, method, args) => {
     if (!disk || wanted !== folder) throw new Error('That library folder is no longer open');
+    // Handing a file to the computer can run it, so only a PDF goes.
+    if (method === 'openPdf') return shell.openPath(disk.pdfPath(args[0])).then((failed) => { if (failed) throw new Error(failed); });
     if (!CALLS.includes(method)) throw new Error('No such call: ' + method);
     return disk[method](...args);
   });

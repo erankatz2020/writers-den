@@ -229,3 +229,9 @@ input.wr-wk-title { font-family: var(--wd-font-text); }
 
 /* The core's screens are laid out for boxes whose width includes their padding, as Obsidian's are. */
 .wd-screen *, .wd-screen *::before, .wd-screen *::after { box-sizing: border-box; }
+
+/* A PDF in its tab. */
+.wd-pdf { display: flex; flex-direction: column; }
+.wd-pdf-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--wd-background-modifier-border); }
+.wd-pdf-bar h2 { margin: 0; font-size: var(--wd-font-ui-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wd-pdf-page { flex: 1; min-height: 0; width: 100%; border: 0; }
