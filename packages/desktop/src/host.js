@@ -10,11 +10,12 @@ const { WikiTools } = require('../../core/src/ui/wiki-tools');
 const { createReplace } = require('../../core/src/ui/replace');
 const { addFilesToFolder } = require('../../core/src/ui/add-files');
 const { wikiCategoryDialog } = require('../../core/src/ui/dialogs-wiki');
-const { askKind, askName, pickChapterFile, pickNote, editText } = require('../../core/src/ui/dialogs');
+const { askDeleteEvent, askKind, askName, pickChapterFile, pickNote, editText } = require('../../core/src/ui/dialogs');
 const { passageRegex } = require('../../core/src/editor/comment-marks');
 const { parseNotepad } = require('../../core/src/logic/notepad');
 const { newFileDialog, newProjectDialog } = require('../../core/src/ui/dialogs-project');
 const { countWords } = require('../../core/src/logic/words');
+const { tlForgetPath, tlRemapPath } = require('../../core/src/logic/timeline');
 const { parseLog, parseLogFiles } = require('../../core/src/logic/log');
 const { setIcon } = require('./icons');
 const { createPopups } = require('./popups');
@@ -27,7 +28,7 @@ const today = () => new Date().toLocaleDateString('en-CA');
  *   openNote(file), showBook(projectPath), currentProject(), closeUnder(inside); and for the Notepad in the right
  *   sidebar: contextProject() (the book of the note in front), activeFile(), insert(text), openSelecting(file, find),
  *   redrawNotepad(); for Find and Replace: flush() (save what is open); and screen(kind, bookPath, file) (a
- *   planning screen's tab).
+ *   planning screen's tab), timelineTab(bookPath) (the open timeline of that book, or null).
  */
 function createDesktopHost({ vault, settings, doc, app }) {
   const files = vault.files;
@@ -118,6 +119,7 @@ function createDesktopHost({ vault, settings, doc, app }) {
       askName: (title, value, onSubmit, allowEmpty) => askName(host, title, value, onSubmit, allowEmpty),
       pickChapterFile: (folder, taken, onChoose) => pickChapterFile(host, folder, taken, onChoose),
       askKind: (onSubmit) => askKind(host, onSubmit),
+      askDeleteEvent: (title, noteName, done) => askDeleteEvent(host, title, noteName, done),
       askWikiCategories: (projectPath, done) => wikiCategoryDialog(host, projectPath, done),
       notice: popups.notice,
       dialog: popups.dialog,
@@ -206,7 +208,10 @@ function createDesktopHost({ vault, settings, doc, app }) {
     },
 
     timeline: {
-      open: () => later('The Timeline'),
+      open: (projectPath, sel) => app.screen('timeline', bookOf(projectPath), null, sel),
+      path: (folder) => host.pbk.timelinePath(folder),
+      write: (folder, data) => host.pbk.writeTimeline(folder, data),
+      openWikiNote: (file, projectPath) => app.screen('wiki', bookOf(projectPath), file),
       edit: (projectPath, fn, create) => host.pbk.tlEdit(projectPath, fn, create),
       noteIds: (projectPath) => host.pbk.tlNoteIds(projectPath),
       read: (folder) => host.pbk.readTimeline(folder),
@@ -254,6 +259,19 @@ function createDesktopHost({ vault, settings, doc, app }) {
   host.pbk = new ProjectBookkeeping(host, {
     closeViews: (inside) => app.closeUnder(inside),
     openHome: (path) => app.showBook(path),
+    timelineTab: (path) => (app.timelineTab ? app.timelineTab(path) : null),
+  });
+  // Timelines and wiki names follow a note (or folder) that is renamed, moved or deleted, as in the plugin.
+  files.onChange((type, file, oldPath) => {
+    const failed = (e) => console.error(e);
+    if (type === 'rename') {
+      const isNote = !file.children;
+      host.pbk.tlFollow(file, oldPath, (d) => tlRemapPath(d, oldPath, file.path, isNote)).catch(failed);
+      Promise.resolve(host.wk.wikiOnRename(file, oldPath)).catch(failed);
+    } else if (type === 'delete') {
+      const path = file.path;
+      host.pbk.tlFollow(file, null, (d) => tlForgetPath(d, path)).catch(failed);
+    }
   });
   return host;
 }
