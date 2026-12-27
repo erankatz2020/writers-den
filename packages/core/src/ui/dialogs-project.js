@@ -341,7 +341,7 @@ function chapterMoveDialog(host, folder, done) {
 }
 
 // Add chapters, outlines and so on to a canvas. groups: [{ label, items: [{ name, file, onCanvas }] }]
-function canvasChaptersDialog(host, canvasFile, groups) {
+function canvasChaptersDialog(host, canvasFile, groups, onAdded) {
   host.ui.dialog({
     build(c, ctl) {
       const picked = new Set(), boxes = [];
@@ -367,6 +367,7 @@ function canvasChaptersDialog(host, canvasFile, groups) {
         const n = await host.project.addChaptersToCanvas(canvasFile, paths);
         host.ui.notice('Added ' + n + ' item' + (n === 1 ? '' : 's') + ' to the canvas.');
         ctl.close();
+        if (onAdded) onAdded();
       };
       const foot = c.createDiv({ cls: 'wr-cc-foot' });
       const btn = (t, cb, cta) => foot.createEl('button', { text: t, cls: cta ? 'mod-cta' : '' }).addEventListener('click', cb);

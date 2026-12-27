@@ -1,0 +1,38 @@
+/* The board (.canvas), for hosts with no board of their own. */
+.wr-bd { display: flex; flex-direction: column; height: 100%; outline: none; }
+.wr-bd-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--wd-background-modifier-border); }
+.wr-bd-bar h2 { margin: 0; margin-inline-end: 8px; font-size: var(--wd-font-ui-large); }
+.wr-bd-gap { flex: 1; }
+.wr-bd-zoom { min-width: 42px; text-align: center; }
+.wr-bd-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--wd-background-secondary); cursor: grab; user-select: none; touch-action: none; }
+/* The board itself does not turn around in right-to-left text: its places are the file's. */
+.wr-bd-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; direction: ltr; }
+.wr-bd-lines { position: absolute; left: 0; top: 0; overflow: visible; }
+.wr-bd-line { fill: none; stroke: var(--wd-text-muted); stroke-width: 2; }
+.wr-bd-line.is-new { stroke: var(--wd-interactive-accent); stroke-dasharray: 6 4; }
+.wr-bd-head { fill: var(--wd-text-muted); }
+.wr-bd-hit { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
+.wr-bd-edge.is-sel .wr-bd-line { stroke: var(--wd-interactive-accent); stroke-width: 3; }
+.wr-bd-label { fill: var(--wd-text-normal); font-size: 13px; }
+.wr-bd-card { position: absolute; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--wd-background-modifier-border); border-radius: 8px; background: var(--wd-background-primary); cursor: move; }
+.wr-bd-card.is-sel { border-color: var(--wd-interactive-accent); box-shadow: 0 0 0 2px var(--wd-interactive-accent); }
+.wr-bd-card.is-group { background: transparent; border-style: dashed; }
+.wr-bd-card.is-gone { border-style: dashed; color: var(--wd-text-muted); }
+.wr-bd-card[data-color] { border-top: 4px solid var(--wr-bd-c, var(--wd-interactive-accent)); }
+.wr-bd-card[data-color="1"] { --wr-bd-c: #c0504d; }
+.wr-bd-card[data-color="2"] { --wr-bd-c: #d9822b; }
+.wr-bd-card[data-color="3"] { --wr-bd-c: #c9a227; }
+.wr-bd-card[data-color="4"] { --wr-bd-c: #4f9d5d; }
+.wr-bd-card[data-color="5"] { --wr-bd-c: #3b8ea5; }
+.wr-bd-card[data-color="6"] { --wr-bd-c: #8a63b8; }
+.wr-bd-title { font-family: var(--wd-font-text); font-weight: 700; overflow-wrap: anywhere; }
+.wr-bd-body { flex: 1; min-height: 0; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--wd-font-text); }
+.wr-bd-foot { font-size: var(--wd-font-ui-smaller); color: var(--wd-text-faint); }
+.wr-bd-edit { flex: 1; min-height: 0; width: 100%; resize: none; font-family: var(--wd-font-text); cursor: text; }
+.wr-bd-handle { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: var(--wd-interactive-accent); cursor: crosshair; opacity: 0; }
+.wr-bd-card:hover .wr-bd-handle { opacity: 1; }
+.wr-bd-handle.is-top { left: calc(50% - 6px); top: -7px; }
+.wr-bd-handle.is-bottom { left: calc(50% - 6px); bottom: -7px; }
+.wr-bd-handle.is-left { top: calc(50% - 6px); left: -7px; }
+.wr-bd-handle.is-right { top: calc(50% - 6px); right: -7px; }
+.wr-bd-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; color: var(--wd-text-muted); pointer-events: none; }
