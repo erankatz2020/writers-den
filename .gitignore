@@ -11,3 +11,6 @@ node_modules/
 
 # made by "npm run build:desktop"
 /packages/desktop/dist/
+
+# installers made by "npm run dist:desktop"
+/packages/desktop/release/
