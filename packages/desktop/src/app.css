@@ -265,3 +265,11 @@ body { accent-color: var(--wd-interactive-accent); }
 .wd-editor { position: relative; }
 /* Page frame: some ground stays around the sheet, however narrow the window. */
 .wd-editor.wr-page .cm-content { max-width: min(var(--wd-writing-width, 70ch), calc(100% - 72px)); }
+
+/* Zen: only the page. The sidebars' own choice (open or closed) is left as it is. */
+body.wr-zen .wd-tabs { display: none; }
+body.wd-zen-bare .wd-sidebar, body.wd-zen-bare .wd-edge { display: none !important; }
+
+/* Hemingway: a flash when a key is locked, and the sign that it is on. */
+.wd-editor.wr-flash::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 9; box-shadow: inset 0 0 0 4px var(--wd-text-accent); }
+button.wd-hemingway { position: absolute; z-index: 10; inset-block-end: 12px; inset-inline-start: 16px; min-height: 26px; font-size: var(--wd-font-ui-smaller); color: var(--wd-text-accent); }

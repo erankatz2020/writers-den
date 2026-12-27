@@ -44,6 +44,9 @@ function setMenu(saved) {
       item('Typewriter Scrolling', 'toggle-typewriter'),
       item('Lamp Glow', 'toggle-glow'),
       item('Page Frame', 'toggle-page'),
+      { type: 'separator' },
+      item('Zen', 'toggle-zen'),
+      item('Hemingway Mode', 'toggle-hemingway'),
       { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }])] },
     { role: 'windowMenu' },
   ]));
