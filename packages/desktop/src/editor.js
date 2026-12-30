@@ -36,7 +36,7 @@ const lineDirection = ViewPlugin.fromClass(class {
 }, { decorations: (v) => v.decorations });
 
 /** A fresh state for a note; onEdit(state) runs after every change of its text, onLink(target) on a [[link]], notes() lists what [[ can offer. */
-function newState(text, onEdit, { onLink, notes = () => [], extensions = [], complete = [], settings } = {}) {
+function newState(text, onEdit, { onLink, notes = () => [], extensions = [], complete = [], settings, buttons } = {}) {
   return EditorState.create({
     doc: text,
     extensions: [
@@ -47,7 +47,7 @@ function newState(text, onEdit, { onLink, notes = () => [], extensions = [], com
       lineDirection,
       markdown({ base: markdownLanguage }),
       livePreview({ onLink }),
-      formatting(settings),
+      formatting(settings, buttons),
       linkSuggest(notes, ...complete),
       ...extensions,
       syntaxHighlighting(look),

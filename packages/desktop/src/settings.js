@@ -19,7 +19,7 @@ const defaults = () => ({
   notepadPath: 'Notepad.md',
   timelineOrient: 'h', timelineRes: 'years', timelineArcSpacing: 'even', timelineWeekStart: 1,
   cite: { on: true, hover: true, formatted: true, color: '', style: 'apa', url: 'http://127.0.0.1:23119', keys: {}, recent: [], file: '' },
-  wiki: { on: true, hints: true, nameAliases: true, cats: {}, templates: {} },
+  wiki: { on: true, hover: true, underline: 'one', hints: true, nameAliases: true, cats: {}, templates: {} },
   logPath: 'Writing Log.md',
   outlineOwnsOrder: true,
   exportFormat: 'docx', exportAuthor: '', exportTitlePage: true, exportPageNumbers: true, exportSkipDrafts: false,

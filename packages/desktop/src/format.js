@@ -5,6 +5,7 @@ const { EditorView, showTooltip, ViewPlugin } = require('@codemirror/view');
 const { startCompletion } = require('@codemirror/autocomplete');
 const { toggleInline, cycleHeading, toggleQuote } = require('../../core/src/editor/formatting');
 const { keysFor, fromEvent, pretty } = require('./shortcuts');
+const { setIcon } = require('./icons');
 
 const command = (rule) => (view) => {
   const { from, to } = view.state.selection.main;
@@ -31,32 +32,38 @@ const BUTTONS = [
   ['==', 'Highlight', null, inline('highlight'), 'wd-highlight'],
 ];
 
-function menu(view, saved) {
+// more: buttons that are not about formatting, [icon, name, shortcut id, what it does].
+function menu(view, saved, more) {
   const dom = document.createElement('div');
   dom.className = 'wd-bubble';
   dom.setAttribute('role', 'toolbar');
   dom.setAttribute('aria-label', 'Formatting');
-  for (const item of BUTTONS) {
-    if (!item) { dom.appendChild(document.createElement('i')); continue; }
-    const [face, name, id, run, cls] = item;
+  const add = (name, id, press) => {
     const key = id ? pretty(keysFor(saved)[id], mac()) : '';
     const button = dom.appendChild(document.createElement('button'));
     button.type = 'button';
     button.title = key ? name + ' (' + key + ')' : name;
     button.setAttribute('aria-label', name);
-    const span = button.appendChild(document.createElement('span'));
-    if (cls) span.className = cls;
-    span.textContent = face;
     // The selection must survive the press.
     button.addEventListener('mousedown', (e) => e.preventDefault());
-    button.addEventListener('click', (e) => { e.preventDefault(); run(view); view.focus(); });
+    button.addEventListener('click', (e) => { e.preventDefault(); press(); });
+    return button;
+  };
+  for (const item of BUTTONS) {
+    if (!item) { dom.appendChild(document.createElement('i')); continue; }
+    const [face, name, id, run, cls] = item;
+    const span = add(name, id, () => { run(view); view.focus(); }).appendChild(document.createElement('span'));
+    if (cls) span.className = cls;
+    span.textContent = face;
   }
+  if (more.length) dom.appendChild(document.createElement('i'));
+  for (const [icon, name, id, run] of more) setIcon(add(name, id, run), icon);
   return { dom, offset: { x: 0, y: 6 } };
 }
 
 /** settings(): the live settings, for the writer's own shortcuts and whether the menu shows. */
-function selectionMenu(settings) {
-  const create = (view) => menu(view, settings().keys);
+function selectionMenu(settings, more) {
+  const create = (view) => menu(view, settings().keys, more);
   const tooltipFor = (state) => {
     const r = state.selection.main;
     return settings().bubble === false || r.empty || !state.sliceDoc(r.from, r.to).trim() ? null : { pos: r.from, above: true, create };
@@ -83,7 +90,7 @@ const whileSelecting = ViewPlugin.fromClass(class {
   }
 });
 
-const formatting = (settings = () => ({})) => [
+const formatting = (settings = () => ({}), more = []) => [
   // Read at each press, so a shortcut changed in Settings works at once. Before the editor's own keys.
   Prec.high(EditorView.domEventHandlers({
     keydown(e, view) {
@@ -96,7 +103,7 @@ const formatting = (settings = () => ({})) => [
       return RUN[id](view);
     },
   })),
-  selectionMenu(settings),
+  selectionMenu(settings, more),
   whileSelecting,
 ];
 

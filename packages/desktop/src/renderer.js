@@ -7,6 +7,8 @@ const { createModes } = require('./modes');
 const { createDenBar } = require('./den-bar');
 const { createProse } = require('./prose');
 const { createSession } = require('./session');
+const { createWikiNames } = require('./wiki-names');
+const { createComments } = require('./comments');
 const { typewriterExtension } = require('../../core/src/editor/writing-modes-extension');
 const { createPopups } = require('./popups');
 const { createUpdateCard } = require('./update-card');
@@ -29,7 +31,7 @@ const { HomeUI } = require('../../core/src/ui/home');
 
 installDomHelpers(window);
 // The writing page's own look follows the paper too.
-let room = null, modes = null, denBar = null, prose = null, session = null;
+let room = null, modes = null, denBar = null, prose = null, session = null, wikiNames = null, comments = null;
 const paper = createPaper(window, () => { if (room) room.apply(); });
 
 const page = document.body.createDiv({ cls: 'wd-app' });
@@ -60,6 +62,8 @@ async function openLibrary(folder) {
   if (modes) { modes.destroy(); modes = null; }
   if (denBar) { denBar.destroy(); denBar = null; }
   if (prose) { prose.destroy(); prose = null; }
+  if (wikiNames) { wikiNames.destroy(); wikiNames = null; }
+  comments = null;
   if (session) { session.destroy().catch((e) => console.error(e)); session = null; }
   if (room) { room.destroy(); room = null; }
   if (cards) { cards.dispose(); cards = null; }
@@ -96,6 +100,7 @@ async function openLibrary(folder) {
     if (context) left.draw(context, file, screenTab && screenTab.kind).catch(failedDraw);
     if (listed) list.select(file);
     if (context || listed) right.show(context);
+    if (comments) comments.load().catch(failedDraw);   // the Notepad follows the book, and may have changed
     if (finder) finder.refresh();   // "This chapter" and "This book" are the ones now in front
   }
 
@@ -155,7 +160,9 @@ async function openLibrary(folder) {
     openLog: () => showWriting('writing-log'),
     onChange: () => { if (denBar) denBar.tick(); if (modes) modes.drawCount(); },
   });
-  tabs = createTabs(main, next, { editor: { settings: () => settings.get(), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions, ...session.extensions], complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
+  wikiNames = createWikiNames({ win: window, settings, host, files: next.files, tabs: () => tabs, openNote });
+  comments = createComments({ host, tabs: () => tabs });
+  tabs = createTabs(main, next, { editor: { settings: () => settings.get(), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions, ...session.extensions, wikiNames.extension, comments.extension], buttons: comments.buttons, complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
     if (!file && !screenTab && shown) home.draw();   // back from a note or a screen: the last lines and counts are new
     shown = file || screenTab;
     // The tabs are still changing hands while this runs; look once they have.
@@ -198,6 +205,7 @@ async function openLibrary(folder) {
     screens.changed();
     sidebars();
     if (path.startsWith('prose.')) prose.refresh();
+    if (path.startsWith('wiki.')) wikiNames.refresh();
     session.refresh(path);
     denBar.draw();
   };
@@ -219,6 +227,7 @@ async function openLibrary(folder) {
     else if (name === 'toggle-zen') { modes.setZen(!modes.zen); return; }
     else if (name === 'toggle-hemingway') { modes.setForward(!modes.forward); return; }
     else if (name === 'toggle-prose') { prose.toggle(); return; }
+    else if (name === 'toggle-wiki') { wikiNames.toggle(); denBar.draw(); return; }
     else if (name === 'toggle-session') { session.togglePanel(); return; }
     else if (name === 'toggle-timer') { session.toggleTimer(); return; }
     else if (name === 'next-paper') {
@@ -290,6 +299,7 @@ window.library.onCommand((name) => {
   if (name.startsWith('toggle-') && toggleLook) toggleLook(name);
   if (name === 'new-session' && session) session.newSession();
   if (name.startsWith('writing-') && showWriting) showWriting(name);
+  if (comments && comments.run[name] && !document.querySelector('.modal-container')) comments.run[name]();
   if (name === 'save') tabs.saveActive();
   if (name.startsWith('cite') && citeCommand) citeCommand(name);
   if (name === 'export' && exportBook) exportBook().catch(failed);

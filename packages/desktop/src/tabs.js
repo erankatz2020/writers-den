@@ -28,7 +28,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     tab.state = state;
     const text = state.doc;
     docs.change(tab.doc, () => text.toString());
-  }, { onLink: (target) => follow(target, tab.doc.file), notes: () => linkOptions(vault.files, tab.doc.file), extensions: editor.extensions, complete: editor.complete, settings: editor.settings });
+  }, { onLink: (target) => follow(target, tab.doc.file), notes: () => linkOptions(vault.files, tab.doc.file), extensions: editor.extensions, complete: editor.complete, settings: editor.settings, buttons: editor.buttons });
 
   // A [[link]] opens the note it names, if there is one.
   function follow(target, source) {
@@ -213,6 +213,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     activeText: () => (active && active.doc ? view.state.doc.toString().replace(/^---\n[\s\S]*?\n---\n?/, '') : ''),
     toEnd: () => { if (active && active.doc) { view.dispatch({ selection: { anchor: view.state.doc.length }, scrollIntoView: true }); view.focus(); } },
     insert,
+    selection: () => { const r = view.state.selection.main; return active && active.doc ? view.state.sliceDoc(r.from, r.to) : ''; },
     editorTarget,
     repaint,
     openSelecting,

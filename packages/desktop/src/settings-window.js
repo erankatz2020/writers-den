@@ -84,7 +84,7 @@ function sections(actions) {
       input('Log file outside books', '', 'logPath', 'Writing Log.md'),
     ]],
     ['Writing tools', 'Selection menu', 'What appears when you select text.', [
-      toggle('Show the formatting menu when text is selected', '', 'bubble'),
+      toggle('Show the menu when text is selected', 'Formatting, comment, task and Send to Notepad.', 'bubble'),
     ]],
     ['Book and project', 'New projects', '', [
       input('Default folder for new projects', 'Where “New project” creates the book folder. Empty = the library folder.', 'projectFolder', ''),
@@ -92,7 +92,10 @@ function sections(actions) {
     ['Book and project', 'Outline', '', [
       toggle('The outline sets the chapter order', 'A note with type: outline lists chapters as ## [[links]]. When it changes, those chapters are renumbered.', 'outlineOwnsOrder'),
     ]],
-    ['Book and project', 'Wiki', '', [
+    ['Book and project', 'Wiki', 'Hold Cmd (Ctrl on Windows) and click an underlined name to open its entry.', [
+      toggle('Underline wiki names in the text', 'Names and aliases of the book’s entries. Nothing is written into your notes.', 'wiki.on'),
+      choice('Underline colour', '', 'wiki.underline', [['one', 'One colour'], ['category', 'By category'], ['timeline', 'Like the timeline']]),
+      toggle('Show the entry on hover', 'Rest the mouse on an underlined name to see its entry in a small card.', 'wiki.hover'),
       toggle('Names of characters become aliases', 'When a character is made or renamed, each word of its name becomes an alias.', 'wiki.nameAliases'),
       toggle('Suggest missing wiki entries', 'The Wiki lists names your chapters use again and again that have no entry.', 'wiki.hints'),
     ]],
