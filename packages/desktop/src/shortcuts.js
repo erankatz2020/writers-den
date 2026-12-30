@@ -22,6 +22,8 @@ const SHORTCUTS = [
   ['toggle-session', 'Writing room', 'Writing session: show or hide', ''],
   ['toggle-timer', 'Writing room', 'Start or pause the timer', ''],
   ['new-session', 'Writing room', 'New writing session', ''],
+  ['writing-log', 'Writing room', 'Writing log', ''],
+  ['writing-history', 'Writing room', 'Writing history', ''],
   ['open-folder', 'Files', 'Open library folder', 'CmdOrCtrl+O'],
   ['save', 'Files', 'Save', 'CmdOrCtrl+S'],
   ['close-tab', 'Files', 'Close tab', 'CmdOrCtrl+W'],

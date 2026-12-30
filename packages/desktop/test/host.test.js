@@ -54,6 +54,25 @@ test('the book screen draws from a real folder', async (t) => {
   assert.deepStrictEqual(el.byClass('wr-np-chname').map((e) => e.text), ['One']);
 });
 
+test('the writing history and log save what was just written first, and open on the book in front', async (t) => {
+  const steps = [];
+  const { host } = await library(t, BOOK, { contextProject: () => 'Heist', flushLog: async () => steps.push('flush'), screen: (kind, book) => steps.push(kind + ':' + book) });
+  await host.openHistory();
+  assert.deepStrictEqual(steps, ['flush', 'history:Heist']);
+  let spec = null;
+  host.ui.dialog = (s) => { spec = s; };
+  await host.openLog();
+  assert.deepStrictEqual([steps.length, spec.cls], [3, 'wr-log-modal']);
+  assert.strictEqual(host.openLogSidebar, undefined);   // so the window has no "Pin to sidebar"
+});
+
+test('outside any book the writing history shows all the writing', async (t) => {
+  const steps = [];
+  const { host } = await library(t, BOOK, { contextProject: () => null, screen: (kind, book) => steps.push([kind, book]) });
+  await host.openHistory();
+  assert.deepStrictEqual(steps, [['history', '']]);
+});
+
 test('New project makes the folders and notes, and opens the first chapter', async (t) => {
   const { host, calls, there } = await library(t, {});
   const ok = await host.project.create({ kind: 'book', name: 'Tides', location: '', lang: 'en', structure: 'chapters', count: 2, chapter1: true, extras: {} });

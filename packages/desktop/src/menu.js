@@ -52,6 +52,8 @@ function setMenu(saved) {
       item('Writing Session…', 'toggle-session'),
       item('Start or Pause Timer', 'toggle-timer'),
       item('New Session', 'new-session'),
+      item('Writing Log…', 'writing-log'),
+      item('Writing History', 'writing-history'),
       { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }])] },
     { role: 'windowMenu' },
   ]));

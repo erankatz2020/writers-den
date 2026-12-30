@@ -181,13 +181,15 @@ function proseLegendDialog(host) {
   });
 }
 
-// The Writing log in a window (the same screen as the tab and the sidebar), with buttons to pin it or open the History tab.
-function writingLogDialog(host) {
+// The Writing log in a window (the same screen as the tab and the sidebar), with buttons to pin it (where the host has
+// a sidebar for it) or open the History tab. scope: the book it starts with, else the host's current one.
+function writingLogDialog(host, scope) {
   host.ui.dialog({
     cls: 'wr-log-modal',
     build(c, ctl) {
       const ui = new WritingLogUI(host, c);
-      ui.onPin = () => { ctl.close(); host.openLogSidebar(); };
+      if (scope) { ui.scope = scope; ui.manual = true; }
+      if (host.openLogSidebar) ui.onPin = () => { ctl.close(); host.openLogSidebar(); };
       ui.onHistory = () => { ctl.close(); host.openHistory(); };
       ui.draw();
     },
