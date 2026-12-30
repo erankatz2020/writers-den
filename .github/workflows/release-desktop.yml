@@ -31,6 +31,7 @@ jobs:
           v=$(node -p "require('./packages/desktop/package.json').version")
           [ "$GITHUB_REF_NAME" = "desktop-$v" ] || { echo "Tag $GITHUB_REF_NAME does not match version $v (expected desktop-$v)"; exit 1; }
       - run: npm ci
+      - run: npm run build   # one test loads the built plugin
       - run: npm test
       - name: Build the installers
         run: npm run dist:desktop
