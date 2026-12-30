@@ -16,8 +16,9 @@ permissions:
 
 jobs:
   release:
-    # One Mac builds both: the .dmg needs a Mac, and the Windows setup can be made there too.
-    runs-on: macos-latest
+    # One Mac builds both: the .dmg needs a Mac, and the Windows setup can be made there too. It is an Intel Mac
+    # because GitHub had no Apple Silicon one free, three tries in a row; it builds the Apple Silicon .dmg as well.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,6 +31,7 @@ jobs:
           v=$(node -p "require('./packages/desktop/package.json').version")
           [ "$GITHUB_REF_NAME" = "desktop-$v" ] || { echo "Tag $GITHUB_REF_NAME does not match version $v (expected desktop-$v)"; exit 1; }
       - run: npm ci
+      - run: npm run build   # one test loads the built plugin
       - run: npm test
       - name: Build the installers
         run: npm run dist:desktop
