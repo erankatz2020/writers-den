@@ -67,12 +67,13 @@ function createPopups(doc, { setIcon }) {
     if (first) first.focus();
   }
 
+  // ms: how long it shows; 0 keeps it until it is clicked.
   function notice(text, ms) {
     const box = body.querySelector(':scope > .notice-container') || body.createDiv({ cls: 'notice-container', attr: { role: 'status' } });
     const el = box.createDiv({ cls: 'notice', attr: { dir: 'auto' } });
     el.setText(text);
     const hide = () => { doc.defaultView.clearTimeout(timer); el.detach(); };
-    const timer = doc.defaultView.setTimeout(hide, ms || 4000);
+    const timer = ms === 0 ? 0 : doc.defaultView.setTimeout(hide, ms || 4000);
     el.addEventListener('click', hide);
     return { hide };
   }

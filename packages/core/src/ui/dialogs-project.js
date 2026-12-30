@@ -289,7 +289,7 @@ function compileDialog(host, folder, chapters) {
         go.disabled = true; say(status, 'Working…');
         try {
           const out = await host.project.compile(folder, chosen, { title: t.value.trim() || folder.name, author: a.value.trim(), format: f.value, titlePage: !!s.exportTitlePage, sceneNumbers: screenplay && !!s.exportSceneNumbers, script, mode: sk ? sk.mode : '', paper: paperSel ? paperSel.value : '', pageNumbers: !!s.exportPageNumbers, comments: !!s.exportComments, tasks: !!s.exportTasks });
-          host.ui.notice(out.note || 'Exported ' + chosen.length + ' ' + unit + (chosen.length === 1 ? '' : 's') + ' to ' + out.path, 8000);
+          host.ui.notice(out.note || 'Exported ' + chosen.length + ' ' + unit + (chosen.length === 1 ? '' : 's') + ' to ' + out.path, out.stay ? 0 : 8000);   // something was left out: the message waits for a click
           ctl.close();
           host.workspace.showInFolder(out.path);
         } catch (e) { console.error(e); warn(status, 'Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }

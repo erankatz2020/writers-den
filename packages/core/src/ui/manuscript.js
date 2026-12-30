@@ -13,6 +13,7 @@ const { writeIfUnchanged } = require('../logic/write');
 const { CITE_STYLES } = require('../logic/cite');
 const { passageRegex, commentMarks } = require('../editor/comment-marks');
 const { parseNotepad } = require('../logic/notepad');
+const { leftOutText, loadPictures } = require('./export-pictures');
 const { exBlocksHtml, exBook, exFnCtx, exFootnotes, exIsRtl, exNotesHtml, exStrip } = require('../logic/export');
 const { Menu } = require('./menu');
 const { deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDialog } = require('./dialogs-misc');
@@ -399,16 +400,17 @@ class ManuscriptUI {
     let cb = null;
     const notes = [], bodies = chs.map((ch) => exFootnotes(ch.body, notes));
     try { cb = this.host.settings.get().cite.on !== false ? await this.host.cb.citeBook(bodies, style, { notes }) : null; } catch (e) { console.error('Writer’s Den preview', e); }
-    if (!this.preview || !page.isConnected) return;
-    page.empty();
     const pf = this.host.cite.projectFile(this.file), pfm = (pf && this.host.files.frontmatter(pf)) || {}, mode = dirMode(pfm);
     const book = exBook(chs.map((ch, i) => ({ name: ch.file.basename, text: cb ? cb.texts[i] : bodies[i] })), { title: this.file.basename, titlePage: false, lang: pfm.language, dir: mode === 'auto' ? '' : mode });
     book.notes = notes;
     const fc = exFnCtx(book);
     const refs = this.host.cb.citeRefsChapter(cb, style, book);
     if (refs) book.chapters.push(refs);
+    const left = leftOutText(await loadPictures(this.host, book, chs.map((ch) => ch.file.path), 'pdf'));
+    if (!this.preview || !page.isConnected) return;
+    page.empty();
     page.setAttribute('dir', book.rtl ? 'rtl' : 'ltr');
-    const note = this.host.cb.citeBookNote(cb);
+    const note = [this.host.cb.citeBookNote(cb), left].filter(Boolean).join(' ');
     if (note) page.createDiv({ cls: 'wr-ms-pv-note', text: note });
     book.chapters.forEach((bc, i) => {
       const sec = page.createDiv({ cls: 'wr-ms-pv-ch' + (bc.refs ? ' is-refs' : '') });

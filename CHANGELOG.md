@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Tables and pictures in exported books.** A Markdown table comes out as a real table in Word, PDF and ePub (in columns in plain text), and pictures (`![[map.png]]` and `![alt](map.png)`, with a width such as `|300`) are included in Word, PDF and ePub and in the Manuscript preview. The Markdown export keeps both as you typed them. Before, a table became one line of text and pictures were left out without a word. When something cannot be included (a file that is missing, a picture on the web, a note shown inside another), the export says what and why, and the message stays until you click it. ([#158](https://github.com/erankatz2020/writers-den/issues/158))
+
 ## 1.3.0
 
 Screenwriting: write a script in Fountain, the plain-text screenplay format, and take it out as a PDF, Word, Final Draft or plain text. Also stage plays and comic scripts.
