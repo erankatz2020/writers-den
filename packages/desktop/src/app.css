@@ -285,3 +285,8 @@ body:not(.wr-zen) button.wd-hemingway { display: none; }
 .wr-sess-panel .wr-sess-row { gap: 4px; }
 .wr-sess-panel .wr-sess-new { margin-block-start: 4px; }
 .wr-sess-panel input.wr-sess-num { width: 62px; }
+
+/* A newer version exists: a card in the corner, out of the way in Zen. */
+.wd-update { position: fixed; z-index: 25; inset-block-end: 52px; inset-inline-end: 16px; width: min(320px, 80vw); box-sizing: border-box; padding: 12px 14px; background: var(--wd-background-secondary); border: 1px solid var(--wd-background-modifier-border); border-radius: var(--wd-radius-m); box-shadow: var(--wd-shadow-s); font: var(--wd-font-ui-small) var(--wd-font-interface); color: var(--wd-text-normal); }
+.wd-update-buttons { display: flex; gap: 8px; margin-block-start: 10px; }
+body.wr-zen .wd-update { display: none; }

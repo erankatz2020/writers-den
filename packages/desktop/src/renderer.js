@@ -9,6 +9,7 @@ const { createProse } = require('./prose');
 const { createSession } = require('./session');
 const { typewriterExtension } = require('../../core/src/editor/writing-modes-extension');
 const { createPopups } = require('./popups');
+const { createUpdateCard } = require('./update-card');
 const { openSettings } = require('./settings-window');
 const { keysFor, pretty } = require('./shortcuts');
 const { createVault } = require('./vault');
@@ -33,6 +34,10 @@ const paper = createPaper(window, () => { if (room) room.apply(); });
 
 const page = document.body.createDiv({ cls: 'wd-app' });
 let vault = null, tabs = null, list = null, home = null, layout = null, finder = null, exportBook = null, cards = null, citeCommand = null, showSettings = null, toggleLook = null;
+
+// One card for the window, whichever library is open; the check at the start runs once.
+const updateCard = createUpdateCard(document, { updates: window.library.updates, notice: createPopups(document, { setIcon }).notice });
+let lookedForUpdate = false;
 
 function message(text) {
   page.empty();
@@ -196,7 +201,7 @@ async function openLibrary(folder) {
     openSettings({
       dialog: popups.dialog, settings, changed: settingChanged, mac: /Mac/.test(navigator.platform),
       recording: (on) => window.library.recordKeys(on),
-      actions: { folderName: folder.name, changeFolder: () => choose().catch(failed), sources: () => host.citations.sources(), proseLegend: () => prose.legend() },
+      actions: { folderName: folder.name, changeFolder: () => choose().catch(failed), sources: () => host.citations.sources(), proseLegend: () => prose.legend(), checkUpdates: () => updateCard.check(true) },
     });
   };
   // The View menu's switches for the writing page.
@@ -242,6 +247,7 @@ async function openLibrary(folder) {
   await home.draw();
   sidebars();
   host.citations.load().catch(failed);
+  if (!lookedForUpdate && settings.get().checkUpdates !== false) { lookedForUpdate = true; updateCard.check(false); }
 
   // After changes on disk, draw again what shows them (a note being typed in only changes its own counts).
   let pending = 0, structure = false;

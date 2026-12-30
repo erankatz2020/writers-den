@@ -12,11 +12,13 @@ const input = (name, desc, path, placeholder) => ({ type: 'input', name, desc, p
 const number = (name, desc, path, placeholder) => ({ type: 'number', name, desc, path, placeholder });
 const button = (name, desc, label, run) => ({ type: 'button', name, desc, label, run });
 
-/** @param {object} actions folderName, changeFolder(), sources(), proseLegend() */
+/** @param {object} actions folderName, changeFolder(), sources(), proseLegend(), checkUpdates() */
 function sections(actions) {
   return [
-    ['App', 'General', 'Where your books live.', [
+    ['App', 'General', 'Where your books live, and new versions.', [
       button('Library folder', 'Now: ' + actions.folderName + '. Each book is a folder of Markdown files in it.', 'Change…', actions.changeFolder),
+      toggle('Look for a new version when the app opens', 'Asks GitHub which version is the newest. Nothing about you or your books is sent.', 'checkUpdates'),
+      button('New version', 'The app does not update itself: it opens the download page.', 'Check now', actions.checkUpdates),
     ]],
     ['App', 'Appearance', 'The paper and the text of the writing area.', [
       choice('Paper', 'Auto follows your computer: a dark paper when it is dark, Parchment when it is light.', 'paper', [['auto', 'Auto'], ['parchment', 'Parchment (light, cream)'], ['lamplight', 'Lamplight (dark, amber)'], ['library', 'Library (dark, green and brass)']]),
