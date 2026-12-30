@@ -68,3 +68,40 @@ jobs:
           } > notes.md
           gh release create "$GITHUB_REF_NAME" packages/desktop/release/*.dmg packages/desktop/release/*.exe \
             --verify-tag --draft --prerelease --title "Desktop app $v" --notes-file notes.md
+
+  # Trial runs only: a Windows machine installs the setup file, opens the app, types in a chapter and looks at the file.
+  windows:
+    if: github.ref_type != 'tag'
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: installers
+          path: installers
+      - name: Install and try the app
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem installers -Recurse -Filter *-win-x64.exe | Select-Object -First 1
+          $p = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The setup ended with $($p.ExitCode)" }
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Writer's Den.exe" | Select-Object -First 1
+          if (-not $exe) { throw "The app was not installed" }
+          Write-Host "Installed: $($exe.FullName)"
+          npm install --no-save --prefix "$env:RUNNER_TEMP\pw" playwright-core
+          $env:NODE_PATH = "$env:RUNNER_TEMP\pw\node_modules"
+          node scripts/try-installed-app.js $exe.FullName pictures
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-pictures
+          path: pictures
+          retention-days: 7
