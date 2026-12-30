@@ -112,6 +112,21 @@ test('Compile: lists the chapters, exports the ticked ones, and keeps the settin
   assert.equal(h.state.dialog.closed(), 1);
 });
 
+test('Compile: when something was left out, the window stays, lists it once, and opens the folder only when asked', async () => {
+  const h = host(), miss = { name: 'gone.png', why: 'file not found' };
+  h.project.compile = async () => ({ path: 'Book/_export/Book.docx', left: [miss, miss] });
+  D.compileDialog(h, { name: 'Book', path: 'Book' }, chapters());
+  const { el } = h.state.dialog;
+  btn(el, 'Export').click(); await tick(); await tick();
+  assert.equal(h.state.dialog.closed(), 0);
+  assert.match(h.state.dialogTitle, /left out/);
+  assert.deepEqual(byTag(el, 'li').map((e) => e.text), ['gone.png (file not found)']);
+  assert.ok(!h.calls.some((c) => c.startsWith('showInFolder')));
+  btn(el, 'Show the file').click();
+  assert.ok(h.calls.includes('showInFolder:Book/_export/Book.docx'));
+  assert.equal(h.state.dialog.closed(), 1);
+});
+
 test('Compile: "Skip chapters flagged Draft" skips them, and with none ticked it says so', async () => {
   const h = host();
   D.compileDialog(h, { name: 'Book', path: 'Book' }, chapters());

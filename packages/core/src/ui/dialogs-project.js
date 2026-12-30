@@ -7,6 +7,7 @@ const { NAMES, nameList, sectionNames } = require('../logic/names');
 const { KINDS, ACADEMIC_TEMPLATES, SCRIPT_KINDS, scriptKindOf } = require('../logic/project');
 const { CITE_STYLES } = require('../logic/cite');
 const { EX_FORMATS } = require('../logic/export');
+const { leftOutList } = require('./export-pictures');
 const { scriptLength, fmtPages, fmtLength } = require('../logic/script-compile');
 const { FLAGS } = require('../logic/organizer');
 const { tlEndProblem } = require('../logic/timeline');
@@ -283,13 +284,30 @@ function compileDialog(host, folder, chapters) {
       const cancel = foot.createEl('button', { text: 'Cancel' });
       const go = foot.createEl('button', { text: 'Export', cls: 'mod-cta' });
       cancel.addEventListener('click', () => ctl.close());
+      // The book is written, but there is something to know. It is said in this window, and the file manager is not opened by
+      // itself: it would cover the message.
+      const told = (out) => {
+        const left = leftOutList(out.left || []);
+        c.empty(); ctl.setTitle(left.length ? 'Exported, with something left out' : 'Exported');
+        c.createEl('p', { text: out.note || 'Exported to ' + out.path + '.', attr: { dir: 'auto' } });
+        if (left.length) {
+          c.createEl('p', { text: 'Not in the exported book:' });
+          const ul = c.createEl('ul', { cls: 'wr-ex-left' });
+          for (const t of left) ul.createEl('li', { text: t, attr: { dir: 'auto' } });
+        }
+        const f2 = c.createDiv({ cls: 'wr-ex-foot' });
+        f2.createSpan({ cls: 'wr-ex-status' });
+        f2.createEl('button', { text: 'Show the file' }).addEventListener('click', () => { ctl.close(); host.workspace.showInFolder(out.path); });
+        f2.createEl('button', { text: 'Done', cls: 'mod-cta' }).addEventListener('click', () => ctl.close());
+      };
       go.addEventListener('click', async () => {
         const chosen = chapters.filter((ch) => sel.has(ch.file.path) && !(s.exportSkipDrafts && ch.flag === 'draft'));
         if (!chosen.length) { warn(status, 'Pick at least one ' + unit + '.'); return; }
         go.disabled = true; say(status, 'Working…');
         try {
           const out = await host.project.compile(folder, chosen, { title: t.value.trim() || folder.name, author: a.value.trim(), format: f.value, titlePage: !!s.exportTitlePage, sceneNumbers: screenplay && !!s.exportSceneNumbers, script, mode: sk ? sk.mode : '', paper: paperSel ? paperSel.value : '', pageNumbers: !!s.exportPageNumbers, comments: !!s.exportComments, tasks: !!s.exportTasks });
-          host.ui.notice(out.note || 'Exported ' + chosen.length + ' ' + unit + (chosen.length === 1 ? '' : 's') + ' to ' + out.path, 8000);
+          if (out.note || (out.left && out.left.length)) { told(out); return; }
+          host.ui.notice('Exported ' + chosen.length + ' ' + unit + (chosen.length === 1 ? '' : 's') + ' to ' + out.path, 8000);
           ctl.close();
           host.workspace.showInFolder(out.path);
         } catch (e) { console.error(e); warn(status, 'Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }

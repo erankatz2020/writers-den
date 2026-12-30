@@ -3,7 +3,8 @@
 // and compileBook, which gathers the chosen chapters, notes, citations and tasks, then writes the file in the chosen format.
 // Moved out of src/plugin.js (phase 6). The PDF step needs Obsidian's own Chromium, so it comes in as hooks.pdf(htmlPath, pageNumbers).
 const { dirMode } = require('../logic/direction');
-const { exEpub, exBook, exDocx, exFootnotes, exHtmlDoc, exIsRtl, exMarkdown, exNotes, exPlain } = require('../logic/export');
+const { exEpub, exBook, exDocx, exFootnotes, exHtmlDoc, exIsRtl, exMarkdown, exNotes, exPictures, exPlain } = require('../logic/export');
+const { loadPictures } = require('./export-pictures');
 const { parseNotepad } = require('../logic/notepad');
 const { compileFountain } = require('../logic/script-compile');
 const { scriptHtml, scriptDocx } = require('../logic/script-export');
@@ -102,8 +103,13 @@ class CompileBook {
     if (refs) book.chapters.push(refs);
     book.notes = notes;
     if (cb && cb.fields) { book.fields = cb.fields; book.zoteroStyle = style; book.noteStyle = cb.noteStyle; if (refs) refs.bibField = true; }
-    const cnote = this.host.cb.citeBookNote(cb);
-    const done = (r) => { if (cnote) r.note = (r.note ? r.note + ' ' : 'Exported to ' + r.path + '. ') + cnote; return r; };
+    // Pictures: read from the vault into the book. Markdown keeps them as they were typed; the others say what they could not hold
+    // (r.left, which the export window lists).
+    let pnote = '', left = [];
+    if (o.format === 'txt') { const n = exPictures(book).length; if (n) pnote = 'Plain text cannot hold pictures: ' + (n === 1 ? 'one is' : n + ' are') + ' marked by name, in [brackets].'; }
+    else if (o.format !== 'md') left = await loadPictures(this.host, book, chosen.map((c) => c.file.path), o.format, this.hooks.convertPicture);
+    const more = [this.host.cb.citeBookNote(cb), pnote].filter(Boolean).join(' ');
+    const done = (r) => { if (more) r.note = (r.note ? r.note + ' ' : 'Exported to ' + r.path + '. ') + more; if (left.length) r.left = left; return r; };
     const dir = this.host.files.normalizePath(folder.path + '/_export');
     if (!(await ad.exists(dir))) await ad.mkdir(dir);
     const base = (o.title.replace(/[\\/:*?"<>|]/g, '-').trim() || 'Book');
