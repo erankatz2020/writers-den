@@ -51,11 +51,13 @@ async function loadPictures(host, book, paths, format, convert) {
   return left;
 }
 
+// Each thing left out once, with the reason.
+const leftOutList = (left) => [...new Set(left.map((x) => x.name + ' (' + x.why + ')'))];
 // One line for the writer: what was left out and why, the first few by name.
 function leftOutText(left) {
   if (!left.length) return '';
-  const uniq = [...new Set(left.map((x) => x.name + ' (' + x.why + ')'))], more = uniq.length - 4;
+  const uniq = leftOutList(left), more = uniq.length - 4;
   return 'Left out: ' + uniq.slice(0, 4).join(', ') + (more > 0 ? ', and ' + more + ' more' : '') + '.';
 }
 
-module.exports = { leftOutText, loadPictures };
+module.exports = { leftOutList, leftOutText, loadPictures };

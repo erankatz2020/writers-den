@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const E = require('../src/logic/export');
+const { leftOutList, leftOutText } = require('../src/ui/export-pictures');
 const { CompileBook } = require('../src/ui/compile-book');
 const { fakeHost } = require('./fake-host');
 const { fakeVault } = require('./fake-vault');
@@ -99,18 +100,18 @@ test('ePub: the picture is a file of the book, listed in it; PDF: it is inside t
   assert.match(p.out, /<td dir="ltr" style="text-align: right">9\.8<\/td>/);
 });
 
-test('what cannot be included is named, with the reason, and the message stays', async () => {
+test('what cannot be included is named, with the reason', async () => {
   const md = '![[gone.png]]\n\n![x](https://example.com/a.png)\n\n![[Other]]\n\n![[drawing.svg]]\n\n![[drawing.svg]]';
   const { r } = await make(md, { 'B/drawing.svg': SVG }).run('docx');
-  assert.equal(r.note, 'Exported to B/_export/Book.docx. Left out: gone.png (file not found), https://example.com/a.png (on the web, not in your files), Other (a note shown inside another), drawing.svg (this kind of picture cannot be exported).');
-  assert.equal(r.stay, true);
+  assert.equal(leftOutText(r.left), 'Left out: gone.png (file not found), https://example.com/a.png (on the web, not in your files), Other (a note shown inside another), drawing.svg (this kind of picture cannot be exported).');
+  assert.equal(leftOutList(r.left).length, 4);
 });
 
 test('a drawing (SVG) is redrawn for Word and kept as it is in an ePub', async () => {
   let n = 0;
   const hooks = { convertPicture: async () => { n++; return { data: png(5, 5), mime: 'image/png', ext: 'png', w: 5, h: 5 }; } };
   const w = await make('![[drawing.svg]]', { 'B/drawing.svg': SVG }, hooks).run('docx');
-  assert.ok(text(w.out).includes('media/image1.png') && !w.r.note && n === 1);
+  assert.ok(text(w.out).includes('media/image1.png') && !w.r.left && n === 1);
   const e = await make('![[drawing.svg]]', { 'B/drawing.svg': SVG }, hooks).run('epub');
   assert.ok(text(e.out).includes('images/image1.svg') && n === 1);
 });
