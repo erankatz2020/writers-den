@@ -33,7 +33,7 @@ let room = null, modes = null, denBar = null, prose = null, session = null;
 const paper = createPaper(window, () => { if (room) room.apply(); });
 
 const page = document.body.createDiv({ cls: 'wd-app' });
-let vault = null, tabs = null, list = null, home = null, layout = null, finder = null, exportBook = null, cards = null, citeCommand = null, showSettings = null, toggleLook = null;
+let vault = null, tabs = null, list = null, home = null, layout = null, finder = null, exportBook = null, cards = null, citeCommand = null, showSettings = null, toggleLook = null, showWriting = null;
 
 // One card for the window, whichever library is open; the check at the start runs once.
 const updateCard = createUpdateCard(document, { updates: window.library.updates, notice: createPopups(document, { setIcon }).notice });
@@ -56,7 +56,7 @@ async function openLibrary(folder) {
   if (home) home.close();
   if (tabs) tabs.destroy();
   if (layout) layout.destroy();
-  tabs = null; home = null; layout = null; finder = null; exportBook = null; citeCommand = null; showSettings = null;
+  tabs = null; home = null; layout = null; finder = null; exportBook = null; citeCommand = null; showSettings = null; showWriting = null;
   if (modes) { modes.destroy(); modes = null; }
   if (denBar) { denBar.destroy(); denBar = null; }
   if (prose) { prose.destroy(); prose = null; }
@@ -152,7 +152,7 @@ async function openLibrary(folder) {
   session = createSession({
     win: window, settings, host, tabs: () => tabs,
     anchor: () => (denBar ? denBar.sessionButton : null),
-    openLog: () => { const book = context; if (book) nav.bookTab(book, 'progress'); else host.ui.notice('The writing log of a book is on its Progress tab.'); },
+    openLog: () => showWriting('writing-log'),
     onChange: () => { if (denBar) denBar.tick(); if (modes) modes.drawCount(); },
   });
   tabs = createTabs(main, next, { editor: { settings: () => settings.get(), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions, ...session.extensions], complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
@@ -176,6 +176,11 @@ async function openLibrary(folder) {
   // The card shown over a citation. The copy of the sources is read in the background, so opening does not wait for it.
   cards = new HoverCards(host);
   cards.start();
+  // The writing log (a window) and the Writing history (a tab).
+  showWriting = (name) => {
+    if (document.querySelector('.modal-container')) return;
+    Promise.resolve(name === 'writing-log' ? host.openLog() : host.openHistory()).catch((e) => console.error(e));
+  };
   citeCommand = (name) => {
     if (document.querySelector('.modal-container')) return;
     if (name === 'cite' || name === 'cite-narrative') host.citations.open(name === 'cite-narrative').catch(failed);
@@ -238,6 +243,8 @@ async function openLibrary(folder) {
     },
     screen: (kind, path) => screens.show(kind, path),
     sources: () => host.citations.sources(),
+    log: (path) => host.openLog(path).catch((e) => console.error(e)),
+    history: () => showWriting('writing-history'),
   };
   tree = layout.left.createDiv({ cls: 'wd-pane' });
   loose = layout.left.createDiv({ cls: 'wd-pane wd-side' });
@@ -282,6 +289,7 @@ window.library.onCommand((name) => {
   if (name === 'settings' && showSettings) showSettings();
   if (name.startsWith('toggle-') && toggleLook) toggleLook(name);
   if (name === 'new-session' && session) session.newSession();
+  if (name.startsWith('writing-') && showWriting) showWriting(name);
   if (name === 'save') tabs.saveActive();
   if (name.startsWith('cite') && citeCommand) citeCommand(name);
   if (name === 'export' && exportBook) exportBook().catch(failed);

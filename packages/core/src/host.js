@@ -27,7 +27,7 @@
  * @property {() => Array<{name:string, path:string}>} allProjects   Every writing project.
  * @property {() => Promise<LogSource[]>} logSources     The writing log figures, one entry per log file.
  * @property {() => (void|Promise<void>)} openHistory    Open the Writing history screen.
- * @property {() => (void|Promise<void>)} openLogSidebar   Show the Writing log in the sidebar.
+ * @property {() => (void|Promise<void>)} [openLogSidebar]   Show the Writing log in the sidebar; left out where there is none.
  * @property {HostUi} ui
  * @property {HostRender} render
  * @property {HostFiles} files

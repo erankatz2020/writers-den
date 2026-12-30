@@ -240,6 +240,8 @@ input.wr-wk-title { font-family: var(--wd-font-text); }
 .wd-suggest-item { display: block; width: 100%; text-align: start; cursor: pointer; }
 .wd-suggest-item.is-selected { background: var(--wd-background-modifier-hover); }
 .wd-pick-help { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-top: 8px; font-size: var(--wd-font-ui-smaller); color: var(--wd-text-muted); }
+.modal.wr-log-modal { width: min(680px, 92vw); }
+.wr-log-modal .wr-log-top { padding-inline-end: 28px; }   /* clear of the × */
 .wd-pick .modal-close-button { display: none; }   /* it lay over the search box; Esc or a click outside closes */
 
 /* The Settings window. */

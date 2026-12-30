@@ -116,6 +116,14 @@ test('Writing log window: draws the log, and its pin and History buttons close i
   assert.ok(h.calls.includes('openHistory'));
 });
 
+test('Writing log window: starts with the book it is given, and has no pin button where there is no sidebar for it', async () => {
+  const h = fakeHost({ openLogSidebar: undefined, allProjects: () => [{ name: 'A', path: 'A' }, { name: 'B', path: 'B' }], logSources: async () => [] });
+  D.writingLogDialog(h, 'B'); await tick(); await tick();
+  const { el } = h.state.dialog;
+  assert.equal(btn(el, 'Pin to sidebar'), undefined);
+  assert.equal(el.all().find((e) => e.tag === 'option' && e.selected).text, 'Project: B');
+});
+
 test('Which chapters go in: the two buttons answer; closing the window follows the outline; it answers once', () => {
   let h = fakeHost(); const got = [];
   D.manuscriptSourceDialog(h, (v) => got.push(v));

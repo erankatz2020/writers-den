@@ -1,5 +1,5 @@
 'use strict';
-// The planning screens: the core's Outline, Organizer, Corkboard, Wiki and Timeline, and the board and PDF viewer, each in a tab of its own, one per kind.
+// The planning screens: the core's Outline, Organizer, Corkboard, Wiki and Timeline, the Writing history, and the board and PDF viewer, each in a tab of its own, one per kind.
 // Opened for another book, the same tab turns to that book. It is drawn again when brought forward and after
 // files change, but never under a box being typed in.
 const { OutlineUI } = require('../../core/src/ui/outline');
@@ -7,6 +7,7 @@ const { OrganizerUI } = require('../../core/src/ui/organizer');
 const { CorkboardUI } = require('../../core/src/ui/corkboard');
 const { WikiUI } = require('../../core/src/ui/wiki');
 const { TimelineUI } = require('../../core/src/ui/timeline');
+const { HistoryUI } = require('../../core/src/ui/history');
 const { BoardUI } = require('../../core/src/ui/board');
 const { PdfUI } = require('./pdf-view');
 
@@ -16,6 +17,7 @@ const KINDS = {
   corkboard: { title: 'Corkboard', UI: CorkboardUI },
   wiki: { title: 'Wiki', UI: WikiUI },
   timeline: { title: 'Timeline', UI: TimelineUI },
+  history: { title: 'Writing history', UI: HistoryUI },
   board: { title: 'Board', UI: BoardUI },
   pdf: { title: 'PDF', UI: PdfUI },
 };
@@ -25,14 +27,14 @@ function createScreens({ host, tabs, win }) {
   let timer = null;
 
   // The Wiki always has its text box, so there it is the cursor that tells.
-  const typing = (view) => !!view.el.querySelector(view.kind === 'wiki' ? 'textarea:focus, input:focus' : 'textarea, .wr-og-edit, .wr-ol-titleinput');
+  const typing = (view) => !!view.el.querySelector(view.kind === 'wiki' ? 'textarea:focus, input:focus' : view.kind === 'history' ? 'select:focus' : 'textarea, .wr-og-edit, .wr-ol-titleinput');
   const draw = (view) => Promise.resolve(view.ui.draw()).catch((e) => console.error(e));
 
   function make(kind) {
     const { title, UI } = KINDS[kind];
     const el = createDiv({ cls: 'wd-screen' });
     const view = { kind, title, el, ui: null, book: '' };
-    const cls = { outline: 'wr-og-view wr-ol-view', wiki: 'wr-wk', timeline: 'wr-tl', board: 'wr-bd', pdf: 'wd-pdf' }[kind];
+    const cls = { outline: 'wr-og-view wr-ol-view', wiki: 'wr-wk', timeline: 'wr-tl', history: 'wr-hi-view', board: 'wr-bd', pdf: 'wd-pdf' }[kind];
     view.ui = new UI(host, el.createDiv(cls ? { cls } : {}));
     // The Wiki keeps what is typed in an entry for a moment before writing it.
     if (kind === 'wiki') view.flush = () => view.ui.flushBody().catch((e) => console.error(e));
@@ -68,6 +70,9 @@ function createScreens({ host, tabs, win }) {
       view.book = book;
       ui.file = file;
       view.title = file.basename;
+    } else if (kind === 'history') {
+      // Outside any book: all the writing. The book chosen in the screen's own list stays until another one opens it.
+      if (view.book !== book || !ui.manual) { view.book = book; ui.scope = book || 'all'; ui.manual = true; }
     } else if (view.book !== book) {
       view.book = book;
       ui.scope = book; ui.manual = true;

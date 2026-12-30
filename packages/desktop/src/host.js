@@ -12,6 +12,7 @@ const { createReplace } = require('../../core/src/ui/replace');
 const { addFilesToFolder } = require('../../core/src/ui/add-files');
 const { wikiCategoryDialog } = require('../../core/src/ui/dialogs-wiki');
 const { askDeleteEvent, askKind, askName, pickChapterFile, pickNote, editText } = require('../../core/src/ui/dialogs');
+const { writingLogDialog } = require('../../core/src/ui/dialogs-misc');
 const { passageRegex } = require('../../core/src/editor/comment-marks');
 const { parseNotepad } = require('../../core/src/logic/notepad');
 const { newFileDialog, newProjectDialog, compileDialog } = require('../../core/src/ui/dialogs-project');
@@ -59,7 +60,8 @@ function createDesktopHost({ vault, settings, doc, app }) {
   };
 
   // The Notepad follows the note in front: its book's _notepad.md, or the general one outside any book.
-  const noteBook = () => files.get((app.contextProject ? app.contextProject() : app.currentProject()) || '');
+  const contextPath = () => (app.contextProject ? app.contextProject() : app.currentProject()) || '';
+  const noteBook = () => files.get(contextPath());
   const notepadPath = () => {
     const book = noteBook();
     return book ? host.pbk.projectNotepadPath(book.path) : files.normalizePath(settings.get().notepadPath || 'Notepad.md');
@@ -130,7 +132,9 @@ function createDesktopHost({ vault, settings, doc, app }) {
     allProjects: () => vault.books(),
     logSources,
     notepad,
-    openHistory: () => later('The Writing history screen'),
+    // What was just written is logged first, so the figures are up to date.
+    openHistory: async () => { const book = contextPath(); await host.home.flushLog(); app.screen('history', book); },
+    openLog: async (path) => { const book = path || contextPath(); await host.home.flushLog(); writingLogDialog(host, book); },
     openPdf: (file) => app.openPdf(file.path),
 
     ui: {
