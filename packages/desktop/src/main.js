@@ -1,10 +1,11 @@
 'use strict';
 // The desktop app's main process: it opens the window. Only packages/desktop imports electron.
 const path = require('path');
-const { app, BrowserWindow, ipcMain, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, nativeTheme, shell } = require('electron');
 const { serveLibrary } = require('./library-ipc');
 const { setMenu } = require('./menu');
 const { saveOnClose } = require('./save-on-close');
+const { createUpdateCheck } = require('./update-check');
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -31,6 +32,10 @@ app.whenReady().then(() => {
   ipcMain.on('app:keys', (e, keys) => { try { setMenu(keys); } catch (err) { console.error(err); setMenu(); } });
   ipcMain.on('app:fullscreen', (e, on) => { const win = BrowserWindow.fromWebContents(e.sender); if (win) win.setFullScreen(!!on); });
   ipcMain.on('app:record', (e, on) => e.sender.setIgnoreMenuShortcuts(!!on));
+  const updates = createUpdateCheck({ current: app.getVersion(), file: path.join(app.getPath('userData'), 'updates.json'), get: fetch, open: (url) => shell.openExternal(url) });
+  ipcMain.handle('app:update-check', (e, asked) => updates.check(!!asked));
+  ipcMain.handle('app:update-skip', () => updates.skip());
+  ipcMain.handle('app:update-page', () => updates.openPage());
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });

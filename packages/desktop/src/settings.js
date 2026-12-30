@@ -4,6 +4,7 @@
 const FILE = '.writers-den/settings.json';
 
 const defaults = () => ({
+  checkUpdates: true,       // look for a newer version of the app when it opens
   projectFolder: '',        // where New project puts the new folder (empty: the library folder itself)
   paper: 'auto', denDark: 'lamplight', fontSize: 0, textWidth: 680, lineHeight: 1.7, font: '',   // Appearance
   bubble: true,             // the formatting menu over selected text

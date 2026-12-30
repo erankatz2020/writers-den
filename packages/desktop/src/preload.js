@@ -19,5 +19,10 @@ contextBridge.exposeInMainWorld('library', {
   setKeys: (keys) => ipcRenderer.send('app:keys', keys),
   setFullScreen: (on) => ipcRenderer.send('app:fullscreen', on),
   recordKeys: (on) => ipcRenderer.send('app:record', on),
+  updates: {
+    check: (asked) => ipcRenderer.invoke('app:update-check', asked),
+    skip: () => ipcRenderer.invoke('app:update-skip'),
+    openPage: () => ipcRenderer.invoke('app:update-page'),
+  },
   flushed: (ok) => ipcRenderer.send('app:flushed', ok),
 });

@@ -1,5 +1,6 @@
 'use strict';
-// The one web request the app makes, from the main process: reading Zotero on this computer. Nothing else is reachable.
+// Reading Zotero on this computer, from the main process. No other address is reachable from the page.
+// (The app's only other web request is update-check.js.)
 const LOCAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 function zoteroUrl(url) {
