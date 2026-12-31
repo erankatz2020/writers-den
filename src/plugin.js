@@ -9,7 +9,7 @@ const { proseStats } = require('../packages/core/src/editor/prose');
 const { SessionPanel } = require('../packages/core/src/ui/session-panel');
 const { proseExtension, proseTip } = require('../packages/core/src/editor/prose-extension');
 const { citeExtension } = require('../packages/core/src/editor/cite-extension');
-const { passageRegex } = require('../packages/core/src/editor/comment-marks');
+const { findPassage, placeOf } = require('../packages/core/src/editor/comment-marks');
 const { commentExtension } = require('../packages/core/src/editor/comment-extension');
 const { bubbleExtension } = require('../packages/core/src/editor/bubble-extension');
 const { typewriterExtension, hemingway } = require('../packages/core/src/editor/writing-modes-extension');
@@ -30,7 +30,7 @@ const { OutlineUI } = require('../packages/core/src/ui/outline');
 const { TimelineUI } = require('../packages/core/src/ui/timeline');
 const { WikiUI } = require('../packages/core/src/ui/wiki');
 const { ShelfUI } = require('../packages/core/src/ui/shelf');
-const { MS_FM, MS_LINK } = require('../packages/core/src/logic/shelf');
+const { isManuscriptPage } = require('../packages/core/src/logic/manuscript');
 const { ManuscriptUI, msCollect } = require('../packages/core/src/ui/manuscript');
 const { commentDialog, proseLegendDialog, writingLogDialog } = require('../packages/core/src/ui/dialogs-misc');
 const { citeDialog, citeStyleDialog, sourcesDialog } = require('../packages/core/src/ui/dialogs-cite');
@@ -1570,7 +1570,7 @@ module.exports = class WritersDen extends Plugin {
     const m = /^---\n([\s\S]*?)\n---/.exec(text), t = m && /^type:\s*["']?(\w+)/m.exec(m[1]);
     const type = t && t[1], leaf = view.leaf;
     if (type === 'cards') await leaf.setViewState({ type: CS_VIEW, state: { file: file.path }, active: true });
-    else if (type === 'manuscript' && text.replace(MS_FM, '').split('\n').every((l) => !l.trim() || MS_LINK.test(l))) await leaf.setViewState({ type: MS_VIEW, state: { file: file.path }, active: true });
+    else if (isManuscriptPage(text)) await leaf.setViewState({ type: MS_VIEW, state: { file: file.path }, active: true });
     else if (type === 'outline') {
       await leaf.setViewState({ type: OL_VIEW, active: true });
       const ui = leaf.view && leaf.view.ui;
@@ -1881,7 +1881,7 @@ module.exports = class WritersDen extends Plugin {
       const ui = ml.view && ml.view.ui;
       if (ui && ui.chs && ui.chs.some((x) => x.file === f)) {
         ws.revealLeaf(ml);
-        if (!ui.revealPassage(f.path, c.passage)) new Notice('The passage was edited, so it can no longer be found');
+        if (!ui.revealPassage(f.path, c)) new Notice('The passage was edited, so it can no longer be found');
         return;
       }
     }
@@ -1891,9 +1891,9 @@ module.exports = class WritersDen extends Plugin {
     ws.revealLeaf(leaf);
     const ed = leaf.view.editor;
     if (!ed) return;
-    const re = passageRegex(c.passage), m = re ? re.exec(ed.getValue()) : null;
+    const m = findPassage(ed.getValue(), c);
     if (!m) { new Notice('The passage was edited, so it can no longer be found'); return; }
-    const a = ed.offsetToPos(m.index), b = ed.offsetToPos(m.index + m[0].length);
+    const a = ed.offsetToPos(m.from), b = ed.offsetToPos(m.to);
     ed.setSelection(a, b);
     ed.scrollIntoView({ from: a, to: b }, true);
     ed.focus();
@@ -1903,10 +1903,10 @@ module.exports = class WritersDen extends Plugin {
     const f = this.contextFile();
     if (!sel || !sel.trim()) { new Notice('Select some text first'); return; }
     if (!f) return;
-    const passage = sel.replace(/\s+/g, ' ').trim();
+    const passage = sel.replace(/\s+/g, ' ').trim(), at = placeOf(ed.getValue(), ed.posToOffset(ed.getCursor('from')), ed.posToOffset(ed.getCursor('to')));
     const task = kind === 'task';
     this.editText(task ? 'Add a task' : 'Comment', sel, '', task ? 'Add task' : 'Add comment', (v) => {
-      this.notepadUpdate((m) => { m.comments.unshift({ path: f.path, date: this.today(), kind: task ? 'task' : 'comment', passage, text: v.replace(/\n/g, '\n') }); })
+      this.notepadUpdate((m) => { m.comments.unshift({ path: f.path, date: this.today(), kind: task ? 'task' : 'comment', passage, at, text: v.replace(/\n/g, '\n') }); })
         .then(() => new Notice((task ? 'Task added (Notepad > Tasks)' : 'Comment added (Notepad > Comments)')));
     }).open();
   }

@@ -44,7 +44,7 @@ function createLeftSidebar(el, { host, home, nav }) {
 
     row('list', 'The book · Contents', () => nav.book(book), { on: !active && !screen });
     group('Write');
-    row('book-open', 'Manuscript', () => nav.manuscript(book), { on: at(manuscript), count: words >= 1000 ? (words / 1000).toFixed(1) + 'k' : words || '' });
+    row('book-open', 'Manuscript', () => nav.manuscript(book), { on: screen === 'manuscript' || at(manuscript), count: words >= 1000 ? (words / 1000).toFixed(1) + 'k' : words || '' });
     for (const f of chapters) row('file-text', f.basename, () => nav.open(f), { on: at(f) });
     group('Plan');
     row('list-tree', 'Outline', () => nav.screen('outline', book), { on: screen === 'outline' || at(outline) });

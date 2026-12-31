@@ -2,7 +2,7 @@
 // The Manuscript: reading and writing the note, and the screen drawn with a fake host, an in-memory vault and a fake DOM.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { msCmt, parseManuscript, serializeManuscript } = require('../src/logic/manuscript');
+const { isManuscriptPage, msCmt, parseManuscript, serializeManuscript } = require('../src/logic/manuscript');
 const { ManuscriptUI, msCollect } = require('../src/ui/manuscript');
 const { parseNotepad } = require('../src/logic/notepad');
 const { fakeHost } = require('./fake-host');
@@ -189,10 +189,10 @@ test('revealPassage selects a saved passage inside the chapter that holds it, an
   const { ui } = await open();
   const ch = ui.chs[1];
   let sel = null; ch.ta.setSelectionRange = (a, b) => { sel = [a, b]; };
-  assert.equal(ui.revealPassage('Book/Ch2.md', 'Four five'), true);
+  assert.equal(ui.revealPassage('Book/Ch2.md', { passage: 'Four five' }), true);
   assert.deepEqual(sel, [0, 9]);
-  assert.equal(ui.revealPassage('Book/Ch2.md', 'not in there'), false);
-  assert.equal(ui.revealPassage('Book/Elsewhere.md', 'four'), false);
+  assert.equal(ui.revealPassage('Book/Ch2.md', { passage: 'not in there' }), false);
+  assert.equal(ui.revealPassage('Book/Elsewhere.md', { passage: 'four' }), false);
 });
 
 test('a comment or task made in a chapter goes to the Notepad and is highlighted; the chapter text stays clean', async () => {
@@ -215,4 +215,76 @@ test('the highlight for a Notepad comment is painted behind the chapter text, wi
   const hl = ui.chs[1].ta._back.byClass('wr-cm-hl-comment');
   assert.deepEqual(hl.map((s) => s.text), ['Four five', 'six'], 'the older comment, moved to the Notepad, is highlighted too');
   assert.equal(text(host, 'Book/Ch2.md'), before);
+});
+
+test('a manuscript of links opens as the page; one with words of its own, or another kind of note, does not', () => {
+  assert.equal(isManuscriptPage('---\ntype: manuscript\n---\n\n- [[Ch1]]\n'), true);
+  assert.equal(isManuscriptPage('---\r\ntype: "manuscript"\r\n---\r\n- [[Ch1]]\r\n'), true);
+  assert.equal(isManuscriptPage(NOTE), false);
+  assert.equal(isManuscriptPage('---\ntype: outline\n---\n'), false);
+  assert.equal(isManuscriptPage('type: manuscript'), false);
+});
+
+const type = (ch, words) => { ch.ta.value = words; ch.ta.dispatchEvent({ type: 'input' }); };
+const elsewhere = (host, p, words) => host.state.vault.process(host.state.vault.get(p), () => words);
+const button = (ch, words) => ch.warn.all().find((e) => e.tag === 'button' && e.text === words);
+
+test('a chapter changed elsewhere while text here is unsaved is not written over; the writer keeps one or the other', async () => {
+  const { host, ui } = await open();
+  const ch = ui.chs[0];
+  type(ch, 'Mine.');
+  await elsewhere(host, 'Book/Ch1.md', 'Theirs.');
+  assert.equal(await ui.flush(), false);
+  assert.equal(text(host, 'Book/Ch1.md'), 'Theirs.');
+  assert.equal(ch.problem, 'changed');
+  await ui.load();
+  assert.equal(ui.chs[0].ta.value, 'Mine.', 'drawing the page again keeps the text');
+  button(ui.chs[0], 'Keep my text').click();
+  await tick();
+  assert.equal(text(host, 'Book/Ch1.md'), 'Mine.');
+  assert.equal(await ui.flush(), true);
+});
+
+test('a chapter that only had its properties changed elsewhere saves, with the new properties', async () => {
+  const { host, ui } = await open();
+  type(ui.chs[0], 'Mine.');
+  await elsewhere(host, 'Book/Ch1.md', '---\nstatus: final\n---\nOne two three.');
+  assert.equal(await ui.flush(), true);
+  assert.equal(text(host, 'Book/Ch1.md'), '---\nstatus: final\n---\nMine.');
+});
+
+test('a chapter with nothing typed is not written, and Windows line ends stay', async () => {
+  const files = FILES(); files['Book/Ch1.md'] = '---\r\nstatus: draft\r\n---\r\nOne\r\ntwo';
+  const { host, ui } = await open(files);
+  assert.equal(ui.chs[0].ta.value, 'One\ntwo');
+  await ui.flush();
+  assert.equal(text(host, 'Book/Ch1.md'), files['Book/Ch1.md']);
+  type(ui.chs[0], 'One\nthree');
+  await ui.flush();
+  assert.equal(text(host, 'Book/Ch1.md'), '---\r\nstatus: draft\r\n---\r\nOne\r\nthree');
+});
+
+test('coming back to the page takes in changed text without drawing it again, and a new chapter order with', async () => {
+  const { host, ui } = await open();
+  const first = ui.chs[0].ta;
+  await elsewhere(host, 'Book/Ch1.md', 'Changed.');
+  await ui.refresh();
+  assert.equal(ui.chs[0].ta, first);
+  assert.equal(first.value, 'Changed.');
+  await elsewhere(host, 'Book/Manuscript.md', '---\ntype: manuscript\n---\n\n- [[Ch2]]\n');
+  await ui.refresh();
+  assert.deepEqual(ui.chs.map((c) => c.name), ['Ch2']);
+});
+
+test('a comment on a name that comes up often is painted on the one picked, and clicking it goes there', async () => {
+  const { host, ui } = await open({ ...FILES(), 'Book/Ch1.md': 'Mira came. Mira sat. Mira left.' });
+  const ch = ui.chs[0], ta = ch.ta;
+  ta.selectionStart = 21; ta.selectionEnd = 25; ui.lastTa = ta;
+  const got = ui.selection();
+  await host.notepad.update((m) => { m.comments.push({ path: 'Book/Ch1.md', date: '2026-03-15', kind: 'comment', passage: got.text, at: got.at, text: 'why?' }); });
+  await ui.loadMarks(); ui.paintCites(ta);
+  assert.equal(ta._back.byClass('wr-cm-hl-comment').length, 1);
+  let sel = null; ta.setSelectionRange = (a, b) => { sel = [a, b]; };
+  assert.equal(ui.revealPassage('Book/Ch1.md', ui.comments()[0].c), true);
+  assert.deepEqual(sel, [21, 25]);
 });

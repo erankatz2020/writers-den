@@ -13,7 +13,7 @@ const { addFilesToFolder } = require('../../core/src/ui/add-files');
 const { wikiCategoryDialog } = require('../../core/src/ui/dialogs-wiki');
 const { askDeleteEvent, askKind, askName, pickChapterFile, pickNote, editText } = require('../../core/src/ui/dialogs');
 const { writingLogDialog } = require('../../core/src/ui/dialogs-misc');
-const { passageRegex } = require('../../core/src/editor/comment-marks');
+const { findPassage } = require('../../core/src/editor/comment-marks');
 const { parseNotepad } = require('../../core/src/logic/notepad');
 const { newFileDialog, newProjectDialog, compileDialog } = require('../../core/src/ui/dialogs-project');
 const { countWords } = require('../../core/src/logic/words');
@@ -32,10 +32,10 @@ const today = () => new Date().toLocaleDateString('en-CA');
  * @param {object} o vault (createVault), settings (loadSettings), doc (the page), and `app`, what only the window can do:
  *   openNote(file), showBook(projectPath), currentProject(), closeUnder(inside); and for the Notepad in the right
  *   sidebar: contextProject() (the book of the note in front), activeFile(), insert(text), openSelecting(file, find),
- *   redrawNotepad(); for Find and Replace: flush() (save what is open); and screen(kind, bookPath, file) (a
+ *   redrawNotepad(), revealInManuscript(path, comment) (null when no open Manuscript page has it), openAsText(file); for Find and Replace: flush() (save what is open); and screen(kind, bookPath, file) (a
  *   planning screen's tab), timelineTab(bookPath) (the open timeline of that book, or null), openPdf(path) (in the computer's own app),
  *   printPdf(htmlPath, pageNumbers) (an exported page as PDF bytes) and showItem(path) (in the computer's file window); and for citations: zoteroGet(url, headers),
- *   editorTarget() (the note a citation goes into), repaint() (the citations shown changed) and hoverAt(el).
+ *   citingFile() (the note or manuscript in front), editorTarget() (the note a citation goes into), repaint() (the citations shown changed) and hoverAt(el).
  */
 function createDesktopHost({ vault, settings, doc, app }) {
   const files = vault.files;
@@ -85,8 +85,10 @@ function createDesktopHost({ vault, settings, doc, app }) {
     jumpToPassage: async (c) => {
       const f = files.get(c.path);
       if (!isFile(f)) { popups.notice('That note is gone.'); return; }
-      const re = passageRegex(c.passage);
-      const found = await app.openSelecting(f, (text) => { const m = re && re.exec(text); return m ? { from: m.index, to: m.index + m[0].length } : null; });
+      // A chapter on the open Manuscript page: to its place in the book, unless the chapter itself is in front.
+      const there = app.revealInManuscript && app.activeFile() !== f ? app.revealInManuscript(f.path, c) : null;
+      if (there !== null) { if (!there) popups.notice('The passage is no longer in the note.'); return; }
+      const found = await app.openSelecting(f, (text) => findPassage(text, c));
       if (!found) popups.notice('The passage is no longer in the note.');
     },
     insertIntoNote: (text) => { if (!app.insert(text)) popups.notice('Open a note and put the cursor where the text should go.'); },
@@ -192,7 +194,7 @@ function createDesktopHost({ vault, settings, doc, app }) {
 
     workspace: {
       openFile: open,
-      openRaw: open,
+      openRaw: (file) => (app.openAsText ? app.openAsText(file) : open(file)),
       openInEditor: open,
       openInDen: open,
       showInFolder: (path) => app.showItem(path),
@@ -213,12 +215,12 @@ function createDesktopHost({ vault, settings, doc, app }) {
       histories: () => outlineHistories,
     },
 
-    // Cards and manuscripts still open as plain text.
+    // Cards still open as plain text.
     shelf: {
       createKindFile: (folder, o) => host.wk.createKindFile(folder, o),
       openOutline: (file) => { const book = folderOf(file); return book ? app.screen('outline', book.path, file) : open(file); },
       openCardstack: open,
-      openManuscript: open,
+      openManuscript: async (file) => { const book = folderOf(file), view = await app.screen('manuscript', book ? book.path : '', file); return view && view.ui; },
       openCompile,
     },
 

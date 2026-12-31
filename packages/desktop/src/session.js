@@ -28,6 +28,9 @@ function createSession({ win, settings, host, tabs, anchor, openLog, onChange })
       if (!file || file.extension !== 'md') return;
       try { sessions.ss.last.set(file.path, host.project.countWords(await host.files.cachedRead(file))); } catch (e) { console.error(e); }
     },
+    // The same for a chapter on the Manuscript page, whose boxes are not this editor.
+    seen(file, text) { sessions.ss.last.set(file.path, host.project.countWords(text)); },
+    edited: (file, getText) => sessions.edited(file, getText),
     label: () => SessionPanel.label(sessions, settings.get()),
     get running() { return sessions.ss.timer.running; },
     get words() { return sessions.ss.words; },

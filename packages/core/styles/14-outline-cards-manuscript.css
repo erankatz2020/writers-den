@@ -66,6 +66,7 @@
 .wr-ms-cht { flex: 1; font-weight: 700; font-size: 1.15em; }
 .wr-ms-ta { width: 100%; min-height: 8em; resize: none; overflow: hidden; font: inherit; font-size: 1.05em; line-height: 1.75; color: var(--wd-text-normal); }
 .wr-ms-ta:not(#wr-weight) { background: transparent; border: none; box-shadow: none; padding: 0; }
+.wr-ms-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; padding: 8px 12px; border-radius: 8px; background: var(--wd-text-highlight-bg); font-size: .9em; }
 .wr-ms-btns { display: flex; gap: 10px; margin-top: 10px; }
 .wr-ms-badge { position: absolute; top: 10px; inset-inline-end: 18px; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 16px; background: var(--wd-background-primary); border: 1px solid var(--wd-background-modifier-border); box-shadow: 0 1px 4px rgba(0,0,0,.15); cursor: pointer; }
 .wr-ms-badge-n { background: var(--wd-interactive-accent); color: var(--wd-text-on-accent); border-radius: 10px; padding: 0 7px; font-size: .8em; font-weight: 600; }

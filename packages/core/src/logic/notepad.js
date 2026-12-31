@@ -1,11 +1,13 @@
 'use strict';
 // Notepad: one plain markdown file per project. "## Tasks" holds "- [ ] task" lines, "## Notes" holds
 // "- note" lines. Extra lines of a note are indented by two spaces; a pinned note starts with a pin emoji;
-// a comment on a note is indented lines starting with a speech-balloon emoji. Anything else in the file is kept.
+// a comment on a note is indented lines starting with a speech-balloon emoji. Under "## Comments", a line with a round
+// pin says which place a passage is about when its words are there more than once (editor/comment-marks.js). Anything else in the file is kept.
 // Moved out of src/plugin.js unchanged (phase 3 of the shared core split).
 const PIN = '\u{1F4CC} ';
 const CMT = '\u{1F4AC} ';
 const DOC = '\u{1F4C4} ';
+const AT = '\u{1F4CD} ';
 
 function parseNotepad(text) {
   const blocks = [];
@@ -33,6 +35,7 @@ function parseNotepad(text) {
         else if (c && /^ {2}/.test(ln)) {
           const rest = ln.slice(2);
           if (rest.startsWith(DOC)) { const parts = rest.slice(DOC.length).split(' \u00b7 '); c.kind = parts.length > 2 && /^(task|done)$/.test(parts[parts.length - 1]) ? parts.pop() : 'comment'; c.date = parts.length > 1 ? parts.pop() : ''; c.path = parts.join(' \u00b7 '); }
+          else if (rest.startsWith(AT)) c.at = rest.slice(AT.length);
           else if (rest.startsWith(CMT)) c.text += (c.text ? '\n' : '') + rest.slice(CMT.length);
         }
       }
@@ -71,6 +74,7 @@ function serializeNotepad(m) {
     for (const c of m.comments) {
       out.push('- ' + String(c.passage).replace(/\s+/g, ' '));
       out.push('  ' + DOC + c.path + ' \u00b7 ' + c.date + (c.kind !== 'comment' ? ' \u00b7 ' + c.kind : ''));
+      if (c.at) out.push('  ' + AT + String(c.at).replace(/\s+/g, ' '));
       if (c.text) for (const l of String(c.text).split('\n')) out.push('  ' + CMT + l);
     }
     return out;

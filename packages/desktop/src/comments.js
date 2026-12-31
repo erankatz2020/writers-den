@@ -3,8 +3,8 @@
 const { commentExtension } = require('../../core/src/editor/comment-extension');
 const { parseNotepad } = require('../../core/src/logic/notepad');
 
-/** @param {object} o host, tabs() (the tabs, once made). */
-function createComments({ host, tabs }) {
+/** @param {object} o host, tabs() (the tabs, once made), page() (the Manuscript page in front, or null). */
+function createComments({ host, tabs, page = () => null }) {
   let list = [], version = 0, turn = 0, seen = '[]';
 
   // The Notepad of the note in front, read again; the text is redrawn only when its comments changed.
@@ -17,8 +17,9 @@ function createComments({ host, tabs }) {
 
   // The selected text and its note, or null (and a word about why).
   function picked() {
-    const file = tabs().activeFile(), text = file ? tabs().selection() : '';
-    if (text.trim()) return { file, text };
+    const box = page() && page().selection();
+    const file = box ? box.file : tabs().activeFile(), text = box ? box.text : file ? tabs().selection() : '';
+    if (text.trim()) return { file, text, at: box ? box.at : tabs().selectionPlace() };
     host.ui.notice(file ? 'Select some text first.' : 'Open a note and select some text first.');
     return null;
   }
@@ -28,7 +29,7 @@ function createComments({ host, tabs }) {
     if (!at) return;
     host.ui.editText(task ? 'Add a task' : 'Comment', at.text, '', task ? 'Add task' : 'Add comment', async (words) => {
       try {
-        await host.notepad.update((m) => { m.comments.unshift({ path: at.file.path, date: host.today(), kind: task ? 'task' : 'comment', passage: at.text.replace(/\s+/g, ' ').trim(), text: words }); });
+        await host.notepad.update((m) => { m.comments.unshift({ path: at.file.path, date: host.today(), kind: task ? 'task' : 'comment', passage: at.text.replace(/\s+/g, ' ').trim(), at: at.at, text: words }); });
         host.notepad.renderAll();
         await load();
         host.ui.notice(task ? 'Task added (Notepad > Tasks)' : 'Comment added (Notepad > Comments)');

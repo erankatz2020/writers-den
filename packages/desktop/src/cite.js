@@ -6,7 +6,7 @@ const { citeDialog, citeStyleDialog, sourcesDialog, libraryDialog } = require('.
 const { citeKeyFixer } = require('../../core/src/editor/cite-extension');
 const { CITE_STYLES, citeSearch, citeShort } = require('../../core/src/logic/cite');
 
-/** @param {object} host The desktop host. @param {object} app The window's part: activeFile(), editorTarget(), repaint(), hoverAt(el). */
+/** @param {object} host The desktop host. @param {object} app The window's part: activeFile(), citingFile() (the note or manuscript in front), editorTarget(), repaint(), hoverAt(el). */
 function createCite(host, app) {
   let tick = 0;
   const repaint = () => { tick++; if (app.repaint) app.repaint(); };
@@ -19,6 +19,7 @@ function createCite(host, app) {
     const folder = file && host.project.folderOf(file);
     return folder ? host.files.get(folder.path + '/_project.md') || null : null;
   };
+  const inFront = () => (app.citingFile ? app.citingFile() : app.activeFile());
   const styleFor = (file) => {
     const pf = projectFile(file), fm = pf ? host.files.frontmatter(pf) : null;
     return String((fm && fm['citation-style']) || prefs().style || 'apa').trim();
@@ -38,7 +39,7 @@ function createCite(host, app) {
     } else if (store.citeUsesZotero() && store.zot.items.length && Date.now() - store.zot.when > 60 * 1000) {
       void store.zotSync(false);
     }
-    const pf = projectFile(app.activeFile()), fm = pf ? host.files.frontmatter(pf) : null;
+    const pf = projectFile(inFront()), fm = pf ? host.files.frontmatter(pf) : null;
     if (pf && !(fm && fm['citation-style'])) { citeStyleDialog(host, pf, () => citeDialog(host, where, !!narrative)); return; }
     citeDialog(host, where, !!narrative);
   }
@@ -121,7 +122,7 @@ function createCite(host, app) {
     cite, editorHooks, complete, load, open, repaint,
     sources: () => sourcesDialog(host),
     library: () => libraryDialog(host, target() ? (it) => store.insertCite(target(), [it], false, []).catch((e) => console.error(e)) : undefined),
-    style: () => citeStyleDialog(host, projectFile(app.activeFile()), null),
+    style: () => citeStyleDialog(host, projectFile(inFront()), null),
   };
 }
 

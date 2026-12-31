@@ -27,6 +27,7 @@ const { setIcon } = require('./icons');
 const { loadSettings } = require('./settings');
 const { citeExtension } = require('../../core/src/editor/cite-extension');
 const { HoverCards } = require('../../core/src/ui/hover-cards');
+const { isManuscriptPage } = require('../../core/src/logic/manuscript');
 const { HomeUI } = require('../../core/src/ui/home');
 
 installDomHelpers(window);
@@ -79,7 +80,16 @@ async function openLibrary(folder) {
   const main = createDiv({ cls: 'wd-main' });
   const screen = createDiv({ cls: 'wr-home wd-home' });
   layout = createLayout(page, main, { win: window });
-  const openNote = (file) => tabs.open(file).catch((e) => window.alert('The note could not be opened: ' + e.message));
+  const notOpened = (e) => window.alert('The note could not be opened: ' + e.message);
+  const openAsText = (file) => tabs.open(file).catch(notOpened);
+  // A manuscript opens as its page, whichever way it is opened; anything else is text.
+  const openNote = async (file) => {
+    const fm = next.files.frontmatter(file);
+    try {
+      if (fm && fm.type === 'manuscript' && isManuscriptPage(await next.files.cachedRead(file))) { await host.shelf.openManuscript(file); return; }
+    } catch (e) { notOpened(e); return; }
+    await openAsText(file);
+  };
   const failedDraw = (e) => console.error(e);
 
   // The book the sidebars are about: that of the note in front, else the one the first tab has open. A note outside
@@ -104,6 +114,8 @@ async function openLibrary(folder) {
     if (finder) finder.refresh();   // "This chapter" and "This book" are the ones now in front
   }
 
+  let screens = null;
+  const manuscript = () => (screens ? screens.manuscript(true) : null);   // the Manuscript page, when it is in front
   const host = createDesktopHost({ vault: next, settings, doc: document, app: {
     openNote,
     showBook: (path) => { tabs.goHome(); home.projectTo(path); },
@@ -111,7 +123,9 @@ async function openLibrary(folder) {
     closeUnder: (inside) => tabs.closeUnder(inside),
     contextProject: () => context,
     activeFile: () => tabs.activeFile(),
-    insert: (text) => tabs.insert(text),
+    openAsText,
+    revealInManuscript: (path, comment) => (screens ? screens.reveal(path, comment) : null),
+    insert: (text) => { const page = manuscript(); return page ? page.insert(text) : tabs.insert(text); },
     openSelecting: (file, find) => tabs.openSelecting(file, find),
     redrawNotepad: () => right.refresh(),
     flush: () => tabs.flush(),
@@ -122,8 +136,10 @@ async function openLibrary(folder) {
     showItem: (path) => io.showItem(path),
     zoteroGet: (url, headers) => io.zoteroGet(url, headers),
     flushLog: () => (session ? session.flush() : Promise.resolve()),
-    editorTarget: () => (tabs ? tabs.editorTarget() : null),
-    repaint: () => { if (tabs) tabs.repaint(); if (denBar) denBar.draw(); },
+    // The note in front, or the chapter box last typed in on the Manuscript page.
+    editorTarget: () => { const page = manuscript(); return page ? (page.lastTa && page.lastTa.isConnected ? { ta: page.lastTa } : null) : tabs ? tabs.editorTarget() : null; },
+    citingFile: () => { const page = manuscript(); return page ? page.file : tabs.activeFile(); },
+    repaint: () => { if (tabs) tabs.repaint(); if (screens && screens.manuscript()) screens.manuscript().fitAll(); if (denBar) denBar.draw(); },
     hoverAt: (el) => { if (cards) cards.citeHoverAt(el); },
     pane: () => (tabs ? tabs.pane : null),
   } });
@@ -151,7 +167,7 @@ async function openLibrary(folder) {
   setIcon(findButton, 'search');
   findButton.addEventListener('click', finder.find);
   const title = () => (home && home.projectPath ? home.projectPath.split('/').pop() : 'Library');
-  let shown = null, screens = null;
+  let shown = null;
   modes = createModes({ win: window, settings, host, tabs: () => tabs, fullscreen: (on) => window.library.setFullScreen(on), written: () => (session ? session.words : 0), onChange: () => { if (denBar) denBar.draw(); } });
   prose = createProse({ win: window, settings, host, tabs: () => tabs, onChange: () => { if (denBar) denBar.draw(); } });
   session = createSession({
@@ -161,8 +177,8 @@ async function openLibrary(folder) {
     onChange: () => { if (denBar) denBar.tick(); if (modes) modes.drawCount(); },
   });
   wikiNames = createWikiNames({ win: window, settings, host, files: next.files, tabs: () => tabs, openNote });
-  comments = createComments({ host, tabs: () => tabs });
-  tabs = createTabs(main, next, { editor: { settings: () => settings.get(), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions, ...session.extensions, wikiNames.extension, comments.extension], buttons: comments.buttons, complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
+  comments = createComments({ host, tabs: () => tabs, page: manuscript });
+  tabs = createTabs(main, next, { openNote, editor: { settings: () => settings.get(), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions, ...session.extensions, wikiNames.extension, comments.extension], buttons: comments.buttons, complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
     if (!file && !screenTab && shown) home.draw();   // back from a note or a screen: the last lines and counts are new
     shown = file || screenTab;
     // The tabs are still changing hands while this runs; look once they have.
@@ -176,7 +192,7 @@ async function openLibrary(folder) {
     else if (name === 'prose-legend') prose.legend();
     else toggleLook(name);
   }, citing: () => !!(settings.get().cite.on && host.cite.loaded()) });
-  screens = createScreens({ host, tabs, win: window });
+  screens = createScreens({ host, tabs, win: window, session: () => session });
   const showBook = (path) => { tabs.goHome(); home.projectTo(path); };
   // A window already open keeps its own keys.
   exportBook = async (path) => { if (!document.querySelector('.modal-container')) await host.shelf.openCompile(path ? next.files.get(path) : null); };
@@ -268,7 +284,7 @@ async function openLibrary(folder) {
   // After changes on disk, draw again what shows them (a note being typed in only changes its own counts).
   let pending = 0, structure = false;
   next.files.onChange((type, file) => {
-    if (screens && vault === next && type === 'modify') screens.fileChanged(file);
+    if (screens && vault === next) screens.fileChanged(type, file);
     if (tabs && vault === next && tabs.onHome()) home.later();
     if (type !== 'modify') structure = true;
     clearTimeout(pending);

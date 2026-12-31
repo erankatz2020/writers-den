@@ -44,7 +44,7 @@ test('a comment and a task go into the book’s Notepad with the passage, and th
   host.ui.notice = (x) => said.push(x);
   host.ui.editText = (title, quote, value, ok, done) => done(words);
   const file = vault.files.get('Heist/One.md');
-  const comments = createComments({ host, tabs: () => ({ activeFile: () => file, selection: () => 'opened\nthe safe', repaint: () => drawn++ }) });
+  const comments = createComments({ host, tabs: () => ({ activeFile: () => file, selection: () => 'opened\nthe safe', selectionPlace: () => '#1 · Mira ⟨…⟩ .', repaint: () => drawn++ }) });
   comments.run.comment(); await tick();
   words = 'Check the lock'; comments.run['comment-task'](); await tick();
   const list = parseNotepad(fs.readFileSync(path.join(dir, 'Heist/_notepad.md'), 'utf8')).comments;
