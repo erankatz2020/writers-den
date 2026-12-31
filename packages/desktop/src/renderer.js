@@ -1,7 +1,7 @@
 'use strict';
 // The window's own script, bundled by scripts/build-desktop.js: the library folder, its notes, and the tabs.
 const { installDomHelpers } = require('./dom-helpers');
-const { createPaper } = require('./paper');
+const { createPaper, PAPERS } = require('./paper');
 const { createWritingRoom } = require('./writing-room');
 const { createModes } = require('./modes');
 const { createDenBar } = require('./den-bar');
@@ -37,7 +37,8 @@ const { HomeUI } = require('../../core/src/ui/home');
 installDomHelpers(window);
 // The writing page's own look follows the paper too.
 let room = null, modes = null, denBar = null, prose = null, session = null, wikiNames = null, comments = null, scripts = null, addPictures = null;
-const paper = createPaper(window, () => { if (room) room.apply(); });
+let lookButton = null;   // the moon (or sun) at the top of the window
+const paper = createPaper(window, () => { if (room) room.apply(); if (lookButton) lookButton.draw(); });
 
 const page = document.body.createDiv({ cls: 'wd-app' });
 let vault = null, tabs = null, list = null, home = null, layout = null, finder = null, exportBook = null, cards = null, citeCommand = null, showSettings = null, toggleLook = null, showWriting = null, newTable = null;
@@ -66,6 +67,7 @@ async function openLibrary(folder) {
   if (home) home.close();
   if (tabs) tabs.destroy();
   if (layout) layout.destroy();
+  lookButton = null;
   tabs = null; home = null; layout = null; finder = null; exportBook = null; citeCommand = null; showSettings = null; showWriting = null; newTable = null;
   if (modes) { modes.destroy(); modes = null; }
   if (denBar) { denBar.destroy(); denBar = null; }
@@ -86,7 +88,8 @@ async function openLibrary(folder) {
   page.empty();
   const main = createDiv({ cls: 'wd-main' });
   const screen = createDiv({ cls: 'wr-home wd-home' });
-  layout = createLayout(page, main, { win: window });
+  const keysOf = (command) => pretty(keysFor(settings.get().keys)[command], /Mac/.test(navigator.platform));
+  layout = createLayout(page, main, { win: window, keysOf });
   const notOpened = (e) => window.alert('The note could not be opened: ' + e.message);
   const openAsText = (file) => tabs.open(file).catch(notOpened);
   // A manuscript opens as its page and a cards note as its Cardstack, whichever way they are opened; anything else is text.
@@ -173,10 +176,26 @@ async function openLibrary(folder) {
   };
   finder = { close: panel.close, refresh: panel.refresh, find: () => search(false), replace: () => search(true) };
   const findButton = createEl('button', { cls: 'wd-find-button', attr: { 'aria-label': 'Find' } });
-  const findTitle = () => { const keys = pretty(keysFor(settings.get().keys).find, /Mac/.test(navigator.platform)); findButton.title = keys ? 'Find (' + keys + ')' : 'Find'; };
+  const findTitle = () => { const keys = keysOf('find'); findButton.title = keys ? 'Find (' + keys + ')' : 'Find'; };
   findTitle();
   setIcon(findButton, 'search');
   findButton.addEventListener('click', finder.find);
+  // One click changes between the dark look and the light one; a right-click has every paper.
+  const look = createEl('button', { cls: 'wd-look-button' });
+  lookButton = { draw() {
+    const does = paper.dark ? 'Light look' : 'Dark look', keys = keysOf('toggle-dark');
+    setIcon(look, paper.dark ? 'sun' : 'moon');
+    look.setAttribute('aria-label', does);
+    look.title = does + (keys ? ' (' + keys + ')' : '') + '. Right-click for all the papers.';
+  } };
+  lookButton.draw();
+  look.addEventListener('click', () => toggleLook('toggle-dark'));
+  look.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    host.ui.menu(e, PAPERS.map(([id, name]) => ({ title: name, checked: (settings.get().paper || 'auto') === id, onClick: () => toggleLook('paper-' + id) })));
+  });
+  const tools = createSpan({ cls: 'wd-tools' });
+  tools.append(look, findButton);
   const title = () => (home && home.projectPath ? home.projectPath.split('/').pop() : 'Library');
   let shown = null;
   modes = createModes({ win: window, settings, host, tabs: () => tabs, fullscreen: (on) => window.library.setFullScreen(on), written: () => (session ? session.words : 0), onChange: () => { if (denBar) denBar.draw(); } });
@@ -210,7 +229,7 @@ async function openLibrary(folder) {
       ...(settings.get().cite.on && host.cite.loaded() ? [{ title: 'Insert citation…', icon: 'quote', onClick: () => { tabs.focus(); citeCommand('cite'); } }] : []),
     ],
   });
-  tabs = createTabs(main, next, { openNote: follow, editor: { chapterExtensions: [citeExtension(host, host.citations.editorHooks), wikiNames.extension, comments.extension, scripts.extensions, addPictures.extension, rightClick], isScript: scripts.isScript, pasteInCell: addPictures.pasteInCell, settings: () => settings.get(), menu: (e, items) => host.ui.menu(e, items), blocked: (e, view) => modes.blocked(e, view), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions, ...session.extensions, wikiNames.extension, comments.extension, scripts.extensions, addPictures.extension, rightClick], buttons: comments.buttons, complete: [host.citations.complete, scripts.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
+  tabs = createTabs(main, next, { openNote: follow, editor: { chapterExtensions: [citeExtension(host, host.citations.editorHooks), wikiNames.extension, comments.extension, scripts.extensions, addPictures.extension, rightClick], isScript: scripts.isScript, pasteInCell: addPictures.pasteInCell, settings: () => settings.get(), menu: (e, items) => host.ui.menu(e, items), blocked: (e, view) => modes.blocked(e, view), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions, ...session.extensions, wikiNames.extension, comments.extension, scripts.extensions, addPictures.extension, rightClick], buttons: comments.buttons, complete: [host.citations.complete, scripts.complete] }, home: { el: screen, title }, ends: Object.assign({ tools }, layout.slots), onActive: (file, screenTab) => {
     if (!file && !screenTab && shown) home.draw();   // back from a note or a screen: the last lines and counts are new
     shown = file || screenTab;
     // The tabs are still changing hands while this runs; look once they have.
@@ -256,7 +275,7 @@ async function openLibrary(folder) {
   const settingChanged = (path) => {
     paper.use(settings.get());
     room.apply();
-    if (path === 'keys') { window.library.setKeys(settings.get().keys); findTitle(); }
+    if (path === 'keys') { window.library.setKeys(settings.get().keys); findTitle(); lookButton.draw(); }
     if (path === 'embeds') tabs.redrawEmbeds();
     if (path.startsWith('cite.')) host.citations.repaint();
     screens.changed();
@@ -288,7 +307,13 @@ async function openLibrary(folder) {
     else if (name === 'toggle-wiki') { wikiNames.toggle(); denBar.draw(); return; }
     else if (name === 'toggle-session') { session.togglePanel(); return; }
     else if (name === 'toggle-timer') { session.toggleTimer(); return; }
-    else if (name === 'next-paper') {
+    else if (name === 'toggle-dark') {
+      Object.assign(s, paper.other());
+      paper.use(s);
+    } else if (name.startsWith('paper-')) {
+      s.paper = name.slice('paper-'.length);
+      paper.use(s);
+    } else if (name === 'next-paper') {
       const papers = ['auto', 'lamplight', 'parchment', 'library'];
       s.paper = papers[(papers.indexOf(s.paper) + 1) % papers.length];
       paper.use(s);
@@ -365,7 +390,7 @@ window.library.onCommand((name) => {
   if (name === 'open-folder') choose().catch(failed);
   if (!tabs) return;
   if (name === 'settings' && showSettings) showSettings();
-  if (name.startsWith('toggle-') && toggleLook) toggleLook(name);
+  if (/^(toggle|paper)-/.test(name) && toggleLook) toggleLook(name);
   if (name === 'new-session' && session) session.newSession();
   if (name.startsWith('writing-') && showWriting) showWriting(name);
   if (comments && comments.run[name] && !document.querySelector('.modal-container')) comments.run[name]();

@@ -2,6 +2,7 @@
 // The menu bar. Commands about notes are passed to the page.
 const { app, Menu } = require('electron');
 const { keysFor } = require('./shortcuts');
+const { PAPERS } = require('./paper');
 
 function setMenu(saved) {
   const mac = process.platform === 'darwin';
@@ -53,6 +54,9 @@ function setMenu(saved) {
     { label: 'View', submenu: [
       item('Show or Hide Left Sidebar', 'left-sidebar'),
       item('Show or Hide Right Sidebar', 'right-sidebar'),
+      { type: 'separator' },
+      item('Dark or Light Look', 'toggle-dark'),
+      { label: 'Paper', submenu: PAPERS.map(([id, name]) => ({ label: name, click: send('paper-' + id) })) },
       { type: 'separator' },
       item('Focus Band', 'toggle-band'),
       item('Typewriter Scrolling', 'toggle-typewriter'),
