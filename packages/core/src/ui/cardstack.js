@@ -19,7 +19,9 @@ class CardstackUI {
     // was drawn away again (a drawing replaces the buttons, and with them the focus).
     this.contentEl.setAttribute('tabindex', '-1');
     this.contentEl.addEventListener('mousedown', (e) => {
-      if (/INPUT|TEXTAREA|BUTTON/.test((e.target || {}).tagName)) return;
+      // A click on a button lands on the icon in it. Taking the focus there would close the card's tools before the click counts.
+      const t = e.target || {};
+      if (t.closest ? t.closest('input, textarea, button') : /INPUT|TEXTAREA|BUTTON/.test(t.tagName)) return;
       if (this.contentEl.focus) this.contentEl.focus({ preventScroll: true });
     });
     this.contentEl.addEventListener('keydown', (e) => {
@@ -33,13 +35,14 @@ class CardstackUI {
   onModified(f) {
     if (!this.file || f.path !== this.file.path) return;
     window.clearTimeout(this._t);
-    this._t = window.setTimeout(async () => {
-      const t = await this.host.files.read(this.file);
-      if (t === this.last) return;
-      const a = this.contentEl.ownerDocument.activeElement;
-      if (a && this.contentEl.contains(a) && /INPUT|TEXTAREA/.test(a.tagName)) return;
-      this.load();
-    }, 400);
+    this._t = window.setTimeout(() => this.refresh(), 400);
+  }
+  async refresh() {
+    if (!this.file || this.host.files.get(this.filePath || '') !== this.file) return this.load();
+    if (await this.host.files.read(this.file) === this.last) return;
+    const a = this.contentEl.ownerDocument.activeElement;
+    if (a && this.contentEl.contains(a) && /INPUT|TEXTAREA/.test(a.tagName)) return;
+    return this.load();
   }
   onRenamed(f) { if (this.file && f === this.file) { this.filePath = f.path; this.tab.retitle(); } }
   close() { window.clearTimeout(this._t); window.clearTimeout(this._save); }
@@ -108,7 +111,7 @@ class CardstackUI {
     this.btn(bar, 'undo-2', '', 'Undo (Ctrl/Cmd+Z)', () => this.step(-1));
     this.btn(bar, 'redo-2', '', 'Redo (Ctrl/Cmd+Shift+Z)', () => this.step(1));
     this.btn(bar, 'plus', 'Section', 'Add a section', () => this.addSection());
-    this.btn(bar, 'file-text', '', 'Open the note as text', () => host.outline.openRaw(this.file));
+    this.btn(bar, 'file-text', '', 'Open the note as text', () => host.workspace.openRaw(this.file));
     const wrap = c.createDiv({ cls: 'wr-cs-wrap' });
     if (!m.sections.length) {
       const es = wrap.createDiv({ cls: 'wr-ol-empty' });
@@ -172,7 +175,7 @@ class CardstackUI {
   }
   drawCard(grid, s, si, k, ci) {
     const card = grid.createDiv({ cls: 'wr-cs-card', attr: { 'data-s': String(si), 'data-c': String(ci) } });
-    if (k.color) card.style.background = CS_COLORS[k.color];
+    if (k.color) { card.addClass('is-coloured'); card.style.background = CS_COLORS[k.color]; }
     const tb = card.createDiv({ cls: 'wr-cs-tools' });
     const tool = (icon, label, fn) => { const b = tb.createEl('button', { cls: 'wr-cs-sq', attr: { 'aria-label': label } }); this.host.ui.icon(b, icon); b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); }); return b; };
     const pal = tb.createDiv({ cls: 'wr-cs-pal' });

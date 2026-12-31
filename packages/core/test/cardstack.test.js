@@ -131,3 +131,27 @@ test('the screen keeps the keyboard focus: after a drawing replaced the focused 
   ui.render();
   assert.equal(focused, 1, 'focus went back to the screen when the button it was on was drawn away');
 });
+
+test('a note with Windows line ends shows its cards and keeps its line ends', () => {
+  const crlf = NOTE.replace(/\n/g, '\r\n'), m = parseCards(crlf);
+  assert.deepEqual(m.sections.map((s) => s.cards.length), [2, 1]);
+  assert.equal(serializeCards(m), serializeCards(parseCards(NOTE)).replace(/\n/g, '\r\n'));
+});
+
+test('a click on the icon in a button leaves the focus alone; a click on the background takes it', async () => {
+  const { el, ui } = await open();
+  ui.start();
+  let focused = 0; el.focus = () => { focused++; };
+  const press = (closest) => { for (const fn of el.listeners.mousedown) fn({ target: { tagName: 'svg', closest: () => closest } }); };
+  press({}); assert.equal(focused, 0);
+  press(null); assert.equal(focused, 1);
+});
+
+test('brought forward again, the screen takes in what changed on disk meanwhile', async () => {
+  const { host, el, ui } = await open();
+  const cards = () => el.byClass('wr-cs-card').length;
+  Object.defineProperty(el, 'ownerDocument', { get: () => ({ activeElement: null }) });
+  await ui.refresh(); assert.equal(cards(), 3);
+  await host.state.vault.process(host.state.vault.get('Book/Cards.md'), (t) => t + '\n### Q2\n');
+  await ui.refresh(); assert.equal(cards(), 4);
+});

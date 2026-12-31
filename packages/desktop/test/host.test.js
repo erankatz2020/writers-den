@@ -171,6 +171,13 @@ test('a canvas opens as a board, and chapters can be added to it', async (t) => 
   assert.strictEqual(JSON.parse(await vault.files.read(canvas)).nodes.length, chapters.length);
 });
 
+test('a cards note opens as a Cardstack, and its undo list is kept for the session', async (t) => {
+  const { host, vault, calls } = await library(t, { ...BOOK, 'Heist/Ideas.md': '---\ntype: cards\n---\n\n## One\n' }, { screen: (kind, book, file) => calls.push([kind, book, file && file.name].join(':')) });
+  await host.shelf.openCardstack(vault.files.get('Heist/Ideas.md'));
+  assert.ok(calls.includes('cards:Heist:Ideas.md'));
+  assert.strictEqual(host.cards.histories(), host.cards.histories());
+});
+
 test('a PDF opens in its tab', async (t) => {
   const { host, vault, calls } = await library(t, { ...BOOK, 'Heist/Plan.pdf': '%PDF-1.4' }, { screen: (kind, book, file) => calls.push([kind, book, file && file.name].join(':')) });
   host.workspace.openFile(vault.files.get('Heist/Plan.pdf'));

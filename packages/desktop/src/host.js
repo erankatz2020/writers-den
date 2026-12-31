@@ -110,7 +110,7 @@ function createDesktopHost({ vault, settings, doc, app }) {
     return out;
   }
 
-  const statCache = new Map(), outlineHistories = new Map();
+  const statCache = new Map(), outlineHistories = new Map(), cardHistories = new Map();
   const bookOf = (path) => path || app.currentProject() || '';
 
   // Compile / export: the book given, or the one in front. What is typed but not yet saved goes to disk first.
@@ -215,11 +215,12 @@ function createDesktopHost({ vault, settings, doc, app }) {
       histories: () => outlineHistories,
     },
 
-    // Cards still open as plain text.
+    cards: { histories: () => cardHistories },
+
     shelf: {
       createKindFile: (folder, o) => host.wk.createKindFile(folder, o),
       openOutline: (file) => { const book = folderOf(file); return book ? app.screen('outline', book.path, file) : open(file); },
-      openCardstack: open,
+      openCardstack: (file) => { const book = folderOf(file); return app.screen('cards', book ? book.path : '', file); },
       openManuscript: async (file) => { const book = folderOf(file), view = await app.screen('manuscript', book ? book.path : '', file); return view && view.ui; },
       openCompile,
     },

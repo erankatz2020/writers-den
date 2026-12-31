@@ -1,5 +1,5 @@
 'use strict';
-// The planning screens: the core's Outline, Organizer, Corkboard, Wiki and Timeline, the Writing history, the Manuscript, and the board and PDF viewer, each in a tab of its own, one per kind.
+// The planning screens: the core's Outline, Organizer, Corkboard, Wiki and Timeline, the Writing history, the Manuscript, the Cardstack, and the board and PDF viewer, each in a tab of its own, one per kind.
 // Opened for another book, the same tab turns to that book. It is drawn again when brought forward and after
 // files change, but never under a box being typed in.
 const { OutlineUI } = require('../../core/src/ui/outline');
@@ -10,6 +10,7 @@ const { TimelineUI } = require('../../core/src/ui/timeline');
 const { HistoryUI } = require('../../core/src/ui/history');
 const { BoardUI } = require('../../core/src/ui/board');
 const { ManuscriptUI } = require('../../core/src/ui/manuscript');
+const { CardstackUI } = require('../../core/src/ui/cardstack');
 const { PdfUI } = require('./pdf-view');
 
 const KINDS = {
@@ -22,6 +23,7 @@ const KINDS = {
   board: { title: 'Board', UI: BoardUI },
   pdf: { title: 'PDF', UI: PdfUI },
   manuscript: { title: 'Manuscript', UI: ManuscriptUI },
+  cards: { title: 'Cards', UI: CardstackUI },
 };
 
 /** @param {object} o host, tabs, win, and session() (what counts the words typed on the Manuscript page). */
@@ -37,9 +39,10 @@ function createScreens({ host, tabs, win, session = () => null }) {
     const { title, UI } = KINDS[kind];
     const el = createDiv({ cls: 'wd-screen' });
     const view = { kind, title, el, ui: null, book: '' };
-    const cls = { outline: 'wr-og-view wr-ol-view', wiki: 'wr-wk', timeline: 'wr-tl', history: 'wr-hi-view', board: 'wr-bd', pdf: 'wd-pdf', manuscript: 'wr-ms-view' }[kind];
-    view.ui = new UI(host, el.createDiv(cls ? { cls } : {}), kind === 'manuscript' ? {
-      retitle: () => { if (view.ui.file) view.title = view.ui.file.basename; tabs.redraw(); },
+    const cls = { outline: 'wr-og-view wr-ol-view', wiki: 'wr-wk', timeline: 'wr-tl', history: 'wr-hi-view', board: 'wr-bd', pdf: 'wd-pdf', manuscript: 'wr-ms-view', cards: 'wr-cs-view' }[kind];
+    const retitle = () => { if (view.ui.file) view.title = view.ui.file.basename; tabs.redraw(); };
+    view.ui = new UI(host, el.createDiv(cls ? { cls } : {}), kind === 'cards' ? { retitle } : kind === 'manuscript' ? {
+      retitle,
       saveLayout() {},
       opened: (file, text) => { if (session()) session().seen(file, text); },
       edited: (file, getText) => { if (session()) session().edited(file, getText); },
@@ -55,6 +58,10 @@ function createScreens({ host, tabs, win, session = () => null }) {
     if (kind === 'manuscript') {
       view.flush = () => view.ui.flush();
       view.unsaved = () => view.ui.unsaved();
+      view.shown = () => view.ui.refresh().catch((e) => console.error(e));
+    }
+    if (kind === 'cards') {
+      view.flush = () => view.ui.flush().catch((e) => console.error(e));
       view.shown = () => view.ui.refresh().catch((e) => console.error(e));
     }
     view.closed = () => { open.delete(kind); if (view.ui.dispose) view.ui.dispose(); else if (view.ui.close) view.ui.close(); };
@@ -89,6 +96,11 @@ function createScreens({ host, tabs, win, session = () => null }) {
       if (ui.filePath !== file.path && !saved) { host.ui.notice('A chapter in this manuscript is not saved yet. Choose what to do with it first.'); tabs.openView(view); return view; }
       view.book = book;
       if (ui.filePath !== file.path) { ui.filePath = file.path; ui.lastTa = null; ui.preview = false; await ui.load(); }
+    } else if (kind === 'cards') {
+      // file: the cards note.
+      await view.flush();
+      view.book = book;
+      if (ui.filePath !== file.path) { ui.filePath = file.path; ui.collapsed.clear(); await ui.load(); }
     } else if (kind === 'history') {
       // Outside any book: all the writing. The book chosen in the screen's own list stays until another one opens it.
       if (view.book !== book || !ui.manual) { view.book = book; ui.scope = book || 'all'; ui.manual = true; }
@@ -117,7 +129,7 @@ function createScreens({ host, tabs, win, session = () => null }) {
   // The open timeline of a book, so an edit from elsewhere lands on what it holds and not under it.
   function timelineTab(book) { const view = open.get('timeline'); return view && view.book === book && view.ui.data ? view.ui : null; }
 
-  // One file was written, made, moved or deleted: the Manuscript takes it in, and the Timeline reads its own again, also while another tab is in front.
+  // One file was written, made, moved or deleted: the Manuscript and the Cardstack take it in, and the Timeline reads its own again, also while another tab is in front.
   function fileChanged(type, file) {
     const page = open.get('manuscript');
     if (page) {
@@ -126,13 +138,19 @@ function createScreens({ host, tabs, win, session = () => null }) {
       else if (type === 'rename') page.ui.onRenamed(file);
       if (type === 'delete' || type === 'create') page.ui.onFiles();
     }
+    const stack = open.get('cards');
+    if (stack) {
+      if (type === 'modify') stack.ui.onModified(file);
+      else if (type === 'delete' && file === stack.ui.file) tabs.closeView(stack).catch((e) => console.error(e));
+      else if (type === 'rename') stack.ui.onRenamed(file);
+    }
     const view = open.get('timeline');
     if (view && type === 'modify') Promise.resolve(view.ui.onFileModified(file)).catch((e) => console.error(e));
   }
 
   function changed() {
     win.clearTimeout(timer);
-    timer = win.setTimeout(() => { const view = tabs.activeView(); if (view && view.kind !== 'timeline' && view.kind !== 'manuscript' && !view.ui.busy && !typing(view)) draw(view); }, 500);
+    timer = win.setTimeout(() => { const view = tabs.activeView(); if (view && !['timeline', 'manuscript', 'cards'].includes(view.kind) && !view.ui.busy && !typing(view)) draw(view); }, 500);
   }
 
   return { show, changed, fileChanged, timelineTab, manuscript, reveal };

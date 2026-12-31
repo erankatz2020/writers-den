@@ -300,7 +300,8 @@ body.wr-zen .wd-update { display: none; }
 .wd-bubble button .svg-icon { width: 16px; height: 16px; display: block; }
 /* The Manuscript page: the writing font in its chapter boxes, and a selection that shows (the text of a box with citations
    or comments is drawn behind it, see-through in front). */
-.wr-ms-view .wr-og-bar { padding-inline: 16px; }
+.wr-ms-view .wr-og-bar, .wr-cs-view .wr-og-bar { padding-inline: 16px; }
+.wr-cs-view .wr-cs-ct:focus, .wr-cs-view .wr-cs-cb:focus { outline: none; }
 .wr-ms-view .wr-ms-tawrap { font-family: var(--wd-writing-font, var(--wd-font-text)); font-size: var(--wd-writing-size, var(--wd-font-text-size)); }
 .wr-ms-view .wr-ms-ta:focus { outline: none; }
 .wr-ms-view .wr-ms-ta::selection { background: color-mix(in srgb, var(--wd-interactive-accent) 32%, transparent); }
