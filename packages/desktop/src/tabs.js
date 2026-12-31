@@ -5,6 +5,8 @@ const { newState, EditorView } = require('./editor');
 const { placeOf } = require('../../core/src/editor/comment-marks');
 const { linkOptions } = require('./link-suggest');
 const { createEmbeds, createPictures, refreshEmbeds } = require('./embeds');
+const { forCell, insertTable } = require('./tables');
+const { formatKey } = require('./format');
 
 const WORDS = {
   changed: 'This note was changed outside the app, and you have changes that are not saved.',
@@ -28,6 +30,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
   const embedsFor = (doc) => createEmbeds({
     files: vault.files, pictures, source: () => doc.file.path, on: () => !editor.settings || editor.settings().embeds !== false,
     open: (file) => (openNote || openFile)(file).catch((e) => console.error(e)), follow: (target, path) => follow(target, { path }),
+    menu: editor.menu, blocked: editor.blocked, formatKey: (e) => formatKey(e, editor.settings && editor.settings().keys),
   });
 
   const docs = createDocuments(vault.files, { onState: () => draw(), onReload: reload });
@@ -199,7 +202,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
   // Text from the Notepad, put where the caret is. False when no note is showing.
   function insert(text) {
     if (!active || !active.doc) return false;
-    view.dispatch(view.state.replaceSelection(text), { scrollIntoView: true });
+    view.dispatch(view.state.replaceSelection(forCell(view, text)), { scrollIntoView: true });
     view.focus();
     return true;
   }
@@ -235,6 +238,9 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     activeText: () => (active && active.doc ? view.state.doc.toString().replace(/^---\n[\s\S]*?\n---\n?/, '') : ''),
     toEnd: () => { if (active && active.doc) { view.dispatch({ selection: { anchor: view.state.doc.length }, scrollIntoView: true }); view.focus(); } },
     insert,
+    // A new table where the caret is, and where on the screen that is.
+    insertTable: (rows, cols) => { if (active && active.doc) insertTable(view, rows, cols); },
+    caretBox: () => view.coordsAtPos(view.state.selection.main.head),
     selection: () => { const r = view.state.selection.main; return active && active.doc ? view.state.sliceDoc(r.from, r.to) : ''; },
     // Which place in the note the selected text is, for a comment on it.
     selectionPlace: () => { const r = view.state.selection.main; return active && active.doc ? placeOf(view.state.doc.toString(), r.from, r.to) : ''; },

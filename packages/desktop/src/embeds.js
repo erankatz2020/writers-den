@@ -1,13 +1,11 @@
 'use strict';
-// Pictures, tables and embedded notes shown in the writing page. live-preview.js finds the pictures and embeds in the lines it
-// draws; a table takes several lines, which only a state field may replace, so tables are found here. Where the caret is, the
-// Markdown shows again (with the picture still under it), and nothing here ever changes the note.
-const { StateField, StateEffect } = require('@codemirror/state');
-const { Decoration, WidgetType, EditorView, keymap } = require('@codemirror/view');
-const { cellSpans, noteSection, tablesIn } = require('../../core/src/logic/embeds');
+// Pictures and embedded notes shown in the writing page (tables are tables.js). live-preview.js finds them in the lines it
+// draws. Where the caret is, the Markdown shows again (with the picture still under it), and nothing here changes the note.
+const { StateEffect } = require('@codemirror/state');
+const { WidgetType, EditorView } = require('@codemirror/view');
+const { noteSection } = require('../../core/src/logic/embeds');
 const { exFindImages, exPicInfo } = require('../../core/src/logic/export');
-const { mostlyRtl } = require('../../core/src/logic/direction');
-const { drawTable, renderMarkdown } = require('./markdown-view');
+const { renderMarkdown } = require('./markdown-view');
 
 const PICTURE = /^(png|jpe?g|gif|webp|svg|avif|bmp|tiff?|heic|ico)$/i;
 
@@ -39,9 +37,10 @@ function createPictures(files, win) {
 
 /**
  * What one note's embeds are. @param {object} o files (the vault's), pictures (createPictures), source() (the note's path),
- * on() (whether to show them), open(file) and follow(target, sourcePath) (a click on a link in an embedded note).
+ * on() (whether to show them), open(file) and follow(target, sourcePath) (a click on a link in an embedded note). For writing in
+ * a table: menu(event, items), formatKey(event) (which formatting a key press is) and blocked(event, view) (Hemingway's locks).
  */
-function createEmbeds({ files, pictures, source, on = () => true, open = () => {}, follow = () => {} }) {
+function createEmbeds({ files, pictures, source, on = () => true, open = () => {}, follow = () => {}, menu = () => {}, formatKey = () => '', blocked = () => false }) {
   // { kind: 'picture' | 'note', file, sub } for what `img` (exFindImages) names; { why } when it cannot be shown; null for other files.
   function find(img, from = source()) {
     if (img.web) return { why: 'A picture on the web is not loaded. Save it in your library to see it here.' };
@@ -80,16 +79,19 @@ function createEmbeds({ files, pictures, source, on = () => true, open = () => {
     links: true,
   });
 
-  return { find, picture, drawing, files, source, on, open, follow };
+  return { find, picture, drawing, files, source, on, open, follow, menu, formatKey, blocked };
 }
 
-// A click on a link inside a widget opens it; anywhere else puts the caret in the Markdown, so it can be changed. The editor
+// A click on a link inside a widget opens it; anywhere else puts the caret at caret(e) in the Markdown, so it can be changed
+// (caret can also do its own thing and give null). The editor
 // hands the click over (widgetClicks), so what goes before it there, like Hemingway's lock on the mouse, still does.
 const CLICK = new WeakMap();
 const clicks = (el, embeds, from, caret) => CLICK.set(el, (e, view) => {
   const link = e.target.closest('[data-link]');
   if (link) { embeds.follow(link.getAttribute('data-link'), from()); return; }
-  view.dispatch({ selection: { anchor: Math.min(view.state.doc.length, caret(e)) }, userEvent: 'select.pointer' });
+  const at = caret(e);
+  if (at === null) return;
+  view.dispatch({ selection: { anchor: Math.min(view.state.doc.length, at) }, userEvent: 'select.pointer' });
   view.focus();
 });
 const widgetClicks = EditorView.domEventHandlers({
@@ -141,70 +143,6 @@ class NoteWidget extends WidgetType {
   ignoreEvent(e) { return e.type !== 'mousedown'; }
 }
 
-class TableWidget extends WidgetType {
-  constructor(embeds, table) { super(); this.embeds = embeds; this.table = table; this.key = JSON.stringify([table.align, table.rows]); }
-  eq(o) { return o.key === this.key && o.version === this.version; }
-  toDOM(view) {
-    const { embeds, table } = this, el = createDiv({ cls: 'wd-tablebox' });
-    const rtl = mostlyRtl(table.rows.flat().join(' '));
-    el.setAttribute('dir', rtl ? 'rtl' : 'ltr');
-    drawTable(el, table, embeds.drawing(embeds.source(), () => view.requestMeasure()));
-    // The caret goes to the end of the cell that was clicked.
-    clicks(el, embeds, embeds.source, (e) => {
-      const doc = view.state.doc, first = doc.lineAt(view.posAtDOM(el)), cell = e.target.closest('td, th');
-      if (!cell) return first.from;
-      const row = cell.parentElement.rowIndex, line = doc.line(Math.min(doc.lines, first.number + row + (row ? 1 : 0)));
-      const span = cellSpans(line.text)[cell.cellIndex];
-      return span ? line.from + span.to : line.to;
-    });
-    return el;
-  }
-  ignoreEvent(e) { return e.type !== 'mousedown'; }
-}
-
-function frontLines(doc) {
-  if (doc.lines < 2 || doc.line(1).text !== '---') return 0;
-  for (let n = 2; n <= doc.lines; n++) if (doc.line(n).text === '---') return n;
-  return 0;
-}
-/** The note's tables with their places: [{ from, to, align, rows }]. */
-const tablesOf = (doc) => tablesIn([...doc.iterLines()], frontLines(doc)).map((t) => ({ from: doc.line(t.first + 1).from, to: doc.line(t.last + 1).to, align: t.align, rows: t.rows }));
-const inside = (sel, t) => sel.ranges.some((r) => r.from <= t.to && r.to >= t.from);
-
-/** The tables of the page, as an editor extension. */
-function tables(embeds) {
-  let version = 0;
-  const draw = (state, list) => Decoration.set(embeds.on() ? list.filter((t) => !inside(state.selection, t)).map((t) => {
-    const widget = new TableWidget(embeds, t);
-    widget.version = version;
-    return Decoration.replace({ widget, block: true }).range(t.from, t.to);
-  }) : []);
-  const field = StateField.define({
-    create(state) { const list = tablesOf(state.doc); return { list, deco: draw(state, list) }; },
-    update(value, tr) {
-      const fresh = tr.effects.some((e) => e.is(refreshEmbeds));
-      if (fresh) version++;
-      if (!tr.docChanged && !tr.selection && !fresh) return value;
-      const list = tr.docChanged ? tablesOf(tr.state.doc) : value.list;
-      return list.length || value.list.length ? { list, deco: draw(tr.state, list) } : { list, deco: value.deco };
-    },
-    provide: (f) => EditorView.decorations.from(f, (v) => v.deco),
-  });
-  // The arrow keys go into a table that is drawn, instead of over it.
-  const step = (down) => (view) => {
-    const sel = view.state.selection.main, doc = view.state.doc;
-    if (!sel.empty || !embeds.on()) return false;
-    const line = doc.lineAt(sel.head), t = view.state.field(field).list.find((x) => (down ? x.from === line.to + 1 : x.to === line.from - 1));
-    if (!t) return false;
-    // Only from the line's own last (or first) row on the screen.
-    const next = view.moveVertically(sel, down);
-    if (next.head >= line.from && next.head <= line.to && next.head !== sel.head && next.head !== (down ? line.to : line.from)) return false;
-    view.dispatch({ selection: { anchor: down ? t.from : doc.lineAt(t.to).from }, scrollIntoView: true, userEvent: 'select' });
-    return true;
-  };
-  return [field, widgetClicks, keymap.of([{ key: 'ArrowDown', run: step(true) }, { key: 'ArrowUp', run: step(false) }])];
-}
-
 /** The widget for a picture or embed that previewRanges() found, or { why } or null when it stays as written. */
 function embedWidget(embeds, img) {
   const to = embeds.find(img);
@@ -212,4 +150,4 @@ function embedWidget(embeds, img) {
   return { widget: to.kind === 'picture' ? new PictureWidget(embeds, img, to.file) : new NoteWidget(embeds, to.file, to.sub) };
 }
 
-module.exports = { PICTURE, createEmbeds, createPictures, embedWidget, refreshEmbeds, tables, tablesOf };
+module.exports = { PICTURE, clicks, createEmbeds, createPictures, embedWidget, refreshEmbeds, widgetClicks };

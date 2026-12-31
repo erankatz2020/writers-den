@@ -29,7 +29,7 @@ function sections(actions) {
       input('Writing font', 'Any font installed on your computer, e.g. Palatino, Menlo or Arial Hebrew. Empty = the default.', 'font', 'Georgia'),
     ]],
     ['App', 'Pictures and tables', 'How a note shows what is not plain text. The note itself stays Markdown.', [
-      toggle('Show pictures, tables and embedded notes', 'Click one to change its Markdown. Off: they stay as written.', 'embeds'),
+      toggle('Show pictures, tables and embedded notes', 'Click a picture or an embedded note to change its Markdown, and a cell of a table to write in it. Off: they stay as written.', 'embeds'),
     ]],
     ['App', 'Keyboard shortcuts', 'Click a shortcut, then press the new keys. Esc cancels, Backspace leaves it with none.',
       SHORTCUTS.map((s) => ({ type: 'keys', name: s.name, desc: '', id: s.id, group: s.group }))],

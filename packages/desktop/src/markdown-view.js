@@ -98,9 +98,11 @@ function drawTable(el, table, ctx = {}) {
     row.forEach((text, c) => {
       const cell = tr.createEl(r ? 'td' : 'th', { attr: { dir: 'auto' } });
       if (table.align[c]) cell.style.textAlign = table.align[c];
-      text.split(/<br\s*\/?>/i).forEach((part, i) => { if (i) cell.createEl('br'); inline(cell, part, ctx); });
+      drawCell(cell, text, ctx);
     });
   });
+  return t;
 }
+const drawCell = (cell, text, ctx) => text.split(/<br\s*\/?>/i).forEach((part, i) => { if (i) cell.createEl('br'); inline(cell, part, ctx); });
 
-module.exports = { drawTable, renderMarkdown };
+module.exports = { drawCell, drawTable, renderMarkdown };

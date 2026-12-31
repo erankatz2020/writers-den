@@ -107,4 +107,10 @@ const formatting = (settings = () => ({}), more = []) => [
   whileSelecting,
 ];
 
-module.exports = { formatting };
+/** Which of the marks (bold, italic, underline, link) a key press asks for, or ''. For the text boxes in a table. */
+function formatKey(e, saved) {
+  const pressed = fromEvent(e, mac()), keys = keysFor(saved);
+  return (pressed && Object.keys(RUN).find((k) => keys[k] === pressed)) || '';
+}
+
+module.exports = { formatKey, formatting };

@@ -65,6 +65,8 @@ function createModes({ win, settings, host, tabs, fullscreen, onChange = () => {
     get zen() { return zen; },
     get forward() { return forward; },
     setZen, setForward, drawCount,
+    // Something done to a text box or a button inside the page (a table's), which the editor does not see itself.
+    blocked: (e, view) => hem.box(e, view),
     // Another note came in front, or none did.
     changed(file) {
       if (!file) { setZen(false); return; }

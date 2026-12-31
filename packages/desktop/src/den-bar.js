@@ -17,7 +17,7 @@ function createDenBar(el, { settings, modes, prose, session, run, citing }) {
   }
 
   function chip(label, on, title, command) {
-    const button = bar.createEl('button', { cls: 'wr-chip' + (on ? ' is-on' : ''), text: label, attr: { title, 'aria-pressed': String(!!on) } });
+    const button = bar.createEl('button', { cls: 'wr-chip' + (on ? ' is-on' : ''), text: label, attr: { title, 'data-run': command, 'aria-pressed': String(!!on) } });
     button.addEventListener('mousedown', (e) => e.preventDefault());   // the caret stays in the text
     button.addEventListener('click', () => run(command));
     return button;
@@ -39,6 +39,7 @@ function createDenBar(el, { settings, modes, prose, session, run, citing }) {
     chip(prose.label(), s.prose.on, 'Prose check on or off (right-click: what the colours mean)', 'toggle-prose')
       .addEventListener('contextmenu', (e) => { e.preventDefault(); run('prose-legend'); });
     chip('Wiki', s.wiki.on, 'Underline the names of wiki entries, on or off', 'toggle-wiki');
+    chip('Table', false, 'Insert a table under this paragraph', 'insert-table');
     if (citing()) chip('Cite', false, 'Insert a citation at the cursor', 'cite');
     sep();
     chip('Zen', modes.zen, 'Zen on or off: only the page', 'toggle-zen');
@@ -47,6 +48,7 @@ function createDenBar(el, { settings, modes, prose, session, run, citing }) {
   }
 
   return {
+    chipFor: (command) => bar.querySelector('[data-run="' + command + '"]'),
     draw, tick, sessionButton,
     // Only under a note: the other screens have no page to dress.
     show(on) { bar.toggle(on); if (on) draw(); },

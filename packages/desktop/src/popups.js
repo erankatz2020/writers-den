@@ -41,6 +41,7 @@ function createPopups(doc, { setIcon }) {
   // e: a mouse event, or a place { x, y }. items: see MenuItemSpec in core/src/host.js.
   function menu(e, items) {
     if (closeMenu) closeMenu();
+    const back = doc.activeElement;
     const el = body.createDiv({ cls: 'menu', attr: { role: 'menu' } });
     for (const it of items) {
       if (it.separator) { el.createDiv({ cls: 'menu-separator' }); continue; }
@@ -61,7 +62,7 @@ function createPopups(doc, { setIcon }) {
     el.style.left = Math.max(4, Math.min(x, win.innerWidth - el.offsetWidth - 4)) + 'px';
     el.style.top = Math.max(4, Math.min(y, win.innerHeight - el.offsetHeight - 4)) + 'px';
     const away = (ev) => { if (!el.contains(ev.target)) closeMenu(); };
-    const off = onKey((ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeMenu(); } });
+    const off = onKey((ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeMenu(); if (back && back.isConnected && back.focus) back.focus(); } });
     doc.addEventListener('mousedown', away, true);
     closeMenu = () => { off(); doc.removeEventListener('mousedown', away, true); el.detach(); closeMenu = null; };
     const first = el.querySelector('button:not([disabled])');

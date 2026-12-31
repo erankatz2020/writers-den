@@ -23,7 +23,8 @@ function typewriterExtension(host, hooks) {
 }
 
 /** Hemingway: lock what lets you go back and fiddle, so a first draft only goes forward. hooks: on() (is the mode on?).
- * extensions() handles the mouse and the editor's own events; key(e, view) is for the host's keydown, which must run first. */
+ * extensions() handles the mouse and the editor's own events; key(e, view) is for the host's keydown, which must run first; box(e, view) for what the page holds
+ * besides text. */
 function hemingway(host, hooks) {
   const settings = () => host.settings.get();
   // Is this editor one that Hemingway applies to (a targeted pane)?
@@ -64,13 +65,20 @@ function hemingway(host, hooks) {
     flash(view);
     return true;
   };
+  // The same locks for a box or a button inside the page, whose events the editor leaves alone.
+  const box = (e, view) => {
+    const h = settings().hem, locked = e.type === 'paste' ? h.paste : e.type === 'cut' ? h.cut : e.type === 'beforeinput' ? hemInputLocked(e.inputType, h) : h.mouse;
+    if (!locked || !applies(view)) return false;
+    flash(view);
+    return true;
+  };
   const extensions = () => Prec.highest(EditorView.domEventHandlers({
     mousedown: (e, view) => mouse(e, view),
     paste: (e, view) => block(view, e, settings().hem.paste),
     cut: (e, view) => block(view, e, settings().hem.cut),
     beforeinput: (e, view) => block(view, e, hemInputLocked(e.inputType, settings().hem)),
   }));
-  return { extensions, key, applies };
+  return { extensions, key, box, applies };
 }
 
 module.exports = { typewriterExtension, hemingway };

@@ -47,7 +47,7 @@ button.wd-other { margin-block-start: 16px; color: var(--wd-text-muted); }
 .wd-editor .cm-scroller { font-family: var(--wd-writing-font, var(--wd-font-text)); font-size: var(--wd-writing-size, var(--wd-font-text-size)); line-height: var(--wd-writing-line, 1.7); }
 .wd-editor .cm-content { max-width: var(--wd-writing-width, 70ch); margin-inline: auto; padding: 32px 24px 40vh; caret-color: var(--wd-caret-color); }
 .wd-editor .cm-cursor { border-left-color: var(--wd-caret-color); }
-.wd-editor .cm-selectionBackground, .wd-editor .cm-focused .cm-selectionBackground { background: color-mix(in srgb, var(--wd-interactive-accent) 32%, transparent) !important; }
+.wd-editor .cm-selectionBackground, .wd-editor .cm-focused .cm-selectionBackground { background: color-mix(in srgb, var(--wd-interactive-accent) 32%, transparent); }
 /* Page look: the editor draws the selection behind the text, so the sheet goes on a layer behind the selection. */
 .wd-editor.wr-on.wr-page .cm-content { position: relative; background: none; box-shadow: none; }
 .wd-editor.wr-on.wr-page .cm-content::before { content: ''; position: absolute; inset: 0; z-index: -3; pointer-events: none; background: var(--wd-background-primary); box-shadow: 0 0 36px rgba(0, 0, 0, 0.28); }
@@ -77,10 +77,32 @@ input.wd-task { accent-color: var(--wd-interactive-accent); margin: 0; vertical-
 .wd-pic img { display: block; max-width: 100%; max-height: 70vh; height: auto; object-fit: contain; object-position: 0 0; border-radius: 3px; }
 .wd-pic.is-bad, .wd-embed-none { color: var(--wd-text-faint); font: italic var(--wd-font-ui-small) var(--wd-font-interface); }
 .wd-embed-missing { color: var(--wd-text-faint); text-decoration: underline dotted; text-underline-offset: 3px; }
+/* A table's cells are written in where they are (tables.js); its buttons show when it is pointed at or written in */
+.wd-tablebox { position: relative; }
+.wd-tablebox .wd-tablegrid { display: inline-grid; grid-template-columns: auto 22px; grid-template-rows: auto 22px; padding: 14px 0 0; padding-inline-start: 18px; }
+.wd-tablebox :is(th, td) { position: relative; min-width: 4em; height: 1.45em; }
+.wd-tablebox :is(th, td).is-editing { outline: 2px solid var(--wd-interactive-accent); outline-offset: -1px; }
+.wd-cell-copy { display: block; visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wd-tablebox textarea.wd-cell-edit { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 5px 12px; border: 0; border-radius: 0; outline: none; box-shadow: none; resize: none; overflow: hidden; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wd-tablebox button.wd-tbtn { display: flex; align-items: center; justify-content: center; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: var(--wd-radius-s); background: none; box-shadow: none; color: var(--wd-text-muted); opacity: 0; cursor: pointer; transition: opacity .12s; }
+.wd-tablebox:is(:hover, :focus-within) button.wd-tbtn { opacity: .8; }
+.wd-tablebox button.wd-tbtn:hover { opacity: 1; background: var(--wd-background-modifier-hover); }
+.wd-tbtn svg { width: 14px; height: 14px; }
+.wd-tablebox button.wd-tbtn.is-col { position: absolute; top: -15px; inset-inline: 0; height: 14px; }
+.wd-tablebox button.wd-tbtn.is-row { position: absolute; inset-block: 0; left: -17px; width: 16px; }
+.wd-tablebox[dir=rtl] button.wd-tbtn.is-row { left: auto; right: -17px; }
+.wd-tablebox button.wd-tbtn.is-addcol { grid-area: 1 / 2; margin-inline-start: 3px; }
+.wd-tablebox button.wd-tbtn.is-addrow { grid-area: 2 / 1; margin-block-start: 3px; }
+.wd-tablebox button.wd-tbtn.is-table { grid-area: 2 / 2; margin: 3px 0 0; margin-inline-start: 3px; }
+.menu.wd-tablepick { min-width: 0; padding: 10px; outline: none; }
+.wd-tablepick-grid { display: grid; grid-template-columns: repeat(8, 20px); gap: 3px; cursor: pointer; direction: ltr; }
+.wd-tablepick-grid span { height: 20px; box-sizing: border-box; border: 1px solid var(--wd-background-modifier-border); border-radius: 3px; }
+.wd-tablepick-grid span.is-on { border-color: var(--wd-interactive-accent); background: var(--wd-interactive-accent); opacity: .75; }
+.wd-tablepick-size { margin-top: 8px; text-align: center; color: var(--wd-text-muted); font: var(--wd-font-ui-small) var(--wd-font-interface); }
 .wd-tbl { border-collapse: collapse; margin: 0; font-size: .92em; line-height: 1.45; }
 .wd-tbl :is(th, td) { min-width: 3em; padding: 5px 12px; border: 1px solid var(--wd-background-modifier-border); text-align: start; vertical-align: top; }
 .wd-tbl th { background: var(--wd-background-secondary); font-weight: 700; }
-.wd-tablebox { max-width: 100%; padding: 8px 6px; overflow-x: auto; cursor: text; }
+.wd-tablebox { max-width: 100%; padding: 2px 0; overflow-x: auto; cursor: text; }
 .wd-embed { display: inline-block; box-sizing: border-box; width: 100%; vertical-align: top; max-height: 480px; margin-block: 4px; padding: 8px 16px 10px; overflow: auto; border-inline-start: 3px solid var(--wd-interactive-accent); border-radius: var(--wd-radius-s); background: var(--wd-background-secondary); white-space: normal; cursor: text; }
 .wd-embed button.wd-embed-name { min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--wd-text-muted); font: 600 var(--wd-font-ui-small) var(--wd-font-interface); cursor: pointer; }
 .wd-embed button.wd-embed-name:hover { color: var(--wd-text-accent); }
@@ -97,7 +119,7 @@ input.wd-task { accent-color: var(--wd-interactive-accent); margin: 0; vertical-
 .wd-editor .cm-editor.wd-selecting .cm-tooltip.wd-bubble { display: none; }
 /* The notes offered after [[ */
 .cm-tooltip.cm-tooltip-autocomplete { background: var(--wd-background-primary); border: 1px solid var(--wd-background-modifier-border); border-radius: var(--wd-radius-m); box-shadow: var(--wd-shadow-s); padding: 4px; }
-.cm-tooltip.cm-tooltip-autocomplete > ul { font-family: var(--wd-font-interface) !important; font-size: var(--wd-font-ui-small); min-width: 260px; }
+.cm-tooltip.cm-tooltip-autocomplete > ul { font-family: var(--wd-font-interface); font-size: var(--wd-font-ui-small); min-width: 260px; }
 .cm-tooltip.cm-tooltip-autocomplete > ul > li { display: flex; align-items: baseline; gap: 12px; padding: 4px 8px; border-radius: var(--wd-radius-s); color: var(--wd-text-normal); }
 .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--wd-background-modifier-hover); color: var(--wd-text-accent); }
 .cm-completionLabel { unicode-bidi: plaintext; }
@@ -133,7 +155,7 @@ button.menu-item { display: flex; justify-content: flex-start; width: 100%; bord
 .notice { padding: 10px 14px; background: var(--wd-background-secondary); border: 1px solid var(--wd-background-modifier-border); border-radius: var(--wd-radius-m); box-shadow: var(--wd-shadow-s); font: var(--wd-font-ui-small) var(--wd-font-interface); }
 .wd-pick-input { width: 100%; box-sizing: border-box; }
 .wd-pick-list { margin-block-start: 8px; overflow: auto; }
-.wr-ex-new .wr-ex-row:has(.setting-item-description) { display: none !important; }   /* sources: with citations (step 11) */
+.wr-ex-new .wr-ex-row:has(.setting-item-description) { display: none; }   /* sources: with citations (step 11) */
 .modal :where(input, textarea, select) { box-sizing: border-box; max-width: 100%; }
 .wr-ex-new .wr-ex-row:has(input[type="checkbox"]):has(+ .wr-ex-status) { display: none; }   /* "Turn the Den on": the desktop app has no Den yet */
 
@@ -290,7 +312,7 @@ body { accent-color: var(--wd-interactive-accent); }
 
 /* Zen: only the page. The sidebars' own choice (open or closed) is left as it is. */
 body.wr-zen .wd-tabs { display: none; }
-body.wd-zen-bare .wd-sidebar, body.wd-zen-bare .wd-edge { display: none !important; }
+body.wd-zen-bare .wd-sidebar, body.wd-zen-bare .wd-edge { display: none; }
 
 /* Hemingway: a flash when a key is locked, and the sign that it is on. */
 .wd-editor.wr-flash::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 9; box-shadow: inset 0 0 0 4px var(--wd-text-accent); }

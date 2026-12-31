@@ -4,7 +4,8 @@ The release workflow puts a version's part of this file at the top of its releas
 
 ## Unreleased
 
-- **Pictures, tables and embedded notes in the page.** A picture (`![[map.png]]`), a table and another note (`![[Mira]]`, or one part of it with `![[Mira#Early life]]`) show in the text while you write. Click one to change its Markdown; click elsewhere and it shows again. After `![[` the list offers your pictures too. Settings > Pictures and tables turns this off.
+- **Pictures, tables and embedded notes in the page.** A picture (`![[map.png]]`), a table and another note (`![[Mira]]`, or one part of it with `![[Mira#Early life]]`) show in the text while you write. Click a picture or a note to change its Markdown; click elsewhere and it shows again. After `![[` the list offers your pictures too. Settings > Pictures and tables turns this off.
+- **Easy tables.** The Table button under the page (or Edit > Insert Table, Shift+Cmd+T) asks for a size and puts an empty table in the text. Click a cell and write; Tab goes to the next one, and past the last cell it adds a row. The small buttons round the table add, move and delete rows and columns and align a column; a right-click has all of it. Each change is one step of undo, and the note stays plain Markdown.
 - **The Cardstack.** A cards note opens as cards in sections, as in Obsidian: write on them, drag them, colour them, change their size, undo and redo. The button at the top right opens the note as text.
 
 ## 0.2.0

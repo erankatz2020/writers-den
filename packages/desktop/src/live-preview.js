@@ -4,7 +4,8 @@
 const { ViewPlugin, Decoration, WidgetType, EditorView } = require('@codemirror/view');
 const { syntaxTree } = require('@codemirror/language');
 const { exFindImages } = require('../../core/src/logic/export');
-const { embedWidget, refreshEmbeds, tables } = require('./embeds');
+const { embedWidget, refreshEmbeds, widgetClicks } = require('./embeds');
+const { tables } = require('./tables');
 
 const WIKI = /(!?)\[\[([^[\]\n]+)\]\]/g;
 const PAIRS = [[/==(?=\S)([^\n]*?[^\s=])==/g, 2, 2, 'wd-highlight'], [/<u>([^\n]*?)<\/u>/g, 3, 4, 'wd-underline']];
@@ -187,7 +188,7 @@ const plugin = (embeds) => ViewPlugin.fromClass(class {
 /** onLink(target) opens the note a [[link]] names: a click on the shown link, or Cmd/Ctrl+click while it is source.
  * embeds (embeds.js): shows the note's pictures, tables and embedded notes. */
 function livePreview({ onLink = () => {}, embeds = null } = {}) {
-  return [plugin(embeds), embeds ? tables(embeds) : [], EditorView.domEventHandlers({
+  return [plugin(embeds), embeds ? [tables(embeds), widgetClicks] : [], EditorView.domEventHandlers({
     mousedown(e, view) {
       if (e.button !== 0 || !e.target.closest) return false;
       const el = e.target.closest('.wd-link');

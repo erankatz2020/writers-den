@@ -5,7 +5,8 @@ const { EditorState } = require('@codemirror/state');
 const { ensureSyntaxTree } = require('@codemirror/language');
 const { markdown, markdownLanguage } = require('@codemirror/lang-markdown');
 const { previewRanges } = require('../src/live-preview');
-const { createEmbeds, createPictures, tablesOf } = require('../src/embeds');
+const { createEmbeds, createPictures } = require('../src/embeds');
+const { tablesOf } = require('../src/tables');
 const { exFindImages } = require('../../core/src/logic/export');
 
 function state(doc, caret) {
