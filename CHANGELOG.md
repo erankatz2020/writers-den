@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
+
+Two requests from writers: an export whose sections follow each other, and your sources at @ in the Manuscript.
 
 - **Sections can follow each other in an export.** The export window has a new switch, *Start each chapter on a new page* (Word and PDF). It is on for books and off for academic papers, and each project remembers your choice. The reference list still starts on a new page. ([#167](https://github.com/erankatz2020/writers-den/issues/167))
 - **Two kinds instead of one.** *New project* now offers *Academic paper* and *Non-fiction or academic book*. The book has chapters, and the same reference styles and sources.
