@@ -41,12 +41,14 @@ test('a comment and a task go into the book’s Notepad with the passage, and th
   const { dir, vault, host } = await library(t, BOOK);
   let drawn = 0, words = 'Which safe?';
   const said = [];
+  // Until the word that it was added, which comes last; a slow disk only makes it take longer.
+  const told = async (n) => { for (let i = 0; i < 200 && said.length < n; i++) await tick(); };
   host.ui.notice = (x) => said.push(x);
   host.ui.editText = (title, quote, value, ok, done) => done(words);
   const file = vault.files.get('Heist/One.md');
   const comments = createComments({ host, tabs: () => ({ activeFile: () => file, selection: () => 'opened\nthe safe', selectionPlace: () => '#1 · Mira ⟨…⟩ .', repaint: () => drawn++ }) });
-  comments.run.comment(); await tick();
-  words = 'Check the lock'; comments.run['comment-task'](); await tick();
+  comments.run.comment(); await told(1);
+  words = 'Check the lock'; comments.run['comment-task'](); await told(2);
   const list = parseNotepad(fs.readFileSync(path.join(dir, 'Heist/_notepad.md'), 'utf8')).comments;
   assert.deepStrictEqual(list.map((c) => [c.kind, c.path, c.passage, c.text]).sort(), [['comment', 'Heist/One.md', 'opened the safe', 'Which safe?'], ['task', 'Heist/One.md', 'opened the safe', 'Check the lock']]);
   assert.strictEqual(drawn, 2);
