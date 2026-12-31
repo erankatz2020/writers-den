@@ -2,6 +2,7 @@
 // The tabs over the editor, one editor shared between them, and the bar that says when a note cannot be saved.
 const { createDocuments } = require('./documents');
 const { newState, EditorView } = require('./editor');
+const { placeOf } = require('../../core/src/editor/comment-marks');
 const { linkOptions } = require('./link-suggest');
 
 const WORDS = {
@@ -215,6 +216,8 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     toEnd: () => { if (active && active.doc) { view.dispatch({ selection: { anchor: view.state.doc.length }, scrollIntoView: true }); view.focus(); } },
     insert,
     selection: () => { const r = view.state.selection.main; return active && active.doc ? view.state.sliceDoc(r.from, r.to) : ''; },
+    // Which place in the note the selected text is, for a comment on it.
+    selectionPlace: () => { const r = view.state.selection.main; return active && active.doc ? placeOf(view.state.doc.toString(), r.from, r.to) : ''; },
     editorTarget,
     repaint,
     openSelecting,

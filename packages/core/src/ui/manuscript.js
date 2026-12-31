@@ -10,7 +10,7 @@ const { joinChapter, msCmt, parseManuscript, serializeManuscript, splitChapter }
 const { makeChapter, parseOutline, serializeOutline } = require('../logic/outline');
 const { writeIfUnchanged } = require('../logic/write');
 const { CITE_STYLES } = require('../logic/cite');
-const { passageRegex, commentMarks } = require('../editor/comment-marks');
+const { commentMarks, findPassage, placeOf } = require('../editor/comment-marks');
 const { parseNotepad } = require('../logic/notepad');
 const { leftOutText, loadPictures } = require('./export-pictures');
 const { exBlocksHtml, exBook, exFnCtx, exFootnotes, exIsRtl, exNotesHtml, exStrip } = require('../logic/export');
@@ -249,7 +249,7 @@ class ManuscriptUI {
   // The text selected in the chapter box last used, with its file; null when there is none.
   selection() {
     const ta = this.lastTa, ch = ta && this.chs.find((x) => x.ta === ta); if (!ch) return null;
-    return { file: ch.file, text: ta.value.slice(ta.selectionStart, ta.selectionEnd) };
+    return { file: ch.file, text: ta.value.slice(ta.selectionStart, ta.selectionEnd), at: placeOf(ta.value, ta.selectionStart, ta.selectionEnd) };
   }
   // Puts text where the caret last was. False when no chapter box has been used.
   insert(text) {
@@ -291,13 +291,13 @@ class ManuscriptUI {
     }
     back.appendText('\n');
   }
-  // Scrolls to a passage (as saved in the Notepad) in the chapter file at path, and selects it. False when it is not here.
-  revealPassage(path, passage) {
+  // Scrolls to the passage of a comment (as saved in the Notepad) in the chapter file at path, and selects it. False when it is not here.
+  revealPassage(path, c) {
     const ch = this.chs.find((x) => x.file && x.file.path === path && x.ta); if (!ch) return false;
-    const re = passageRegex(passage), m = re ? re.exec(ch.ta.value) : null;
+    const m = findPassage(ch.ta.value, c);
     ch.ta.focus({ preventScroll: true });
-    if (m) ch.ta.setSelectionRange(m.index, m.index + m[0].length);
-    const h = ch.ta.offsetHeight || 0, frac = m && ch.ta.value.length ? m.index / ch.ta.value.length : 0;
+    if (m) ch.ta.setSelectionRange(m.from, m.to);
+    const h = ch.ta.offsetHeight || 0, frac = m && ch.ta.value.length ? m.from / ch.ta.value.length : 0;
     const box = ch.ta.closest('.wr-ms-ch') || ch.ta;
     if (box.scrollIntoView) box.scrollIntoView({ block: 'start' });
     let sc = ch.ta.parentElement; while (sc && sc !== this.contentEl && !(sc.scrollHeight > sc.clientHeight + 2 && /auto|scroll/.test(this.contentEl.ownerDocument.defaultView.getComputedStyle(sc).overflowY))) sc = sc.parentElement;
@@ -312,7 +312,7 @@ class ManuscriptUI {
   }
   // Changes one Notepad entry (found by what it says, not by its place) and brings both sides up to date.
   async changeEntry(c, fn) {
-    await this.host.notepad.update((m) => { const k = m.comments.findIndex((x) => x.path === c.path && x.passage === c.passage && x.kind === c.kind && x.text === c.text); if (k >= 0) fn(m, k); });
+    await this.host.notepad.update((m) => { const k = m.comments.findIndex((x) => x.path === c.path && x.passage === c.passage && x.kind === c.kind && x.text === c.text && x.at === c.at); if (k >= 0) fn(m, k); });
     this.host.notepad.renderAll(); await this.refreshMarks(true);
   }
   // Comments an older version wrote into the chapter text (==words==%%comment%%) move to the Notepad, so there is one place.
@@ -320,8 +320,10 @@ class ManuscriptUI {
     const found = [];
     for (const ch of this.chs) {
       if (!ch.file) continue;
-      let any = false; const body = ch.body.replace(msCmt(), (all, sel, text) => { any = true; found.push({ path: ch.file.path, date: this.host.today(), kind: 'comment', passage: sel.replace(/\s+/g, ' ').trim(), text: String(text).trim() }); return sel; });
-      if (any) { ch.body = body; await this.saveChapter(ch); }
+      const made = []; let cut = 0;
+      const body = ch.body.replace(msCmt(), (all, sel, text, at) => { made.push({ from: at - cut, to: at - cut + sel.length, text: String(text).trim() }); cut += all.length - sel.length; return sel; });
+      for (const x of made) found.push({ path: ch.file.path, date: this.host.today(), kind: 'comment', passage: body.slice(x.from, x.to).replace(/\s+/g, ' ').trim(), at: placeOf(body, x.from, x.to), text: x.text });
+      if (made.length) { ch.body = body; await this.saveChapter(ch); }
     }
     if (found.length) { await this.host.notepad.update((m) => { for (const c of found.reverse()) m.comments.unshift(c); }); this.host.notepad.renderAll(); }
   }
@@ -587,10 +589,10 @@ class ManuscriptUI {
       const mk = (icon, text, fn) => { const bt = tip.createEl('button', { cls: 'wr-ms-tipb' }); this.host.ui.icon(bt.createSpan(), icon); bt.createSpan({ text }); bt.addEventListener('click', fn); };
       mk('sticky-note', 'Notepad', () => { const sel = ta.value.slice(a, b); this.hideTip(); this.host.notepad.send(sel); });
       const add = (kind) => {
-        const sel = ta.value.slice(a, b); this.hideTip();
+        const sel = ta.value.slice(a, b), at = placeOf(ta.value, a, b); this.hideTip();
         msCommentDialog(this.host, sel, (v) => {
           const text = v.trim(); if (!text) return;
-          this.host.notepad.update((m) => { m.comments.unshift({ path: ch.file.path, date: this.host.today(), kind, passage: sel.replace(/\s+/g, ' ').trim(), text }); })
+          this.host.notepad.update((m) => { m.comments.unshift({ path: ch.file.path, date: this.host.today(), kind, passage: sel.replace(/\s+/g, ' ').trim(), at, text }); })
             .then(() => { this.host.notepad.renderAll(); return this.refreshMarks(); });
         }, kind);
       };
@@ -613,7 +615,7 @@ class ManuscriptUI {
     const card = pn.createDiv({ cls: 'wr-ms-cm' + (done ? ' is-done' : '') });
     card.createDiv({ cls: 'wr-ms-cm-ch', text: (c.kind === 'comment' ? '\u{1F4AC} ' : '\u2611 ') + cm.ch.file.basename + (c.date ? ' \u00b7 ' + c.date : '') });
     const q = card.createDiv({ cls: 'wr-ms-cm-q', text: c.passage.length > 90 ? c.passage.slice(0, 90) + '…' : c.passage });
-    q.addEventListener('click', () => this.revealPassage(c.path, c.passage));
+    q.addEventListener('click', () => this.revealPassage(c.path, c));
     const ta = card.createEl('textarea', { cls: 'wr-ms-cm-t', attr: { dir: 'auto' } }); ta.value = c.text; window.setTimeout(() => this.fit(ta), 0);
     ta.addEventListener('input', () => this.fit(ta));
     ta.addEventListener('blur', () => { const v = ta.value.trim(); if (v && v !== c.text) this.changeEntry(c, (m, k) => { m.comments[k].text = v; }); });

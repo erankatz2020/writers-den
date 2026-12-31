@@ -105,12 +105,12 @@ function createScreens({ host, tabs, win, session = () => null }) {
 
   // The Manuscript page, when it is open (in front, with inFront).
   function manuscript(inFront) { const view = open.get('manuscript'); return view && (!inFront || tabs.activeView() === view) ? view.ui : null; }
-  // A passage in a chapter the open Manuscript shows: goes there. null: the chapter is not on that page.
-  function reveal(path, passage) {
+  // A comment's passage in a chapter the open Manuscript shows: goes there. null: the chapter is not on that page.
+  function reveal(path, comment) {
     const view = open.get('manuscript');
     if (!view || view.ui.preview || !view.ui.chs.some((ch) => ch.file && ch.file.path === path)) return null;
     tabs.openView(view);
-    return view.ui.revealPassage(path, passage);
+    return view.ui.revealPassage(path, comment);
   }
 
   // Something changed on disk: draw the one in front again, once it has been quiet for a moment.

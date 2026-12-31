@@ -189,10 +189,10 @@ test('revealPassage selects a saved passage inside the chapter that holds it, an
   const { ui } = await open();
   const ch = ui.chs[1];
   let sel = null; ch.ta.setSelectionRange = (a, b) => { sel = [a, b]; };
-  assert.equal(ui.revealPassage('Book/Ch2.md', 'Four five'), true);
+  assert.equal(ui.revealPassage('Book/Ch2.md', { passage: 'Four five' }), true);
   assert.deepEqual(sel, [0, 9]);
-  assert.equal(ui.revealPassage('Book/Ch2.md', 'not in there'), false);
-  assert.equal(ui.revealPassage('Book/Elsewhere.md', 'four'), false);
+  assert.equal(ui.revealPassage('Book/Ch2.md', { passage: 'not in there' }), false);
+  assert.equal(ui.revealPassage('Book/Elsewhere.md', { passage: 'four' }), false);
 });
 
 test('a comment or task made in a chapter goes to the Notepad and is highlighted; the chapter text stays clean', async () => {
@@ -274,4 +274,17 @@ test('coming back to the page takes in changed text without drawing it again, an
   await elsewhere(host, 'Book/Manuscript.md', '---\ntype: manuscript\n---\n\n- [[Ch2]]\n');
   await ui.refresh();
   assert.deepEqual(ui.chs.map((c) => c.name), ['Ch2']);
+});
+
+test('a comment on a name that comes up often is painted on the one picked, and clicking it goes there', async () => {
+  const { host, ui } = await open({ ...FILES(), 'Book/Ch1.md': 'Mira came. Mira sat. Mira left.' });
+  const ch = ui.chs[0], ta = ch.ta;
+  ta.selectionStart = 21; ta.selectionEnd = 25; ui.lastTa = ta;
+  const got = ui.selection();
+  await host.notepad.update((m) => { m.comments.push({ path: 'Book/Ch1.md', date: '2026-03-15', kind: 'comment', passage: got.text, at: got.at, text: 'why?' }); });
+  await ui.loadMarks(); ui.paintCites(ta);
+  assert.equal(ta._back.byClass('wr-cm-hl-comment').length, 1);
+  let sel = null; ta.setSelectionRange = (a, b) => { sel = [a, b]; };
+  assert.equal(ui.revealPassage('Book/Ch1.md', ui.comments()[0].c), true);
+  assert.deepEqual(sel, [21, 25]);
 });

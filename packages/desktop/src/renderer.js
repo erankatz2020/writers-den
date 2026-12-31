@@ -124,7 +124,7 @@ async function openLibrary(folder) {
     contextProject: () => context,
     activeFile: () => tabs.activeFile(),
     openAsText,
-    revealInManuscript: (path, passage) => (screens ? screens.reveal(path, passage) : null),
+    revealInManuscript: (path, comment) => (screens ? screens.reveal(path, comment) : null),
     insert: (text) => { const page = manuscript(); return page ? page.insert(text) : tabs.insert(text); },
     openSelecting: (file, find) => tabs.openSelecting(file, find),
     redrawNotepad: () => right.refresh(),

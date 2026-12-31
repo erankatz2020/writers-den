@@ -19,7 +19,7 @@ function createComments({ host, tabs, page = () => null }) {
   function picked() {
     const box = page() && page().selection();
     const file = box ? box.file : tabs().activeFile(), text = box ? box.text : file ? tabs().selection() : '';
-    if (text.trim()) return { file, text };
+    if (text.trim()) return { file, text, at: box ? box.at : tabs().selectionPlace() };
     host.ui.notice(file ? 'Select some text first.' : 'Open a note and select some text first.');
     return null;
   }
@@ -29,7 +29,7 @@ function createComments({ host, tabs, page = () => null }) {
     if (!at) return;
     host.ui.editText(task ? 'Add a task' : 'Comment', at.text, '', task ? 'Add task' : 'Add comment', async (words) => {
       try {
-        await host.notepad.update((m) => { m.comments.unshift({ path: at.file.path, date: host.today(), kind: task ? 'task' : 'comment', passage: at.text.replace(/\s+/g, ' ').trim(), text: words }); });
+        await host.notepad.update((m) => { m.comments.unshift({ path: at.file.path, date: host.today(), kind: task ? 'task' : 'comment', passage: at.text.replace(/\s+/g, ' ').trim(), at: at.at, text: words }); });
         host.notepad.renderAll();
         await load();
         host.ui.notice(task ? 'Task added (Notepad > Tasks)' : 'Comment added (Notepad > Comments)');
