@@ -2,6 +2,10 @@
 
 The release workflow puts a version's part of this file at the top of its release notes.
 
+## Unreleased
+
+- **The Cardstack.** A cards note opens as cards in sections, as in Obsidian: write on them, drag them, colour them, change their size, undo and redo. The button at the top right opens the note as text.
+
 ## 0.2.0
 
 - **The Manuscript page.** A manuscript opens as one page with all its chapters. You can write in it, move chapters, add comments and citations, see a preview, and export.

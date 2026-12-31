@@ -9,8 +9,9 @@ const CS_WIDTHS = [150, 190, 240, 300, 370];
 const CS_META = /^<!--\s*wd\s+(.*?)\s*-->$/;
 function csMeta(ln, into) { const k = CS_META.exec(ln.trim()); if (!k) return false; k[1].split(/\s+/).forEach((kv) => { const [a, b] = kv.split('='); into[a] = b; }); return true; }
 function parseCards(text) {
-  const lines = String(text).split('\n');
+  const lines = String(text).split(/\r\n?|\n/);
   const m = { pre: [], sections: [] };
+  if (/\r\n/.test(text)) m.eol = '\r\n';   // a note made on Windows keeps its line ends
   let i = 0;
   if (lines[0] === '---') { let j = 1; while (j < lines.length && lines[j] !== '---') j++; if (j < lines.length) { m.pre = lines.slice(0, j + 1); i = j + 1; } }
   let sec = null, card = null;
@@ -41,7 +42,8 @@ function serializeCards(m) {
       blocks.push(b.join('\n'));
     }
   }
-  return blocks.join('\n\n') + '\n';
+  const out = blocks.join('\n\n') + '\n';
+  return m.eol ? out.replace(/\n/g, m.eol) : out;
 }
 
 module.exports = { CS_COLORS, CS_WIDTHS, csMeta, parseCards, serializeCards };

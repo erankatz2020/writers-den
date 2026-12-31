@@ -82,10 +82,11 @@ async function openLibrary(folder) {
   layout = createLayout(page, main, { win: window });
   const notOpened = (e) => window.alert('The note could not be opened: ' + e.message);
   const openAsText = (file) => tabs.open(file).catch(notOpened);
-  // A manuscript opens as its page, whichever way it is opened; anything else is text.
+  // A manuscript opens as its page and a cards note as its Cardstack, whichever way they are opened; anything else is text.
   const openNote = async (file) => {
     const fm = next.files.frontmatter(file);
     try {
+      if (fm && fm.type === 'cards') { await host.shelf.openCardstack(file); return; }
       if (fm && fm.type === 'manuscript' && isManuscriptPage(await next.files.cachedRead(file))) { await host.shelf.openManuscript(file); return; }
     } catch (e) { notOpened(e); return; }
     await openAsText(file);

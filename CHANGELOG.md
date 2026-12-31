@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Cardstack fixes.** Cards without a colour can be read in a dark theme, a click right on the icon of a card's buttons counts, and a cards note made on Windows opens with its cards.
+
 ## 1.3.2
 
 Comments stay where you put them, and the Manuscript never overwrites a newer chapter.

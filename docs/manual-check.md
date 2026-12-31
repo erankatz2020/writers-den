@@ -151,6 +151,7 @@ measure @ app.js:11
 - [ ] Settings, Prose check, "Show legend" opens the colour list.
 - [ ] Manuscript, type in a chapter while the same file changes elsewhere (another app, or sync): a line over the chapter says it is not saved; Keep my text and Use the other version do what they say; nothing is overwritten before that.
 - [ ] Manuscript, make the pane narrower and wider: no chapter's text is cut off; typing at the end of a long chapter does not move the page.
+- [ ] Cardstack: click a card, then right on the icons over it (colour, duplicate, copy, delete): each works. In a dark theme a card without a colour can be read.
 - [ ] Comment on a name at its second or third use in a chapter, in a note and on the Manuscript page: that one is highlighted, and clicking the comment in the Notepad goes to it, also after writing more text above.
 - [ ] Manuscript toolbar, trash button: asks first; Cancel keeps it; Delete manuscript moves it to the trash, closes the tab, chapters stay.
 - [ ] A manuscript in a project WITH an outline: "New manuscript" asks "Which chapters go in?"; Follow the outline = every outline chapter as before; Pick chapters = its own list (Add existing files opens), and outline changes no longer move it.
