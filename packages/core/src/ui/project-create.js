@@ -66,7 +66,8 @@ function createProjectCreate(host) {
     } else body = Array.from({ length: n }, (_, i) => link(i + 1)).join('\n\n');
     const today = new Date().toISOString().slice(0, 10);
     if (o.kind === 'academic') return createAcademicProject(o, folder, base, today, open);
-    const pfm = props(o, script ? 'kind: ' + o.kind : null);
+    const pfm = props(o, script || o.kind === 'nonfiction' ? 'kind: ' + o.kind : null);
+    if (o.kind === 'nonfiction') pfm.push('citation-style: ' + o.style);
     if (o.target) pfm.push('target: ' + o.target);
     pfm.push('created: ' + today);
     const chDir = script ? sk.folder : chDefaultName('book', o.lang);

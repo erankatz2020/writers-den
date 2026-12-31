@@ -231,6 +231,10 @@ function exZip(files) {
 }
 
 // ---- Word (.docx) ----
+// Whether a chapter follows the one before it on the same page (Word and PDF). The first one after a title page, and the
+// reference list, always start a new page.
+function exFlows(book, ch, ci) { return book.pageBreaks === false && !ch.refs && (ci > 0 || !book.titlePage); }
+
 function exDocx(book) {
   const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
   const FONT = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/>';
@@ -305,7 +309,7 @@ function exDocx(book) {
     if (book.author) body.push(plain(book.author, { jc: 'center' }));
   }
   book.chapters.forEach((ch, ci) => {
-    body.push(para({ runs: [{ text: ch.title, b: false, i: false }], rtl: exIsRtl(ch.title, book.dir) }, { style: 'Heading1', pageBreak: true, jc: 'center' }));
+    body.push(para({ runs: [{ text: ch.title, b: false, i: false }], rtl: exIsRtl(ch.title, book.dir) }, { style: 'Heading1', pageBreak: !exFlows(book, ch, ci), jc: 'center' }));
     let first = true;
     for (const b of ch.blocks) {
       if (b.t === 'h') { body.push(para(b, { style: 'Heading' + Math.min(3, b.level), keepNext: true })); first = true; }
@@ -440,11 +444,12 @@ const EX_CSS = 'body { font-family: "Frank Ruhl Libre", "Literata", Georgia, "Ti
   'p.ref { text-indent: -2em; padding-inline-start: 2em; text-align: start; margin: 0 0 0.6em; }\n' +
   '.titlepage { text-align: center; padding-top: 28%; } .titlepage h1 { font-size: 2.6em; margin: 0 0 0.5em; }\n' +
   '.chapter { page-break-before: always; break-before: page; }\n' +
+  '.chapter.flow { page-break-before: auto; break-before: auto; }\n' +
   '@page { size: A4; margin: 2.5cm; }\n';
 function exHtmlDoc(book, forEpub) {
   const title = '<div class="titlepage" dir="' + (exIsRtl(book.title, book.dir) ? 'rtl' : 'ltr') + '"><h1>' + exEsc(book.title) + '</h1>' + (book.author ? '<p class="author">' + exEsc(book.author) + '</p>' : '') + '</div>';
   const fc = exFnCtx(book);
-  const chapters = book.chapters.map((ch) => '<section class="chapter"><h1 dir="' + (exIsRtl(ch.title, book.dir) ? 'rtl' : 'ltr') + '">' + exEsc(ch.title) + '</h1>' + exBlocksHtml(ch.blocks, fc) + exNotesHtml(fc) + '</section>').join('\n');
+  const chapters = book.chapters.map((ch, ci) => '<section class="chapter' + (exFlows(book, ch, ci) ? ' flow' : '') + '"><h1 dir="' + (exIsRtl(ch.title, book.dir) ? 'rtl' : 'ltr') + '">' + exEsc(ch.title) + '</h1>' + exBlocksHtml(ch.blocks, fc) + exNotesHtml(fc) + '</section>').join('\n');
   return '<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" lang="' + book.lang + '" dir="' + (book.rtl ? 'rtl' : 'ltr') + '"><head><meta charset="utf-8"/><title>' + exEsc(book.title) + '</title><style>' + EX_CSS + '</style></head><body>' + (book.titlePage ? title : '') + chapters + '</body></html>';
 }
 
@@ -499,7 +504,7 @@ function exBook(chapters, opt) {
   const rtl = chs.length ? (chs.filter((c) => c.rtl).length * 2 > chs.length || (score === 0 && chs[0].rtl)) : false;
   // the language, for hyphenation, spelling and the headings the export writes itself
   const sample = chs.map((c) => c.title + ' ' + c.blocks.slice(0, 40).map(exBlockText).join(' ')).join(' ').slice(0, 20000);
-  return { dir, title: opt.title, author: opt.author, titlePage: opt.titlePage !== false, pageNumbers: opt.pageNumbers !== false, chapters: chs, rtl, lang: langOf(sample, opt.lang) };
+  return { dir, title: opt.title, author: opt.author, titlePage: opt.titlePage !== false, pageNumbers: opt.pageNumbers !== false, pageBreaks: opt.pageBreaks !== false, chapters: chs, rtl, lang: langOf(sample, opt.lang) };
 }
 
 // ---- ePub 3 ----

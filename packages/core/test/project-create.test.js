@@ -133,3 +133,11 @@ test('when the timeline file cannot be changed, the note is told so and nothing 
   assert.match(h.state.lastNotice.text, /could not be added to the timeline/);
   assert.equal(fm['timeline-id'], undefined);
 });
+
+test('a non-fiction book is chapters, with its kind and reference style kept', async () => {
+  const h = fakeHost(); h.state.vault = fakeVault({});
+  const pc = createProjectCreate(h);
+  await pc.createProject({ name: 'Tides', location: '', lang: 'en', kind: 'nonfiction', style: 'apa', structure: 'chapters', extras: {} }, async () => {});
+  const note = await h.state.vault.read(h.state.vault.get('Tides/_project.md'));
+  assert.match(note, /kind: nonfiction/); assert.match(note, /citation-style: apa/);
+});

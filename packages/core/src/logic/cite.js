@@ -241,4 +241,13 @@ function citeReplaceText(md, look) {
   }).join('\n');
 }
 
-module.exports = { CITE_BARE, CITE_IN_BRACKET, CITE_KEY_SRC, CITE_STYLES, citeBibMd, citeCluster, citeCslOf, citeFallbackBib, citeIsNoteStyle, citeJoin, citeLocParts, citeLocator, citeMakeKey, citeMatches, citeNotePage, citeParse, citeRebuild, citeRefTitle, citeReplaceText, citeScan, citeSearch, citeShort, citeText, refFamily, zotCompact };
+// What the caret is typing a citation key for, in the text before it: { query, bracket } or null. As in a note after [@ or
+// ;@, and also after an @ that starts a word, where the query ends at a space (so an e-mail address or prose opens nothing).
+function citeTrigger(before) {
+  let m = /(?:\[|;[ \t]*)@([^\][;@\n]*)$/.exec(before);
+  if (m) return { query: m[1], bracket: true };
+  m = /(?:^|[\s([])@([^\][;@\s]*)$/.exec(before);
+  return m ? { query: m[1], bracket: false } : null;
+}
+
+module.exports = { citeTrigger, CITE_BARE, CITE_IN_BRACKET, CITE_KEY_SRC, CITE_STYLES, citeBibMd, citeCluster, citeCslOf, citeFallbackBib, citeIsNoteStyle, citeJoin, citeLocParts, citeLocator, citeMakeKey, citeMatches, citeNotePage, citeParse, citeRebuild, citeRefTitle, citeReplaceText, citeScan, citeSearch, citeShort, citeText, refFamily, zotCompact };

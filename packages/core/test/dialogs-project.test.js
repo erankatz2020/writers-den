@@ -91,6 +91,17 @@ test('New Project: an academic project shows the style choices, and "Another sty
   assert.equal(h.state.created.style, 'chicago-x'); assert.equal(h.state.created.kind, 'academic');
 });
 
+test('New Project: a non-fiction book has chapters and the reference style, not sections', async () => {
+  const h = host();
+  D.newProjectDialog(h);
+  const { el } = h.state.dialog;
+  const [kind] = byTag(el, 'select');
+  kind.value = 'nonfiction'; kind.dispatchEvent({ type: 'change' });
+  byPlaceholder(el, 'My Book').value = 'Tides';
+  btn(el, 'Create').click(); await tick();
+  assert.equal(h.state.created.kind, 'nonfiction'); assert.ok(h.state.created.style); assert.equal(h.state.created.structure, 'chapters');
+});
+
 const chapters = () => [
   { file: { path: 'Book/Ch1.md' }, name: 'Ch1', words: 1200, flag: '' },
   { file: { path: 'Book/Ch2.md' }, name: 'Ch2', words: 800, flag: 'draft' },

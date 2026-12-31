@@ -17,6 +17,7 @@ const { exBlocksHtml, exBook, exFnCtx, exFootnotes, exIsRtl, exNotesHtml, exStri
 const { Menu } = require('./menu');
 const { askTakeOther, deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDialog } = require('./dialogs-misc');
 const { newFileDialog } = require('./dialogs-project');
+const { citeSuggestBox } = require('./cite-suggest');
 const { citeStyleDialog, libraryDialog, sourcesDialog } = require('./dialogs-cite');
 
 const isNote = (f) => !!f && !f.children && f.extension === 'md';
@@ -39,7 +40,9 @@ class ManuscriptUI {
   constructor(host, el, tab) {
     this.host = host; this.contentEl = el; this.tab = tab;
     this.filePath = null; this.file = null; this.model = null; this.last = ''; this.chs = []; this.cmList = []; this.showOutline = true; this.showComments = false;
+    this.suggests = [];
   }
+  closeSuggests() { for (const x of this.suggests) x.close(); this.suggests = []; }
   start() {
     this.contentEl.ownerDocument.addEventListener('mousedown', this._hide = (e) => { if (this.tip && !this.tip.contains(e.target)) this.hideTip(); });
     // The boxes are as tall as their text, so another width needs another height.
@@ -64,7 +67,7 @@ class ManuscriptUI {
   }
   typing() { const a = this.contentEl.ownerDocument.activeElement; return !!a && this.contentEl.contains(a) && /INPUT|TEXTAREA/.test(a.tagName); }
   onRenamed(f) { if (this.file && f === this.file) { this.filePath = f.path; this.tab.retitle(); } }
-  close() { window.clearTimeout(this._t); window.clearTimeout(this._f); this.contentEl.ownerDocument.removeEventListener('mousedown', this._hide); this.hideTip(); if (this._size) this._size.disconnect(); for (const ch of this.chs) { window.clearTimeout(ch.timer); void this.saveChapter(ch); } }
+  close() { this.closeSuggests(); window.clearTimeout(this._t); window.clearTimeout(this._f); this.contentEl.ownerDocument.removeEventListener('mousedown', this._hide); this.hideTip(); if (this._size) this._size.disconnect(); for (const ch of this.chs) { window.clearTimeout(ch.timer); void this.saveChapter(ch); } }
   async external(f) {
     if (!this.file) return;
     const typing = this.typing();
@@ -335,7 +338,7 @@ class ManuscriptUI {
   }
   render() {
     const c = this.contentEl, m = this.model; if (!m) return;
-    this.hideTip();
+    this.hideTip(); this.closeSuggests();
     const st = (c.querySelector('.wr-ms-wrap') || {}).scrollTop || 0;
     this.lay = null; this.cmBadge = null;
     c.empty(); applyDir(this.host, c, (this.host.project.folderOf(this.file) || {}).path || '');
@@ -362,9 +365,9 @@ class ManuscriptUI {
     this.btn(bar, 'list', '', 'Show or hide the outline', () => { this.showOutline = !this.showOutline; this.render(); });
     this.btn(bar, 'file-plus', '', 'Add existing file', () => this.addExisting());
     this.btn(bar, 'plus', 'New file', 'Create a new file in this manuscript', () => this.addNew());
-    // Citations: one menu, shown once Zotero has been connected or in an academic project (other writers never see it).
+    // Citations: one menu, shown once Zotero has been connected or in a project with citations (other writers never see it).
     const pfm0 = this.host.files.frontmatter(this.host.cite.projectFile(this.file) || this.file) || {};
-    if (this.host.cite.loaded() || pfm0.kind === 'academic') {
+    if (this.host.cite.loaded() || pfm0.kind === 'academic' || pfm0.kind === 'nonfiction') {
       const pfile = this.host.cite.projectFile(this.file), st = this.host.cite.styleFor(this.file);
       const sname = (CITE_STYLES.find((x) => x[0] === st) || [])[1] || st;
       this.btn(bar, 'quote', 'References', 'Citations: insert one, reference style (' + sname + '), reload the sources', (e) => {
@@ -482,6 +485,8 @@ class ManuscriptUI {
     ta.addEventListener('mouseleave', () => this.host.cite.hoverAt(null));
     ta.addEventListener('focus', () => { this.lastTa = ta; if (this.tab.opened) this.tab.opened(ch.file, ch.body); });
     ta.addEventListener('input', () => this.typed(ch));
+    // The sources listed at @, as in a note. Its keys are listened to first.
+    this.suggests.push(citeSuggestBox(this.host, ta, () => this.typed(ch)));
     ta.addEventListener('blur', () => { window.clearTimeout(ch.timer); this.saveChapter(ch); });
     ta.addEventListener('mouseup', (e) => this.maybeTip(ch, ta, e));
     ta.addEventListener('keyup', (e) => { if (e.shiftKey) this.maybeTip(ch, ta, null); });

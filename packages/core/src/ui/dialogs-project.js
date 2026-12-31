@@ -108,7 +108,7 @@ function newProjectDialog(host) {
       host.ui.folderSuggest(loc);
       loc.value = s.projectFolder || '';
       const sel = (l, opts) => { const x = row(l).createEl('select', { cls: 'dropdown' }); for (const [v, t] of opts) x.createEl('option', { value: v, text: t }); return x; };
-      const kind = sel('Kind', [['book', 'Book or story'], ['academic', 'Academic or non-fiction (with citations)'], ['screenplay', 'Screenplay (Fountain, one file per scene)'], ['stageplay', 'Stage play (one file per scene)'], ['comic', 'Comic script (one file per page)']]);
+      const kind = sel('Kind', [['book', 'Book or story'], ['academic', 'Academic paper (with citations)'], ['nonfiction', 'Non-fiction or academic book (with citations)'], ['screenplay', 'Screenplay (Fountain, one file per scene)'], ['stageplay', 'Stage play (one file per scene)'], ['comic', 'Comic script (one file per page)']]);
       // The starting names, in any language: a ready-made set to begin from, then the names themselves, which the writer can change.
       // What was changed is remembered per language (settings.newNames) and offered again next time.
       const mem = s.newNames || (s.newNames = {});
@@ -154,12 +154,13 @@ function newProjectDialog(host) {
       const rowOf = (el) => el.closest('.wr-ex-row');
       let ex = null, ch1Label = null;
       const academicFields = () => {
-        const ac = kind.value === 'academic';
+        const ac = kind.value === 'academic', cites = ac || kind.value === 'nonfiction';
         for (const el of [structure, count, word]) rowOf(el).toggle(!ac);
         rowOf(acts).toggle(!ac && structure.value === 'acts');
-        for (const el of [template, style, secs]) rowOf(el).toggle(ac);
-        srcRow.toggle(ac);
-        rowOf(styleId).toggle(ac && style.value === 'other');
+        for (const el of [template, secs]) rowOf(el).toggle(ac);
+        rowOf(style).toggle(cites);
+        srcRow.toggle(cites);
+        rowOf(styleId).toggle(cites && style.value === 'other');
         if (ex && ex.wiki) rowOf(ex.wiki).toggle(!ac);
         if (ch1Label) ch1Label.setText(ac ? ' Open the manuscript when it is ready' : SCRIPT_KINDS[kind.value] ? ' Create the first ' + SCRIPT_KINDS[kind.value].unit + ' now and open it' : ' Create the first chapter now and open it');
         name.placeholder = ac ? 'My Paper' : 'My Book';
@@ -201,7 +202,7 @@ function newProjectDialog(host) {
           extras: { wiki: ex.wiki.checked },
           kind: kind.value, template: template.value, style: style.value === 'other' ? styleId.value.trim() : style.value,
         };
-        if (o.kind === 'academic' && !o.style) { warn(status, 'Type a style ID, or pick a style from the list.'); go.disabled = false; return; }
+        if ((o.kind === 'academic' || o.kind === 'nonfiction') && !o.style) { warn(status, 'Type a style ID, or pick a style from the list.'); go.disabled = false; return; }
         try { const ok = await host.project.create(o); if (ok) { remember(); ctl.close(); } else go.disabled = false; }
         catch (e) { console.error(e); warn(status, 'Failed: ' + (e && e.message ? e.message : e)); go.disabled = false; }
       };
@@ -264,6 +265,15 @@ function compileDialog(host, folder, chapters) {
       chk('Title page', 'exportTitlePage');
       if (screenplay) chk('Scene numbers (in the margins of the PDF and Word file, as #1# in Fountain)', 'exportSceneNumbers');
       else chk('Page numbers (Word and PDF)', 'exportPageNumbers');
+      // Page breaks: on for books, off for an academic paper; what the writer chooses is kept with the project.
+      const project = pfile && !pfile.children ? pfile : null, pfm = (project && host.files.frontmatter(project)) || {};
+      let pageBreaks = typeof pfm['page-breaks'] === 'boolean' ? pfm['page-breaks'] : pfm.kind !== 'academic';
+      if (!script) {
+        const l = c.createEl('label', { cls: 'wr-ex-chk' });
+        const i = l.createEl('input', { attr: { type: 'checkbox' } }); i.checked = pageBreaks;
+        l.createSpan({ text: 'Start each ' + (pfm.kind === 'academic' ? 'section' : 'chapter') + ' on a new page (Word and PDF)' });
+        i.addEventListener('change', async () => { pageBreaks = i.checked; if (project) await host.files.processFrontMatter(project, (fm) => { fm['page-breaks'] = i.checked; }); });
+      }
       chk('Skip ' + unit + 's flagged Draft', 'exportSkipDrafts', () => drawList());
       if (!script) {
         chk('Add my comments (as notes at the end of each chapter)', 'exportComments');
@@ -305,7 +315,7 @@ function compileDialog(host, folder, chapters) {
         if (!chosen.length) { warn(status, 'Pick at least one ' + unit + '.'); return; }
         go.disabled = true; say(status, 'Working…');
         try {
-          const out = await host.project.compile(folder, chosen, { title: t.value.trim() || folder.name, author: a.value.trim(), format: f.value, titlePage: !!s.exportTitlePage, sceneNumbers: screenplay && !!s.exportSceneNumbers, script, mode: sk ? sk.mode : '', paper: paperSel ? paperSel.value : '', pageNumbers: !!s.exportPageNumbers, comments: !!s.exportComments, tasks: !!s.exportTasks });
+          const out = await host.project.compile(folder, chosen, { title: t.value.trim() || folder.name, author: a.value.trim(), format: f.value, titlePage: !!s.exportTitlePage, sceneNumbers: screenplay && !!s.exportSceneNumbers, script, mode: sk ? sk.mode : '', paper: paperSel ? paperSel.value : '', pageNumbers: !!s.exportPageNumbers, pageBreaks, comments: !!s.exportComments, tasks: !!s.exportTasks });
           if (out.note || (out.left && out.left.length)) { told(out); return; }
           host.ui.notice('Exported ' + chosen.length + ' ' + unit + (chosen.length === 1 ? '' : 's') + ' to ' + out.path, 8000);
           ctl.close();

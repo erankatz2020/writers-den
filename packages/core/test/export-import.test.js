@@ -2,7 +2,7 @@
 // exEpub and pdfToMarkdown need nothing from Obsidian or the window: the caller gives them a book id and a pdf.js loader.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { exBook, exEpub } = require('../src/logic/export');
+const { exBook, exDocx, exEpub, exHtmlDoc } = require('../src/logic/export');
 const { pdfToMarkdown } = require('../src/logic/import');
 
 const book = () => exBook([{ name: 'One', text: 'It was a dark night.' }, { name: 'Two', text: 'Morning came.' }], { title: 'My Book', author: 'Me' });
@@ -36,4 +36,13 @@ test('pdfToMarkdown reads each page through the loader it is given', async () =>
 test('pdfToMarkdown says so when there is no text layer (a scanned PDF)', async () => {
   const loader = async () => ({ getDocument: () => ({ promise: Promise.resolve({ numPages: 1, getPage: async () => ({ getTextContent: async () => ({ items: [] }) }), destroy() {} }) }) });
   await assert.rejects(() => pdfToMarkdown(new ArrayBuffer(8), loader), /no text layer/);
+});
+
+test('without page breaks, only the first section (after the title page) and the references start a new page', () => {
+  const chs = [{ name: 'Method', text: 'a' }, { name: 'Results', text: 'b' }];
+  const make = (opt) => { const b = exBook(chs, { title: 'T', author: '', ...opt }); b.chapters.push({ title: 'References', refs: true, blocks: [], rtl: false }); return b; };
+  const docx = (b) => (Buffer.from(exDocx(b)).toString('utf8').match(/<w:pageBreakBefore\/>/g) || []).length;
+  const flows = (b) => (exHtmlDoc(b).match(/class="chapter flow"/g) || []).length;
+  assert.equal(docx(make({})), 3); assert.equal(flows(make({})), 0);
+  assert.equal(docx(make({ pageBreaks: false })), 2); assert.equal(flows(make({ pageBreaks: false })), 1);
 });

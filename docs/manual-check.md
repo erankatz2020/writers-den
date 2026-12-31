@@ -108,7 +108,7 @@ measure @ app.js:11
 ## Project and file dialogs (phase 4, part 2)
 
 - [ ] New file (Shelf right-click, the Outline's New, the Manuscript's New manuscript): the kind buttons, a wiki entry's category and, for an Event, its date and end date; Enter creates; an empty name does nothing.
-- [ ] New Project (the plus in the project list, the Shelf's New Project button, the command): Book and Academic, Another style needs a style ID, a bad character in the name is refused, Create makes the project.
+- [ ] New Project (the plus in the project list, the Shelf's New Project button, the command): Book, Academic paper and Non-fiction book, Another style needs a style ID, a bad character in the name is refused, Create makes the project.
 - [ ] Compile / export: the chapter list with All and None, Skip Draft, each format; the file appears in _export and shown in the file manager.
 - [ ] Move chapters into a folder (on a project page and the command): a bad folder name is refused; the ticked notes move.
 - [ ] Add to this canvas: ones already on the canvas are greyed; Add missing and Add selected.
