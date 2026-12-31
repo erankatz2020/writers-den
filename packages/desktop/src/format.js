@@ -6,6 +6,7 @@ const { startCompletion } = require('@codemirror/autocomplete');
 const { toggleInline, cycleHeading, toggleQuote } = require('../../core/src/editor/formatting');
 const { keysFor, fromEvent, pretty } = require('./shortcuts');
 const { setIcon } = require('./icons');
+const { scriptNote } = require('./script-note');
 
 const command = (rule) => (view) => {
   const { from, to } = view.state.selection.main;
@@ -17,9 +18,11 @@ const command = (rule) => (view) => {
 };
 const inline = (kind) => command((text, from, to) => toggleInline(text, from, to, kind));
 
-const RUN = { bold: inline('bold'), italic: inline('italic'), underline: inline('underline'), link: inline('link') };
+const RUN = { bold: inline('bold'), italic: inline('italic'), underline: (view) => inline(view.state.facet(scriptNote) ? 'script-underline' : 'underline')(view), link: inline('link') };
 
 const mac = () => /Mac/.test(navigator.platform);
+// In a script the marks of the last ones mean something else (or nothing), so they are left out there.
+const IN_SCRIPT = ['bold', 'italic', 'underline'];
 const BUTTONS = [
   ['B', 'Bold', 'bold', RUN.bold, 'wd-strong'],
   ['I', 'Italic', 'italic', RUN.italic, 'wd-em'],
@@ -49,7 +52,7 @@ function menu(view, saved, more) {
     button.addEventListener('click', (e) => { e.preventDefault(); press(); });
     return button;
   };
-  for (const item of BUTTONS) {
+  for (const item of view.state.facet(scriptNote) ? BUTTONS.filter((b) => b && IN_SCRIPT.includes(b[2])) : BUTTONS) {
     if (!item) { dom.appendChild(document.createElement('i')); continue; }
     const [face, name, id, run, cls] = item;
     const span = add(name, id, () => { run(view); view.focus(); }).appendChild(document.createElement('span'));

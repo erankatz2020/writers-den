@@ -6,6 +6,7 @@ const { syntaxTree } = require('@codemirror/language');
 const { exFindImages } = require('../../core/src/logic/export');
 const { embedWidget, refreshEmbeds, widgetClicks } = require('./embeds');
 const { tables } = require('./tables');
+const { scriptNote } = require('./script-note');
 
 const WIKI = /(!?)\[\[([^[\]\n]+)\]\]/g;
 const PAIRS = [[/==(?=\S)([^\n]*?[^\s=])==/g, 2, 2, 'wd-highlight'], [/<u>([^\n]*?)<\/u>/g, 3, 4, 'wd-underline']];
@@ -23,7 +24,7 @@ function frontmatterEnd(doc) {
  * Nothing is revealed while the editor does not have the focus.
  */
 function previewRanges(state, from = 0, to = state.doc.length, focused = true) {
-  const doc = state.doc, out = [];
+  const doc = state.doc, out = [], script = state.facet(scriptNote);
   const touches = (a, b) => focused && state.selection.ranges.some((r) => r.from <= b && r.to >= a);
   const onLine = (pos) => { const l = doc.lineAt(pos); return touches(l.from, l.to); };
   const hide = (a, b) => { if (b > a) out.push({ type: 'hide', from: a, to: b }); };
@@ -50,6 +51,7 @@ function previewRanges(state, from = 0, to = state.doc.length, focused = true) {
       const a = line.from + m.index, b = a + m[0].length;
       if (inCode(a, b)) continue;
       wiki.push([a, b]);
+      if (script && line.text.trim() === m[0]) continue;   // a script's own [[note]], not a link
       if (m[1]) continue;   // a picture or an embed, below
       const bar = m[2].indexOf('|');
       const target = bar < 0 ? m[2] : m[2].slice(0, bar);
@@ -91,7 +93,8 @@ function previewRanges(state, from = 0, to = state.doc.length, focused = true) {
         }
         case 'Emphasis': case 'StrongEmphasis': case 'Strikethrough': case 'InlineCode': {
           if (inWiki(n.from, n.to) && !wiki.every(([x, y]) => x >= n.from && y <= n.to)) return false;
-          const cls = { Emphasis: 'wd-em', StrongEmphasis: 'wd-strong', Strikethrough: 'wd-strike', InlineCode: 'wd-code' }[n.name];
+          const under = script && n.name === 'Emphasis' && doc.sliceString(n.from, n.from + 1) === '_';   // Fountain's underline
+          const cls = under ? 'wd-underline' : { Emphasis: 'wd-em', StrongEmphasis: 'wd-strong', Strikethrough: 'wd-strike', InlineCode: 'wd-code' }[n.name];
           mark(n.from, n.to, cls);
           if (touches(n.from, n.to)) return;
           for (let c = n.node.firstChild; c; c = c.nextSibling) if (/Mark$/.test(c.name)) hide(c.from, c.to);

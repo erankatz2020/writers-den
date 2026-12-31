@@ -40,6 +40,14 @@ function setMenu(saved) {
       { label: 'Reference Style…', click: send('cite-style') },
       { label: 'Sources…', click: send('cite-sources') },
     ] },
+    { label: 'Script', submenu: [
+      item('New Scene…', 'script-scene'),
+      item('Import a Script…', 'script-import'),
+      { type: 'separator' },
+      item('Dialogue Focus…', 'script-focus'),
+      item('Character Report', 'script-report'),
+      item('One Character’s Dialogue…', 'script-dialogue'),
+    ] },
     // No Reload: it would throw away what is not saved yet.
     { label: 'View', submenu: [
       item('Show or Hide Left Sidebar', 'left-sidebar'),

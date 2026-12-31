@@ -4,8 +4,6 @@
 const { EditorSuggest, Notice } = require('obsidian');
 const S = require('../packages/core/src/logic/script-suggest');
 
-const SOURCE = { wiki: 'Wiki', script: 'In this script', common: '' };
-
 class ScriptSuggest extends EditorSuggest {
   constructor(plugin) { super(plugin.app); this.plugin = plugin; this.navigated = false; this.kind = null; this.items = []; }
 
@@ -30,16 +28,7 @@ class ScriptSuggest extends EditorSuggest {
 
   getSuggestions(ctx) {
     const lines = ctx.editor.getValue().split('\n'), line = ctx.start.line, q = ctx.query, w = this.wikiLists(ctx.file);
-    let items = [];
-    if (this.kind === 'character') {
-      items = S.characterChoices({ query: q, wiki: w.chars, lines, line });
-      if (q.trim().length >= 2 && w.path && !S.inWiki(q, w.chars)) items.push({ text: S.baseName(q), source: 'add', add: true });
-    } else if (this.kind === 'place') items = S.placeChoices({ query: q, wiki: w.locs, lines, line });
-    else if (this.kind === 'time') items = S.timeChoices(q);
-    else if (this.kind === 'prefix') items = S.prefixChoices(q);
-    const typed = q.trim().toUpperCase();
-    if (items.length === 1 && items[0].text === typed && !items[0].add) items = [];   // already complete: nothing to offer
-    this.items = items.slice(0, 12);
+    this.items = S.suggestions(this.kind, { query: q, chars: w.chars, locs: w.locs, lines, line, canAdd: !!w.path });
     return this.items;
   }
 
@@ -47,7 +36,7 @@ class ScriptSuggest extends EditorSuggest {
     el.addClass('wd-sc-sug');
     if (it.add) { el.createDiv({ cls: 'wd-sc-sug-name', text: 'Add ' + it.text + ' to the Wiki as a character' }).setAttribute('dir', 'auto'); return; }
     el.createDiv({ cls: 'wd-sc-sug-name', text: it.text }).setAttribute('dir', 'auto');
-    const note = it.guess ? 'next to speak?' : it.alias ? 'also called ' + it.alias : (SOURCE[it.source] || '');
+    const note = S.rowNote(it);
     if (note) el.createDiv({ cls: 'wd-sc-sug-note', text: note }).setAttribute('dir', 'auto');
   }
 
@@ -66,7 +55,7 @@ class ScriptSuggest extends EditorSuggest {
 
   async addToWiki(file, name) {
     const p = this.plugin, pf = p.projectFolder(file); if (!pf) return;
-    const title = name.split(/(\s+)/).map((w) => w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w).join('');
+    const title = S.entryName(name);
     try {
       await p.wk.createWikiNote(pf.path, { cat: 'character', name: title });
       new Notice(title + ' is in the Wiki now (Character). Open the Wiki to add details.');
@@ -87,8 +76,7 @@ class ScriptSuggest extends EditorSuggest {
   wantsEnter() {
     if (!this.isOpen || !this.items.length) return false;
     if (this.navigated) return true;
-    const first = this.items[0], ctx = this.context;
-    return !!ctx && !first.add && first.text.length > ctx.query.trim().length && first.text.startsWith(ctx.query.trim().toUpperCase());
+    return !!this.context && S.completes(this.items[0], this.context.query);
   }
   noteKey(key) { if (key === 'ArrowDown' || key === 'ArrowUp') this.navigated = true; }
 }

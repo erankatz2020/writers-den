@@ -36,6 +36,11 @@ const SHORTCUTS = [
   ['cite', 'Citations', 'Insert citation', 'Shift+CmdOrCtrl+C'],
   ['cite-narrative', 'Citations', 'Insert citation: Smith (2020)', ''],
   ['cite-library', 'Citations', 'Reference library', ''],
+  ['script-scene', 'Scripts', 'New script scene', ''],
+  ['script-import', 'Scripts', 'Import a script', ''],
+  ['script-focus', 'Scripts', 'Dialogue focus: one character’s speeches', ''],
+  ['script-report', 'Scripts', 'Character report', ''],
+  ['script-dialogue', 'Scripts', 'One character’s dialogue as a note', ''],
 ].map(([id, group, name, keys, where]) => ({ id, group, name, keys, editor: where === 'editor' }));
 
 // Keys the computer and the text itself need.

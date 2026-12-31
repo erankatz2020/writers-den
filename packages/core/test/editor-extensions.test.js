@@ -7,7 +7,7 @@ const { proseExtension } = require('../src/editor/prose-extension');
 const { wikiExtension } = require('../src/editor/wiki-extension');
 const { citeExtension } = require('../src/editor/cite-extension');
 const { commentExtension } = require('../src/editor/comment-extension');
-const { scriptExtensions } = require('../src/editor/script-extension');
+const { scriptExtensions, arm, armed } = require('../src/editor/script-extension');
 const { hemingway } = require('../src/editor/writing-modes-extension');
 const { wikiRegexes, nameKey } = require('../src/logic/wiki');
 
@@ -61,6 +61,17 @@ test('script lines are styled only in a script, and the host is told how to read
   assert.equal(typeof told.here, 'function');
   const [plain] = scriptExtensions(fakeHost(settings, { path: 'a.md' }), hooks);
   assert.deepEqual(drawn(plain, view), []);
+});
+
+test('an element chosen for a line holds while the caret stays there, wherever the line is', () => {
+  let s = EditorState.create({ doc: 'One.\n\nTwo.', extensions: [armed] });
+  // Return in the middle of a script, then a name typed on the new line.
+  s = s.update({ changes: { from: 4, insert: '\n\n' }, selection: { anchor: 6 }, effects: arm.of({ from: 6, type: 'character' }) }).state;
+  assert.deepEqual(s.field(armed), { from: 6, type: 'character' });
+  s = s.update({ changes: { from: 6, insert: 'MIRA' }, selection: { anchor: 10 } }).state;
+  s = s.update({ changes: { from: 0, insert: 'x' } }).state;
+  assert.deepEqual(s.field(armed), { from: 7, type: 'character' });
+  assert.equal(s.update({ selection: { anchor: 0 } }).state.field(armed), null);
 });
 
 test('Hemingway locks keys only in a marked pane while it is on', () => {

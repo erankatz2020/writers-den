@@ -114,4 +114,24 @@ function inWiki(name, wiki) {
   return (wiki || []).some((e) => [e.name].concat(e.aliases || []).some((x) => x && x.toUpperCase() === n));
 }
 
-module.exports = { PREFIXES, TIMES, suggestContext, speakers, placesUsed, characterChoices, placeChoices, timeChoices, prefixChoices, isKnown, inWiki, baseName };
+/** The rows of the list for a suggestContext() kind: { text, source, alias?, guess?, add? } (add: the offer to put a new name in the
+ * Wiki). chars and locs: the project's Wiki entries; canAdd: there is a Wiki to add to; line (0-based): the line being typed. */
+function suggestions(kind, { query, chars, locs, lines, line, canAdd }) {
+  let items = [];
+  if (kind === 'character') {
+    items = characterChoices({ query, wiki: chars, lines, line });
+    if (query.trim().length >= 2 && canAdd && !inWiki(query, chars)) items.push({ text: baseName(query), source: 'add', add: true });
+  } else if (kind === 'place') items = placeChoices({ query, wiki: locs, lines, line });
+  else if (kind === 'time') items = timeChoices(query);
+  else if (kind === 'prefix') items = prefixChoices(query);
+  if (items.length === 1 && items[0].text === query.trim().toUpperCase() && !items[0].add) return [];   // already complete: nothing to offer
+  return items.slice(0, 12);
+}
+// Does Enter pick this row? Only when it completes what is typed; a finished name goes on to the next element.
+const completes = (row, query) => !row.add && row.text.length > query.trim().length && row.text.startsWith(query.trim().toUpperCase());
+const SOURCE = { wiki: 'Wiki', script: 'In this script' };
+const rowNote = (row) => (row.guess ? 'next to speak?' : row.alias ? 'also called ' + row.alias : SOURCE[row.source] || '');
+// A speaker's name as the title of its Wiki entry: MRS. HALE -> Mrs. Hale.
+const entryName = (name) => name.split(/(\s+)/).map((w) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w)).join('');
+
+module.exports = { suggestions, completes, rowNote, entryName, PREFIXES, TIMES, suggestContext, speakers, placesUsed, characterChoices, placeChoices, timeChoices, prefixChoices, isKnown, inWiki, baseName };
