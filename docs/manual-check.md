@@ -149,6 +149,8 @@ measure @ app.js:11
 ## After testing part 6
 
 - [ ] Settings, Prose check, "Show legend" opens the colour list.
+- [ ] Manuscript, type in a chapter while the same file changes elsewhere (another app, or sync): a line over the chapter says it is not saved; Keep my text and Use the other version do what they say; nothing is overwritten before that.
+- [ ] Manuscript, make the pane narrower and wider: no chapter's text is cut off; typing at the end of a long chapter does not move the page.
 - [ ] Manuscript toolbar, trash button: asks first; Cancel keeps it; Delete manuscript moves it to the trash, closes the tab, chapters stay.
 - [ ] A manuscript in a project WITH an outline: "New manuscript" asks "Which chapters go in?"; Follow the outline = every outline chapter as before; Pick chapters = its own list (Add existing files opens), and outline changes no longer move it.
 - [ ] A manuscript in a project without an outline: "New manuscript", give it a name, then pick the files that go in.

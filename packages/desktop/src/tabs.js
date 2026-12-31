@@ -11,7 +11,7 @@ const WORDS = {
 };
 
 // home: { el, title() } - the first tab, which cannot be closed: the Library, or the book it has open.
-function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m) => window.confirm(m), ends = null, editor = {} } = {}) {
+function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m) => window.confirm(m), ends = null, editor = {}, openNote = null } = {}) {
   const bar = el.createDiv({ cls: 'wd-tabs', attr: { role: 'tablist' } });
   const warning = el.createDiv({ cls: 'wd-warning', attr: { role: 'alert' } });
   const host = el.createDiv({ cls: 'wd-editor' });
@@ -33,7 +33,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
   // A [[link]] opens the note it names, if there is one.
   function follow(target, source) {
     const to = vault.files.resolveLink(target, source.path);
-    if (to && to.extension === 'md') openFile(to).catch((e) => console.error(e));
+    if (to && to.extension === 'md') (openNote || openFile)(to).catch((e) => console.error(e));
   }
 
   // New text from the disk: a fresh state, with the caret where it was.
@@ -148,6 +148,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
   async function close(tab) {
     if (!tab) return;
     if (tab.view && tab.view.flush) await tab.view.flush();
+    if (tab.view && tab.view.unsaved && tab.view.unsaved().length && !confirm('“' + tab.view.title + '” has changes that could not be saved. Close it and lose them?')) { show(tab); return; }
     if (tab.doc && !(await docs.close(tab.doc))) {
       if (!confirm('“' + tab.doc.file.basename + '” has changes that could not be saved. Close it and lose them?')) { show(tab); return; }
       await docs.close(tab.doc, true);
@@ -219,6 +220,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     openSelecting,
     activeFile: () => (active && active.doc ? active.doc.file : null),
     openView,
+    closeView: (screen) => close(tabs.find((t) => t.view === screen)),
     activeView: () => (active && active.view ? active.view : null),
     open: openFile,
     openAtEnd,
@@ -232,7 +234,8 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     // Everything typed goes to disk; gives back the notes that could not be saved.
     flush: async () => {
       for (const tab of tabs) if (tab.view && tab.view.flush) await tab.view.flush();
-      return docs.flush();
+      const left = tabs.flatMap((tab) => (tab.view && tab.view.unsaved ? tab.view.unsaved() : []));
+      return left.concat(await docs.flush());
     },
     destroy() { docs.stop(); view.destroy(); el.empty(); },
   };

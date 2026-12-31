@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **The Manuscript never writes over a newer chapter.** If a chapter was changed somewhere else (sync, another app) while you had unsaved text in its box, a line over the chapter now asks which version to keep. Before, your next save replaced the other version without a word.
+- **Manuscript fixes.** Chapters keep their full height when the pane changes width, the page stays in place while you type, and the Comments button appears with the first comment.
+
 ## 1.3.1
 
 Tables and pictures are no longer lost when you export a book.

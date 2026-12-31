@@ -30,7 +30,7 @@ const { OutlineUI } = require('../packages/core/src/ui/outline');
 const { TimelineUI } = require('../packages/core/src/ui/timeline');
 const { WikiUI } = require('../packages/core/src/ui/wiki');
 const { ShelfUI } = require('../packages/core/src/ui/shelf');
-const { MS_FM, MS_LINK } = require('../packages/core/src/logic/shelf');
+const { isManuscriptPage } = require('../packages/core/src/logic/manuscript');
 const { ManuscriptUI, msCollect } = require('../packages/core/src/ui/manuscript');
 const { commentDialog, proseLegendDialog, writingLogDialog } = require('../packages/core/src/ui/dialogs-misc');
 const { citeDialog, citeStyleDialog, sourcesDialog } = require('../packages/core/src/ui/dialogs-cite');
@@ -1570,7 +1570,7 @@ module.exports = class WritersDen extends Plugin {
     const m = /^---\n([\s\S]*?)\n---/.exec(text), t = m && /^type:\s*["']?(\w+)/m.exec(m[1]);
     const type = t && t[1], leaf = view.leaf;
     if (type === 'cards') await leaf.setViewState({ type: CS_VIEW, state: { file: file.path }, active: true });
-    else if (type === 'manuscript' && text.replace(MS_FM, '').split('\n').every((l) => !l.trim() || MS_LINK.test(l))) await leaf.setViewState({ type: MS_VIEW, state: { file: file.path }, active: true });
+    else if (isManuscriptPage(text)) await leaf.setViewState({ type: MS_VIEW, state: { file: file.path }, active: true });
     else if (type === 'outline') {
       await leaf.setViewState({ type: OL_VIEW, active: true });
       const ui = leaf.view && leaf.view.ui;

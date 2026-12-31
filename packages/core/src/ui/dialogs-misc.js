@@ -47,6 +47,19 @@ function deleteManuscriptDialog(host, name, onDelete) {
   });
 }
 
+// A chapter changed on disk while it had unsaved text here: the writer takes the disk's version, losing their own.
+function askTakeOther(host, name, onTake) {
+  host.ui.dialog({
+    title: 'Use the other version?',
+    build(c, ctl) {
+      c.createDiv({ cls: 'wr-ms-sub', text: 'What you typed in “' + name + '” since it was last saved will be lost.' });
+      const foot = c.createDiv({ cls: 'modal-button-container' });
+      foot.createEl('button', { text: 'Cancel' }).addEventListener('click', () => ctl.close());
+      foot.createEl('button', { text: 'Use the other version', cls: 'mod-warning' }).addEventListener('click', () => { ctl.close(); onTake(); });
+    },
+  });
+}
+
 // Delete notes: names them, says what links to them, and where they go. info: { names, used (what links to them), inProject,
 // extra (the label of a second red button, or none) }. onDelete(withExtra) runs on a red button. Cancel is the default.
 function deleteNotesDialog(host, info, onDelete) {
@@ -196,4 +209,4 @@ function writingLogDialog(host, scope) {
   });
 }
 
-module.exports = { deleteNotesDialog, deleteProjectDialog, deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog };
+module.exports = { askTakeOther, deleteNotesDialog, deleteProjectDialog, deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDialog, commentDialog, proseLegendDialog, writingLogDialog };

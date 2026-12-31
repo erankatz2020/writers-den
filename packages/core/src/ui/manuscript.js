@@ -6,8 +6,7 @@
 const { applyDir } = require('./direction');
 const { dirMode } = require('../logic/direction');
 const { fmtN } = require('../logic/format');
-const { MS_FM } = require('../logic/shelf');
-const { msCmt, parseManuscript, serializeManuscript } = require('../logic/manuscript');
+const { joinChapter, msCmt, parseManuscript, serializeManuscript, splitChapter } = require('../logic/manuscript');
 const { makeChapter, parseOutline, serializeOutline } = require('../logic/outline');
 const { writeIfUnchanged } = require('../logic/write');
 const { CITE_STYLES } = require('../logic/cite');
@@ -16,7 +15,7 @@ const { parseNotepad } = require('../logic/notepad');
 const { leftOutText, loadPictures } = require('./export-pictures');
 const { exBlocksHtml, exBook, exFnCtx, exFootnotes, exIsRtl, exNotesHtml, exStrip } = require('../logic/export');
 const { Menu } = require('./menu');
-const { deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDialog } = require('./dialogs-misc');
+const { askTakeOther, deleteManuscriptDialog, manuscriptSourceDialog, msAddDialog, msCommentDialog } = require('./dialogs-misc');
 const { newFileDialog } = require('./dialogs-project');
 const { citeStyleDialog, libraryDialog, sourcesDialog } = require('./dialogs-cite');
 
@@ -35,45 +34,108 @@ async function msCollect(host, msFile) {
 }
 
 class ManuscriptUI {
-  // tab: what the tab that holds this screen does: { retitle(), saveLayout() }.
+  // tab: what the tab that holds this screen does: { retitle(), saveLayout() }, and if it counts words as they are typed,
+  // opened(file, text) (the writer is in this chapter now) and edited(file, getText).
   constructor(host, el, tab) {
     this.host = host; this.contentEl = el; this.tab = tab;
     this.filePath = null; this.file = null; this.model = null; this.last = ''; this.chs = []; this.cmList = []; this.showOutline = true; this.showComments = false;
   }
   start() {
     this.contentEl.ownerDocument.addEventListener('mousedown', this._hide = (e) => { if (this.tip && !this.tip.contains(e.target)) this.hideTip(); });
+    // The boxes are as tall as their text, so another width needs another height.
+    const Watch = this.contentEl.ownerDocument.defaultView && this.contentEl.ownerDocument.defaultView.ResizeObserver;
+    if (Watch) {
+      let width = 0;
+      this._size = new Watch(() => { const w = this.contentEl.clientWidth; if (w && w !== width) { width = w; this.fitAll(); } });
+      this._size.observe(this.contentEl);
+    }
   }
   // A note changed on disk: look at it in a moment.
   onModified(f) {
     if (f && f.name === '_notepad.md') { this.refreshMarks(); return; }
+    (this._seen = this._seen || new Set()).add(f);
     window.clearTimeout(this._t);
-    this._t = window.setTimeout(() => this.external(f), 400);
+    this._t = window.setTimeout(async () => { const all = [...this._seen]; this._seen.clear(); for (const x of all) await this.external(x); }, 400);
   }
+  // A note was made or deleted: a chapter may be missing now, or back.
+  onFiles() {
+    window.clearTimeout(this._f);
+    this._f = window.setTimeout(() => { if (this.file && !this.typing()) void this.refresh(); }, 400);
+  }
+  typing() { const a = this.contentEl.ownerDocument.activeElement; return !!a && this.contentEl.contains(a) && /INPUT|TEXTAREA/.test(a.tagName); }
   onRenamed(f) { if (this.file && f === this.file) { this.filePath = f.path; this.tab.retitle(); } }
-  close() { window.clearTimeout(this._t); this.contentEl.ownerDocument.removeEventListener('mousedown', this._hide); this.hideTip(); for (const ch of this.chs) { window.clearTimeout(ch.timer); } }
+  close() { window.clearTimeout(this._t); window.clearTimeout(this._f); this.contentEl.ownerDocument.removeEventListener('mousedown', this._hide); this.hideTip(); if (this._size) this._size.disconnect(); for (const ch of this.chs) { window.clearTimeout(ch.timer); void this.saveChapter(ch); } }
   async external(f) {
     if (!this.file) return;
-    const a = this.contentEl.ownerDocument.activeElement, typing = a && this.contentEl.contains(a) && /INPUT|TEXTAREA/.test(a.tagName);
+    const typing = this.typing();
     { const of = this.outlineFile(); if (of && f === of) { if (!typing) this.load(); return; } }
     if (f === this.file) { const t = await this.host.files.read(f); if (t !== this.last && !typing) this.load(); return; }
-    const ch = this.chs.find((x) => x.file === f); if (!ch) return;
-    const t = await this.host.files.read(f);
-    if (t === ch.last || a === ch.ta) return;
-    ch.last = t; ch.body = t.replace(MS_FM, ''); ch.ta.value = ch.body; this.fit(ch.ta); this.refreshCounts();
+    const ch = this.chs.find((x) => x.file === f); if (ch) await this.look(ch);
   }
+  // What is on the disk for a chapter: shown when nothing here waits to be saved, else the writer is asked.
+  look(ch) {
+    return this.inTurn(ch, async () => {
+      let t; try { t = await this.host.files.read(ch.file); } catch { return; }
+      if (t === ch.last && !ch.problem) return;
+      const body = splitChapter(t).body;
+      if (body === ch.body || !this.dirty(ch)) this.take(ch, t);
+      else if (body === splitChapter(ch.last).body) { ch.last = t; if (ch.problem === 'changed') this.setProblem(ch, null); }
+      else this.setProblem(ch, 'changed');
+    });
+  }
+  take(ch, t) {
+    ch.last = t; const body = splitChapter(t).body;
+    if (body !== ch.body || (ch.ta && ch.ta.value !== body)) {
+      ch.body = body;
+      if (ch.ta) {
+        const at = Math.min(ch.ta.selectionStart || 0, body.length), here = this.contentEl.ownerDocument.activeElement === ch.ta;
+        ch.ta.value = body; if (here) ch.ta.setSelectionRange(at, at);
+        this.fit(ch.ta);
+      }
+      this.refreshCounts();
+    }
+    this.setProblem(ch, null);
+  }
+  // The tab is in front again: take in what changed meanwhile, keeping the page as it is when only text did.
+  async refresh() {
+    if (!this.model || this.host.files.get(this.filePath || '') !== this.file) return this.load();
+    const same = async () => {
+      if (await this.host.files.read(this.file) !== this.last) return false;
+      const ol = this.outlineFile(), names = ol ? this.outlineNames(ol, await this.host.files.read(ol)) : this.model.items;
+      return names.length === this.chs.length && names.every((n, i) => { const f = this.host.files.resolveLink(n, this.file.path); return n === this.chs[i].name && (isNote(f) ? f : null) === this.chs[i].file; });
+    };
+    if (!(await same())) return this.load();
+    for (const ch of this.chs) if (ch.file) await this.look(ch);
+    await this.refreshMarks(); this.fitAll();
+  }
+  fitAll() { for (const ch of this.chs) if (ch.ta) this.fit(ch.ta); }
   async load() {
     const f = this.host.files.get(this.filePath || '');
     if (!f || f.children) { this.contentEl.empty(); this.contentEl.createDiv({ cls: 'wr-og-empty', text: 'This manuscript note no longer exists.' }); return; }
-    this.file = f; this.last = await this.host.files.read(f); this.model = parseManuscript(this.last);
+    const turn = this._turn = (this._turn || 0) + 1;
+    for (const ch of this.chs) await this.saveChapter(ch);
+    const last = await this.host.files.read(f);
+    if (turn !== this._turn) return;
+    this.file = f; this.last = last; this.model = parseManuscript(last);
     const olf = this.outlineFile();
     if (olf) this.model.items = this.outlineNames(olf, await this.host.files.read(olf));
-    this.chs = [];
-    for (const name of this.model.items) {
+    const chs = [];
+    for (const name of this.model.items.slice()) {
       const cf = this.host.files.resolveLink(name, f.path);
-      if (!isNote(cf)) { this.chs.push({ name, file: null, body: '', last: '' }); continue; }
+      if (!isNote(cf)) { chs.push({ name, file: null, body: '', last: '' }); continue; }
       const t = await this.host.files.read(cf);
-      this.chs.push({ name, file: cf, body: t.replace(MS_FM, ''), last: t });
+      chs.push({ name, file: cf, body: splitChapter(t).body, last: t });
     }
+    if (turn !== this._turn) return;
+    // Text not saved yet (typed a moment ago, or waiting for the writer to choose) comes along.
+    for (const old of this.chs) {
+      window.clearTimeout(old.timer);
+      if (!this.dirty(old)) continue;
+      const lost = chs.findIndex((x) => !x.file && x.name === old.name), ch = chs.find((x) => x.file === old.file);
+      if (!ch && lost >= 0) { old.problem = 'gone'; chs[lost] = old; }   // deleted under unsaved text: the text stays, with a way to save it
+      if (ch) { Object.assign(ch, { body: old.body, last: old.last, problem: old.problem, message: old.message, q: old.q }); this.later(ch); }
+    }
+    this.chs = chs;
     this.tab.retitle();
     await this.moveOldComments();
     await this.loadMarks();
@@ -86,7 +148,16 @@ class ManuscriptUI {
     for (const ch of this.chs) if (ch.ta) this.paintCites(ch.ta);
     const a = this.contentEl.ownerDocument.activeElement;
     if (this.cmPanel && (force || !(a && this.cmPanel.contains(a)))) this.fillPanel();
-    else if (!this.cmPanel && this.cmBadge) this.cmBadge.setText(String(this.comments().filter((x) => x.c.kind !== 'done').length));
+    else if (!this.cmPanel) this.drawBadge();
+  }
+  // The button that opens the Comments panel, with how many are open; there once the chapters have any.
+  drawBadge() {
+    const all = this.comments(), n = String(all.filter((x) => x.c.kind !== 'done').length);
+    if (this.cmBadge) { this.cmBadge.setText(n); return; }
+    if (!all.length || !this.lay) return;
+    const b = this.lay.createEl('button', { cls: 'wr-ms-badge', attr: { 'aria-label': 'Show comments and tasks' } });
+    this.host.ui.icon(b.createSpan(), 'message-square'); this.cmBadge = b.createSpan({ cls: 'wr-ms-badge-n', text: n });
+    b.addEventListener('click', () => { this.showComments = true; this.render(); });
   }
   commit(redraw) {
     const run = () => this._commit(redraw);
@@ -172,7 +243,35 @@ class ManuscriptUI {
     if (text) b.createSpan({ text });
     b.addEventListener('click', cb); return b;
   }
-  fit(ta) { this.paintCites(ta); ta.style.removeProperty('height'); ta.style.height = ta.scrollHeight + 'px'; }
+  // Everything typed goes to its file; false when some of it could not.
+  async flush() { for (const ch of this.chs) await this.saveChapter(ch); return !this.unsaved().length; }
+  unsaved() { return this.chs.filter((ch) => this.dirty(ch)); }
+  // The text selected in the chapter box last used, with its file; null when there is none.
+  selection() {
+    const ta = this.lastTa, ch = ta && this.chs.find((x) => x.ta === ta); if (!ch) return null;
+    return { file: ch.file, text: ta.value.slice(ta.selectionStart, ta.selectionEnd) };
+  }
+  // Puts text where the caret last was. False when no chapter box has been used.
+  insert(text) {
+    const ta = this.lastTa, ch = ta && this.chs.find((x) => x.ta === ta); if (!ch) return false;
+    const a = ta.selectionStart, end = a + text.length;
+    ta.value = ta.value.slice(0, a) + text + ta.value.slice(ta.selectionEnd);
+    ta.focus(); ta.setSelectionRange(end, end);
+    this.typed(ch);
+    return true;
+  }
+  typed(ch) {
+    ch.body = ch.ta.value; this.fit(ch.ta); this.later(ch); this.refreshCounts();
+    if (this.tab.edited) this.tab.edited(ch.file, () => ch.body);
+  }
+  later(ch) { window.clearTimeout(ch.timer); ch.timer = window.setTimeout(() => this.saveChapter(ch), 600); }
+  // A box as tall as its text. While it is measured the page is shorter, which must not move the writer's place in it.
+  fit(ta) {
+    this.paintCites(ta);
+    const page = ta.closest('.wr-ms-wrap'), top = page ? page.scrollTop : 0;
+    ta.style.removeProperty('height'); ta.style.height = ta.scrollHeight + 'px';
+    if (page && page.scrollTop !== top) page.scrollTop = top;
+  }
   // Citations in a chapter box: a layer behind the see-through text box draws the text with [@key] tags coloured.
   paintCites(ta) {
     const back = ta._back;
@@ -236,6 +335,7 @@ class ManuscriptUI {
     const c = this.contentEl, m = this.model; if (!m) return;
     this.hideTip();
     const st = (c.querySelector('.wr-ms-wrap') || {}).scrollTop || 0;
+    this.lay = null; this.cmBadge = null;
     c.empty(); applyDir(this.host, c, (this.host.project.folderOf(this.file) || {}).path || '');
     const bar = c.createDiv({ cls: 'wr-og-bar wr-cs-bar' });
     this.btn(bar, 'chevron-left', this.host.backLabel(((this.host.project.folderOf(this.file) || {}).path || '')), 'Back to the project', () => this.host.goProject(c, ((this.host.project.folderOf(this.file) || {}).path || '')));
@@ -243,7 +343,7 @@ class ManuscriptUI {
     if (all.length > 1) {
       const sw = bar.createEl('select', { cls: 'dropdown wr-ms-sw' });
       for (const f of all) { const o = sw.createEl('option', { text: f.basename, value: f.path }); if (f === this.file) o.selected = true; }
-      sw.addEventListener('change', async () => { this.filePath = sw.value; await this.load(); this.tab.saveLayout(); });
+      sw.addEventListener('change', async () => { if (!(await this.flush())) { sw.value = this.file.path; this.host.ui.notice('A chapter here is not saved yet. Choose what to do with it first.'); return; } this.filePath = sw.value; await this.load(); this.tab.saveLayout(); });
       bar.createDiv({ cls: 'wr-cs-sp' });
     } else bar.createDiv({ cls: 'wr-cs-title', text: this.file.basename });
     this.btn(bar, 'book-plus', 'New manuscript', 'Create another manuscript in this project', () => newFileDialog(this.host, pfold, async (o) => {
@@ -293,7 +393,7 @@ class ManuscriptUI {
     });
     this.btn(bar, 'file-text', '', 'Open the note as text', () => this.host.workspace.openRaw(this.file));
     if (this.preview) { void this.drawPreview(c); return; }
-    const cmts = this.comments(); this.cmPanel = null; this.cmBadge = null;
+    this.cmPanel = null;
     if (!this.chs.length) {
       const es = c.createDiv({ cls: 'wr-ol-empty' });
       this.host.ui.icon(es.createDiv({ cls: 'wr-ol-empty-ic' }), 'book-open');
@@ -304,7 +404,7 @@ class ManuscriptUI {
       this.btn(row, 'plus', 'Create new file', '', () => this.addNew());
       return;
     }
-    const lay = c.createDiv({ cls: 'wr-ms-layout' });
+    const lay = this.lay = c.createDiv({ cls: 'wr-ms-layout' });
     if (this.showOutline) {
       const side = lay.createDiv({ cls: 'wr-ms-outline' });
       const oh = side.createDiv({ cls: 'wr-ms-ch-h' });
@@ -341,13 +441,8 @@ class ManuscriptUI {
     const wrap = lay.createDiv({ cls: 'wr-ms-wrap' });
     this.chs.forEach((ch, i) => this.drawChapter(wrap, ch, i));
     if (this.showComments) {
-      this.cmPanel = lay.createDiv({ cls: 'wr-ms-comments' }); this.cmBadge = null; this.fillPanel();
-    } else if (cmts.length) {
-      this.cmPanel = null;
-      const b = lay.createEl('button', { cls: 'wr-ms-badge', attr: { 'aria-label': 'Show comments and tasks' } });
-      this.host.ui.icon(b.createSpan(), 'message-square'); this.cmBadge = b.createSpan({ cls: 'wr-ms-badge-n', text: String(cmts.filter((x) => x.c.kind !== 'done').length) });
-      b.addEventListener('click', () => { this.showComments = true; this.render(); });
-    }
+      this.cmPanel = lay.createDiv({ cls: 'wr-ms-comments' }); this.fillPanel();
+    } else this.drawBadge();
     this.foot = c.createDiv({ cls: 'wr-cs-foot' });
     this.refreshCounts();
     wrap.scrollTop = st;
@@ -370,6 +465,7 @@ class ManuscriptUI {
     sq('arrow-down', 'Move down', async () => { const a = this.model.items; [a[i + 1], a[i]] = [a[i], a[i + 1]]; await this.commit(true); }, i >= this.chs.length - 1);
     sq('trash', 'Remove from manuscript', async () => { if (this.outlineFile()) { this.host.ui.notice('This manuscript follows the outline. Remove the chapter from the outline instead.'); return; } this.model.items.splice(i, 1); await this.commit(true); });
     if (!ch.file) { box.createDiv({ cls: 'wr-cs-hint', text: 'This link has no file.' }); return; }
+    ch.warn = box.createDiv({ cls: 'wr-ms-warn', attr: { role: 'alert' } }); this.drawProblem(ch);
     const tw = box.createDiv({ cls: 'wr-ms-tawrap' });
     const back = tw.createDiv({ cls: 'wr-ms-back', attr: { dir: 'auto', 'aria-hidden': 'true' } });
     const ta = tw.createEl('textarea', { cls: 'wr-ms-ta', attr: { dir: 'auto', placeholder: 'Start writing…', spellcheck: 'true' } });
@@ -382,8 +478,8 @@ class ManuscriptUI {
       this.host.cite.hoverAt(hit || null);
     });
     ta.addEventListener('mouseleave', () => this.host.cite.hoverAt(null));
-    ta.addEventListener('focus', () => { this.lastTa = ta; });
-    ta.addEventListener('input', () => { ch.body = ta.value; this.fit(ta); window.clearTimeout(ch.timer); ch.timer = window.setTimeout(() => this.saveChapter(ch), 600); this.refreshCounts(); });
+    ta.addEventListener('focus', () => { this.lastTa = ta; if (this.tab.opened) this.tab.opened(ch.file, ch.body); });
+    ta.addEventListener('input', () => this.typed(ch));
     ta.addEventListener('blur', () => { window.clearTimeout(ch.timer); this.saveChapter(ch); });
     ta.addEventListener('mouseup', (e) => this.maybeTip(ch, ta, e));
     ta.addEventListener('keyup', (e) => { if (e.shiftKey) this.maybeTip(ch, ta, null); });
@@ -427,9 +523,55 @@ class ManuscriptUI {
     });
     if (!book.chapters.length) page.createDiv({ cls: 'wr-cs-hint', text: 'This manuscript has no chapters yet.' });
   }
-  async saveChapter(ch) {
-    if (!ch.file) return;
-    await this.host.files.process(ch.file, (t) => { const m = MS_FM.exec(t); const out = (m ? m[0] : '') + ch.body; ch.last = out; return out; });
+  dirty(ch) { return !!ch.file && ch.body !== splitChapter(ch.last).body; }
+  // One thing at a time per chapter: a save and a look at the disk never cross.
+  inTurn(ch, work) { const done = (ch.q || Promise.resolve()).then(work); ch.q = done.catch(() => {}); return done; }
+  // Writes a chapter, but never over text the writer has not seen: when the file's text is no longer what was read or
+  // saved here, the chapter says so and waits. True when nothing is left unsaved.
+  saveChapter(ch, over) {
+    window.clearTimeout(ch.timer);
+    if (!ch.file) return Promise.resolve(true);
+    return this.inTurn(ch, async () => {
+      if (!over && !this.dirty(ch)) return true;
+      if (!over && ch.problem === 'changed') return false;
+      if (this.host.files.get(ch.file.path) !== ch.file) { this.setProblem(ch, 'gone'); return false; }
+      let clash = false, out = '';
+      try {
+        await this.host.files.process(ch.file, (t) => {
+          const disk = splitChapter(t);
+          clash = !over && t !== ch.last && disk.body !== splitChapter(ch.last).body && disk.body !== ch.body;
+          if (clash) return t;
+          out = joinChapter(disk, ch.body); return out;
+        });
+      } catch (e) { this.setProblem(ch, 'error', e.message); return false; }
+      if (clash) { this.setProblem(ch, 'changed'); return false; }
+      ch.last = out; this.setProblem(ch, null);
+      return !this.dirty(ch);
+    });
+  }
+  setProblem(ch, problem, message) {
+    if ((ch.problem || null) === problem && (ch.message || '') === (message || '')) return;
+    ch.problem = problem; ch.message = message || ''; this.drawProblem(ch);
+  }
+  // The line over a chapter that could not be saved, with the ways out.
+  drawProblem(ch) {
+    const w = ch.warn; if (!w) return;
+    w.empty(); w.toggle(!!ch.problem);
+    if (!ch.problem) return;
+    w.createSpan({ text: { changed: 'This chapter was changed somewhere else, and what you typed here is not saved.', gone: 'This chapter was deleted or moved, and what you typed here is not saved.', error: 'This chapter could not be saved: ' }[ch.problem] + ch.message });
+    const button = (text, fn) => w.createEl('button', { text }).addEventListener('click', fn);
+    if (ch.problem === 'changed') {
+      button('Keep my text', () => this.saveChapter(ch, true));
+      button('Use the other version', () => askTakeOther(this.host, ch.file.basename, () => this.inTurn(ch, async () => this.take(ch, await this.host.files.read(ch.file)))));
+    } else if (ch.problem === 'gone') button('Save it again', () => this.saveAgain(ch));
+    else button('Try again', () => this.saveChapter(ch));
+  }
+  async saveAgain(ch) {
+    try {
+      const out = joinChapter(splitChapter(ch.last), ch.body), there = this.host.files.get(ch.file.path);
+      if (there) { ch.file = there; ch.last = await this.host.files.read(there); this.setProblem(ch, 'changed'); return; }
+      ch.file = await this.host.files.create(ch.file.path, out); ch.last = out; this.setProblem(ch, null);
+    } catch (e) { this.setProblem(ch, 'gone', ' ' + e.message); }
   }
   hideTip() { if (this.tip) { this.tip.remove(); this.tip = null; } }
   maybeTip(ch, ta, e) {

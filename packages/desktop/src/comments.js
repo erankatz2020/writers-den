@@ -3,8 +3,8 @@
 const { commentExtension } = require('../../core/src/editor/comment-extension');
 const { parseNotepad } = require('../../core/src/logic/notepad');
 
-/** @param {object} o host, tabs() (the tabs, once made). */
-function createComments({ host, tabs }) {
+/** @param {object} o host, tabs() (the tabs, once made), page() (the Manuscript page in front, or null). */
+function createComments({ host, tabs, page = () => null }) {
   let list = [], version = 0, turn = 0, seen = '[]';
 
   // The Notepad of the note in front, read again; the text is redrawn only when its comments changed.
@@ -17,7 +17,8 @@ function createComments({ host, tabs }) {
 
   // The selected text and its note, or null (and a word about why).
   function picked() {
-    const file = tabs().activeFile(), text = file ? tabs().selection() : '';
+    const box = page() && page().selection();
+    const file = box ? box.file : tabs().activeFile(), text = box ? box.text : file ? tabs().selection() : '';
     if (text.trim()) return { file, text };
     host.ui.notice(file ? 'Select some text first.' : 'Open a note and select some text first.');
     return null;
