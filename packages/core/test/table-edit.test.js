@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { cellChange, cellText, cellValue, editTable, newTable, tableLines, tablePlace } = require('../src/logic/table-edit');
+const { cellChange, cellText, cellValue, editTable, newTable, tableLines, tablePlace, fillTable, moveIn, tabCells } = require('../src/logic/table-edit');
 const { tablesIn } = require('../src/logic/embeds');
 
 const read = (lines) => tablesIn(lines)[0];
@@ -52,4 +52,23 @@ test('a new table never lands inside something else', () => {
   assert.deepEqual([0, 3, 4, 5, 7, 10, 11, 12, 13].map((at) => tablePlace(lines, at, 3)), [2, 4, 4, 5, 8, 12, 12, 12, 13]);
   assert.equal(tablePlace(['```', 'x'], 1), 1);
   assert.equal(tablePlace([''], 0), 0);
+});
+
+test('a row or a column is taken to another place', () => {
+  const r = moveIn(T, 'row', 2, 0, 1, 1);
+  assert.deepEqual([r.rows, r.row, r.col], [[T.rows[2], T.rows[0], T.rows[1]], 0, 1]);
+  const c = moveIn(T, 'col', 0, 2, 1, 0);
+  assert.deepEqual([c.rows[0], c.align, c.row, c.col], [['Role', 'Age', 'Name'], ['', 'right', 'left'], 1, 2]);
+});
+
+test('cells written over a table make it grow where they are more', () => {
+  const t = fillTable({ align: ['left', ''], rows: [['a', 'b'], ['c', 'd']] }, 1, 1, [['x', 'one\ntwo'], ['y', ' z ']]);
+  assert.deepEqual(t, { align: ['left', '', ''], rows: [['a', 'b', ''], ['c', 'x', 'one<br>two'], ['', 'y', 'z']], row: 2, col: 2 });
+});
+
+test('text with tabs is cells only when every row is alike', () => {
+  assert.deepEqual(tabCells('a\tb\r\n1\t"two\nlines, ""so"""\r\n'), [['a', 'b'], ['1', 'two\nlines, "so"']]);
+  assert.deepEqual(tabCells('a\tb\t\n"quoted" word\t2\t\n\t\t\n'), [['a', 'b'], ['"quoted" word', '2']]);
+  assert.deepEqual(tabCells('"Yes."\tb\nc\t2'), [['"Yes."', 'b'], ['c', '2']]);
+  for (const text of ['', 'one line\twith a tab', 'a\tb\nno tab', '\tA paragraph.\n\tAnother.', 'two\nlines']) assert.equal(tabCells(text), null, text);
 });

@@ -3,16 +3,20 @@
 // being written in holds a text box, and every key typed there is a change of the note's own text, so saving, undo and the word
 // count see it as any other. The small buttons round the table, and a right-click, change its rows and columns
 // (core/src/logic/table-edit.js). A selection that reaches into a table, or "Edit as Markdown", shows the Markdown.
-const { StateField, StateEffect, Annotation, Prec } = require('@codemirror/state');
+const { StateField, StateEffect, Annotation, ChangeSet, Prec } = require('@codemirror/state');
 const { Decoration, WidgetType, EditorView, ViewPlugin, keymap } = require('@codemirror/view');
+const { syntaxTree } = require('@codemirror/language');
 const { isolateHistory, undo, redo } = require('@codemirror/commands');
 const { cellSpans, tablesIn } = require('../../core/src/logic/embeds');
-const { cellChange, cellText, cellValue, editTable, escaped, newTable, tableLines, tablePlace } = require('../../core/src/logic/table-edit');
+const { cellChange, cellText, cellValue, editTable, escaped, fillTable, moveIn, newTable, tableLines, tablePlace } = require('../../core/src/logic/table-edit');
 const { firstDir, mostlyRtl } = require('../../core/src/logic/direction');
 const { toggleInline } = require('../../core/src/editor/formatting');
 const { clicks, refreshEmbeds } = require('./embeds');
 const { drawCell, drawTable } = require('./markdown-view');
 const { setIcon } = require('./icons');
+const { scriptNote } = require('./script-note');
+const { cellsIn } = require('./sheet-paste');
+const { dragGrip } = require('./table-drag');
 const { fromEvent } = require('./shortcuts');
 
 function frontLines(doc) {
@@ -48,6 +52,9 @@ function cellOf(doc, t, pos) {
   const text = line.text.slice(spans[col].from, Math.max(spans[col].from, Math.min(pos - line.from, spans[col].to)));
   return cellAt(t.from, n ? n - 1 : 0, col, cellValue(text.replace(/\\\|/g, '|')).length);
 }
+
+// Where the text of a cell ends in a table's lines.
+const cellPlace = (lines, row, col) => { const n = row + (row ? 1 : 0); return lines.slice(0, n).reduce((sum, l) => sum + l.length + 1, 0) + cellSpans(lines[n])[col].to; };
 
 const NOW = new WeakMap();   // a drawn table -> its widget, which changes with every key while the element stays
 
@@ -129,14 +136,13 @@ function tables(embeds) {
   }
 
   // One change of the whole table, and one step of undo. next: { align, rows, row, col }.
-  function put(view, t, next) {
-    const lines = tableLines(next), text = lines.join('\n'), n = next.row + (next.row ? 1 : 0);
-    const start = lines.slice(0, n).reduce((sum, l) => sum + l.length + 1, 0);
+  function put(view, t, next, userEvent = 'input') {
+    const lines = tableLines(next), text = lines.join('\n');
     view.dispatch({
       changes: { from: t.from, to: t.to, insert: text },
-      selection: { anchor: t.from + start + cellSpans(lines[n])[next.col].to },
+      selection: { anchor: t.from + cellPlace(lines, next.row, next.col) },
       effects: setCell.of(cellAt(t.from, next.row, next.col)),
-      annotations: isolateHistory.of('full'), userEvent: 'input',
+      annotations: isolateHistory.of('full'), userEvent,
     });
   }
   const change = (view, at, what, row, col) => { const t = tableAt(view, at), next = t && editTable(t, what, row, col); if (next) put(view, t, next); };
@@ -266,7 +272,14 @@ function tables(embeds) {
       if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') { e.preventDefault(); (e.inputType === 'historyUndo' ? undo : redo)(view); }
     });
     for (const type of ['mousedown', 'paste', 'cut']) area.addEventListener(type, stop);
-    area.addEventListener('paste', (e) => { if (!e.defaultPrevented) embeds.pasteInCell(e); });
+    area.addEventListener('paste', (e) => {
+      if (e.defaultPrevented || embeds.pasteInCell(e)) return;
+      // Cells of a spreadsheet go into the cells from this one on.
+      const cells = cellsIn(e.clipboardData), now = view.state.field(field).cell, t = cells && now && tableAt(view, now.at);
+      if (!t) return;
+      e.preventDefault();
+      put(view, t, fillTable(t, now.row, now.col, cells), 'input.paste');
+    });
   }
 
   // The menus. Left and right are as the table is read, so in a right-to-left table "right" is towards the first column.
@@ -309,8 +322,16 @@ function tables(embeds) {
     if (here) edit(view, el, td, cell, text);
     else drawCell(td, text, embeds.drawing(embeds.source(), () => view.requestMeasure()));
     const at = () => placeOf(view, el), now = () => NOW.get(el).table;
-    if (!row) button(td, view, 'is-col', 'grip-horizontal', 'Column ' + (col + 1) + ': add, move, align, delete', (e) => embeds.menu(e, colItems(view, at(), now(), row, col, el.dir === 'rtl', true)));
-    if (!col) button(td, view, 'is-row', 'grip-vertical', (row ? 'Row ' + row : 'Heading') + ': add, move, delete', (e) => embeds.menu(e, rowItems(view, at(), now(), row, col)));
+    // A grip that is dragged moves its row or column; a click on it opens the menu.
+    const grip = (what, from, cls, icon, label, items) => {
+      const drag = { view, el, what, from, blocked: (e) => embeds.blocked(e, view), drop: (to) => {
+        const t = tableAt(view, at()), on = NOW.get(el).cell || { row: 0, col: 0 };
+        if (t) put(view, t, moveIn(t, what, from, to, on.row, on.col));
+      } };
+      dragGrip(button(td, view, cls, icon, label, (e) => { if (!drag.moved) embeds.menu(e, items()); }), drag);
+    };
+    if (!row) grip('col', col, 'is-col', 'grip-horizontal', 'Column ' + (col + 1) + ': drag to move, click to add, align or delete', () => colItems(view, at(), now(), row, col, el.dir === 'rtl', true));
+    if (!col) grip('row', row, 'is-row', 'grip-vertical', (row ? 'Row ' + row : 'Heading') + ': drag to move, click to add or delete', () => rowItems(view, at(), now(), row, col));
   }
 
   // An empty table reads as the text round it does.
@@ -384,6 +405,11 @@ function tables(embeds) {
   });
   // The page was given the caret (a tab came in front, a window closed) while a cell is the place being written in.
   const intoCell = EditorView.domEventHandlers({
+    paste(e, view) {
+      if (!pasteTable(view, cellsIn(e.clipboardData))) return false;
+      e.preventDefault();
+      return true;
+    },
     focus(e, view) {
       queueMicrotask(() => {
         const { cell } = view.state.field(field, false) || {};
@@ -420,19 +446,33 @@ function tables(embeds) {
   ]))];
 }
 
-/** Put an empty table (rows: with the heading) under the paragraph the caret is in, ready to write in its first cell. */
-function insertTable(view, rows, cols) {
-  const doc = view.state.doc, lines = [...doc.iterLines()], n = tablePlace(lines, doc.lineAt(view.state.selection.main.head).number - 1, frontLines(doc));
-  const table = tableLines(newTable(rows, cols)).join('\n'), line = n < 0 ? null : doc.line(n + 1);
+/** Put a table under the paragraph the caret is in, ready to write in one of its cells. cut: it takes the place of the selected text. */
+function putTable(view, table, row, col, cut, userEvent) {
+  const first = view.state.update(cut ? view.state.replaceSelection('') : {}), { doc, selection } = first.state;
+  const lines = [...doc.iterLines()], n = tablePlace(lines, doc.lineAt(selection.main.head).number - 1, frontLines(doc));
+  const text = tableLines(table), line = n < 0 ? null : doc.line(n + 1);
   // An empty line takes the table itself; there is always an empty line on each side.
   const empty = !!line && !line.text.trim() && n >= frontLines(doc), from = line ? (empty ? line.from : line.to) : 0, to = line ? line.to : 0;
   const above = !line || (empty && (n === 0 || !lines[n - 1].trim())) ? '' : empty ? '\n' : '\n\n';
   const next = line ? lines[n + 1] : lines[0], below = next === undefined ? '\n\n' : line && !next.trim() ? '' : line ? '\n' : '\n\n';
-  const at = from + above.length;
+  const at = from + above.length, change = ChangeSet.of({ from, to, insert: above + text.join('\n') + below }, doc.length);
   view.dispatch({
-    changes: { from, to, insert: above + table + below }, selection: { anchor: at + 2 },
-    effects: [setCell.of(cellAt(at, 0, 0)), EditorView.scrollIntoView(at)], annotations: isolateHistory.of('full'), userEvent: 'input',
+    changes: first.changes.compose(change), selection: { anchor: at + cellPlace(text, row, col) },
+    effects: [setCell.of(cellAt(at, row, col)), EditorView.scrollIntoView(at)], annotations: isolateHistory.of('full'), userEvent,
   });
+}
+/** An empty table (rows: with the heading), with the caret in its first cell. */
+const insertTable = (view, rows, cols) => putTable(view, newTable(rows, cols), 0, 0, false, 'input');
+
+/** Cells copied from a spreadsheet become a table of the page. One column is a list, not a table; and in code, the properties
+ * or a script everything stays as it is typed. False when the text should be pasted as it is. */
+function pasteTable(view, cells) {
+  const { state } = view, { from } = state.selection.main;
+  if (!cells || cells[0].length < 2 || state.selection.ranges.length > 1 || state.facet(scriptNote) || state.doc.lineAt(from).number <= frontLines(state.doc)) return false;
+  for (let node = syntaxTree(state).resolveInner(from, -1); node; node = node.parent) if (/Code/.test(node.name)) return false;
+  const t = fillTable(newTable(cells.length, cells[0].length), 0, 0, cells);
+  putTable(view, t, t.row, t.col, true, 'input.paste');
+  return true;
 }
 
 /** Text put where the caret is, when that is in a table's cell: it stays one row. */
@@ -441,4 +481,4 @@ const forCell = (view, text) => {
   return area ? escaped(cellText(text)) : text;
 };
 
-module.exports = { forCell, insertTable, tables, tablesOf };
+module.exports = { forCell, insertTable, pasteTable, tables, tablesOf };

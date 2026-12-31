@@ -64,6 +64,46 @@ function editTable({ align, rows }, what, row, col) {
   }
 }
 
+/** The table with a row (what: 'row') or a column ('col') taken from one place to another; row and col are the cell to go to. */
+function moveIn({ align, rows }, what, from, to, row, col) {
+  const move = (list) => plus(without(list, from), to, list[from]);
+  return what === 'row' ? { align, rows: move(rows), row: to, col } : { align: move(align), rows: rows.map(move), row, col: to };
+}
+
+/** The table with a block of cells written over it from a cell on; it grows where the block is larger. */
+function fillTable({ align, rows }, row, col, cells) {
+  const width = Math.max(align.length, col + cells[0].length), height = Math.max(rows.length, row + cells.length);
+  const out = Array.from({ length: height }, (_, r) => Array.from({ length: width }, (__, c) => {
+    const line = cells[r - row];
+    return line && c >= col && c - col < line.length ? cellText(line[c - col]) : (rows[r] || [])[c] || '';
+  }));
+  return { align: [...align, ...blank(width - align.length)], rows: out, row: row + cells.length - 1, col: col + cells[0].length - 1 };
+}
+
+/** Rows of cells made equally long, without the empty rows and columns at the end; null when that leaves one cell or none. */
+function block(rows) {
+  let height = rows.length, width = Math.max(0, ...rows.map((r) => r.length));
+  while (height && !rows[height - 1].some((x) => x.trim())) height--;
+  while (width && !rows.slice(0, height).some((r) => (r[width - 1] || '').trim())) width--;
+  return height * width > 1 ? rows.slice(0, height).map((r) => Array.from({ length: width }, (_, c) => r[c] || '')) : null;
+}
+
+/** The cells in text as spreadsheets copy it (a tab between cells; a cell with a new line in it is in quotes), or null when
+ * it is not that: there are at least two rows, and every row has as many tabs. */
+function tabCells(text) {
+  const rows = [[]], src = text.replace(/\r\n?/g, '\n').replace(/\n+$/, ''), quote = /"((?:[^"]|"")*)"(?=[\t\n]|$)/y, plain = /[^\t\n]*/y;
+  for (let k = 0; k <= src.length; k++) {
+    quote.lastIndex = plain.lastIndex = k;
+    const quoted = src[k] === '"' && quote.exec(src), cell = quoted ? quoted[0] : plain.exec(src)[0];
+    rows[rows.length - 1].push(quoted && /[\t\n"]/.test(quoted[1]) ? quoted[1].replace(/""/g, '"') : cell);
+    k += cell.length;
+    if (src[k] === '\n') rows.push([]);
+  }
+  // Paragraphs that begin with a tab are no table.
+  const even = rows.length > 1 && rows[0].length > 1 && rows.every((r) => r.length === rows[0].length) && rows.some((r) => r[0].trim());
+  return even ? block(rows) : null;
+}
+
 /** After which line (from 0; -1: before the first) a new table can go when the caret is on line `at`: not inside a paragraph,
  * a table, code or the properties (the first `skip` lines). */
 function tablePlace(lines, at, skip = 0) {
@@ -82,4 +122,4 @@ function tablePlace(lines, at, skip = 0) {
   return k;
 }
 
-module.exports = { cellChange, cellText, cellValue, editTable, escaped, newTable, tableLines, tablePlace };
+module.exports = { block, cellChange, cellText, cellValue, editTable, escaped, fillTable, moveIn, newTable, tabCells, tableLines, tablePlace };

@@ -2,6 +2,8 @@
 // The right-click menu of the writing page. Pictures, embedded notes and tables keep their clicks to themselves (tables.js has
 // a menu of its own).
 const { EditorView } = require('@codemirror/view');
+const { sheetCells } = require('./sheet-paste');
+const { pasteTable } = require('./tables');
 
 /** @param {object} o menu(event, items), notice(text), blocked(event) (Hemingway's locks: is this kind of thing locked?),
  * more(event, selected) (the items that are not about the clipboard), pictures (add-pictures.js). */
@@ -13,7 +15,9 @@ function pageMenu({ menu, notice, blocked = () => false, more = () => [], pictur
     try {
       const { clipboard } = view.dom.ownerDocument.defaultView.navigator, text = await clipboard.readText();
       if (!text && pictures) await pictures.pasteFrom(view, clipboard);
-      if (text) view.dispatch(view.state.replaceSelection(text.replace(/\r\n?/g, '\n')), { userEvent: 'input.paste', scrollIntoView: true });
+      let html = '';
+      if (text) for (const item of await clipboard.read()) if (item.types.includes('text/html')) html = await (await item.getType('text/html')).text();
+      if (text && !pasteTable(view, sheetCells(html, text))) view.dispatch(view.state.replaceSelection(text.replace(/\r\n?/g, '\n')), { userEvent: 'input.paste', scrollIntoView: true });
     } catch (e) { console.error(e); notice('The clipboard could not be read. Try Paste in the Edit menu.'); }
   }
   return EditorView.domEventHandlers({
