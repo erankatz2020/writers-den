@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.4.1
+
+Three fixes for writing scripts.
 
 - Scripts: Return in the middle of a script now keeps the element it chose for the new line. Before, that worked only at the end of the note, so a name typed there was not put in capitals and Tab started over.
 - Scripts: an empty line already sits where its text will go (a name line in the middle, dialogue indented).
