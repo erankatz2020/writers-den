@@ -28,6 +28,9 @@ function sections(actions) {
       slider('Line spacing', '', 'lineHeight', 1, 2.4, 0.1),
       input('Writing font', 'Any font installed on your computer, e.g. Palatino, Menlo or Arial Hebrew. Empty = the default.', 'font', 'Georgia'),
     ]],
+    ['App', 'Pictures and tables', 'How a note shows what is not plain text. The note itself stays Markdown.', [
+      toggle('Show pictures, tables and embedded notes', 'Click one to change its Markdown. Off: they stay as written.', 'embeds'),
+    ]],
     ['App', 'Keyboard shortcuts', 'Click a shortcut, then press the new keys. Esc cancels, Backspace leaves it with none.',
       SHORTCUTS.map((s) => ({ type: 'keys', name: s.name, desc: '', id: s.id, group: s.group }))],
     ['Writing room', 'Focus and typewriter', 'How the page behaves while you write.', [

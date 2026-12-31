@@ -218,6 +218,7 @@ async function openLibrary(folder) {
     paper.use(settings.get());
     room.apply();
     if (path === 'keys') { window.library.setKeys(settings.get().keys); findTitle(); }
+    if (path === 'embeds') tabs.redrawEmbeds();
     if (path.startsWith('cite.')) host.citations.repaint();
     screens.changed();
     sidebars();

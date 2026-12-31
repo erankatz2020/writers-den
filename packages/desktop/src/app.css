@@ -72,6 +72,23 @@ button.wd-other { margin-block-start: 16px; color: var(--wd-text-muted); }
 .wd-bullet { color: var(--wd-text-muted); }
 .wd-rule { display: inline-block; width: 100%; vertical-align: middle; border-top: 1px solid var(--wd-background-modifier-border); }
 input.wd-task { accent-color: var(--wd-interactive-accent); margin: 0; vertical-align: middle; }
+/* Pictures, tables and embedded notes in the page (embeds.js) */
+.wd-pic { display: inline-block; max-width: 100%; vertical-align: top; cursor: pointer; white-space: normal; }
+.wd-pic img { display: block; max-width: 100%; max-height: 70vh; height: auto; object-fit: contain; object-position: 0 0; border-radius: 3px; }
+.wd-pic.is-bad, .wd-embed-none { color: var(--wd-text-faint); font: italic var(--wd-font-ui-small) var(--wd-font-interface); }
+.wd-embed-missing { color: var(--wd-text-faint); text-decoration: underline dotted; text-underline-offset: 3px; }
+.wd-tbl { border-collapse: collapse; margin: 0; font-size: .92em; line-height: 1.45; }
+.wd-tbl :is(th, td) { min-width: 3em; padding: 5px 12px; border: 1px solid var(--wd-background-modifier-border); text-align: start; vertical-align: top; }
+.wd-tbl th { background: var(--wd-background-secondary); font-weight: 700; }
+.wd-tablebox { max-width: 100%; padding: 8px 6px; overflow-x: auto; cursor: text; }
+.wd-embed { display: inline-block; box-sizing: border-box; width: 100%; vertical-align: top; max-height: 480px; margin-block: 4px; padding: 8px 16px 10px; overflow: auto; border-inline-start: 3px solid var(--wd-interactive-accent); border-radius: var(--wd-radius-s); background: var(--wd-background-secondary); white-space: normal; cursor: text; }
+.wd-embed button.wd-embed-name { min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--wd-text-muted); font: 600 var(--wd-font-ui-small) var(--wd-font-interface); cursor: pointer; }
+.wd-embed button.wd-embed-name:hover { color: var(--wd-text-accent); }
+.wd-embed-text { font-size: .94em; line-height: 1.6; }
+.wd-embed-text > * { margin-block: .5em; }
+.wd-embed-text :is(h1, h2, h3, h4, h5, h6) { font-size: 1.15em; line-height: 1.4; }
+.wd-embed-text blockquote { margin-inline: 0; padding-inline-start: 12px; border-inline-start: 2px solid var(--wd-background-modifier-border); color: var(--wd-text-muted); }
+:is(.wd-embed, .wd-tablebox) .internal-link { color: var(--wd-text-accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 /* The menu over selected text */
 .wd-editor .cm-tooltip.wd-bubble { display: flex; gap: 2px; padding: 3px; direction: ltr; background: var(--wd-background-primary); border: 1px solid var(--wd-background-modifier-border); border-radius: var(--wd-radius-m); box-shadow: var(--wd-shadow-s); }
 .wd-bubble button { min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--wd-radius-s); background: none; color: var(--wd-text-normal); font: var(--wd-font-ui-medium) var(--wd-font-text); cursor: pointer; }

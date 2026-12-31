@@ -35,8 +35,8 @@ const lineDirection = ViewPlugin.fromClass(class {
   }
 }, { decorations: (v) => v.decorations });
 
-/** A fresh state for a note; onEdit(state) runs after every change of its text, onLink(target) on a [[link]], notes() lists what [[ can offer. */
-function newState(text, onEdit, { onLink, notes = () => [], extensions = [], complete = [], settings, buttons } = {}) {
+/** A fresh state for a note; onEdit(state) runs after every change of its text, onLink(target) on a [[link]], embeds (embeds.js) shows its pictures, tables and embedded notes, notes(pictures) lists what [[ can offer. */
+function newState(text, onEdit, { onLink, embeds, notes = () => [], extensions = [], complete = [], settings, buttons } = {}) {
   return EditorState.create({
     doc: text,
     extensions: [
@@ -46,7 +46,7 @@ function newState(text, onEdit, { onLink, notes = () => [], extensions = [], com
       EditorView.perLineTextDirection.of(true),
       lineDirection,
       markdown({ base: markdownLanguage }),
-      livePreview({ onLink }),
+      livePreview({ onLink, embeds }),
       formatting(settings, buttons),
       linkSuggest(notes, ...complete),
       ...extensions,

@@ -7,6 +7,7 @@ const defaults = () => ({
   checkUpdates: true,       // look for a newer version of the app when it opens
   projectFolder: '',        // where New project puts the new folder (empty: the library folder itself)
   paper: 'auto', denDark: 'lamplight', fontSize: 0, textWidth: 680, lineHeight: 1.7, font: '',   // Appearance
+  embeds: true,             // pictures, tables and embedded notes shown in the page
   bubble: true,             // the formatting menu over selected text
   // The writing room: focus band (frame), how strongly it covers (dim), typewriter, lamp glow, Page frame (pageLook).
   frame: true, bandLines: 9, dim: 0.9, grips: 'visible', typewriter: true, twTopSpace: false,

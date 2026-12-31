@@ -105,6 +105,13 @@ test('markdown is shown as elements, never as HTML', () => {
   assert.doesNotMatch(el.textAll(), /not shown/);
 });
 
+test('markdown: a heading, a table and a list stand alone with no empty line between them', () => {
+  const el = new FakeEl();
+  renderMarkdown('## Title\ntext\n| A | B |\n|---|--:|\n| **1** | [[Margo\\|her]] |\n\nlist:\n- one\n- [ ] two\n\n```\n# code\n```', el, { links: true });
+  assert.deepStrictEqual(el.all().filter((e) => e.tag).map((e) => e.tag), ['h2', 'p', 'table', 'thead', 'tr', 'th', 'th', 'tbody', 'tr', 'td', 'strong', 'td', 'span', 'p', 'ul', 'li', 'li', 'pre', 'code']);
+  assert.strictEqual(el.all().find((e) => e.attr && e.attr['data-link']).attr['data-link'], 'Margo');
+});
+
 test('the Notepad follows the book in front, and looking at it makes no file', async (t) => {
   const { host, there } = await library(t, BOOK);
   assert.strictEqual(host.notepad.label(), 'Heist');

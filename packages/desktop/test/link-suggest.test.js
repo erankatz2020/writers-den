@@ -17,6 +17,7 @@ test('notes and their aliases are offered, the same book first', async (t) => {
   write('A/One.md', 'x');
   write('A/People/Dana.md', '---\naliases: [Dee, דנה]\n---\n');
   write('B/Dana.md', 'x');
+  write('A/map.png', 'x');
   const vault = createVault(createLibraryFs(dir, async () => {}));
   await vault.load();
 
@@ -24,6 +25,7 @@ test('notes and their aliases are offered, the same book first', async (t) => {
   assert.deepEqual(list.map((o) => o.label).sort(), ['Dana', 'Dana', 'Dee', 'דנה'].sort());
   assert.deepEqual(list.find((o) => o.label === 'Dee'), { label: 'Dee', detail: '→ Dana', insert: 'A/People/Dana|Dee', boost: 1 });
   assert.equal(list.find((o) => o.detail === 'B').boost, 0);
+  assert.deepEqual(linkOptions(vault.files, vault.files.get('A/One.md'), true).filter((o) => /png/.test(o.label)), [{ label: 'map.png', detail: 'A', insert: 'map.png', boost: 3 }]);
 });
 
 test('the list opens only inside an unfinished [[', () => {
