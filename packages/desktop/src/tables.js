@@ -266,6 +266,16 @@ function tables(embeds) {
       if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') { e.preventDefault(); (e.inputType === 'historyUndo' ? undo : redo)(view); }
     });
     for (const type of ['mousedown', 'paste', 'cut']) area.addEventListener(type, stop);
+    area.addEventListener('paste', (e) => {
+      const links = e.defaultPrevented ? null : embeds.paste(e);
+      if (!links) return;
+      e.preventDefault();
+      links.then((text) => {
+        if (!text || !area.isConnected) return;
+        area.setRangeText(text, area.selectionStart, area.selectionEnd, 'end');
+        typed(view, el, area);
+      }).catch((err) => console.error(err));
+    });
   }
 
   // The menus. Left and right are as the table is read, so in a right-to-left table "right" is towards the first column.

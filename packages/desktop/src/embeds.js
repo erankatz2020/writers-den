@@ -38,9 +38,10 @@ function createPictures(files, win) {
 /**
  * What one note's embeds are. @param {object} o files (the vault's), pictures (createPictures), source() (the note's path),
  * on() (whether to show them), open(file) and follow(target, sourcePath) (a click on a link in an embedded note). For writing in
- * a table: menu(event, items), formatKey(event) (which formatting a key press is) and blocked(event, view) (Hemingway's locks).
+ * a table: menu(event, items), formatKey(event) (which formatting a key press is) blocked(event, view) (Hemingway's locks) and
+ * paste(event) (add-pictures.js: the links of pasted pictures, or null).
  */
-function createEmbeds({ files, pictures, source, on = () => true, open = () => {}, follow = () => {}, menu = () => {}, formatKey = () => '', blocked = () => false }) {
+function createEmbeds({ files, pictures, source, on = () => true, open = () => {}, follow = () => {}, menu = () => {}, formatKey = () => '', blocked = () => false, paste = () => null }) {
   // { kind: 'picture' | 'note', file, sub } for what `img` (exFindImages) names; { why } when it cannot be shown; null for other files.
   function find(img, from = source()) {
     if (img.web) return { why: 'A picture on the web is not loaded. Save it in your library to see it here.' };
@@ -79,7 +80,7 @@ function createEmbeds({ files, pictures, source, on = () => true, open = () => {
     links: true,
   });
 
-  return { find, picture, drawing, files, source, on, open, follow, menu, formatKey, blocked };
+  return { find, picture, drawing, files, source, on, open, follow, menu, formatKey, blocked, paste };
 }
 
 // A click on a link inside a widget opens it; anywhere else puts the caret at caret(e) in the Markdown, so it can be changed

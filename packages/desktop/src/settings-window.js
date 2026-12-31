@@ -30,6 +30,7 @@ function sections(actions) {
     ]],
     ['App', 'Pictures and tables', 'How a note shows what is not plain text. The note itself stays Markdown.', [
       toggle('Show pictures, tables and embedded notes', 'Click a picture or an embedded note to change its Markdown, and a cell of a table to write in it. Off: they stay as written.', 'embeds'),
+      input('Folder for new pictures', 'A picture you paste, drop on the page or insert is copied into this folder of the book. Empty = the book’s own folder.', 'pictureFolder', 'Pictures'),
     ]],
     ['App', 'Keyboard shortcuts', 'Click a shortcut, then press the new keys. Esc cancels, Backspace leaves it with none.',
       SHORTCUTS.map((s) => ({ type: 'keys', name: s.name, desc: '', id: s.id, group: s.group }))],
