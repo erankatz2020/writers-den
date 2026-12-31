@@ -355,3 +355,12 @@ body.wr-zen .wd-update { display: none; }
 /* In a narrow page the Comments button would lie over a chapter's own buttons, so it sits at the bottom. */
 .wr-ms-view .wr-ms-badge { inset-block: auto 14px; inset-inline-end: 28px; z-index: 2; }
 .wr-ms-view .wr-ms-badge svg { width: 16px; height: 16px; }
+/* A chapter of the Manuscript in an editor of its own: as tall as its text, on the page's own column. */
+.wd-editor.wd-chapter .cm-editor { height: auto; }
+.wd-editor.wd-chapter .cm-scroller { font: inherit; line-height: 1.75; overflow: visible; }
+.wr-ms-view .wr-ms-wrap { overflow-anchor: none; }
+/* (steady() in chapter-box.js keeps the page still.) */
+.wd-editor.wd-chapter .cm-content { max-width: none; min-height: 8em; margin: 0; padding: 0; }
+.wd-editor.wd-chapter .cm-line { padding: 0; }
+/* Not display: none, which would make the editor think a panel covers all of it. */
+.wd-editor.wd-chapter .cm-panels { visibility: hidden; height: 0; min-height: 0; overflow: hidden; }

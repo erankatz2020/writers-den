@@ -4,7 +4,7 @@
 const { CiteStore } = require('../../core/src/ui/cite-store');
 const { citeDialog, citeStyleDialog, sourcesDialog, libraryDialog } = require('../../core/src/ui/dialogs-cite');
 const { citeKeyFixer } = require('../../core/src/editor/cite-extension');
-const { CITE_STYLES, citeSearch, citeShort } = require('../../core/src/logic/cite');
+const { CITE_STYLES, citeSearch, citeShort, citeTrigger } = require('../../core/src/logic/cite');
 
 /** @param {object} host The desktop host. @param {object} app The window's part: activeFile(), citingFile() (the note or manuscript in front), editorTarget(), repaint(), hoverAt(el). */
 function createCite(host, app) {
@@ -86,12 +86,12 @@ function createCite(host, app) {
     queue: (style, need) => store.citeFmtQueue(style, need),
   };
 
-  // The sources that match what is typed after [@ (or after ; inside the brackets).
+  // The sources that match what is typed after @: [@, ;@ inside the brackets, or an @ that starts a word.
   function complete(context) {
     if (!prefs().on || !store.zot.loaded) return null;
-    const m = context.matchBefore(/(?:\[|;[ \t]*)@[^\][;@\n]*/);
-    if (!m) return null;
-    const from = m.from + m.text.indexOf('@') + 1, query = context.state.sliceDoc(from, context.pos);
+    const line = context.state.doc.lineAt(context.pos), at = citeTrigger(line.text.slice(0, context.pos - line.from));
+    if (!at) return null;
+    const { query } = at, from = context.pos - query.length;
     const found = citeSearch(store.citeAll(), query, (it) => store.citeKeyOf(it), prefs().recent, 12);
     return {
       from, filter: false,   // the search has already matched author, year and title
@@ -99,7 +99,9 @@ function createCite(host, app) {
         label: citeShort(it), detail: it.t || undefined,
         apply: (view, completion, start, end) => {
           let key = store.citeKeyOf(it);
-          const put = () => { if (key) view.dispatch({ changes: { from: start, to: end, insert: key }, selection: { anchor: start + key.length }, userEvent: 'input.complete' }); };
+          // The closing bracket comes with it, when there is none yet.
+          const close = at.bracket && !/^[^[\n]*\]/.test(view.state.sliceDoc(end, view.state.doc.lineAt(end).to)) ? ']' : '';
+          const put = () => { if (key) view.dispatch({ changes: { from: start, to: end, insert: key + close }, selection: { anchor: start + key.length }, userEvent: 'input.complete' }); };
           if (key) { put(); return; }
           // A source Zotero gave no key: make one, as Insert citation does.
           const nowhere = { editor: { getCursor: () => ({ line: 0, ch: 0 }), getLine: () => '', replaceRange() {}, setCursor() {}, focus() {} } };

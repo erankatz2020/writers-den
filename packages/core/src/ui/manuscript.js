@@ -40,9 +40,10 @@ class ManuscriptUI {
   constructor(host, el, tab) {
     this.host = host; this.contentEl = el; this.tab = tab;
     this.filePath = null; this.file = null; this.model = null; this.last = ''; this.chs = []; this.cmList = []; this.showOutline = true; this.showComments = false;
-    this.suggests = [];
+    this.parts = [];
   }
-  closeSuggests() { for (const x of this.suggests) x.close(); this.suggests = []; }
+  // What the chapters on the page hold open: their editors, or the lists of sources of the plain text boxes.
+  closeParts() { for (const x of this.parts) x.close(); this.parts = []; }
   start() {
     this.contentEl.ownerDocument.addEventListener('mousedown', this._hide = (e) => { if (this.tip && !this.tip.contains(e.target)) this.hideTip(); });
     // The boxes are as tall as their text, so another width needs another height.
@@ -65,9 +66,9 @@ class ManuscriptUI {
     window.clearTimeout(this._f);
     this._f = window.setTimeout(() => { if (this.file && !this.typing()) void this.refresh(); }, 400);
   }
-  typing() { const a = this.contentEl.ownerDocument.activeElement; return !!a && this.contentEl.contains(a) && /INPUT|TEXTAREA/.test(a.tagName); }
+  typing() { const a = this.contentEl.ownerDocument.activeElement; return !!a && this.contentEl.contains(a) && (/INPUT|TEXTAREA/.test(a.tagName) || !!a.isContentEditable); }
   onRenamed(f) { if (this.file && f === this.file) { this.filePath = f.path; this.tab.retitle(); } }
-  close() { this.closeSuggests(); window.clearTimeout(this._t); window.clearTimeout(this._f); this.contentEl.ownerDocument.removeEventListener('mousedown', this._hide); this.hideTip(); if (this._size) this._size.disconnect(); for (const ch of this.chs) { window.clearTimeout(ch.timer); void this.saveChapter(ch); } }
+  close() { this.closeParts(); window.clearTimeout(this._t); window.clearTimeout(this._f); this.contentEl.ownerDocument.removeEventListener('mousedown', this._hide); this.hideTip(); if (this._size) this._size.disconnect(); for (const ch of this.chs) { window.clearTimeout(ch.timer); void this.saveChapter(ch); } }
   async external(f) {
     if (!this.file) return;
     const typing = this.typing();
@@ -90,7 +91,8 @@ class ManuscriptUI {
     ch.last = t; const body = splitChapter(t).body;
     if (body !== ch.body || (ch.ta && ch.ta.value !== body)) {
       ch.body = body;
-      if (ch.ta) {
+      if (ch.ta && ch.ta.sync) ch.ta.sync(body);
+      else if (ch.ta) {
         const at = Math.min(ch.ta.selectionStart || 0, body.length), here = this.contentEl.ownerDocument.activeElement === ch.ta;
         ch.ta.value = body; if (here) ch.ta.setSelectionRange(at, at);
         this.fit(ch.ta);
@@ -257,6 +259,7 @@ class ManuscriptUI {
   // Puts text where the caret last was. False when no chapter box has been used.
   insert(text) {
     const ta = this.lastTa, ch = ta && this.chs.find((x) => x.ta === ta); if (!ch) return false;
+    if (ta.insert) { ta.insert(text); return true; }
     const a = ta.selectionStart, end = a + text.length;
     ta.value = ta.value.slice(0, a) + text + ta.value.slice(ta.selectionEnd);
     ta.focus(); ta.setSelectionRange(end, end);
@@ -264,19 +267,21 @@ class ManuscriptUI {
     return true;
   }
   typed(ch) {
-    ch.body = ch.ta.value; this.fit(ch.ta); this.later(ch); this.refreshCounts();
+    ch.body = ch.ta.value; if (!ch.ta.repaint) this.fit(ch.ta); this.later(ch); this.refreshCounts();
     if (this.tab.edited) this.tab.edited(ch.file, () => ch.body);
   }
   later(ch) { window.clearTimeout(ch.timer); ch.timer = window.setTimeout(() => this.saveChapter(ch), 600); }
   // A box as tall as its text. While it is measured the page is shorter, which must not move the writer's place in it.
   fit(ta) {
     this.paintCites(ta);
+    if (ta.repaint) return;   // an editor has its own size
     const page = ta.closest('.wr-ms-wrap'), top = page ? page.scrollTop : 0;
     ta.style.removeProperty('height'); ta.style.height = ta.scrollHeight + 'px';
     if (page && page.scrollTop !== top) page.scrollTop = top;
   }
   // Citations in a chapter box: a layer behind the see-through text box draws the text with [@key] tags coloured.
   paintCites(ta) {
+    if (ta.repaint) { ta.repaint(); return; }
     const back = ta._back;
     if (!back) return;
     const v = ta.value, cites = this.host.settings.get().cite.on ? this.host.cite.ranges(v) : [];
@@ -298,6 +303,7 @@ class ManuscriptUI {
   revealPassage(path, c) {
     const ch = this.chs.find((x) => x.file && x.file.path === path && x.ta); if (!ch) return false;
     const m = findPassage(ch.ta.value, c);
+    if (ch.ta.reveal) { if (!m) this.goTo(this.chs.indexOf(ch)); ch.ta.reveal(m); return !!m; }
     ch.ta.focus({ preventScroll: true });
     if (m) ch.ta.setSelectionRange(m.from, m.to);
     const h = ch.ta.offsetHeight || 0, frac = m && ch.ta.value.length ? m.from / ch.ta.value.length : 0;
@@ -338,8 +344,9 @@ class ManuscriptUI {
   }
   render() {
     const c = this.contentEl, m = this.model; if (!m) return;
-    this.hideTip(); this.closeSuggests();
-    const st = (c.querySelector('.wr-ms-wrap') || {}).scrollTop || 0;
+    this.hideTip();
+    const st = (c.querySelector('.wr-ms-wrap') || {}).scrollTop || 0, at = st ? this.topChapter() : null;
+    this.closeParts();
     this.lay = null; this.cmBadge = null;
     c.empty(); applyDir(this.host, c, (this.host.project.folderOf(this.file) || {}).path || '');
     const bar = c.createDiv({ cls: 'wr-og-bar wr-cs-bar' });
@@ -422,7 +429,7 @@ class ManuscriptUI {
         r.createSpan({ cls: 'wr-ms-ol-t', text: ch.file ? ch.file.basename : ch.name + ' (missing)' });
         r.addEventListener('dragstart', (e) => { this.drag = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.textContent); window.setTimeout(() => r.addClass('is-dragging'), 0); });
         r.addEventListener('dragend', () => { this.drag = null; r.removeClass('is-dragging'); this.contentEl.querySelectorAll('.is-drop-before, .is-drop-after').forEach((x) => x.removeClasses(['is-drop-before', 'is-drop-after'])); });
-        r.addEventListener('click', () => { const el = c.querySelector('.wr-ms-ch[data-i="' + i + '"]'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+        r.addEventListener('click', () => this.goTo(i, 'smooth'));
       });
       const clear = () => side.querySelectorAll('.is-drop-before, .is-drop-after').forEach((x) => x.removeClasses(['is-drop-before', 'is-drop-after']));
       const slot = (y) => { const rows = Array.from(side.querySelectorAll('.wr-ms-ol-i')); let to = 0; rows.forEach((r) => { const b = r.getBoundingClientRect(); if (y > b.top + b.height / 2) to++; }); return { rows, to }; };
@@ -450,7 +457,7 @@ class ManuscriptUI {
     } else this.drawBadge();
     this.foot = c.createDiv({ cls: 'wr-cs-foot' });
     this.refreshCounts();
-    wrap.scrollTop = st;
+    if (at && this.parts.some((x) => x.repaint)) this.keepAt(at.i, at.top); else wrap.scrollTop = st;
     for (const ch of this.chs) if (ch.ta) this.fit(ch.ta);
   }
   drawChapter(wrap, ch, i) {
@@ -472,6 +479,14 @@ class ManuscriptUI {
     if (!ch.file) { box.createDiv({ cls: 'wr-cs-hint', text: 'This link has no file.' }); return; }
     ch.warn = box.createDiv({ cls: 'wr-ms-warn', attr: { role: 'alert' } }); this.drawProblem(ch);
     const tw = box.createDiv({ cls: 'wr-ms-tawrap' });
+    if (this.host.editor && this.host.editor.chapterBox) {
+      ch.ta = this.host.editor.chapterBox(tw, {
+        file: () => ch.file, text: ch.body, onInput: () => this.typed(ch), onBlur: () => { void this.saveChapter(ch); },
+        onFocus: () => { this.lastTa = ch.ta; if (this.tab.opened) this.tab.opened(ch.file, ch.body); },
+      });
+      this.parts.push(ch.ta);
+      return;
+    }
     const back = tw.createDiv({ cls: 'wr-ms-back', attr: { dir: 'auto', 'aria-hidden': 'true' } });
     const ta = tw.createEl('textarea', { cls: 'wr-ms-ta', attr: { dir: 'auto', placeholder: 'Start writing…', spellcheck: 'true' } });
     ta.value = ch.body; ch.ta = ta; ta._back = back;
@@ -486,7 +501,7 @@ class ManuscriptUI {
     ta.addEventListener('focus', () => { this.lastTa = ta; if (this.tab.opened) this.tab.opened(ch.file, ch.body); });
     ta.addEventListener('input', () => this.typed(ch));
     // The sources listed at @, as in a note. Its keys are listened to first.
-    this.suggests.push(citeSuggestBox(this.host, ta, () => this.typed(ch)));
+    this.parts.push(citeSuggestBox(this.host, ta, () => this.typed(ch)));
     ta.addEventListener('blur', () => { window.clearTimeout(ch.timer); this.saveChapter(ch); });
     ta.addEventListener('mouseup', (e) => this.maybeTip(ch, ta, e));
     ta.addEventListener('keyup', (e) => { if (e.shiftKey) this.maybeTip(ch, ta, null); });
@@ -524,8 +539,7 @@ class ManuscriptUI {
       sec.addEventListener('click', () => {
         this.preview = false; this.render();
         const idx = this.chs.indexOf(chs[i]);
-        const el = this.contentEl.querySelector('.wr-ms-ch[data-i="' + idx + '"]');
-        if (el) el.scrollIntoView({ block: 'start' });
+        this.goTo(idx);
       });
     });
     if (!book.chapters.length) page.createDiv({ cls: 'wr-cs-hint', text: 'This manuscript has no chapters yet.' });
@@ -579,6 +593,24 @@ class ManuscriptUI {
       if (there) { ch.file = there; ch.last = await this.host.files.read(there); this.setProblem(ch, 'changed'); return; }
       ch.file = await this.host.files.create(ch.file.path, out); ch.last = out; this.setProblem(ch, null);
     } catch (e) { this.setProblem(ch, 'gone', ' ' + e.message); }
+  }
+  chapterEl(i) { return this.contentEl.querySelector('.wr-ms-ch[data-i="' + i + '"]'); }
+  // To the start of a chapter. The editors above it get their real sizes only when they come near, so it looks again after.
+  goTo(i, behavior) {
+    const el = this.chapterEl(i); if (!el) return;
+    if (this.parts.some((x) => x.repaint)) this.keepAt(i, 0); else el.scrollIntoView(behavior ? { block: 'start', behavior } : { block: 'start' });
+  }
+  // The chapter at the top of the page and how far it is scrolled, which outlasts drawing the page again.
+  topChapter() {
+    const wrap = this.contentEl.querySelector('.wr-ms-wrap'), top = wrap && wrap.getBoundingClientRect().top;
+    const el = wrap && Array.from(wrap.querySelectorAll('.wr-ms-ch')).find((x) => x.getBoundingClientRect().bottom > top);
+    return el ? { i: Number(el.getAttribute('data-i')), top: el.getBoundingClientRect().top - top } : null;
+  }
+  keepAt(i, top, times = 4) {
+    const el = this.chapterEl(i), wrap = el && el.closest('.wr-ms-wrap'), win = this.contentEl.ownerDocument.defaultView;
+    if (!wrap) return;
+    wrap.scrollTop += el.getBoundingClientRect().top - wrap.getBoundingClientRect().top - top;
+    if (times > 1) win.requestAnimationFrame(() => this.keepAt(i, top, times - 1));
   }
   hideTip() { if (this.tip) { this.tip.remove(); this.tip = null; } }
   maybeTip(ch, ta, e) {

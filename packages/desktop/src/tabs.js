@@ -2,6 +2,8 @@
 // The tabs over the editor, one editor shared between them, and the bar that says when a note cannot be saved.
 const { createDocuments } = require('./documents');
 const { newState, readAs, EditorView } = require('./editor');
+const { placeholder } = require('@codemirror/view');
+const { citeTarget, createChapterBox } = require('./chapter-box');
 const { placeOf } = require('../../core/src/editor/comment-marks');
 const { linkOptions } = require('./link-suggest');
 const { createEmbeds, createPictures, refreshEmbeds } = require('./embeds');
@@ -26,21 +28,27 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
   const tabs = [];
   let active = null;
 
+  const fileIn = (doc) => (typeof doc.file === 'function' ? doc.file() : doc.file);   // a chapter's box asks its page
   const pictures = createPictures(vault.files, window);
   const embedsFor = (doc) => createEmbeds({
-    files: vault.files, pictures, source: () => doc.file.path, on: () => !editor.settings || editor.settings().embeds !== false,
+    files: vault.files, pictures, source: () => fileIn(doc).path, on: () => !editor.settings || editor.settings().embeds !== false,
     open: (file) => (openNote || openFile)(file).catch((e) => console.error(e)), follow: (target, path) => follow(target, { path }),
     menu: editor.menu, blocked: editor.blocked, pasteInCell: editor.pasteInCell, formatKey: (e) => formatKey(e, editor.settings && editor.settings().keys),
   });
 
   const docs = createDocuments(vault.files, { onState: () => draw(), onReload: reload });
 
-  const isScript = (tab) => !!(editor.isScript && editor.isScript(tab.doc.file));
+  const isScript = (tab) => !!(editor.isScript && editor.isScript(fileIn(tab.doc)));
+  // What an editor needs to know of its note: doc is a document, or a chapter's { file() }.
+  const optionsFor = (doc, script, extensions) => ({
+    onLink: (target) => follow(target, fileIn(doc)), embeds: embedsFor(doc), script, notes: (withPictures) => linkOptions(vault.files, fileIn(doc), withPictures),
+    extensions, complete: editor.complete, settings: editor.settings, buttons: editor.buttons,
+  });
   const stateFor = (tab) => newState(tab.doc.text(), (state) => {
     tab.state = state;
     const text = state.doc;
     docs.change(tab.doc, () => text.toString());
-  }, { onLink: (target) => follow(target, tab.doc.file), embeds: embedsFor(tab.doc), script: (tab.script = isScript(tab)), notes: (withPictures) => linkOptions(vault.files, tab.doc.file, withPictures), extensions: editor.extensions, complete: editor.complete, settings: editor.settings, buttons: editor.buttons });
+  }, optionsFor(tab.doc, (tab.script = isScript(tab)), editor.extensions));
 
   // A [[link]] opens the note it names, if there is one.
   function follow(target, source) {
@@ -184,6 +192,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     const effects = refreshEmbeds.of(null);
     for (const tab of tabs) if (tab.doc && tab !== active) tab.state = tab.state.update({ effects }).state;
     if (active && active.doc) view.dispatch({ effects });
+    for (const v of boxes.keys()) v.dispatch({ effects });
   }
   // A note became a script or stopped being one: its properties, or the setting, changed.
   function readScripts() {
@@ -193,11 +202,17 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
       const effects = readAs(tab.script);
       if (tab === active) view.dispatch({ effects }); else tab.state = tab.state.update({ effects }).state;
     }
+    for (const [v, own] of boxes) {
+      if (isScript({ doc: own }) === own.script) continue;
+      own.script = !own.script;
+      v.dispatch({ effects: readAs(own.script) });
+    }
   }
   vault.files.onChange((type, file) => {
     readScripts();
     docs.changed(type, file).catch((e) => console.error(e));
-    if (file.children || (active && active.doc && active.doc.file === file && type === 'modify')) return;   // the note in front, just saved
+    // The note in front, or a chapter of the Manuscript, just saved.
+    if (file.children || (type === 'modify' && ((active && active.doc && active.doc.file === file) || [...boxes.values()].some((own) => own.file() === file)))) return;
     if (type === 'delete') pictures.drop(file.path);
     window.clearTimeout(looking);
     looking = window.setTimeout(redrawEmbeds, 150);
@@ -218,22 +233,32 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     return true;
   }
 
-  // The note in front as the core's citation code writes into one: lines and places in them. Null when no note is.
+  // The note in front as the core's citation code writes into one. Null when no note is.
   function editorTarget() {
     if (!active || !active.doc) return null;
     const doc = active.doc;
-    const here = () => !!active && active.doc === doc;
-    const offset = (p) => view.state.doc.line(p.line + 1).from + p.ch;
-    return { editor: {
-      getCursor: () => { const at = view.state.selection.main.head, line = view.state.doc.lineAt(at); return { line: line.number - 1, ch: at - line.from }; },
-      getLine: (n) => view.state.doc.line(n + 1).text,
-      replaceRange: (text, p) => { if (here()) view.dispatch({ changes: { from: offset(p), insert: text }, userEvent: 'input' }); },
-      setCursor: (p) => { if (here()) view.dispatch({ selection: { anchor: Math.min(offset(p), view.state.doc.length) }, scrollIntoView: true }); },
-      focus: () => view.focus(),
-    } };
+    return citeTarget(view, () => !!active && active.doc === doc);
+  }
+
+  // The chapters of the Manuscript page, each in an editor of its own.
+  const boxes = new Map();   // its view -> { file(), script }
+  let lastBox = null;
+  function chapterBox(parent, { file, text, onInput, onFocus, onBlur }) {
+    const own = { file, script: isScript({ doc: { file } }) };
+    let mine = null;
+    return createChapterBox(parent, {
+      text, onInput, onBlur, onFocus: () => { lastBox = mine; onFocus(); },
+      made: (v) => { mine = v; boxes.set(v, own); }, gone: (v) => { boxes.delete(v); if (lastBox === v) lastBox = null; },
+      stateFor: (words, onEdit) => newState(words, onEdit, optionsFor(own, own.script, [placeholder('Start writing…'), ...(editor.chapterExtensions || [])])),
+    });
+  }
+  // Where the writer is: the note in front, or the chapter last used on the page in front. { view, file } or null.
+  function front() {
+    if (active && active.doc) return { view, file: active.doc.file };
+    return active && lastBox && active.view.el.contains(lastBox.dom) ? { view: lastBox, file: boxes.get(lastBox).file() } : null;
   }
   // Something the editor's extensions show changed outside the text.
-  const repaint = () => { if (active && active.doc) view.dispatch({}); };
+  const repaint = () => { if (active && active.doc) view.dispatch({}); for (const v of boxes.keys()) v.dispatch({}); };
 
   // Open a note and select what find() points at in its text: { from, to }, or null.
   async function openSelecting(file, find) {
@@ -245,18 +270,22 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
 
   return {
     pane: host,
-    focus: () => view.focus(),
+    focus: () => (front() || { view }).view.focus(),
     activeText: () => (active && active.doc ? view.state.doc.toString().replace(/^---\n[\s\S]*?\n---\n?/, '') : ''),
     toEnd: () => { if (active && active.doc) { view.dispatch({ selection: { anchor: view.state.doc.length }, scrollIntoView: true }); view.focus(); } },
     insert,
     // Pictures, or a new table, where the caret is, and where on the screen that is.
-    insertPicture: (add) => (active && active.doc ? add.insert(view) : Promise.resolve()),
-    insertTable: (rows, cols) => { if (active && active.doc) insertTable(view, rows, cols); },
-    caretBox: () => view.coordsAtPos(view.state.selection.main.head),
+    insertPicture: (add) => { const at = front(); return at ? add.insert(at.view) : Promise.resolve(); },
+    insertTable: (rows, cols) => { const at = front(); if (at) insertTable(at.view, rows, cols); },
+    caretBox: () => { const v = (front() || { view }).view; return v.coordsAtPos(v.state.selection.main.head); },
     selection: () => { const r = view.state.selection.main; return active && active.doc ? view.state.sliceDoc(r.from, r.to) : ''; },
     // Which place in the note the selected text is, for a comment on it.
     selectionPlace: () => { const r = view.state.selection.main; return active && active.doc ? placeOf(view.state.doc.toString(), r.from, r.to) : ''; },
     editorTarget,
+    chapterBox,
+    frontFile: () => { const at = front(); return at && at.file; },
+    fileOf: (v) => (boxes.has(v) ? boxes.get(v).file() : active && active.doc ? active.doc.file : null),
+    isChapter: (v) => boxes.has(v),
     repaint,
     redrawEmbeds,
     readScripts,

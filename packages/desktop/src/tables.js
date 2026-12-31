@@ -175,7 +175,12 @@ function tables(embeds) {
   }
 
   // The box takes the caret once the page is drawn. While the page scrolls like a typewriter, so does the table.
-  function takeCaret(view, el, cell) {
+  // A cell asks for it once. A table that is only drawn again gives it back when the writer was in it, never when they are elsewhere.
+  const taken = new WeakMap();
+  function takeCaret(view, el, cell, had) {
+    const on = view.dom.ownerDocument.activeElement, away = on && on !== on.ownerDocument.body ? !view.dom.contains(on) : !!view.dom.closest('.wd-chapter');
+    if (taken.get(view) === cell.turn && !had && away) return;
+    taken.set(view, cell.turn);
     queueMicrotask(() => {
       const area = boxOf(el);
       if (!area || !area.isConnected || (NOW.get(el).cell || {}).turn !== cell.turn) return;
@@ -338,7 +343,7 @@ function tables(embeds) {
   const dirOf = (view, table) => { const all = table.rows.flat().join(' '); return mostlyRtl(firstDir(all) ? all : view.state.doc.sliceString(0, 4000).replace(/^---\n[\s\S]*?\n---\n/, '')) ? 'rtl' : 'ltr'; };
 
   function drawAll(el, view) {
-    const { table, cell } = NOW.get(el), scroll = el.scrollLeft;
+    const { table, cell } = NOW.get(el), scroll = el.scrollLeft, had = el.contains(el.ownerDocument.activeElement);
     el.empty();
     el.setAttribute('dir', dirOf(view, table));
     const grid = el.createDiv({ cls: 'wd-tablegrid' });
@@ -348,7 +353,7 @@ function tables(embeds) {
     button(grid, view, 'is-addrow', 'plus', 'Add a row', () => { const n = NOW.get(el).table; change(view, placeOf(view, el), 'row-below', n.rows.length - 1, 0); });
     button(grid, view, 'is-table', 'more-horizontal', 'Table: edit as Markdown, delete', (e) => embeds.menu(e, tableItems(view, placeOf(view, el), 0, 0)));
     el.scrollLeft = scroll;
-    if (cell) takeCaret(view, el, cell);
+    if (cell) takeCaret(view, el, cell, had);
   }
 
   const tool = {
