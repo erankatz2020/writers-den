@@ -184,11 +184,14 @@ button.wd-toggle { flex: none; display: grid; place-items: center; width: 40px; 
 button.wd-toggle svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; }
 button.wd-toggle:not(.is-off) .strip { fill: currentColor; }
 button.wd-toggle:hover { color: var(--wd-text-normal); background: var(--wd-background-modifier-hover); }
+button.wd-toggle-left { display: flex; align-items: center; gap: 8px; width: auto; padding-inline: 9px 12px; white-space: nowrap; font: var(--wd-font-ui-small) var(--wd-font-interface); }
+button.wd-toggle-left.is-off { color: var(--wd-text-accent); }
 .wd-right .wd-toggle { margin-inline-start: auto; }
-button.wd-edge { flex: none; align-self: center; width: 10px; height: 64px; padding: 0; border: 1px solid var(--wd-background-modifier-border); background: var(--wd-background-secondary); box-shadow: none; cursor: pointer; }
-button.wd-edge:hover { background: var(--wd-interactive-accent); }
-button.wd-edge-left { border-radius: 0 8px 8px 0; margin-inline-end: -10px; z-index: 5; }
-button.wd-edge-right { border-radius: 8px 0 0 8px; margin-inline-start: -10px; z-index: 5; }
+button.wd-edge { flex: none; align-self: center; display: grid; place-items: center; width: 16px; height: 72px; min-height: 0; padding: 0; color: var(--wd-text-muted); border: 1px solid var(--wd-background-modifier-border); background: var(--wd-background-secondary); box-shadow: none; cursor: pointer; }
+button.wd-edge svg { width: 14px; height: 14px; }
+button.wd-edge:hover { background: var(--wd-interactive-accent); color: var(--wd-text-on-accent); }
+button.wd-edge-left { border-radius: 0 8px 8px 0; margin-inline-end: -16px; z-index: 5; }
+button.wd-edge-right { border-radius: 8px 0 0 8px; margin-inline-start: -16px; z-index: 5; }
 
 .wd-book { display: flex; align-items: center; gap: 4px; padding: 8px; border-bottom: 1px solid var(--wd-background-modifier-border); }
 .wd-book button { display: flex; align-items: center; gap: 8px; border: 0; background: none; box-shadow: none; color: var(--wd-text-normal); padding: 4px; cursor: pointer; }
@@ -253,10 +256,11 @@ button.wd-find-x { border: 0; background: none; box-shadow: none; font-size: 18p
 button.wd-find-hit { display: block; width: 100%; height: auto; min-height: 0; padding: 4px 8px; border: 0; background: none; box-shadow: none; text-align: start; white-space: normal; color: var(--wd-text-muted); cursor: pointer; }
 button.wd-find-hit:hover { background: var(--wd-background-modifier-hover); }
 .wd-find-hit mark { background: rgba(var(--wd-color-green-rgb), 0.25); color: var(--wd-text-normal); }
-button.wd-find-button { flex: none; width: 36px; min-height: 0; margin-inline-start: auto; border: 0; background: none; box-shadow: none; display: grid; place-items: center; color: var(--wd-text-muted); cursor: pointer; }
-button.wd-find-button svg { width: 18px; height: 18px; }
-button.wd-find-button:hover { color: var(--wd-text-normal); background: var(--wd-background-modifier-hover); }
-button.wd-find-button + .wd-slot-right { margin-inline-start: 0; }
+.wd-tools { flex: none; display: flex; margin-inline-start: auto; }
+button.wd-find-button, button.wd-look-button { flex: none; width: 36px; min-height: 0; border: 0; background: none; box-shadow: none; display: grid; place-items: center; color: var(--wd-text-muted); cursor: pointer; }
+button.wd-find-button svg, button.wd-look-button svg { width: 18px; height: 18px; }
+button.wd-find-button:hover, button.wd-look-button:hover { color: var(--wd-text-normal); background: var(--wd-background-modifier-hover); }
+.wd-tools + .wd-slot-right { margin-inline-start: 0; }
 /* The menu over selected text stays under Find and under dialogs. */
 .cm-editor .cm-tooltip.wd-bubble { z-index: 10; }
 .modal .wr-rp { min-width: 0; }

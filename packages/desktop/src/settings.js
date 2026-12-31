@@ -6,7 +6,7 @@ const FILE = '.writers-den/settings.json';
 const defaults = () => ({
   checkUpdates: true,       // look for a newer version of the app when it opens
   projectFolder: '',        // where New project puts the new folder (empty: the library folder itself)
-  paper: 'auto', denDark: 'lamplight', fontSize: 0, textWidth: 680, lineHeight: 1.7, font: '',   // Appearance
+  paper: 'auto', paperWas: '', denDark: 'lamplight', fontSize: 0, textWidth: 680, lineHeight: 1.7, font: '',   // Appearance
   pictureFolder: 'Pictures',   // where a picture that is pasted, dropped or inserted goes, inside its book
   embeds: true,             // pictures, tables and embedded notes shown in the page
   bubble: true,             // the formatting menu over selected text

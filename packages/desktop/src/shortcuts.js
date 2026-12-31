@@ -17,6 +17,7 @@ const SHORTCUTS = [
   ['replace', 'Window', 'Replace in this book', 'Shift+CmdOrCtrl+H'],
   ['left-sidebar', 'Window', 'Show or hide the left sidebar', 'CmdOrCtrl+\\'],
   ['right-sidebar', 'Window', 'Show or hide the right sidebar', 'Shift+CmdOrCtrl+\\'],
+  ['toggle-dark', 'Window', 'Dark look on or off', 'Shift+CmdOrCtrl+L'],
   ['toggle-band', 'Writing room', 'Focus band on or off', ''],
   ['toggle-typewriter', 'Writing room', 'Typewriter scrolling on or off', ''],
   ['toggle-glow', 'Writing room', 'Lamp glow on or off', ''],
