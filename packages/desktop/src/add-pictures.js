@@ -6,7 +6,6 @@ const { EditorView, dropCursor } = require('@codemirror/view');
 const { exPicInfo } = require('../../core/src/logic/export');
 const { frontmatterEnd } = require('../../core/src/editor/wiki-marks');
 const { PICTURE } = require('./embeds');
-const { forCell } = require('./tables');
 
 const clean = (s) => s.replace(/[\\/:*?"<>|#^[\]]/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '');
 const two = (n) => String(n).padStart(2, '0');
@@ -73,6 +72,8 @@ function createAddPictures({ host, blocked, choose }) {
     if (refused.length) host.ui.notice('Could not add ' + refused.join(', ') + '. The app shows PNG, JPEG, GIF, WebP, AVIF, BMP and SVG pictures.', 10000);
     return links;
   }
+  const inCell = (view) => !!view.dom.querySelector('.wd-cell-edit');
+  const notInCell = () => host.ui.notice('Pictures go in the text, not in a table. Click outside the table first.');
   const failed = (e) => { console.error(e); host.ui.notice('The picture could not be added: ' + e.message, 10000); };
 
   async function put(view, list, from, to, userEvent) {
@@ -86,8 +87,7 @@ function createAddPictures({ host, blocked, choose }) {
     try { links = await keep(list); } catch (e) { failed(e); }
     const at = (view.state.field(waiting, false) || []).find((w) => w.id === id);
     if (!at) { if (links.length) host.ui.notice('The picture is in the book’s folder, but the note is no longer in front. Type ![[ to add it.'); return; }
-    const text = links.join('\n'), sel = view.state.selection.main;
-    const insert = links.length ? (below ? '\n' : '') + (at.from === sel.from && at.to === sel.to ? forCell(view, text) : text) : null;
+    const insert = links.length ? (below ? '\n' : '') + links.join('\n') : null;
     const moved = view.state.doc !== started || !view.state.selection.eq(before);
     view.dispatch(insert === null ? { effects: done.of(id) } : { changes: { from: at.from, to: at.to, insert }, effects: done.of(id), userEvent,
       // The caret goes after the picture, unless the writer went on typing or moved it meanwhile.
@@ -117,16 +117,19 @@ function createAddPictures({ host, blocked, choose }) {
 
   return {
     extension: [waiting, dropCursor(), handlers],
-    /** For a cell of a table: what to write there, as a promise, or null when nothing in the paste is a picture. */
-    paste(e) {
-      const list = picturesIn(e.clipboardData);
-      return list.length ? keep(read(list)).then((links) => links.join(' '), (err) => { failed(err); return ''; }) : null;
+    /** A paste in a cell of a table: pictures stay out of cells, and the writer is told. True when it was one. */
+    pasteInCell(e) {
+      if (!picturesIn(e.clipboardData).length) return false;
+      e.preventDefault();
+      notInCell();
+      return true;
     },
     /** The picture on the clipboard, for Paste in the page's own menu. False when there is none. */
     async pasteFrom(view, clipboard) {
       for (const item of await clipboard.read()) {
         const type = item.types.find((t) => /^image\//.test(t));
         if (!type) continue;
+        if (inCell(view)) { notInCell(); return true; }
         const { from, to } = view.state.selection.main;
         await put(view, item.getType(type).then((blob) => read([blob])), from, to, 'input.paste');
         return true;
@@ -134,6 +137,7 @@ function createAddPictures({ host, blocked, choose }) {
       return false;
     },
     async insert(view) {
+      if (inCell(view)) { notInCell(); return; }
       const note = host.editor.activeFile(), list = await choose();
       if (!list.length || host.editor.activeFile() !== note) return;
       const { from, to } = view.state.selection.main;

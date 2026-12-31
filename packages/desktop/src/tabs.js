@@ -30,7 +30,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
   const embedsFor = (doc) => createEmbeds({
     files: vault.files, pictures, source: () => doc.file.path, on: () => !editor.settings || editor.settings().embeds !== false,
     open: (file) => (openNote || openFile)(file).catch((e) => console.error(e)), follow: (target, path) => follow(target, { path }),
-    menu: editor.menu, blocked: editor.blocked, paste: editor.pastePictures, formatKey: (e) => formatKey(e, editor.settings && editor.settings().keys),
+    menu: editor.menu, blocked: editor.blocked, pasteInCell: editor.pasteInCell, formatKey: (e) => formatKey(e, editor.settings && editor.settings().keys),
   });
 
   const docs = createDocuments(vault.files, { onState: () => draw(), onReload: reload });
