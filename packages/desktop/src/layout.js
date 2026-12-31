@@ -52,12 +52,12 @@ function createLayout(page, main, { win, keysOf = () => '' }) {
       s.el.toggle(shown);
       const home = shown ? s.head : s.slot;
       if (s.button.parentNode !== home) home.appendChild(s.button);
-      s.slot.toggle(available[side] && !shown);
-      s.button.toggle(available[side]);
-      s.button.toggleClass('is-off', !open[side]);
-      const does = (open[side] ? 'Hide ' : 'Show ') + s.label, keys = keysOf(side + '-sidebar');
+      s.slot.toggle(!shown);
+      s.button.disabled = !available[side];   // the Library has no sidebars: the button keeps its place, grey
+      s.button.toggleClass('is-off', !shown);
+      const does = (shown ? 'Hide ' : 'Show ') + s.label, keys = keysOf(side + '-sidebar');
       if (s.words) s.words.setText(does);
-      for (const b of [s.button, s.edge]) { b.setAttribute('aria-label', does); b.title = keys ? does + ' (' + keys + ')' : does; }
+      for (const b of [s.button, s.edge]) { b.setAttribute('aria-label', does); b.title = !available[side] ? 'Open a book to see its sidebars' : keys ? does + ' (' + keys + ')' : does; }
       s.edge.toggle(available[side] && !open[side]);
       if (shown) need += s.width;
     }

@@ -12,7 +12,7 @@ The release workflow puts a version's part of this file at the top of its releas
 - **Names, places and times to pick from.** On a name line the app offers the characters of the Wiki and who already speaks in the scene, with a guess at who answers; on a scene heading, the places of the Wiki and the time of day. A new name can go into the Wiki from the same list.
 - **A Script menu.** New scene, import a script (Final Draft or Fountain), dialogue focus (dims everything but one character's speeches), a character report, and one character's dialogue as a note. Settings > Scripts turns the layout, the keys or the lists off.
 - **The dark look is one click away.** The moon at the top of the window changes between dark and light (Shift+Cmd+L, or Shift+Ctrl+L on Windows; also in the View menu). Right-click it for all the papers. The app also opens in the paper you last used.
-- **A sidebar button that says so.** *Hide sidebar* and *Show sidebar* are now written on the left sidebar's button, and a closed sidebar leaves a handle with an arrow at the edge.
+- **A sidebar button that says so.** *Hide sidebar* and *Show sidebar* are now written on the left sidebar's button, and a closed sidebar leaves a handle with an arrow at the edge. On the Library screen, which has no sidebars, the buttons are grey.
 - **Page breaks are your choice.** The export window has *Start each chapter on a new page* (Word and PDF): on for books, off for academic papers. New project now offers *Academic paper* and *Non-fiction or academic book*.
 - **Sources at @.** Type @ in a chapter, or on the Manuscript page, to list your sources.
 

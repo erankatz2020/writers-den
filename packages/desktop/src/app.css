@@ -186,6 +186,7 @@ button.wd-toggle:not(.is-off) .strip { fill: currentColor; }
 button.wd-toggle:hover { color: var(--wd-text-normal); background: var(--wd-background-modifier-hover); }
 button.wd-toggle-left { display: flex; align-items: center; gap: 8px; width: auto; padding-inline: 9px 12px; white-space: nowrap; font: var(--wd-font-ui-small) var(--wd-font-interface); }
 button.wd-toggle-left.is-off { color: var(--wd-text-accent); }
+button.wd-toggle:disabled { color: var(--wd-text-faint); background: none; cursor: default; }
 .wd-right .wd-toggle { margin-inline-start: auto; }
 button.wd-edge { flex: none; align-self: center; display: grid; place-items: center; width: 16px; height: 72px; min-height: 0; padding: 0; color: var(--wd-text-muted); border: 1px solid var(--wd-background-modifier-border); background: var(--wd-background-secondary); box-shadow: none; cursor: pointer; }
 button.wd-edge svg { width: 14px; height: 14px; }
