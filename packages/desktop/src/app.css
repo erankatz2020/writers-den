@@ -47,7 +47,10 @@ button.wd-other { margin-block-start: 16px; color: var(--wd-text-muted); }
 .wd-editor .cm-scroller { font-family: var(--wd-writing-font, var(--wd-font-text)); font-size: var(--wd-writing-size, var(--wd-font-text-size)); line-height: var(--wd-writing-line, 1.7); }
 .wd-editor .cm-content { max-width: var(--wd-writing-width, 70ch); margin-inline: auto; padding: 32px 24px 40vh; caret-color: var(--wd-caret-color); }
 .wd-editor .cm-cursor { border-left-color: var(--wd-caret-color); }
-.wd-editor .cm-selectionBackground, .wd-editor .cm-focused .cm-selectionBackground { background: var(--wd-text-highlight-bg) !important; }
+.wd-editor .cm-selectionBackground, .wd-editor .cm-focused .cm-selectionBackground { background: color-mix(in srgb, var(--wd-interactive-accent) 32%, transparent) !important; }
+/* Page look: the editor draws the selection behind the text, so the sheet goes on a layer behind the selection. */
+.wd-editor.wr-on.wr-page .cm-content { position: relative; background: none; box-shadow: none; }
+.wd-editor.wr-on.wr-page .cm-content::before { content: ''; position: absolute; inset: 0; z-index: -3; pointer-events: none; background: var(--wd-background-primary); box-shadow: 0 0 36px rgba(0, 0, 0, 0.28); }
 .wd-none { margin: auto; color: var(--wd-text-muted); font: italic var(--wd-font-ui-large) var(--wd-font-text); }
 /* Live Preview */
 .wd-editor .cm-line.wd-h1 { font-size: 1.8em; line-height: 1.35; }
