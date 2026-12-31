@@ -91,6 +91,12 @@ input.wd-task { accent-color: var(--wd-interactive-accent); margin: 0; vertical-
 .wd-tablebox button.wd-tbtn.is-col { position: absolute; top: -15px; inset-inline: 0; height: 14px; }
 .wd-tablebox button.wd-tbtn.is-row { position: absolute; inset-block: 0; left: -17px; width: 16px; }
 .wd-tablebox[dir=rtl] button.wd-tbtn.is-row { left: auto; right: -17px; }
+.wd-tablebox button.wd-tbtn:is(.is-row, .is-col) { cursor: grab; touch-action: none; }
+.wd-tablebox.is-dragging, .wd-tablebox.is-dragging * { cursor: grabbing !important; user-select: none; }
+.wd-tablebox :is(th, td).is-moving { opacity: .45; }
+.wd-dropline { position: absolute; z-index: 2; border-radius: 2px; background: var(--wd-interactive-accent); pointer-events: none; }
+.wd-dropline.is-row { height: 3px; }
+.wd-dropline.is-col { width: 3px; }
 .wd-tablebox button.wd-tbtn.is-addcol { grid-area: 1 / 2; margin-inline-start: 3px; }
 .wd-tablebox button.wd-tbtn.is-addrow { grid-area: 2 / 1; margin-block-start: 3px; }
 .wd-tablebox button.wd-tbtn.is-table { grid-area: 2 / 2; margin: 3px 0 0; margin-inline-start: 3px; }
