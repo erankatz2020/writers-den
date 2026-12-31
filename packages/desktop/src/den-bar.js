@@ -38,6 +38,7 @@ function createDenBar(el, { settings, modes, prose, session, run, citing }) {
     chip('Hemingway', modes.forward, 'Hemingway on or off: the draft only goes forward', 'toggle-hemingway');
     chip(prose.label(), s.prose.on, 'Prose check on or off (right-click: what the colours mean)', 'toggle-prose')
       .addEventListener('contextmenu', (e) => { e.preventDefault(); run('prose-legend'); });
+    chip('Wiki', s.wiki.on, 'Underline the names of wiki entries, on or off', 'toggle-wiki');
     if (citing()) chip('Cite', false, 'Insert a citation at the cursor', 'cite');
     sep();
     chip('Zen', modes.zen, 'Zen on or off: only the page', 'toggle-zen');

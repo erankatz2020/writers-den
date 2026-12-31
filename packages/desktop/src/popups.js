@@ -11,6 +11,7 @@ function createPopups(doc, { setIcon }) {
   // spec: { title?, cls?, build(el, ctl), onClose? }
   function dialog(spec) {
     const back = doc.activeElement;
+    if (back && back.blur) back.blur();   // a key pressed before the window has the focus must not reach the text behind it
     const container = body.createDiv({ cls: 'modal-container' });
     const bg = container.createDiv({ cls: 'modal-bg' });
     const modalEl = container.createDiv({ cls: 'modal', attr: { role: 'dialog', 'aria-modal': 'true' } });

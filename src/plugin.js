@@ -44,6 +44,7 @@ const { CardstackUI } = require('../packages/core/src/ui/cardstack');
 const { createHost } = require('./host-obsidian');
 const { CiteStore } = require('../packages/core/src/ui/cite-store');
 const { Sounds } = require('../packages/core/src/ui/sounds');
+const { WikiNames } = require('../packages/core/src/ui/wiki-names');
 const { CompileBook } = require('../packages/core/src/ui/compile-book');
 const { ProjectBookkeeping } = require('../packages/core/src/ui/project-bookkeeping');
 const { sharedWikisDialog } = require('../packages/core/src/ui/dialogs-shared-wikis');
@@ -52,8 +53,8 @@ const { WikiTools } = require('../packages/core/src/ui/wiki-tools');
 const { WritingSessions } = require('../packages/core/src/ui/sessions');
 const { HoverCards } = require('../packages/core/src/ui/hover-cards');
 const { CITE_STYLES, citeMatches, citeParse, citeSearch, citeShort } = require('../packages/core/src/logic/cite');
-const { nameKey, wikiRegexes, wkCatColor, wkKey, wkTemplateCats } = require('../packages/core/src/logic/wiki');
-const { TL_FILE, TL_RES, tlChapterLinks, tlColorOf, tlForgetPath, tlRemapPath } = require('../packages/core/src/logic/timeline');
+const { wkKey, wkTemplateCats } = require('../packages/core/src/logic/wiki');
+const { TL_FILE, TL_RES, tlChapterLinks, tlForgetPath, tlRemapPath } = require('../packages/core/src/logic/timeline');
 
 const DEFAULTS = {
   bubble: true,                   // selection bubble (comment, task, notepad, link, highlight)
@@ -605,6 +606,7 @@ module.exports = class WritersDen extends Plugin {
     this.host = createHost(this);
     this.wk = new WikiTools(this.host);
     this.sounds = new Sounds(this.host);
+    this.wn = new WikiNames(this.host, { timeline: (path) => (this._tlData && this._tlData.get(path)) || null });
     this.cbook = new CompileBook(this.host, { pdf: (htmlPath, pageNumbers) => this.exPdf(htmlPath, pageNumbers) });
     this.pbk = new ProjectBookkeeping(this.host, {
       timelineTab: (path) => { for (const leaf of this.app.workspace.getLeavesOfType(TL_VIEW)) { const v = leaf.view; if (v instanceof TimelineView && v.projectPath === path && v.data) return v; } return null; },
@@ -1281,7 +1283,7 @@ module.exports = class WritersDen extends Plugin {
     if (data) {
       const sig = JSON.stringify([data.colors, data.characters.map((c) => [c.id, c.name, c.note]), data.locations.map((c) => [c.id, c.name, c.note]), data.arcs.length]);
       this._tlData.set(projectPath, data);
-      if (this._tlSig.get(projectPath) !== sig) { this._tlSig.set(projectPath, sig); if (this.settings.wiki.underline === 'timeline') { this._wk = null; this.refreshWiki(); } }
+      if (this._tlSig.get(projectPath) !== sig) { this._tlSig.set(projectPath, sig); if (this.settings.wiki.underline === 'timeline') { this.wn.forget(); this.refreshWiki(); } }
     }
     if (!this.tlLinks) this.tlLinks = new Map();
     const key = (m) => JSON.stringify([...(m || [])]), next = data ? tlChapterLinks(data) : new Map();
@@ -1525,15 +1527,11 @@ module.exports = class WritersDen extends Plugin {
   // The text a new wiki note of this category starts with: the template set in the settings for it, or nothing.
   wikiTemplate(cat) { return this.host.pc.wikiTemplate(cat); }
   // A shared entry opens in the Wiki of the project it was reached from when that uses the shared wiki, else in the shared wiki on its own.
-  wikiHomeOf(f, projectPath) {
-    const w = this.host.sw.ofPath(f.path), pf = w ? null : this.projectFolder(f);
-    if (!w) return pf ? pf.path : null;
-    return projectPath && this.host.sw.of(projectPath).some((x) => x.path === w.path) ? projectPath : w.path;
-  }
+  wikiHomeOf(f, projectPath) { return this.wn.homeOf(f, projectPath); }
   // The Shared wikis window. The project of the open note is the one offered first.
   openSharedWikis() {
     const pf = this.projectFolder(this.contextFile());
-    sharedWikisDialog(this.host, pf ? pf.path : null, () => { this._wk = null; this.refreshWiki(); for (const l of this.app.workspace.getLeavesOfType(WK_VIEW)) if (l.view instanceof WikiView) l.view.ui.refreshSoon(); }, (path) => this.openWiki(path));
+    sharedWikisDialog(this.host, pf ? pf.path : null, () => { this.wn.forget(); this.refreshWiki(); for (const l of this.app.workspace.getLeavesOfType(WK_VIEW)) if (l.view instanceof WikiView) l.view.ui.refreshSoon(); }, (path) => this.openWiki(path));
   }
   async openWikiNote(f, projectPath) {
     // a note inside a project opens in the Wiki view, on that entry
@@ -1639,35 +1637,8 @@ module.exports = class WritersDen extends Plugin {
   // ---- wiki underline ----
   wikiNamesOf(file) { return this.wk.namesOf(file); }
 
-  // The wiki pages that apply to a note: those its project sees (its own first, then the shared wikis it uses), those of the
-  // shared wiki it is in, or the whole vault if it is in neither.
-  wikiFor(file) {
-    const proj = file ? this.host.sw.ofPath(file.path) || this.projectFolder(file) : null, key = proj ? proj.path : '';
-    this._wk = this._wk || new Map();
-    const hit = this._wk.get(key);
-    if (hit && hit.ver === this.wikiVer) return hit;
-    const byName = new Map(), names = [];
-    for (const f of proj ? this.host.sw.entries(proj.path).map((x) => x.file) : this.app.vault.getMarkdownFiles()) {
-      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
-      if (!fm || fm.type !== 'wiki' || fm.detect === false) continue;
-      for (const n of this.wikiNamesOf(f)) { const k = nameKey(n); if (!byName.has(k)) { byName.set(k, f); names.push(n); } }
-    }
-    const memo = new Map(), val = { ver: this.wikiVer, byName, regs: names.length ? wikiRegexes(names) : [], colorOf: (f) => { if (!memo.has(f.path)) memo.set(f.path, this.wikiColorOf(f, proj ? proj.path : '')); return memo.get(f.path); } };
-    this._wk.set(key, val);
-    return val;
-  }
-  // The color a wiki name is underlined in, or null for the usual accent. Setting "Underline color": one / category / timeline.
-  wikiColorOf(f, projectPath) {
-    const mode = this.settings.wiki.underline;
-    if (mode !== 'category' && mode !== 'timeline') return null;
-    const cat = this.host.sw.category(f, projectPath).key;
-    if (mode === 'category') return wkCatColor(cat);
-    const data = this._tlData && this._tlData.get(projectPath), kind = cat === 'character' ? 'char' : cat === 'location' ? 'location' : null;
-    if (!data || !kind) return null;
-    const list = kind === 'char' ? data.characters : data.locations, names = new Set(this.wikiNamesOf(f).map((n) => n.toLowerCase()));
-    const hit = list.find((x) => x.note === f.path) || list.find((x) => x.name && names.has(String(x.name).toLowerCase()));
-    return hit ? tlColorOf(data, kind, hit.id) : null;
-  }
+  // Which names apply to a note and their colors live in the core (ui/wiki-names.js).
+  wikiFor(file) { return this.wn.for(file); }
   // ---- hover preview: rest the mouse on an underlined wiki name to see its entry in a small card ----
   initWikiHover() {
     this.addCommand({ id: 'wiki-hover-toggle', name: 'Wiki hover preview: on/off', callback: async () => {
@@ -1677,7 +1648,7 @@ module.exports = class WritersDen extends Plugin {
       new Notice('Wiki hover preview ' + (this.settings.wiki.hover === false ? 'off' : 'on'));
     } });
   }
-  wikiVersionSeen() { return (this.wikiVer || 0) * 1000 + (this.settings.wiki.on ? 1 : 0) + (this._wikiTick || 0) * 2; }
+  wikiVersionSeen() { return this.wn.version * 1000 + (this.settings.wiki.on ? 1 : 0) + (this._wikiTick || 0) * 2; }
   refreshWiki() {
     this._wikiTick = (this._wikiTick || 0) + 1;
     for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
@@ -1687,9 +1658,8 @@ module.exports = class WritersDen extends Plugin {
   }
   initWiki() {
     this.initWikiHover();
-    this.wikiVer = 0;
     let t = null;
-    const bump = () => { window.clearTimeout(t); t = window.setTimeout(() => { this.wikiVer++; this.refreshWiki(); }, 600); };
+    const bump = () => { window.clearTimeout(t); t = window.setTimeout(() => { this.wn.forget(); this.refreshWiki(); }, 600); };
     this.registerEvent(this.app.metadataCache.on('changed', (f) => { const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter; if ((fm && (fm.type === 'wiki' || fm.type === SW_TYPE)) || f.name === '_project.md' || (this._wkTypes && this._wkTypes.has(f.path))) bump(); this._wkTypes = this._wkTypes || new Set(); if (fm && fm.type === 'wiki') this._wkTypes.add(f.path); else this._wkTypes.delete(f.path); }));
     this.registerEvent(this.app.vault.on('rename', bump));
     this.registerEvent(this.app.vault.on('delete', bump));
@@ -2723,7 +2693,7 @@ class WritersDenSettings extends PluginSettingTab {
     new Setting(containerEl).setName('Suggest missing wiki entries').setDesc('In the Wiki tab, names that your chapters use again and again but that have no entry are listed, greyed out, under Characters. The timeline’s own characters and locations with no entry are listed too. Click one to make its note.')
       .addToggle((t) => t.setValue(s.wiki.hints !== false).onChange(async (v) => { s.wiki.hints = v; await p.saveSettings(); for (const l of p.app.workspace.getLeavesOfType(WK_VIEW)) if (l.view instanceof WikiView) l.view.draw(); }));
     new Setting(containerEl).setName('Underline color').setDesc('One color: every wiki name gets the accent underline. By category: characters, locations, events and the rest each get their own color. Like the timeline: a character or location takes the color it has in the Timeline.')
-      .addDropdown((dd) => dd.addOption('one', 'One color').addOption('category', 'By category').addOption('timeline', 'Like the timeline').setValue(['category', 'timeline'].includes(s.wiki.underline) ? s.wiki.underline : 'one').onChange(async (v) => { s.wiki.underline = v; await p.saveSettings(); p._wk = null; p.refreshWiki(); }));
+      .addDropdown((dd) => dd.addOption('one', 'One color').addOption('category', 'By category').addOption('timeline', 'Like the timeline').setValue(['category', 'timeline'].includes(s.wiki.underline) ? s.wiki.underline : 'one').onChange(async (v) => { s.wiki.underline = v; await p.saveSettings(); p.wn.forget(); p.refreshWiki(); }));
     new Setting(containerEl).setName('Templates for new wiki notes').setDesc('What a new wiki note starts with, by category: headings, a checklist, anything. It goes below the note’s properties. Leave a box empty for an empty note.').setHeading();
     s.wiki.templates = s.wiki.templates && typeof s.wiki.templates === 'object' ? s.wiki.templates : {};
     const extra = Object.values(s.wiki.cats || {}).flat().concat(Object.keys(s.wiki.templates), p.allProjects().flatMap((pr) => p.wikiEntryList(pr.path).map((x) => x.key)));   // every category in use, in any project
