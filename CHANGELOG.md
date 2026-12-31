@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Sections can follow each other in an export.** The export window has a new switch, *Start each chapter on a new page* (Word and PDF). It is on for books and off for academic papers, and each project remembers your choice. The reference list still starts on a new page. ([#167](https://github.com/erankatz2020/writers-den/issues/167))
+- **Two kinds instead of one.** *New project* now offers *Academic paper* and *Non-fiction or academic book*. The book has chapters, and the same reference styles and sources.
+- **Sources at @ in the Manuscript.** Type @ in a chapter on the Manuscript page and your sources are listed, with the same keys as in a note. ([#168](https://github.com/erankatz2020/writers-den/issues/168))
 - **Cardstack fixes.** Cards without a colour can be read in a dark theme, a click right on the icon of a card's buttons counts, and a cards note made on Windows opens with its cards.
 
 ## 1.3.2

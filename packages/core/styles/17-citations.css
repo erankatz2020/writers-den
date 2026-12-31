@@ -58,3 +58,7 @@
 .wr-ms-pv-page .notes { margin-top: 1.5em; padding-top: .5em; border-top: 1px solid var(--wd-background-modifier-border); font-size: .88em; }
 .wr-ms-pv-page .notes-h { font-weight: 600; text-indent: 0; }
 
+/* the sources listed at @ in a Manuscript chapter */
+.wr-ms-sug { position: fixed; z-index: 100; width: 360px; max-width: calc(100vw - 16px); max-height: 300px; overflow-y: auto; padding: 4px; background: var(--wd-background-primary); border: 1px solid var(--wd-background-modifier-border); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); }
+.wr-ms-sug-row { padding: 5px 9px; border-radius: 5px; cursor: pointer; }
+.wr-ms-sug-row.is-selected { background: var(--wd-background-modifier-hover); }
