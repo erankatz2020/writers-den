@@ -28,6 +28,9 @@ function sections(actions) {
       slider('Line spacing', '', 'lineHeight', 1, 2.4, 0.1),
       input('Writing font', 'Any font installed on your computer, e.g. Palatino, Menlo or Arial Hebrew. Empty = the default.', 'font', 'Georgia'),
     ]],
+    ['App', 'Pictures and tables', 'How a note shows what is not plain text. The note itself stays Markdown.', [
+      toggle('Show pictures, tables and embedded notes', 'Click a picture or an embedded note to change its Markdown, and a cell of a table to write in it. Off: they stay as written.', 'embeds'),
+    ]],
     ['App', 'Keyboard shortcuts', 'Click a shortcut, then press the new keys. Esc cancels, Backspace leaves it with none.',
       SHORTCUTS.map((s) => ({ type: 'keys', name: s.name, desc: '', id: s.id, group: s.group }))],
     ['Writing room', 'Focus and typewriter', 'How the page behaves while you write.', [
@@ -47,6 +50,20 @@ function sections(actions) {
     ['Writing room', 'Page frame', 'The text as a sheet on a darker background. Works with any paper.', [
       toggle('Page frame', '', 'pageLook'),
       toggle('Justify text on the page', 'Page frame only: even left and right edges, like a printed page.', 'pageJustify'),
+    ]],
+    ['Writing room', 'Bottom bar', 'The buttons on the bar under the page. What you leave out is still in the menus.', [
+      toggle('Band', 'Focus band on or off.', 'bar.band'),
+      toggle('Glow', 'Lamp glow on or off.', 'bar.glow'),
+      toggle('Type', 'Typewriter scrolling on or off.', 'bar.type'),
+      toggle('Paper', 'Change the paper. It is also in Settings > Appearance.', 'bar.paper'),
+      toggle('Page', 'Page frame on or off.', 'bar.page'),
+      toggle('Hemingway', 'Hemingway mode on or off.', 'bar.hemingway'),
+      toggle('Prose', 'Prose check on or off.', 'bar.prose'),
+      toggle('Wiki', 'Underlined wiki names on or off.', 'bar.wiki'),
+      toggle('Table', 'Insert a table. It is also in the Edit menu, and in the right-click menu of the page.', 'bar.table'),
+      toggle('Cite', 'Insert a citation. It shows only once you have sources.', 'bar.cite'),
+      toggle('Zen', 'Zen on or off.', 'bar.zen'),
+      toggle('Session', 'The writing session: its timer and word count.', 'sessionChip'),
     ]],
     ['Writing room', 'Zen', 'Hide everything but the page. Turn it on from the View menu; Esc comes back.', [
       toggle('Zen hides the sidebars', '', 'zenHidesSidebars'),
@@ -76,8 +93,7 @@ function sections(actions) {
       toggle('Filler words (English)', '', 'prose.fill'),
       toggle('Doubled words', '', 'prose.dup'),
     ]],
-    ['Writing tools', 'Session and word goal', 'The timer and countdown are in the session panel: click Session on the bar under the page.', [
-      toggle('Show the session on the bar', 'The timer and the word count.', 'sessionChip'),
+    ['Writing tools', 'Session and word goal', 'The timer and countdown are in the session panel: click Session on the bar under the page, or View > Writing Session.', [
       number('Word goal', '0 = no goal. Counts words added to your chapters; deleted words count against it.', 'goalWords', '0'),
       choice('Goal counts', '', 'goalScope', [['day', 'Words today'], ['session', 'Words this session']]),
       toggle('Keep a writing log', 'Words and minutes per day, saved in each book as _writing-log.md.', 'logEnabled'),

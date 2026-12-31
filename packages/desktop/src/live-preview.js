@@ -3,6 +3,9 @@
 // shows again. previewRanges() decides (and is what the tests read); the plugin below only draws it.
 const { ViewPlugin, Decoration, WidgetType, EditorView } = require('@codemirror/view');
 const { syntaxTree } = require('@codemirror/language');
+const { exFindImages } = require('../../core/src/logic/export');
+const { embedWidget, refreshEmbeds, widgetClicks } = require('./embeds');
+const { tables } = require('./tables');
 
 const WIKI = /(!?)\[\[([^[\]\n]+)\]\]/g;
 const PAIRS = [[/==(?=\S)([^\n]*?[^\s=])==/g, 2, 2, 'wd-highlight'], [/<u>([^\n]*?)<\/u>/g, 3, 4, 'wd-underline']];
@@ -16,7 +19,7 @@ function frontmatterEnd(doc) {
 
 /**
  * What to draw between `from` and `to`: { type: 'line', from, cls }, { type: 'mark', from, to, cls, link? },
- * { type: 'hide', from, to }, { type: 'bullet', from, to }, { type: 'task', from, to, done }, { type: 'rule', from, to }.
+ * { type: 'hide', from, to }, { type: 'embed', from, to, img, shown } (a picture or an embedded note; shown: its Markdown shows), { type: 'bullet', from, to }, { type: 'task', from, to, done }, { type: 'rule', from, to }.
  * Nothing is revealed while the editor does not have the focus.
  */
 function previewRanges(state, from = 0, to = state.doc.length, focused = true) {
@@ -47,13 +50,17 @@ function previewRanges(state, from = 0, to = state.doc.length, focused = true) {
       const a = line.from + m.index, b = a + m[0].length;
       if (inCode(a, b)) continue;
       wiki.push([a, b]);
-      if (m[1]) continue;   // an embed stays as written for now
+      if (m[1]) continue;   // a picture or an embed, below
       const bar = m[2].indexOf('|');
       const target = bar < 0 ? m[2] : m[2].slice(0, bar);
       const shown = touches(a, b);
       const textFrom = shown ? a + 2 : a + 2 + (bar < 0 ? 0 : bar + 1);
       mark(textFrom, b - 2, 'wd-link', shown ? null : target);
       if (!shown) { hide(a, textFrom); hide(b - 2, b); }
+    }
+    if (line.text.includes('![')) for (const x of exFindImages(line.text)) {
+      const a = line.from + x.from, b = line.from + x.to;
+      if (!inCode(a, b)) out.push({ type: 'embed', from: a, to: b, img: x.img, shown: touches(a, b) });
     }
     for (const [re, open, close, cls] of PAIRS) {
       re.lastIndex = 0;
@@ -149,13 +156,20 @@ class Task extends WidgetType {
   ignoreEvent() { return true; }
 }
 
-function build(view) {
+function build(view, embeds) {
   const list = [];
   for (const { from, to } of view.visibleRanges) {
     for (const r of previewRanges(view.state, from, to, view.hasFocus)) {
       if (r.type === 'line') list.push(Decoration.line({ class: r.cls }).range(r.from));
       else if (r.type === 'mark') list.push(Decoration.mark({ class: r.cls, attributes: r.link ? { 'data-link': r.link } : undefined }).range(r.from, r.to));
-      else {
+      else if (r.type === 'embed') {
+        const got = embeds && embeds.on() ? embedWidget(embeds, r.img) : null;
+        if (!got) continue;
+        if (got.why) { list.push(Decoration.mark({ class: 'wd-embed-missing', attributes: { title: got.why } }).range(r.from, r.to)); continue; }
+        // One widget after the Markdown, which hides away from the caret: the picture is not drawn again when it shows.
+        if (!r.shown) list.push(Decoration.replace({}).range(r.from, r.to));
+        list.push(Decoration.widget({ widget: got.widget, side: 1 }).range(r.to));
+      } else {
         const widget = r.type === 'bullet' ? new Bullet() : r.type === 'rule' ? new Rule() : r.type === 'task' ? new Task(r.done) : undefined;
         list.push(Decoration.replace({ widget }).range(r.from, r.to));
       }
@@ -164,16 +178,17 @@ function build(view) {
   return Decoration.set(list, true);
 }
 
-const plugin = ViewPlugin.fromClass(class {
-  constructor(view) { this.decorations = build(view); }
+const plugin = (embeds) => ViewPlugin.fromClass(class {
+  constructor(view) { this.decorations = build(view, embeds); }
   update(u) {
-    if (u.docChanged || u.viewportChanged || u.selectionSet || u.focusChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) this.decorations = build(u.view);
+    if (u.docChanged || u.viewportChanged || u.selectionSet || u.focusChanged || syntaxTree(u.startState) !== syntaxTree(u.state) || u.transactions.some((t) => t.effects.some((e) => e.is(refreshEmbeds)))) this.decorations = build(u.view, embeds);
   }
 }, { decorations: (v) => v.decorations });
 
-/** onLink(target) opens the note a [[link]] names: a click on the shown link, or Cmd/Ctrl+click while it is source. */
-function livePreview({ onLink = () => {} } = {}) {
-  return [plugin, EditorView.domEventHandlers({
+/** onLink(target) opens the note a [[link]] names: a click on the shown link, or Cmd/Ctrl+click while it is source.
+ * embeds (embeds.js): shows the note's pictures, tables and embedded notes. */
+function livePreview({ onLink = () => {}, embeds = null } = {}) {
+  return [plugin(embeds), embeds ? [tables(embeds), widgetClicks] : [], EditorView.domEventHandlers({
     mousedown(e, view) {
       if (e.button !== 0 || !e.target.closest) return false;
       const el = e.target.closest('.wd-link');

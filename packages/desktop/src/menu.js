@@ -33,6 +33,7 @@ function setMenu(saved) {
       item('Add a Task About Selection…', 'comment-task'),
       item('Send Selection to Notepad', 'send-notepad'),
       { type: 'separator' },
+      item('Insert Table…', 'insert-table'),
       item('Insert Citation…', 'cite'),
       item('Insert Citation: Smith (2020)…', 'cite-narrative'),
       item('Reference Library…', 'cite-library'),

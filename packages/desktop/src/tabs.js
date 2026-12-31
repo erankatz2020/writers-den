@@ -4,6 +4,9 @@ const { createDocuments } = require('./documents');
 const { newState, EditorView } = require('./editor');
 const { placeOf } = require('../../core/src/editor/comment-marks');
 const { linkOptions } = require('./link-suggest');
+const { createEmbeds, createPictures, refreshEmbeds } = require('./embeds');
+const { forCell, insertTable } = require('./tables');
+const { formatKey } = require('./format');
 
 const WORDS = {
   changed: 'This note was changed outside the app, and you have changes that are not saved.',
@@ -23,13 +26,20 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
   const tabs = [];
   let active = null;
 
+  const pictures = createPictures(vault.files, window);
+  const embedsFor = (doc) => createEmbeds({
+    files: vault.files, pictures, source: () => doc.file.path, on: () => !editor.settings || editor.settings().embeds !== false,
+    open: (file) => (openNote || openFile)(file).catch((e) => console.error(e)), follow: (target, path) => follow(target, { path }),
+    menu: editor.menu, blocked: editor.blocked, formatKey: (e) => formatKey(e, editor.settings && editor.settings().keys),
+  });
+
   const docs = createDocuments(vault.files, { onState: () => draw(), onReload: reload });
 
   const stateFor = (tab) => newState(tab.doc.text(), (state) => {
     tab.state = state;
     const text = state.doc;
     docs.change(tab.doc, () => text.toString());
-  }, { onLink: (target) => follow(target, tab.doc.file), notes: () => linkOptions(vault.files, tab.doc.file), extensions: editor.extensions, complete: editor.complete, settings: editor.settings, buttons: editor.buttons });
+  }, { onLink: (target) => follow(target, tab.doc.file), embeds: embedsFor(tab.doc), notes: (withPictures) => linkOptions(vault.files, tab.doc.file, withPictures), extensions: editor.extensions, complete: editor.complete, settings: editor.settings, buttons: editor.buttons });
 
   // A [[link]] opens the note it names, if there is one.
   function follow(target, source) {
@@ -167,7 +177,20 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     draw();
   }
 
-  vault.files.onChange((type, file) => { docs.changed(type, file).catch((e) => console.error(e)); });
+  // The pictures and embedded notes of every open note are looked up again: the setting, or a file, changed.
+  let looking = 0;
+  function redrawEmbeds() {
+    const effects = refreshEmbeds.of(null);
+    for (const tab of tabs) if (tab.doc && tab !== active) tab.state = tab.state.update({ effects }).state;
+    if (active && active.doc) view.dispatch({ effects });
+  }
+  vault.files.onChange((type, file) => {
+    docs.changed(type, file).catch((e) => console.error(e));
+    if (file.children || (active && active.doc && active.doc.file === file && type === 'modify')) return;   // the note in front, just saved
+    if (type === 'delete') pictures.drop(file.path);
+    window.clearTimeout(looking);
+    looking = window.setTimeout(redrawEmbeds, 150);
+  });
   draw();
 
   // Open a note with the caret at its very end, ready to carry on.
@@ -179,7 +202,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
   // Text from the Notepad, put where the caret is. False when no note is showing.
   function insert(text) {
     if (!active || !active.doc) return false;
-    view.dispatch(view.state.replaceSelection(text), { scrollIntoView: true });
+    view.dispatch(view.state.replaceSelection(forCell(view, text)), { scrollIntoView: true });
     view.focus();
     return true;
   }
@@ -215,11 +238,15 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     activeText: () => (active && active.doc ? view.state.doc.toString().replace(/^---\n[\s\S]*?\n---\n?/, '') : ''),
     toEnd: () => { if (active && active.doc) { view.dispatch({ selection: { anchor: view.state.doc.length }, scrollIntoView: true }); view.focus(); } },
     insert,
+    // A new table where the caret is, and where on the screen that is.
+    insertTable: (rows, cols) => { if (active && active.doc) insertTable(view, rows, cols); },
+    caretBox: () => view.coordsAtPos(view.state.selection.main.head),
     selection: () => { const r = view.state.selection.main; return active && active.doc ? view.state.sliceDoc(r.from, r.to) : ''; },
     // Which place in the note the selected text is, for a comment on it.
     selectionPlace: () => { const r = view.state.selection.main; return active && active.doc ? placeOf(view.state.doc.toString(), r.from, r.to) : ''; },
     editorTarget,
     repaint,
+    redrawEmbeds,
     openSelecting,
     activeFile: () => (active && active.doc ? active.doc.file : null),
     openView,
@@ -240,7 +267,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
       const left = tabs.flatMap((tab) => (tab.view && tab.view.unsaved ? tab.view.unsaved() : []));
       return left.concat(await docs.flush());
     },
-    destroy() { docs.stop(); view.destroy(); el.empty(); },
+    destroy() { window.clearTimeout(looking); pictures.clear(); docs.stop(); view.destroy(); el.empty(); },
   };
 }
 

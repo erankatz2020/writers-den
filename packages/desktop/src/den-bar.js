@@ -17,7 +17,7 @@ function createDenBar(el, { settings, modes, prose, session, run, citing }) {
   }
 
   function chip(label, on, title, command) {
-    const button = bar.createEl('button', { cls: 'wr-chip' + (on ? ' is-on' : ''), text: label, attr: { title, 'aria-pressed': String(!!on) } });
+    const button = bar.createEl('button', { cls: 'wr-chip' + (on ? ' is-on' : ''), text: label, attr: { title, 'data-run': command, 'aria-pressed': String(!!on) } });
     button.addEventListener('mousedown', (e) => e.preventDefault());   // the caret stays in the text
     button.addEventListener('click', () => run(command));
     return button;
@@ -28,25 +28,35 @@ function createDenBar(el, { settings, modes, prose, session, run, citing }) {
     const s = settings.get(), paper = s.paper || 'auto';
     for (const mode of ['hover', 'show', 'hide']) bar.ownerDocument.body.classList.toggle('wr-zenbar-' + mode, (s.zenBar || 'hover') === mode);
     bar.empty();
-    chip('Band', s.frame, 'Focus band on or off', 'toggle-band');
-    chip('Glow', s.glow.on, 'Lamp glow on or off', 'toggle-glow');
-    chip('Type', s.typewriter, 'Typewriter scrolling on or off', 'toggle-typewriter');
-    sep();
-    chip('Paper: ' + paper, paper !== 'auto', 'Change the paper: auto, Lamplight, Parchment, Library', 'next-paper');
-    chip('Page', s.pageLook, 'Page frame on or off', 'toggle-page');
-    sep();
-    chip('Hemingway', modes.forward, 'Hemingway on or off: the draft only goes forward', 'toggle-hemingway');
-    chip(prose.label(), s.prose.on, 'Prose check on or off (right-click: what the colours mean)', 'toggle-prose')
-      .addEventListener('contextmenu', (e) => { e.preventDefault(); run('prose-legend'); });
-    chip('Wiki', s.wiki.on, 'Underline the names of wiki entries, on or off', 'toggle-wiki');
-    if (citing()) chip('Cite', false, 'Insert a citation at the cursor', 'cite');
-    sep();
-    chip('Zen', modes.zen, 'Zen on or off: only the page', 'toggle-zen');
+    // The writer chooses the buttons (Settings > Bottom bar); a line stands between the groups that are left.
+    let first = true;
+    for (const group of [
+      [['band', 'Band', s.frame, 'Focus band on or off', 'toggle-band'],
+        ['glow', 'Glow', s.glow.on, 'Lamp glow on or off', 'toggle-glow'],
+        ['type', 'Type', s.typewriter, 'Typewriter scrolling on or off', 'toggle-typewriter']],
+      [['paper', 'Paper: ' + paper, paper !== 'auto', 'Change the paper: auto, Lamplight, Parchment, Library', 'next-paper'],
+        ['page', 'Page', s.pageLook, 'Page frame on or off', 'toggle-page']],
+      [['hemingway', 'Hemingway', modes.forward, 'Hemingway on or off: the draft only goes forward', 'toggle-hemingway'],
+        ['prose', prose.label(), s.prose.on, 'Prose check on or off (right-click: what the colours mean)', 'toggle-prose'],
+        ['wiki', 'Wiki', s.wiki.on, 'Underline the names of wiki entries, on or off', 'toggle-wiki'],
+        ['table', 'Table', false, 'Insert a table under this paragraph', 'insert-table'],
+        citing() && ['cite', 'Cite', false, 'Insert a citation at the cursor', 'cite']],
+      [['zen', 'Zen', modes.zen, 'Zen on or off: only the page', 'toggle-zen']],
+    ]) {
+      const shown = group.filter((c) => c && s.bar[c[0]] !== false);
+      if (shown.length && !first) sep();
+      for (const [id, ...rest] of shown) {
+        first = false;
+        const button = chip(...rest);
+        if (id === 'prose') button.addEventListener('contextmenu', (e) => { e.preventDefault(); run('prose-legend'); });
+      }
+    }
     bar.createSpan({ cls: 'wr-bar-right' }).appendChild(sessionButton);
     tick();
   }
 
   return {
+    chipFor: (command) => bar.querySelector('[data-run="' + command + '"]'),
     draw, tick, sessionButton,
     // Only under a note: the other screens have no page to dress.
     show(on) { bar.toggle(on); if (on) draw(); },

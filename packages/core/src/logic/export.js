@@ -45,6 +45,8 @@ function exImage(raw, wiki, alt, url) {
   }
   return img;
 }
+// The pictures and embeds written in a line: [{ from, to, img }].
+const exFindImages = (line) => [...String(line).matchAll(EX_IMG)].map((m) => ({ from: m.index, to: m.index + m[0].length, img: exImage(m[0], m[1], m[2], m[3]) }));
 const exImgName = (img) => { const n = img.web ? img.target : img.target.split('/').pop(); return n.length > 60 ? n.slice(0, 57) + '…' : n; };
 // Text -> runs of { text, b, i }, and { text: '', img } for a picture.
 function exInline(src) {
@@ -526,4 +528,4 @@ function exEpub(book, uuid) {
   ]);
 }
 
-module.exports = { exEpub, EX_CRC, EX_CSS, EX_FORMATS, FN_RE, exBlocks, exBlocksHtml, exBook, exChapter, exCrc, exDocx, exEsc, exFlatten, exFnCtx, exFnTake, exFootnotes, exHtmlDoc, exInline, exIsRtl, exMarkdown, exNoFn, exNotes, exNotesHtml, exPicInfo, exPictures, exPlain, exImgName, exDataUri, exRunsHtml, exRunsText, exStrip, exZip };
+module.exports = { exEpub, EX_CRC, EX_CSS, EX_FORMATS, EX_RULE, FN_RE, exBlocks, exBlocksHtml, exBook, exCells, exChapter, exCrc, exDocx, exEsc, exFindImages, exFlatten, exFnCtx, exFnTake, exFootnotes, exHtmlDoc, exInline, exIsRtl, exMarkdown, exNoFn, exNotes, exNotesHtml, exPicInfo, exPictures, exPlain, exImgName, exDataUri, exRunsHtml, exRunsText, exStrip, exZip };

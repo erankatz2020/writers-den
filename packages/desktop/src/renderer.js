@@ -5,6 +5,8 @@ const { createPaper } = require('./paper');
 const { createWritingRoom } = require('./writing-room');
 const { createModes } = require('./modes');
 const { createDenBar } = require('./den-bar');
+const { pickTable } = require('./table-picker');
+const { pageMenu } = require('./page-menu');
 const { createProse } = require('./prose');
 const { createSession } = require('./session');
 const { createWikiNames } = require('./wiki-names');
@@ -36,13 +38,16 @@ let room = null, modes = null, denBar = null, prose = null, session = null, wiki
 const paper = createPaper(window, () => { if (room) room.apply(); });
 
 const page = document.body.createDiv({ cls: 'wd-app' });
-let vault = null, tabs = null, list = null, home = null, layout = null, finder = null, exportBook = null, cards = null, citeCommand = null, showSettings = null, toggleLook = null, showWriting = null;
+let vault = null, tabs = null, list = null, home = null, layout = null, finder = null, exportBook = null, cards = null, citeCommand = null, showSettings = null, toggleLook = null, showWriting = null, newTable = null;
 
 // One card for the window, whichever library is open; the check at the start runs once.
 const updateCard = createUpdateCard(document, { updates: window.library.updates, notice: createPopups(document, { setIcon }).notice });
 let lookedForUpdate = false;
 
+const APP = "Writer's Den";
+
 function message(text) {
+  document.title = APP;
   page.empty();
   const box = page.createDiv({ cls: 'wd-empty' }).createDiv();
   box.createDiv({ text });
@@ -50,7 +55,7 @@ function message(text) {
 }
 
 function welcome() {
-  message("Writer's Den").createEl('button', { cls: 'wd-open', text: 'Open library folder…' }).addEventListener('click', choose);
+  message(APP).createEl('button', { cls: 'wd-open', text: 'Open library folder…' }).addEventListener('click', choose);
 }
 
 async function openLibrary(folder) {
@@ -59,7 +64,7 @@ async function openLibrary(folder) {
   if (home) home.close();
   if (tabs) tabs.destroy();
   if (layout) layout.destroy();
-  tabs = null; home = null; layout = null; finder = null; exportBook = null; citeCommand = null; showSettings = null; showWriting = null;
+  tabs = null; home = null; layout = null; finder = null; exportBook = null; citeCommand = null; showSettings = null; showWriting = null; newTable = null;
   if (modes) { modes.destroy(); modes = null; }
   if (denBar) { denBar.destroy(); denBar = null; }
   if (prose) { prose.destroy(); prose = null; }
@@ -103,6 +108,7 @@ async function openLibrary(folder) {
     else if (file) { const folder = host.project.folderOf(file); if (folder) context = folder.path; }
     else context = home.projectPath;
     if (context && !next.files.get(context)) context = null;
+    document.title = APP + (context ? ' — ' + context.split('/').pop() : '');   // which book this is, in the window's title
     // Outside any book there is no tree, so the plain list of notes stands in. The Library has the page to itself.
     const listed = !context && !!file;
     tree.toggle(!!context);
@@ -179,7 +185,17 @@ async function openLibrary(folder) {
   });
   wikiNames = createWikiNames({ win: window, settings, host, files: next.files, tabs: () => tabs, openNote });
   comments = createComments({ host, tabs: () => tabs, page: manuscript });
-  tabs = createTabs(main, next, { openNote, editor: { settings: () => settings.get(), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions, ...session.extensions, wikiNames.extension, comments.extension], buttons: comments.buttons, complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
+  const rightClick = pageMenu({
+    menu: (e, items) => host.ui.menu(e, items), notice: (text) => host.ui.notice(text), blocked: (e, view) => modes.blocked(e, view),
+    more: (e, selected) => [
+      { separator: true },
+      ...(selected ? comments.buttons.map(([icon, title, , onClick]) => ({ title, icon, onClick })) : []),
+      ...(selected ? [{ separator: true }] : []),
+      { title: 'Insert table…', icon: 'table', onClick: () => { tabs.focus(); newTable({ left: e.clientX, top: e.clientY, bottom: e.clientY }); } },
+      ...(settings.get().cite.on && host.cite.loaded() ? [{ title: 'Insert citation…', icon: 'quote', onClick: () => { tabs.focus(); citeCommand('cite'); } }] : []),
+    ],
+  });
+  tabs = createTabs(main, next, { openNote, editor: { settings: () => settings.get(), menu: (e, items) => host.ui.menu(e, items), blocked: (e, view) => modes.blocked(e, view), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions, ...session.extensions, wikiNames.extension, comments.extension, rightClick], buttons: comments.buttons, complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
     if (!file && !screenTab && shown) home.draw();   // back from a note or a screen: the last lines and counts are new
     shown = file || screenTab;
     // The tabs are still changing hands while this runs; look once they have.
@@ -190,6 +206,7 @@ async function openLibrary(folder) {
   room = createWritingRoom(tabs.pane, settings, window);
   denBar = createDenBar(main, { settings, modes, prose, session, run: (name) => {
     if (name === 'cite') citeCommand(name);
+    else if (name === 'insert-table') newTable(denBar.chipFor(name).getBoundingClientRect());
     else if (name === 'prose-legend') prose.legend();
     else toggleLook(name);
   }, citing: () => !!(settings.get().cite.on && host.cite.loaded()) });
@@ -205,6 +222,13 @@ async function openLibrary(folder) {
     if (document.querySelector('.modal-container')) return;
     Promise.resolve(name === 'writing-log' ? host.openLog() : host.openHistory()).catch((e) => console.error(e));
   };
+  // Insert Table: the size is asked for beside the button, or beside the caret.
+  newTable = (at) => {
+    if (document.querySelector('.modal-container')) return;
+    const file = tabs.activeFile();
+    if (!file) { host.ui.notice('Open a chapter in a tab of its own first, then insert the table.'); return; }
+    pickTable(document, at || tabs.caretBox() || tabs.pane.getBoundingClientRect(), (rows, cols) => { if (tabs.activeFile() === file) tabs.insertTable(rows, cols); });
+  };
   citeCommand = (name) => {
     if (document.querySelector('.modal-container')) return;
     if (name === 'cite' || name === 'cite-narrative') host.citations.open(name === 'cite-narrative').catch(failed);
@@ -218,6 +242,7 @@ async function openLibrary(folder) {
     paper.use(settings.get());
     room.apply();
     if (path === 'keys') { window.library.setKeys(settings.get().keys); findTitle(); }
+    if (path === 'embeds') tabs.redrawEmbeds();
     if (path.startsWith('cite.')) host.citations.repaint();
     screens.changed();
     sidebars();
@@ -318,6 +343,7 @@ window.library.onCommand((name) => {
   if (name.startsWith('writing-') && showWriting) showWriting(name);
   if (comments && comments.run[name] && !document.querySelector('.modal-container')) comments.run[name]();
   if (name === 'save') tabs.saveActive();
+  if (name === 'insert-table' && newTable) newTable();
   if (name.startsWith('cite') && citeCommand) citeCommand(name);
   if (name === 'export' && exportBook) exportBook().catch(failed);
   if (name === 'find' && finder) finder.find();
