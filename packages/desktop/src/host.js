@@ -274,7 +274,11 @@ function createDesktopHost({ vault, settings, doc, app }) {
 
     pluginDir: () => '.writers-den',
     http: { get: (url, headers) => app.zoteroGet(url, headers) },
-    editor: { fileOf: () => app.activeFile(), activeFile: () => app.activeFile(), livePreview: () => true, pane: () => (app.pane ? app.pane() : null) },
+    editor: {
+      fileOf: (view) => (app.fileOf ? app.fileOf(view) : app.activeFile()), activeFile: () => app.activeFile(), livePreview: () => true,
+      pane: (view) => (app.pane ? app.pane(view) : null),   // the writing modes are for a note, not for the Manuscript's chapters
+      chapterBox: app.chapterBox,
+    },
   });
 
   host.replace = createReplace(host);

@@ -288,3 +288,27 @@ test('a comment on a name that comes up often is painted on the one picked, and 
   assert.equal(ui.revealPassage('Book/Ch1.md', ui.comments()[0].c), true);
   assert.deepEqual(sel, [21, 25]);
 });
+
+test('a host with an editor for chapters gets the page through it, and the page takes it as its text box', async () => {
+  const boxes = [];
+  const chapterBox = (parent, o) => {
+    const box = { o, value: o.text, selectionStart: 0, selectionEnd: 3, painted: 0, closed: false, sync(t) { this.value = t; }, insert(t) { this.value += t; o.onInput(); }, reveal(at) { this.at = at; }, repaint() { this.painted++; }, close() { this.closed = true; } };
+    boxes.push(box);
+    return box;
+  };
+  const { host, el, ui } = await open(FILES(), { editor: { chapterBox } });
+  assert.equal(el.byClass('wr-ms-ta').length, 0);
+  assert.deepEqual(boxes.map((b) => [b.o.file().path, b.value]), [['Book/Ch1.md', 'One two three.'], ['Book/Ch2.md', 'Four five six seven.']]);
+  boxes[0].o.onFocus();
+  assert.equal(ui.selection().text, 'One');
+  assert.equal(ui.insert(' More.'), true);
+  await ui.flush();
+  assert.match(text(host, 'Book/Ch1.md'), /One two three\. More\.$/);
+  await elsewhere(host, 'Book/Ch2.md', 'Changed.');
+  await ui.refresh();
+  assert.equal(boxes[1].value, 'Changed.');
+  assert.equal(ui.revealPassage('Book/Ch2.md', { passage: 'Changed' }), true);
+  assert.deepEqual([boxes[1].at.from, boxes[1].at.to], [0, 7]);
+  ui.close();
+  assert.ok(boxes.every((b) => b.closed && b.painted));
+});

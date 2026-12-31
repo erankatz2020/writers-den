@@ -157,6 +157,9 @@
  * @property {() => (FileRef|null)} activeFile            The note in front, for an editor that does not say.
  * @property {(view:any) => boolean} livePreview          Is the editor showing formatted text rather than the source?
  * @property {(view:any) => (HTMLElement|null)} pane      The pane the editor is in (writing modes mark it with classes).
+ * @property {(parent:HTMLElement, o:{file:() => FileRef, text:string, onInput:() => void, onFocus:() => void, onBlur:() => void}) => any} [chapterBox]   An editor for one chapter
+ *   of the Manuscript page, where the host has one; without it the page uses a plain text box. It has a text box's value, selectionStart, selectionEnd, setSelectionRange and focus, and
+ *   el, sync(text) (the file changed elsewhere), insert(text), reveal({from, to}|null), repaint() and close().
  *
  * @typedef {object} HostSettings
  * @property {() => any} get    The live settings object.

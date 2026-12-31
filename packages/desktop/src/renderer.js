@@ -146,11 +146,13 @@ async function openLibrary(folder) {
     zoteroGet: (url, headers) => io.zoteroGet(url, headers),
     flushLog: () => (session ? session.flush() : Promise.resolve()),
     // The note in front, or the chapter box last typed in on the Manuscript page.
-    editorTarget: () => { const page = manuscript(); return page ? (page.lastTa && page.lastTa.isConnected ? { ta: page.lastTa } : null) : tabs ? tabs.editorTarget() : null; },
+    editorTarget: () => { const page = manuscript(); return page ? (page.lastTa && page.lastTa.isConnected ? page.lastTa.target() : null) : tabs ? tabs.editorTarget() : null; },
     citingFile: () => { const page = manuscript(); return page ? page.file : tabs.activeFile(); },
     repaint: () => { if (tabs) tabs.repaint(); if (screens && screens.manuscript()) screens.manuscript().fitAll(); if (denBar) denBar.draw(); },
     hoverAt: (el) => { if (cards) cards.citeHoverAt(el); },
-    pane: () => (tabs ? tabs.pane : null),
+    pane: (view) => (tabs && !tabs.isChapter(view) ? tabs.pane : null),
+    fileOf: (view) => tabs.fileOf(view),
+    chapterBox: (parent, o) => tabs.chapterBox(parent, o),
   } });
   home = new HomeUI(host, screen, {
     retitle: () => { tabs.redraw(); sidebars(); },
@@ -208,7 +210,7 @@ async function openLibrary(folder) {
       ...(settings.get().cite.on && host.cite.loaded() ? [{ title: 'Insert citation…', icon: 'quote', onClick: () => { tabs.focus(); citeCommand('cite'); } }] : []),
     ],
   });
-  tabs = createTabs(main, next, { openNote: follow, editor: { isScript: scripts.isScript, pasteInCell: addPictures.pasteInCell, settings: () => settings.get(), menu: (e, items) => host.ui.menu(e, items), blocked: (e, view) => modes.blocked(e, view), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions, ...session.extensions, wikiNames.extension, comments.extension, scripts.extensions, addPictures.extension, rightClick], buttons: comments.buttons, complete: [host.citations.complete, scripts.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
+  tabs = createTabs(main, next, { openNote: follow, editor: { chapterExtensions: [citeExtension(host, host.citations.editorHooks), wikiNames.extension, comments.extension, scripts.extensions, addPictures.extension, rightClick], isScript: scripts.isScript, pasteInCell: addPictures.pasteInCell, settings: () => settings.get(), menu: (e, items) => host.ui.menu(e, items), blocked: (e, view) => modes.blocked(e, view), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions, ...session.extensions, wikiNames.extension, comments.extension, scripts.extensions, addPictures.extension, rightClick], buttons: comments.buttons, complete: [host.citations.complete, scripts.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
     if (!file && !screenTab && shown) home.draw();   // back from a note or a screen: the last lines and counts are new
     shown = file || screenTab;
     // The tabs are still changing hands while this runs; look once they have.
@@ -238,9 +240,9 @@ async function openLibrary(folder) {
   // Insert Table: the size is asked for beside the button, or beside the caret.
   newTable = (at) => {
     if (document.querySelector('.modal-container')) return;
-    const file = tabs.activeFile();
-    if (!file) { host.ui.notice('Open a chapter in a tab of its own first, then insert the table.'); return; }
-    pickTable(document, at || tabs.caretBox() || tabs.pane.getBoundingClientRect(), (rows, cols) => { if (tabs.activeFile() === file) tabs.insertTable(rows, cols); });
+    const file = tabs.frontFile();
+    if (!file) { host.ui.notice('Click in a chapter first, then insert the table.'); return; }
+    pickTable(document, at || tabs.caretBox() || tabs.pane.getBoundingClientRect(), (rows, cols) => { if (tabs.frontFile() === file) tabs.insertTable(rows, cols); });
   };
   citeCommand = (name) => {
     if (document.querySelector('.modal-container')) return;
@@ -341,7 +343,7 @@ async function openLibrary(folder) {
 // Insert Picture: the computer's own window asks which.
 const insertPicture = () => {
   if (document.querySelector('.modal-container')) return;
-  if (!tabs.activeFile()) { createPopups(document, { setIcon }).notice('Open a chapter in a tab of its own first, then insert the picture.'); return; }
+  if (!tabs.frontFile()) { createPopups(document, { setIcon }).notice('Click in a chapter first, then insert the picture.'); return; }
   tabs.insertPicture(addPictures).catch((e) => console.error(e));
 };
 // The Script menu. A window already open keeps its own keys.

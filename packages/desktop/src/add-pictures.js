@@ -67,7 +67,7 @@ function createAddPictures({ host, blocked, choose }) {
   let last = 0;
   const read = (list) => Promise.all(list.map(async (f) => ({ name: /^image\.\w+$/i.test(f.name || '') ? '' : f.name || '', data: await f.arrayBuffer() })));
 
-  async function keep(list, note = host.editor.activeFile()) {
+  async function keep(list, note) {
     const { links, refused } = await keepPictures(host, note, await list);
     if (refused.length) host.ui.notice('Could not add ' + refused.join(', ') + '. The app shows PNG, JPEG, GIF, WebP, AVIF, BMP and SVG pictures.', 10000);
     return links;
@@ -77,15 +77,16 @@ function createAddPictures({ host, blocked, choose }) {
   const failed = (e) => { console.error(e); host.ui.notice('The picture could not be added: ' + e.message, 10000); };
 
   async function put(view, list, from, to, userEvent) {
-    const id = ++last, doc = view.state.doc, front = frontmatterEnd(doc);
+    const id = ++last, note = host.editor.fileOf(view), doc = view.state.doc, front = frontmatterEnd(doc);
     // Never inside the properties at the top of the note.
     const end = front ? doc.line(front).to : -1, below = from <= end;
     if (below) from = to = end;
     view.dispatch({ effects: wait.of({ id, from, to }) });
     const before = view.state.selection, started = view.state.doc;
     let links = [];
-    try { links = await keep(list); } catch (e) { failed(e); }
-    const at = (view.state.field(waiting, false) || []).find((w) => w.id === id);
+    try { links = await keep(list, note); } catch (e) { failed(e); }
+    // The note may have been left meanwhile, and a chapter's editor on the Manuscript page may be gone.
+    const at = view.dom.isConnected && (view.state.field(waiting, false) || []).find((w) => w.id === id);
     if (!at) { if (links.length) host.ui.notice('The picture is in the book’s folder, but the note is no longer in front. Type ![[ to add it.'); return; }
     const insert = links.length ? (below ? '\n' : '') + links.join('\n') : null;
     const moved = view.state.doc !== started || !view.state.selection.eq(before);
@@ -138,8 +139,8 @@ function createAddPictures({ host, blocked, choose }) {
     },
     async insert(view) {
       if (inCell(view)) { notInCell(); return; }
-      const note = host.editor.activeFile(), list = await choose();
-      if (!list.length || host.editor.activeFile() !== note) return;
+      const note = host.editor.fileOf(view), list = await choose();
+      if (!list.length || !view.dom.isConnected || host.editor.fileOf(view) !== note) return;
       const { from, to } = view.state.selection.main;
       await put(view, list, from, to, 'input');
     },

@@ -40,7 +40,7 @@ function createScripts({ settings, host, tabs, book, flush, openAtEnd }) {
     if (!at || context.pos !== line.to || at.line.from !== line.from) return null;
     const ctx = suggestContext(at.type, line.text);
     if (!ctx) return null;
-    const folder = host.project.folderOf(host.editor.activeFile()), path = folder ? folder.path : null;
+    const folder = host.project.folderOf(host.editor.fileOf(context.view)), path = folder ? folder.path : null;
     const entries = (key) => (path ? host.wk.wikiEntryList(path) : []).filter((x) => x.key === key).map((x) => ({ name: x.file.basename, aliases: host.wiki.namesOf(x.file).slice(1), path: x.file.path }));
     const { kind, query } = ctx;
     const rows = suggestions(kind, { query, chars: kind === 'character' ? entries('character') : [], locs: kind === 'place' ? entries('location') : [], lines: context.state.doc.toString().split('\n'), line: line.number - 1, canAdd: !!path });
