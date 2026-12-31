@@ -266,6 +266,7 @@ function tables(embeds) {
       if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') { e.preventDefault(); (e.inputType === 'historyUndo' ? undo : redo)(view); }
     });
     for (const type of ['mousedown', 'paste', 'cut']) area.addEventListener(type, stop);
+    area.addEventListener('paste', (e) => { if (!e.defaultPrevented) embeds.pasteInCell(e); });
   }
 
   // The menus. Left and right are as the table is read, so in a right-to-left table "right" is towards the first column.

@@ -8,6 +8,7 @@ const SHORTCUTS = [
   ['italic', 'Formatting', 'Italic', 'CmdOrCtrl+I', 'editor'],
   ['underline', 'Formatting', 'Underline', 'CmdOrCtrl+U', 'editor'],
   ['link', 'Formatting', 'Make a [[link]]', 'CmdOrCtrl+K', 'editor'],
+  ['insert-picture', 'Formatting', 'Insert a picture', ''],
   ['insert-table', 'Formatting', 'Insert a table', 'Shift+CmdOrCtrl+T'],
   ['comment', 'Comments', 'Comment on the selected text', 'Shift+CmdOrCtrl+M'],
   ['comment-task', 'Comments', 'Add a task about the selected text', ''],

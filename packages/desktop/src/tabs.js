@@ -30,7 +30,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
   const embedsFor = (doc) => createEmbeds({
     files: vault.files, pictures, source: () => doc.file.path, on: () => !editor.settings || editor.settings().embeds !== false,
     open: (file) => (openNote || openFile)(file).catch((e) => console.error(e)), follow: (target, path) => follow(target, { path }),
-    menu: editor.menu, blocked: editor.blocked, formatKey: (e) => formatKey(e, editor.settings && editor.settings().keys),
+    menu: editor.menu, blocked: editor.blocked, pasteInCell: editor.pasteInCell, formatKey: (e) => formatKey(e, editor.settings && editor.settings().keys),
   });
 
   const docs = createDocuments(vault.files, { onState: () => draw(), onReload: reload });
@@ -249,7 +249,8 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     activeText: () => (active && active.doc ? view.state.doc.toString().replace(/^---\n[\s\S]*?\n---\n?/, '') : ''),
     toEnd: () => { if (active && active.doc) { view.dispatch({ selection: { anchor: view.state.doc.length }, scrollIntoView: true }); view.focus(); } },
     insert,
-    // A new table where the caret is, and where on the screen that is.
+    // Pictures, or a new table, where the caret is, and where on the screen that is.
+    insertPicture: (add) => (active && active.doc ? add.insert(view) : Promise.resolve()),
     insertTable: (rows, cols) => { if (active && active.doc) insertTable(view, rows, cols); },
     caretBox: () => view.coordsAtPos(view.state.selection.main.head),
     selection: () => { const r = view.state.selection.main; return active && active.doc ? view.state.sliceDoc(r.from, r.to) : ''; },

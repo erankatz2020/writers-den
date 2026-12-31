@@ -4,14 +4,15 @@
 const { EditorView } = require('@codemirror/view');
 
 /** @param {object} o menu(event, items), notice(text), blocked(event) (Hemingway's locks: is this kind of thing locked?),
- * more(event, selected) (the items that are not about the clipboard). */
-function pageMenu({ menu, notice, blocked = () => false, more = () => [] }) {
+ * more(event, selected) (the items that are not about the clipboard), pictures (add-pictures.js). */
+function pageMenu({ menu, notice, blocked = () => false, more = () => [], pictures = null }) {
   // Copy and cut go through the editor, as the keys do.
   const press = (view, what) => { view.focus(); view.dom.ownerDocument.execCommand(what); };
   async function paste(view) {
     view.focus();
     try {
-      const text = await view.dom.ownerDocument.defaultView.navigator.clipboard.readText();
+      const { clipboard } = view.dom.ownerDocument.defaultView.navigator, text = await clipboard.readText();
+      if (!text && pictures) await pictures.pasteFrom(view, clipboard);
       if (text) view.dispatch(view.state.replaceSelection(text.replace(/\r\n?/g, '\n')), { userEvent: 'input.paste', scrollIntoView: true });
     } catch (e) { console.error(e); notice('The clipboard could not be read. Try Paste in the Edit menu.'); }
   }

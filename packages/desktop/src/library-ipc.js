@@ -47,6 +47,11 @@ function serveLibrary() {
     fs.writeFileSync(memory(), JSON.stringify({ folder: r.filePaths[0] }));
     return open(r.filePaths[0]);
   });
+  // Pictures for a note, chosen in the computer's own window: only what the writer picks there is read.
+  ipcMain.handle('library:pictures', async (e) => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Insert picture', buttonLabel: 'Insert', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'svg'] }] });
+    return Promise.all((r.canceled ? [] : r.filePaths).map(async (p) => { const b = await fs.promises.readFile(p); return { name: path.basename(p), data: b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; }));
+  });
   ipcMain.handle('library:call', (e, wanted, method, args) => {
     if (!disk || wanted !== folder) throw new Error('That library folder is no longer open');
     // Handing a file to the computer can run it, so only a PDF goes.

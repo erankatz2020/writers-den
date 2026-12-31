@@ -4,6 +4,7 @@ The release workflow puts a version's part of this file at the top of its releas
 
 ## Unreleased
 
+- **Paste or drag pictures into the page.** A picture you paste, or picture files you drop on the text, are copied into the book's Pictures folder and show in the page. Edit > Insert Picture (also in the right-click menu) lets you choose files. Settings > Pictures and tables has the folder's name.
 - **Scripts.** Screenplays, stage plays and comics are laid out as you write: scene headings, names, dialogue and so on, each in its place. Tab changes what a line is, Return goes on to the next thing, and the line under the page says where you are. Make a script project in New project; the files stay plain text (Fountain).
 - **Names, places and times to pick from.** On a name line the app offers the characters of the Wiki and who already speaks in the scene, with a guess at who answers; on a scene heading, the places of the Wiki and the time of day. A new name can go into the Wiki from the same list.
 - **A Script menu.** New scene, import a script (Final Draft or Fountain), dialogue focus (dims everything but one character's speeches), a character report, and one character's dialogue as a note. Settings > Scripts turns the layout, the keys or the lists off.

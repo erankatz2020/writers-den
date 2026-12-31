@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('library', {
   },
   current: () => ipcRenderer.invoke('library:current'),
   choose: () => ipcRenderer.invoke('library:choose'),
+  choosePictures: () => ipcRenderer.invoke('library:pictures'),
   onChanged: (fn) => { ipcRenderer.on('library:changed', (e, paths) => fn(paths)); },
   onCommand: (fn) => { ipcRenderer.on('app:command', (e, name) => fn(name)); },
   onFlush: (fn) => { ipcRenderer.on('app:flush', () => fn()); },
