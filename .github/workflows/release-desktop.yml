@@ -60,6 +60,9 @@ jobs:
           {
             echo "Writer's Den desktop app $v."
             echo
+            awk -v v="$v" '/^## /{on=($2==v);next} on' packages/desktop/CHANGELOG.md
+            echo "## Which file"
+            echo
             echo "- Mac with Apple Silicon (M1 and later): the mac-arm64.dmg file."
             echo "- Older Intel Mac: the mac-x64.dmg file."
             echo "- Windows: the win-x64.exe file."
