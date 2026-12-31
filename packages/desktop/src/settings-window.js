@@ -93,6 +93,11 @@ function sections(actions) {
       toggle('Filler words (English)', '', 'prose.fill'),
       toggle('Doubled words', '', 'prose.dup'),
     ]],
+    ['Writing tools', 'Scripts', 'For screenplays, stage plays and comics: scenes made in a script project, and any note named .fountain.md or with the property den-type: script. The files stay plain text (Fountain).', [
+      toggle('Show scripts in script layout', 'Scene headings, names, dialogue and so on, each in its place.', 'script.on'),
+      toggle('Tab and Return move between elements', 'Return after a scene heading gives action, after a name gives dialogue. Tab turns the line into the next element; the line under the page says what it is.', 'script.flow'),
+      toggle('Suggest names, places and times', 'On a name line: the characters of the Wiki and who already speaks in the scene. On a scene heading: the places of the Wiki and the time of day.', 'script.suggest'),
+    ]],
     ['Writing tools', 'Session and word goal', 'The timer and countdown are in the session panel: click Session on the bar under the page, or View > Writing Session.', [
       number('Word goal', '0 = no goal. Counts words added to your chapters; deleted words count against it.', 'goalWords', '0'),
       choice('Goal counts', '', 'goalScope', [['day', 'Words today'], ['session', 'Words this session']]),

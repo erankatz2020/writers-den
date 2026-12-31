@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Scripts: Return in the middle of a script now keeps the element it chose for the new line. Before, that worked only at the end of the note, so a name typed there was not put in capitals and Tab started over.
+- Scripts: an empty line already sits where its text will go (a name line in the middle, dialogue indented).
+- Scripts: a click low in a long script lands on the line you clicked.
+
 ## 1.4.0
 
 Two requests from writers: an export whose sections follow each other, and your sources at @ in the Manuscript.

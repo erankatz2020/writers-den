@@ -11,6 +11,7 @@ const { createProse } = require('./prose');
 const { createSession } = require('./session');
 const { createWikiNames } = require('./wiki-names');
 const { createComments } = require('./comments');
+const { createScripts } = require('./scripts');
 const { typewriterExtension } = require('../../core/src/editor/writing-modes-extension');
 const { createPopups } = require('./popups');
 const { createUpdateCard } = require('./update-card');
@@ -34,7 +35,7 @@ const { HomeUI } = require('../../core/src/ui/home');
 
 installDomHelpers(window);
 // The writing page's own look follows the paper too.
-let room = null, modes = null, denBar = null, prose = null, session = null, wikiNames = null, comments = null;
+let room = null, modes = null, denBar = null, prose = null, session = null, wikiNames = null, comments = null, scripts = null;
 const paper = createPaper(window, () => { if (room) room.apply(); });
 
 const page = document.body.createDiv({ cls: 'wd-app' });
@@ -69,7 +70,7 @@ async function openLibrary(folder) {
   if (denBar) { denBar.destroy(); denBar = null; }
   if (prose) { prose.destroy(); prose = null; }
   if (wikiNames) { wikiNames.destroy(); wikiNames = null; }
-  comments = null;
+  comments = null; scripts = null;
   if (session) { session.destroy().catch((e) => console.error(e)); session = null; }
   if (room) { room.destroy(); room = null; }
   if (cards) { cards.dispose(); cards = null; }
@@ -185,6 +186,13 @@ async function openLibrary(folder) {
   });
   wikiNames = createWikiNames({ win: window, settings, host, files: next.files, tabs: () => tabs, openNote });
   comments = createComments({ host, tabs: () => tabs, page: manuscript });
+  scripts = createScripts({ settings, host, tabs: () => tabs, book: () => (context && next.files.get(context)) || null, flush: () => tabs.flush(), openAtEnd: (file) => tabs.openAtEnd(file) });
+  // A link to a Wiki entry in a report (who speaks) opens the entry on the Wiki screen.
+  const follow = async (file, from) => {
+    const note = from && next.files.get(from.path), fm = note && next.files.frontmatter(note), book = fm && fm.type === 'report' ? host.project.folderOf(note) : null;
+    if (book && host.sw.entries(book.path).some((x) => x.file.path === file.path)) await host.home.openWiki(book.path, file.path);
+    else await openNote(file);
+  };
   const rightClick = pageMenu({
     menu: (e, items) => host.ui.menu(e, items), notice: (text) => host.ui.notice(text), blocked: (e, view) => modes.blocked(e, view),
     more: (e, selected) => [
@@ -192,10 +200,11 @@ async function openLibrary(folder) {
       ...(selected ? comments.buttons.map(([icon, title, , onClick]) => ({ title, icon, onClick })) : []),
       ...(selected ? [{ separator: true }] : []),
       { title: 'Insert table…', icon: 'table', onClick: () => { tabs.focus(); newTable({ left: e.clientX, top: e.clientY, bottom: e.clientY }); } },
+      ...(scripts.isScript(tabs.activeFile()) ? [{ title: 'Dialogue focus…', icon: 'message-square-quote', onClick: () => scriptCommand('script-focus') }] : []),
       ...(settings.get().cite.on && host.cite.loaded() ? [{ title: 'Insert citation…', icon: 'quote', onClick: () => { tabs.focus(); citeCommand('cite'); } }] : []),
     ],
   });
-  tabs = createTabs(main, next, { openNote, editor: { settings: () => settings.get(), menu: (e, items) => host.ui.menu(e, items), blocked: (e, view) => modes.blocked(e, view), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions, ...session.extensions, wikiNames.extension, comments.extension, rightClick], buttons: comments.buttons, complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
+  tabs = createTabs(main, next, { openNote: follow, editor: { isScript: scripts.isScript, settings: () => settings.get(), menu: (e, items) => host.ui.menu(e, items), blocked: (e, view) => modes.blocked(e, view), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions, ...session.extensions, wikiNames.extension, comments.extension, scripts.extensions, rightClick], buttons: comments.buttons, complete: [host.citations.complete, scripts.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
     if (!file && !screenTab && shown) home.draw();   // back from a note or a screen: the last lines and counts are new
     shown = file || screenTab;
     // The tabs are still changing hands while this runs; look once they have.
@@ -246,6 +255,7 @@ async function openLibrary(folder) {
     if (path.startsWith('cite.')) host.citations.repaint();
     screens.changed();
     sidebars();
+    if (path.startsWith('script.')) { tabs.readScripts(); tabs.repaint(); }
     if (path.startsWith('prose.')) prose.refresh();
     if (path.startsWith('wiki.')) wikiNames.refresh();
     session.refresh(path);
@@ -324,6 +334,11 @@ async function openLibrary(folder) {
   });
 }
 
+// The Script menu. A window already open keeps its own keys.
+const scriptCommand = (name) => {
+  if (!document.querySelector('.modal-container')) scripts.run[name]().catch((e) => console.error(e));
+};
+
 const failed = (e) => { console.error(e); message('The library could not be opened: ' + e.message); };
 
 // Everything is saved before the folder changes; if something cannot be, the writer deals with it first.
@@ -342,6 +357,7 @@ window.library.onCommand((name) => {
   if (name === 'new-session' && session) session.newSession();
   if (name.startsWith('writing-') && showWriting) showWriting(name);
   if (comments && comments.run[name] && !document.querySelector('.modal-container')) comments.run[name]();
+  if (scripts && scripts.run[name]) scriptCommand(name);
   if (name === 'save') tabs.saveActive();
   if (name === 'insert-table' && newTable) newTable();
   if (name.startsWith('cite') && citeCommand) citeCommand(name);

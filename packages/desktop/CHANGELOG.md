@@ -2,10 +2,16 @@
 
 The release workflow puts a version's part of this file at the top of its release notes.
 
-## 0.3.0
+## Unreleased
 
+- **Scripts.** Screenplays, stage plays and comics are laid out as you write: scene headings, names, dialogue and so on, each in its place. Tab changes what a line is, Return goes on to the next thing, and the line under the page says where you are. Make a script project in New project; the files stay plain text (Fountain).
+- **Names, places and times to pick from.** On a name line the app offers the characters of the Wiki and who already speaks in the scene, with a guess at who answers; on a scene heading, the places of the Wiki and the time of day. A new name can go into the Wiki from the same list.
+- **A Script menu.** New scene, import a script (Final Draft or Fountain), dialogue focus (dims everything but one character's speeches), a character report, and one character's dialogue as a note. Settings > Scripts turns the layout, the keys or the lists off.
 - **Page breaks are your choice.** The export window has *Start each chapter on a new page* (Word and PDF): on for books, off for academic papers. New project now offers *Academic paper* and *Non-fiction or academic book*.
 - **Sources at @ in the Manuscript.** Type @ in a chapter on the Manuscript page to list your sources.
+
+## 0.3.0
+
 - **Pictures, tables and embedded notes in the page.** A picture (`![[map.png]]`), a table and another note (`![[Mira]]`, or one part of it with `![[Mira#Early life]]`) show in the text while you write. Click a picture or a note to change its Markdown; click elsewhere and it shows again. After `![[` the list offers your pictures too. Settings > Pictures and tables turns this off.
 - **Easy tables.** Right-click in the page and choose Insert table (or Edit > Insert Table; Shift+Cmd+T, or Shift+Ctrl+T on Windows). It asks for a size and puts an empty table in the text. Click a cell and write; Tab goes to the next one, and past the last cell it adds a row. The small buttons round the table add, move and delete rows and columns and align a column; a right-click has all of it. Each change is one step of undo, and the note stays plain Markdown.
 - **A right-click menu in the page.** Cut, copy, paste, comment on the selected text, insert a table or a citation.

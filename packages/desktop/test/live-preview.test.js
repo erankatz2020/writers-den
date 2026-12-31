@@ -6,6 +6,7 @@ const { ensureSyntaxTree } = require('@codemirror/language');
 const { markdown, markdownLanguage } = require('@codemirror/lang-markdown');
 const { previewRanges } = require('../src/live-preview');
 const { createEmbeds, createPictures } = require('../src/embeds');
+const { language } = require('../src/script-note');
 const { tablesOf } = require('../src/tables');
 const { exFindImages } = require('../../core/src/logic/export');
 
@@ -86,4 +87,13 @@ test('a picture file is read once, and again when it changes', async () => {
   assert.equal((await pictures.load(file)).url, 'blob:2');
   assert.deepEqual(gone, ['blob:1']);
   await assert.rejects(pictures.load({ path: 'bad.png', stat: { mtime: 1, size: 4 } }), /cannot be shown/);
+});
+
+test('in a script only the marks inside a line are Markdown', () => {
+  const doc = '# ACT ONE\n\nMira *runs* _fast_.\n===\n\n> FADE OUT.\n\n[[check the date]]\n\n- a list\n\nend';
+  const s = EditorState.create({ doc, selection: { anchor: doc.length }, extensions: [language(true)] });
+  ensureSyntaxTree(s, doc.length, 5000);
+  const got = previewRanges(s, 0, doc.length);
+  assert.deepEqual(got.filter((r) => r.type !== 'hide').map((r) => [doc.slice(r.from, r.to), r.cls]), [['*runs*', 'wd-em'], ['_fast_', 'wd-underline']]);
+  assert.equal(got.filter((r) => r.type === 'hide').length, 4);
 });

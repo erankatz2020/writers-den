@@ -41,27 +41,28 @@
 .wr-sh-empty-trash { margin: 4px 0 8px; }
 
 
-/* Scripts (Fountain): one class per line, by element (packages/core/src/editor/script-marks.js). Margins in logical units. */
+/* Scripts (Fountain): one class per line, by element (packages/core/src/editor/script-marks.js). The room above a line is padding, not a
+   margin: the editor does not count margins, and a click would land on another line. */
 .cm-line.wd-sc { font-family: "Courier Prime", "Courier New", Courier, monospace; }
-.cm-line.wd-sc-heading { font-weight: 700; text-transform: uppercase; margin-block-start: 1.2em; }
-.markdown-source-view.mod-cm6 .cm-content > .cm-line.wd-sc-character { text-transform: uppercase; padding-inline-start: 38%; margin-block-start: .6em; }
-.markdown-source-view.mod-cm6 .cm-content > .cm-line.wd-sc-parenthetical { padding-inline-start: 30%; padding-inline-end: 28%; font-style: italic; }
-.markdown-source-view.mod-cm6 .cm-content > .cm-line.wd-sc-dialogue { padding-inline-start: 20%; padding-inline-end: 20%; }
-.cm-line.wd-sc-transition { text-align: end; text-transform: uppercase; margin-block-start: .6em; }
+:is(.markdown-source-view.mod-cm6, .wd-editor) .cm-content > .cm-line.wd-sc-heading { font-weight: 700; text-transform: uppercase; padding-block-start: 1.2em; }
+:is(.markdown-source-view.mod-cm6, .wd-editor) .cm-content > .cm-line.wd-sc-character { text-transform: uppercase; padding-inline-start: 38%; padding-block-start: .6em; }
+:is(.markdown-source-view.mod-cm6, .wd-editor) .cm-content > .cm-line.wd-sc-parenthetical { padding-inline-start: 30%; padding-inline-end: 28%; font-style: italic; }
+:is(.markdown-source-view.mod-cm6, .wd-editor) .cm-content > .cm-line.wd-sc-dialogue { padding-inline-start: 20%; padding-inline-end: 20%; }
+:is(.markdown-source-view.mod-cm6, .wd-editor) .cm-content > .cm-line.wd-sc-transition { text-align: end; text-transform: uppercase; padding-block-start: .6em; }
 .cm-line.wd-sc-centered { text-align: center; }
 .cm-line.wd-sc-section { font-weight: 700; color: var(--wd-text-muted); }
 .cm-line.wd-sc-synopsis, .cm-line.wd-sc-note, .cm-line.wd-sc-boneyard { color: var(--wd-text-faint); font-style: italic; }
 .cm-line.wd-sc-pagebreak { color: var(--wd-text-faint); border-block-end: 1px dashed var(--wd-background-modifier-border); }
 /* A stage play: act and scene lines centred, stage directions indented in italics, names centred. A comic script: page and panel
    lines bold, a speech, caption or sound effect hangs under its label. */
-.markdown-source-view.mod-cm6 .cm-content > .cm-line.wd-sc-m-stage.wd-sc-heading { text-align: center; }
-.markdown-source-view.mod-cm6 .cm-content > .cm-line.wd-sc-m-stage.wd-sc-action { padding-inline-start: 20%; font-style: italic; }
-.markdown-source-view.mod-cm6 .cm-content > .cm-line.wd-sc-m-stage.wd-sc-character { padding-inline-start: 0; text-align: center; }
-.markdown-source-view.mod-cm6 .cm-content > .cm-line.wd-sc-m-stage.wd-sc-dialogue { padding-inline-start: 8%; padding-inline-end: 8%; }
-.cm-line.wd-sc-m-comic.wd-sc-page { font-weight: 700; text-transform: uppercase; margin-block-start: 1.2em; }
-.cm-line.wd-sc-m-comic.wd-sc-panel { font-weight: 700; margin-block-start: .8em; }
-.cm-line.wd-sc-m-comic.wd-sc-description { margin-block-start: .4em; }
-.markdown-source-view.mod-cm6 .cm-content > .cm-line.wd-sc-m-comic.wd-sc-speech, .markdown-source-view.mod-cm6 .cm-content > .cm-line.wd-sc-m-comic.wd-sc-caption, .markdown-source-view.mod-cm6 .cm-content > .cm-line.wd-sc-m-comic.wd-sc-sfx { padding-inline-start: 4ch; text-indent: -4ch; margin-block-start: .4em; }
+:is(.markdown-source-view.mod-cm6, .wd-editor) .cm-content > .cm-line.wd-sc-m-stage.wd-sc-heading { text-align: center; }
+:is(.markdown-source-view.mod-cm6, .wd-editor) .cm-content > .cm-line.wd-sc-m-stage.wd-sc-action { padding-inline-start: 20%; font-style: italic; }
+:is(.markdown-source-view.mod-cm6, .wd-editor) .cm-content > .cm-line.wd-sc-m-stage.wd-sc-character { padding-inline-start: 0; text-align: center; }
+:is(.markdown-source-view.mod-cm6, .wd-editor) .cm-content > .cm-line.wd-sc-m-stage.wd-sc-dialogue { padding-inline-start: 8%; padding-inline-end: 8%; }
+:is(.markdown-source-view.mod-cm6, .wd-editor) .cm-content > .cm-line.wd-sc-m-comic.wd-sc-page { font-weight: 700; text-transform: uppercase; padding-block-start: 1.2em; }
+:is(.markdown-source-view.mod-cm6, .wd-editor) .cm-content > .cm-line.wd-sc-m-comic.wd-sc-panel { font-weight: 700; padding-block-start: .8em; }
+:is(.markdown-source-view.mod-cm6, .wd-editor) .cm-content > .cm-line.wd-sc-m-comic.wd-sc-description { padding-block-start: .4em; }
+:is(.markdown-source-view.mod-cm6, .wd-editor) .cm-content > .cm-line.wd-sc-m-comic.wd-sc-speech, :is(.markdown-source-view.mod-cm6, .wd-editor) .cm-content > .cm-line.wd-sc-m-comic.wd-sc-caption, :is(.markdown-source-view.mod-cm6, .wd-editor) .cm-content > .cm-line.wd-sc-m-comic.wd-sc-sfx { padding-inline-start: 4ch; text-indent: -4ch; padding-block-start: .4em; }
 .cm-line.wd-sc-m-comic.wd-sc-caption { font-style: italic; }
 .cm-line.wd-sc-m-comic.wd-sc-sfx { font-weight: 700; }
 .cm-line.wd-sc .wd-sc-force { opacity: .22; }   /* the @ . ! > of a forced element: faded, full on the line being edited */

@@ -305,6 +305,8 @@ button.wd-settings-keys { min-width: 90px; }
 body.theme-dark { color-scheme: dark; }
 body { accent-color: var(--wd-interactive-accent); }
 
+/* The line under a script that says what element the caret is on. */
+.wd-editor .cm-panels { background: none; border: 0; color: inherit; }
 /* The writing room's overlays sit on the editor's pane. */
 .wd-editor { position: relative; }
 /* Page frame: some ground stays around the sheet, however narrow the window. */

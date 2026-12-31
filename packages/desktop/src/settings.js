@@ -15,6 +15,7 @@ const defaults = () => ({
   zenHidesSidebars: true, zenCount: true, zenFullscreen: false, zenBar: 'hover',
   hem: { backspace: true, undo: true, cut: true, paste: false, nav: true, selectAll: true, mouse: true }, hemFlash: true,
   prose: { on: false, seen: false, long: true, longN: 20, vlong: 30, adv: true, pas: true, fill: true, dup: true },
+  script: { on: true, flow: true, suggest: true },   // scripts: the layout, the Tab and Return keys, the list of names
   // The buttons on the bar under the page; the session's is sessionChip.
   bar: { band: true, glow: true, type: true, paper: true, page: true, hemingway: true, prose: true, wiki: true, table: false, cite: true, zen: true },
   sessionChip: true, timerMinutes: 0, goalWords: 0, goalScope: 'day', logEnabled: true, zenCountMode: 'chapter',

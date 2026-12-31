@@ -10,6 +10,8 @@ const KINDS = {
   highlight: ['==', '=='],
   link: ['[[', ']]'],
 };
+// Fountain has its own underline. It stays out of the list above, where a _ in a note means something else.
+const SCRIPT_UNDERLINE = ['_', '_'];
 // What a line starts with that formatting must not wrap: quote marks, a heading, a list mark, a task box.
 const PREFIX = /^\s*(?:>\s?)*(?:#{1,6}\s+|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?/;
 const WORD = /[\p{L}\p{M}\p{N}_'’]/u;
@@ -65,12 +67,13 @@ function bare(text, a, b, open, close) {
 
 /** Put the marks on the selection, or take them off when they are already there. */
 function toggleInline(text, from, to, kind) {
-  const [open, close] = KINDS[kind];
+  const [open, close] = kind === 'script-underline' ? SCRIPT_UNDERLINE : KINDS[kind];
   if (from === to) {
     if (wrapped(text, from, to, open, close)) return { changes: [{ from: from - open.length, to: from + close.length, insert: '' }], selection: { anchor: from - open.length, head: from - open.length } };
     let a = from, b = from;
     while (a > 0 && WORD.test(text[a - 1])) a--;
     while (b < text.length && WORD.test(text[b])) b++;
+    if (open === '_') { while (a < from && text[a] === '_') a++; while (b > from && text[b - 1] === '_') b--; }   // the marks are not part of the word
     if (a === from || b === from) return { changes: [{ from, to, insert: open + close }], selection: { anchor: from + open.length, head: from + open.length } };
     // In the middle of a word: the whole word, with the caret staying where it was in it.
     const off = wrapped(text, a, b, open, close);

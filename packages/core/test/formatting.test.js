@@ -67,3 +67,11 @@ test('quote covers every line selected', () => {
   assert.equal(run('x\n{one\ntwo}', toggleQuote), 'x\n> {one\n> two}');
   assert.equal(run('> {one\n> two}', toggleQuote), '{one\ntwo}');
 });
+
+test("a script's underline is Fountain's", () => {
+  const under = inline('script-underline');
+  assert.equal(run('a {word} b', under), 'a _{word}_ b');
+  assert.equal(run('a _{word}_ b', under), 'a {word} b');
+  assert.equal(run('a wo|rd b', under), 'a _wo|rd_ b');
+  assert.equal(run('a _wo|rd_ b', under), 'a wo|rd b');
+});

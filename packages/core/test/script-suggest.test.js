@@ -84,3 +84,14 @@ test('known names: in the wiki by title or alias, or already speaking', () => {
   assert.strictEqual(S.inWiki('WAITER', wiki), false);
   assert.strictEqual(S.inWiki('ANNIE', wiki), true);
 });
+
+test('the rows of the list: an offer to add a new name, and nothing for a finished one', () => {
+  const o = { chars: wiki, locs: [], lines: ['ZED'], line: 0, canAdd: true };
+  assert.deepStrictEqual(S.suggestions('character', Object.assign({ query: 'Zed' }, o)), [{ text: 'ZED', source: 'add', add: true }]);
+  assert.deepStrictEqual(S.suggestions('character', Object.assign({ query: 'Zed' }, o, { canAdd: false })), []);
+  assert.deepStrictEqual(S.suggestions('time', { query: 'night' }), []);
+  assert.deepStrictEqual(S.suggestions('time', { query: 'ni' }).map((x) => x.text), ['NIGHT']);
+  assert.strictEqual(S.completes({ text: 'NIGHT' }, 'ni'), true);
+  assert.strictEqual(S.completes({ text: 'ZED', add: true }, 'Ze'), false);
+  assert.strictEqual(S.entryName('MRS. HALE'), 'Mrs. Hale');
+});

@@ -1,7 +1,7 @@
 'use strict';
 // The tabs over the editor, one editor shared between them, and the bar that says when a note cannot be saved.
 const { createDocuments } = require('./documents');
-const { newState, EditorView } = require('./editor');
+const { newState, readAs, EditorView } = require('./editor');
 const { placeOf } = require('../../core/src/editor/comment-marks');
 const { linkOptions } = require('./link-suggest');
 const { createEmbeds, createPictures, refreshEmbeds } = require('./embeds');
@@ -35,16 +35,17 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
 
   const docs = createDocuments(vault.files, { onState: () => draw(), onReload: reload });
 
+  const isScript = (tab) => !!(editor.isScript && editor.isScript(tab.doc.file));
   const stateFor = (tab) => newState(tab.doc.text(), (state) => {
     tab.state = state;
     const text = state.doc;
     docs.change(tab.doc, () => text.toString());
-  }, { onLink: (target) => follow(target, tab.doc.file), embeds: embedsFor(tab.doc), notes: (withPictures) => linkOptions(vault.files, tab.doc.file, withPictures), extensions: editor.extensions, complete: editor.complete, settings: editor.settings, buttons: editor.buttons });
+  }, { onLink: (target) => follow(target, tab.doc.file), embeds: embedsFor(tab.doc), script: (tab.script = isScript(tab)), notes: (withPictures) => linkOptions(vault.files, tab.doc.file, withPictures), extensions: editor.extensions, complete: editor.complete, settings: editor.settings, buttons: editor.buttons });
 
   // A [[link]] opens the note it names, if there is one.
   function follow(target, source) {
     const to = vault.files.resolveLink(target, source.path);
-    if (to && to.extension === 'md') (openNote || openFile)(to).catch((e) => console.error(e));
+    if (to && to.extension === 'md') (openNote || openFile)(to, source).catch((e) => console.error(e));
   }
 
   // New text from the disk: a fresh state, with the caret where it was.
@@ -184,7 +185,17 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     for (const tab of tabs) if (tab.doc && tab !== active) tab.state = tab.state.update({ effects }).state;
     if (active && active.doc) view.dispatch({ effects });
   }
+  // A note became a script or stopped being one: its properties, or the setting, changed.
+  function readScripts() {
+    for (const tab of tabs) {
+      if (!tab.doc || isScript(tab) === tab.script) continue;
+      tab.script = !tab.script;
+      const effects = readAs(tab.script);
+      if (tab === active) view.dispatch({ effects }); else tab.state = tab.state.update({ effects }).state;
+    }
+  }
   vault.files.onChange((type, file) => {
+    readScripts();
     docs.changed(type, file).catch((e) => console.error(e));
     if (file.children || (active && active.doc && active.doc.file === file && type === 'modify')) return;   // the note in front, just saved
     if (type === 'delete') pictures.drop(file.path);
@@ -247,6 +258,7 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
     editorTarget,
     repaint,
     redrawEmbeds,
+    readScripts,
     openSelecting,
     activeFile: () => (active && active.doc ? active.doc.file : null),
     openView,

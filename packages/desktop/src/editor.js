@@ -1,15 +1,16 @@
 'use strict';
 // The CodeMirror side: how a Markdown note looks and what the keys do.
-const { EditorState } = require('@codemirror/state');
+const { EditorState, Compartment } = require('@codemirror/state');
 const { EditorView, ViewPlugin, Decoration, keymap, drawSelection } = require('@codemirror/view');
 const commands = require('@codemirror/commands');
 const { historyKeymap, defaultKeymap, indentWithTab } = commands;
 const { syntaxHighlighting, HighlightStyle } = require('@codemirror/language');
-const { markdown, markdownKeymap, markdownLanguage } = require('@codemirror/lang-markdown');
+const { markdownKeymap } = require('@codemirror/lang-markdown');
 const { tags } = require('@lezer/highlight');
 const { livePreview } = require('./live-preview');
 const { formatting } = require('./format');
 const { linkSuggest } = require('./link-suggest');
+const { language } = require('./script-note');
 
 const look = HighlightStyle.define([
   { tag: tags.heading, fontWeight: '700' },
@@ -35,8 +36,12 @@ const lineDirection = ViewPlugin.fromClass(class {
   }
 }, { decorations: (v) => v.decorations });
 
-/** A fresh state for a note; onEdit(state) runs after every change of its text, onLink(target) on a [[link]], embeds (embeds.js) shows its pictures, tables and embedded notes, notes(pictures) lists what [[ can offer. */
-function newState(text, onEdit, { onLink, embeds, notes = () => [], extensions = [], complete = [], settings, buttons } = {}) {
+// Whether a note is a script can change while it is open (its properties, or the setting).
+const reading = new Compartment();
+const readAs = (script) => reading.reconfigure(language(script));
+
+/** A fresh state for a note; script: it is read as Fountain; onEdit(state) runs after every change of its text, onLink(target) on a [[link]], embeds (embeds.js) shows its pictures, tables and embedded notes, notes(pictures) lists what [[ can offer. */
+function newState(text, onEdit, { onLink, embeds, script = false, notes = () => [], extensions = [], complete = [], settings, buttons } = {}) {
   return EditorState.create({
     doc: text,
     extensions: [
@@ -45,7 +50,7 @@ function newState(text, onEdit, { onLink, embeds, notes = () => [], extensions =
       EditorView.lineWrapping,
       EditorView.perLineTextDirection.of(true),
       lineDirection,
-      markdown({ base: markdownLanguage }),
+      reading.of(language(script)),
       livePreview({ onLink, embeds }),
       formatting(settings, buttons),
       linkSuggest(notes, ...complete),
@@ -58,4 +63,4 @@ function newState(text, onEdit, { onLink, embeds, notes = () => [], extensions =
   });
 }
 
-module.exports = { newState, EditorView };
+module.exports = { newState, readAs, EditorView };
