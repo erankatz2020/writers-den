@@ -6,6 +6,7 @@ const { createWritingRoom } = require('./writing-room');
 const { createModes } = require('./modes');
 const { createDenBar } = require('./den-bar');
 const { pickTable } = require('./table-picker');
+const { pageMenu } = require('./page-menu');
 const { createProse } = require('./prose');
 const { createSession } = require('./session');
 const { createWikiNames } = require('./wiki-names');
@@ -43,7 +44,10 @@ let vault = null, tabs = null, list = null, home = null, layout = null, finder =
 const updateCard = createUpdateCard(document, { updates: window.library.updates, notice: createPopups(document, { setIcon }).notice });
 let lookedForUpdate = false;
 
+const APP = "Writer's Den";
+
 function message(text) {
+  document.title = APP;
   page.empty();
   const box = page.createDiv({ cls: 'wd-empty' }).createDiv();
   box.createDiv({ text });
@@ -51,7 +55,7 @@ function message(text) {
 }
 
 function welcome() {
-  message("Writer's Den").createEl('button', { cls: 'wd-open', text: 'Open library folder…' }).addEventListener('click', choose);
+  message(APP).createEl('button', { cls: 'wd-open', text: 'Open library folder…' }).addEventListener('click', choose);
 }
 
 async function openLibrary(folder) {
@@ -104,6 +108,7 @@ async function openLibrary(folder) {
     else if (file) { const folder = host.project.folderOf(file); if (folder) context = folder.path; }
     else context = home.projectPath;
     if (context && !next.files.get(context)) context = null;
+    document.title = APP + (context ? ' — ' + context.split('/').pop() : '');   // which book this is, in the window's title
     // Outside any book there is no tree, so the plain list of notes stands in. The Library has the page to itself.
     const listed = !context && !!file;
     tree.toggle(!!context);
@@ -180,7 +185,17 @@ async function openLibrary(folder) {
   });
   wikiNames = createWikiNames({ win: window, settings, host, files: next.files, tabs: () => tabs, openNote });
   comments = createComments({ host, tabs: () => tabs, page: manuscript });
-  tabs = createTabs(main, next, { openNote, editor: { settings: () => settings.get(), menu: (e, items) => host.ui.menu(e, items), blocked: (e, view) => modes.blocked(e, view), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions, ...session.extensions, wikiNames.extension, comments.extension], buttons: comments.buttons, complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
+  const rightClick = pageMenu({
+    menu: (e, items) => host.ui.menu(e, items), notice: (text) => host.ui.notice(text), blocked: (e, view) => modes.blocked(e, view),
+    more: (e, selected) => [
+      { separator: true },
+      ...(selected ? comments.buttons.map(([icon, title, , onClick]) => ({ title, icon, onClick })) : []),
+      ...(selected ? [{ separator: true }] : []),
+      { title: 'Insert table…', icon: 'table', onClick: () => { tabs.focus(); newTable({ left: e.clientX, top: e.clientY, bottom: e.clientY }); } },
+      ...(settings.get().cite.on && host.cite.loaded() ? [{ title: 'Insert citation…', icon: 'quote', onClick: () => { tabs.focus(); citeCommand('cite'); } }] : []),
+    ],
+  });
+  tabs = createTabs(main, next, { openNote, editor: { settings: () => settings.get(), menu: (e, items) => host.ui.menu(e, items), blocked: (e, view) => modes.blocked(e, view), extensions: [citeExtension(host, host.citations.editorHooks), typewriterExtension(host, { active: () => true }), ...modes.extensions, ...prose.extensions, ...session.extensions, wikiNames.extension, comments.extension, rightClick], buttons: comments.buttons, complete: [host.citations.complete] }, home: { el: screen, title }, ends: Object.assign({ find: findButton }, layout.slots), onActive: (file, screenTab) => {
     if (!file && !screenTab && shown) home.draw();   // back from a note or a screen: the last lines and counts are new
     shown = file || screenTab;
     // The tabs are still changing hands while this runs; look once they have.

@@ -5,7 +5,10 @@ The release workflow puts a version's part of this file at the top of its releas
 ## Unreleased
 
 - **Pictures, tables and embedded notes in the page.** A picture (`![[map.png]]`), a table and another note (`![[Mira]]`, or one part of it with `![[Mira#Early life]]`) show in the text while you write. Click a picture or a note to change its Markdown; click elsewhere and it shows again. After `![[` the list offers your pictures too. Settings > Pictures and tables turns this off.
-- **Easy tables.** The Table button under the page (or Edit > Insert Table, Shift+Cmd+T) asks for a size and puts an empty table in the text. Click a cell and write; Tab goes to the next one, and past the last cell it adds a row. The small buttons round the table add, move and delete rows and columns and align a column; a right-click has all of it. Each change is one step of undo, and the note stays plain Markdown.
+- **Easy tables.** Right-click in the page and choose Insert table (or Edit > Insert Table, Shift+Cmd+T). It asks for a size and puts an empty table in the text. Click a cell and write; Tab goes to the next one, and past the last cell it adds a row. The small buttons round the table add, move and delete rows and columns and align a column; a right-click has all of it. Each change is one step of undo, and the note stays plain Markdown.
+- **A right-click menu in the page.** Cut, copy, paste, comment on the selected text, insert a table or a citation.
+- **Choose the buttons on the bottom bar.** Settings > Bottom bar has a switch for each one. A Table button is there too, off until you want it.
+- **The book's name in the window's title.**
 - **The Cardstack.** A cards note opens as cards in sections, as in Obsidian: write on them, drag them, colour them, change their size, undo and redo. The button at the top right opens the note as text.
 
 ## 0.2.0
