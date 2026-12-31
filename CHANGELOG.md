@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.3.2
+
+Comments stay where you put them, and the Manuscript never overwrites a newer chapter.
 
 - **The Manuscript never writes over a newer chapter.** If a chapter was changed somewhere else (sync, another app) while you had unsaved text in its box, a line over the chapter now asks which version to keep. Before, your next save replaced the other version without a word.
 - **A comment stays on the words you picked.** A comment or task on words that come up often, such as a name, was highlighted at their first use in the chapter, and clicking it in the Notepad went there. It now remembers its place. Comments made before this version did not keep it: those on repeated words still go to the first one, and need to be added again.
