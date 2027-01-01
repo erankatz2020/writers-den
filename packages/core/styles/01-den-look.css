@@ -67,6 +67,13 @@
   --text-normal: #2b2118; --text-muted: #6b5a48; --text-faint: #9a8a74;
   --h1-color: #2b2118; --h2-color: #2b2118; --h3-color: #2b2118; --h4-color: #2b2118; --h5-color: #2b2118; --h6-color: #2b2118; --inline-title-color: #2b2118;
 }
+.wr-on.wr-paper-white,
+.wr-on.wr-paper-white :is(.view-content, .markdown-source-view, .markdown-preview-view, .markdown-reading-view, .cm-editor, .cm-scroller, .cm-content, .inline-title) {
+  --background-primary: #ffffff; --background-secondary: #f4f4f5; --background-modifier-border: #dcdcdf;
+  --caret-color: #1f1f1f; --text-selection: rgba(255, 214, 0, 0.35);
+  --text-normal: #1f1f1f; --text-muted: #5c5c60; --text-faint: #909094;
+  --h1-color: #1f1f1f; --h2-color: #1f1f1f; --h3-color: #1f1f1f; --h4-color: #1f1f1f; --h5-color: #1f1f1f; --h6-color: #1f1f1f; --inline-title-color: #1f1f1f;
+}
 .wr-on.wr-paper-library,
 .wr-on.wr-paper-library :is(.view-content, .markdown-source-view, .markdown-preview-view, .markdown-reading-view, .cm-editor, .cm-scroller, .cm-content, .inline-title) {
   --background-primary: #182a22; --background-secondary: #13221c; --background-modifier-border: #25392f;

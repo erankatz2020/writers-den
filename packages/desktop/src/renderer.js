@@ -314,7 +314,7 @@ async function openLibrary(folder) {
       s.paper = name.slice('paper-'.length);
       paper.use(s);
     } else if (name === 'next-paper') {
-      const papers = ['auto', 'lamplight', 'parchment', 'library'];
+      const papers = ['auto', 'lamplight', 'parchment', 'white', 'library'];
       s.paper = papers[(papers.indexOf(s.paper) + 1) % papers.length];
       paper.use(s);
     } else return;

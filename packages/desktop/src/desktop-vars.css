@@ -22,6 +22,18 @@ body, body[data-paper="parchment"] {
   --wd-color-blue: #2a5d99;
   --wd-color-pink: #a63d73;
 }
+body[data-paper="white"] {
+  --wd-background-primary: #ffffff;
+  --wd-background-secondary: #f4f4f5;
+  --wd-background-modifier-border: #dcdcdf;
+  --wd-text-normal: #1f1f1f;
+  --wd-text-muted: #5c5c60;
+  --wd-text-faint: #909094;
+  --wd-interactive-accent: #3a5f8f;
+  --wd-text-on-accent: #fff;
+  --wd-text-highlight-bg: rgba(255,214,0,.35);
+  --wd-shadow-s: 0 10px 30px #0000001f;
+}
 body[data-paper="lamplight"] {
   --wd-background-primary: #2a1f18;
   --wd-background-secondary: #211812;

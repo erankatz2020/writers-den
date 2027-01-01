@@ -8,6 +8,7 @@ test('the paper a setting stands for', () => {
   assert.equal(paperFor('auto', 'library', false), 'parchment');
   assert.equal(paperFor('nonsense', '', true), 'lamplight');
   assert.equal(paperFor('parchment', 'library', true), 'parchment');
+  assert.equal(paperFor('white', 'library', true), 'white');
 });
 
 test('dark and back: the writer gets the paper they had', () => {

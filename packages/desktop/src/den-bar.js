@@ -34,7 +34,7 @@ function createDenBar(el, { settings, modes, prose, session, run, citing }) {
       [['band', 'Band', s.frame, 'Focus band on or off', 'toggle-band'],
         ['glow', 'Glow', s.glow.on, 'Lamp glow on or off', 'toggle-glow'],
         ['type', 'Type', s.typewriter, 'Typewriter scrolling on or off', 'toggle-typewriter']],
-      [['paper', 'Paper: ' + paper, paper !== 'auto', 'Change the paper: auto, Lamplight, Parchment, Library', 'next-paper'],
+      [['paper', 'Paper: ' + paper, paper !== 'auto', 'Change the paper: auto, Lamplight, Parchment, White, Library', 'next-paper'],
         ['page', 'Page', s.pageLook, 'Page frame on or off', 'toggle-page']],
       [['hemingway', 'Hemingway', modes.forward, 'Hemingway on or off: the draft only goes forward', 'toggle-hemingway'],
         ['prose', prose.label(), s.prose.on, 'Prose check on or off (right-click: what the colours mean)', 'toggle-prose'],

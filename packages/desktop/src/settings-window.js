@@ -21,7 +21,7 @@ function sections(actions) {
       button('New version', 'The app does not update itself: it opens the download page.', 'Check now', actions.checkUpdates),
     ]],
     ['App', 'Appearance', 'The paper and the text of the writing area.', [
-      choice('Paper', 'Auto follows your computer: a dark paper when it is dark, Parchment when it is light. The moon at the top of the window switches between dark and light.', 'paper', [['auto', 'Auto'], ['parchment', 'Parchment (light, cream)'], ['lamplight', 'Lamplight (dark, amber)'], ['library', 'Library (dark, green and brass)']]),
+      choice('Paper', 'Auto follows your computer: a dark paper when it is dark, Parchment when it is light. The moon at the top of the window switches between dark and light.', 'paper', [['auto', 'Auto'], ['parchment', 'Parchment (light, cream)'], ['white', 'White (light, plain)'], ['lamplight', 'Lamplight (dark, amber)'], ['library', 'Library (dark, green and brass)']]),
       choice('Dark paper', 'For Auto, and for the moon at the top of the window.', 'denDark', [['lamplight', 'Lamplight (walnut and amber)'], ['library', 'Library (deep green and brass)']]),
       slider('Text size (px)', '', 'fontSize', 12, 32, 1),
       slider('Text width (px)', '', 'textWidth', 400, 1000, 20),
