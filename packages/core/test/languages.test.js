@@ -53,6 +53,21 @@ test('words: vowel marks, half-spaces and abbreviations stay inside a word', () 
 });
 
 const found = (names, text) => wikiMatches(text, wikiRegexes(names)).map((m) => m[2]);
+
+test('a name with capitals is not found in everyday words in small letters', () => {
+  assert.deepEqual(found(['Place'], 'the cheapest place to sit, near the Place.'), ['Place']);
+  assert.deepEqual(found(['Rose'], 'a rose for Rose, and ROSE again'), ['Rose', 'ROSE']);
+  assert.deepEqual(found(['The Place'], 'The place was empty. We met at the Place, or the place.'), ['the Place']);
+  assert.deepEqual(found(['House of Usher'], 'a house of usher; the House of Usher'), ['House of Usher']);
+  assert.deepEqual(found(['The'], 'the The'), ['The']);
+  assert.deepEqual(found(['Élan'], 'son élan, Élan'), ['Élan']);
+});
+test('a name or alias in small letters is found either way, and names without capitals as before', () => {
+  assert.deepEqual(found(['dragonglass'], 'Dragonglass and dragonglass'), ['Dragonglass', 'dragonglass']);
+  assert.deepEqual(found(['Mira', 'mira'], 'mira and Mira'), ['mira', 'Mira']);
+  assert.deepEqual(found(['mira', 'Mira'], 'mira and Mira'), ['mira', 'Mira']);
+  assert.deepEqual(found(['מרה'], 'למרה'), ['מרה']);
+});
 test('wiki names are found with Arabic prefixes, vowel marks and spelling variants', () => {
   assert.deepEqual(found(['ليلى', 'محمد'], 'ذهبت وليلى مع مُحَمَّد'), ['ليلى', 'مُحَمَّد']);
   assert.deepEqual(found(['محمد'], 'المحمدية'), [], 'not inside a longer word');
