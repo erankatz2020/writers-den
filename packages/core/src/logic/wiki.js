@@ -161,10 +161,32 @@ function wkCatColor(key) {
 // Wiki underline: the pattern for each name (and alias), and where they appear in a line. Hebrew and Arabic names also match
 // with the small words written onto their front ("למרה", "وليلى"), and with or without vowel marks: see name-match.js.
 // Look a matched text up with nameKey. Skips [[links]] and `code`.
+// A name written with capitals is not found in the same words in small letters: "the cheapest place" is not the entry "Place",
+// and "The place was empty" is not "The Place". A name or alias the writer wrote in small letters is found either way, and so
+// are names in writing that has no capitals.
+const WK_ARTICLES = new Set(['the', 'a', 'an', 'le', 'la', 'les', 'el', 'los', 'las', 'il', 'lo', 'gli', 'der', 'die', 'das', 'o', 'os', 'as']);
+const hasCapital = (w) => /\p{Lu}/u.test(w);
+const spelled = (s) => nameKey(s).replace(/\s+/g, ' ');
+// The places in a name of the words whose capital tells it from everyday words; its article does not count, unless it is all there is.
+function capitalWords(name) {
+  const words = String(name).trim().split(/\s+/), all = words.map((w, i) => i).filter((i) => hasCapital(words[i]));
+  const own = all.filter((i) => !WK_ARTICLES.has(words[i].toLowerCase()));
+  return own.length ? own : all;
+}
 function wikiRegexes(names) {
-  const byPrefix = new Map();
+  const byPrefix = new Map(), caps = new Map();
+  for (const n of names) { const k = spelled(n), c = capitalWords(n); caps.set(k, c.length && (!caps.has(k) || caps.get(k).length) ? c : []); }
   for (const n of names.slice().sort((a, b) => b.length - a.length)) { const p = prefixFor(n); byPrefix.set(p, (byPrefix.get(p) || []).concat(namePattern(n))); }
-  return [...byPrefix].map(([p, list]) => new RegExp('(?<![\\p{L}\\p{N}\\p{M}\\u200C])(' + p + ')(' + list.join('|') + ')(?![\\p{L}\\p{N}\\p{M}])', 'giu'));
+  const regs = [...byPrefix].map(([p, list]) => new RegExp('(?<![\\p{L}\\p{N}\\p{M}\\u200C])(' + p + ')(' + list.join('|') + ')(?![\\p{L}\\p{N}\\p{M}])', 'giu'));
+  regs.caps = caps;
+  return regs;
+}
+// Whether a matched text is written like the name, and not as everyday words.
+function writtenAsName(found, caps) {
+  const at = caps && caps.get(spelled(found));
+  if (!at || !at.length) return true;
+  const words = found.split(/\s+/);
+  return at.some((i) => hasCapital(words[i] || ''));
 }
 // Every [from, to, matchedText] for the wiki names in a line, skipping [[links]] and `code`.
 function wikiMatches(text, regs) {
@@ -176,7 +198,7 @@ function wikiMatches(text, regs) {
     re.lastIndex = 0;
     while ((m = re.exec(text))) {
       const from = m.index + m[1].length, to = from + m[2].length;
-      if (prefixOk(m[1], text) && !skip.some(([a, b]) => from < b && to > a)) out.push([from, to, m[2]]);
+      if (prefixOk(m[1], text) && writtenAsName(m[2], regs.caps) && !skip.some(([a, b]) => from < b && to > a)) out.push([from, to, m[2]]);
       if (m[0].length === 0) re.lastIndex++;
     }
   }

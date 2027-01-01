@@ -49,7 +49,7 @@ Baseline: run on 0.9.0 first, on the same vault, and keep the notes. Later runs 
       **dragging from category only works if i place the item on the category title, not in the "group" itself, which is annoying if you have many items**
 - [x] Open a character. Description, aliases and quick facts edit and save.
 - [x] The character's Relationships graph shows (on 0.9.0 above the text; below it once the layout change ships). Drag a node. Change a kind or label; check it on the Timeline.
-- [x] Names in a chapter are underlined (`Wiki underline: on/off`). Hover shows a preview (`Wiki hover preview: on/off`).
+- [x] Names in a chapter are underlined (`Wiki underline: on/off`), but not the same word in small letters ("a rose" when the entry is Rose), unless the entry has an alias in small letters. Hover shows a preview (`Wiki hover preview: on/off`).
 - [x] `Wiki: where does this page appear?` lists chapters. `Wiki: add first and last names of characters as aliases` runs.
 
 ## 6. Writing room (editor)

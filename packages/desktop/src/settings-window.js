@@ -115,7 +115,7 @@ function sections(actions) {
       toggle('The outline sets the chapter order', 'A note with type: outline lists chapters as ## [[links]]. When it changes, those chapters are renumbered.', 'outlineOwnsOrder'),
     ]],
     ['Book and project', 'Wiki', 'Hold Cmd (Ctrl on Windows) and click an underlined name to open its entry.', [
-      toggle('Underline wiki names in the text', 'Names and aliases of the book’s entries. Nothing is written into your notes.', 'wiki.on'),
+      toggle('Underline wiki names in the text', 'Names and aliases of the book’s entries. “a rose” is not “Rose”, unless you add the alias in small letters. Nothing is written into your notes.', 'wiki.on'),
       choice('Underline colour', '', 'wiki.underline', [['one', 'One colour'], ['category', 'By category'], ['timeline', 'Like the timeline']]),
       toggle('Show the entry on hover', 'Rest the mouse on an underlined name to see its entry in a small card.', 'wiki.hover'),
       toggle('Names of characters become aliases', 'When a character is made or renamed, each word of its name becomes an alias.', 'wiki.nameAliases'),

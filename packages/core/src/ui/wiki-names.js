@@ -19,7 +19,7 @@ class WikiNames {
     for (const f of proj ? host.sw.entries(proj.path).map((x) => x.file) : host.files.markdown()) {
       const fm = host.files.frontmatter(f);
       if (!fm || fm.type !== 'wiki' || fm.detect === false) continue;
-      for (const n of host.wiki.namesOf(f)) { const k = nameKey(n); if (!byName.has(k)) { byName.set(k, f); names.push(n); } }
+      for (const n of host.wiki.namesOf(f)) { const k = nameKey(n); if (!byName.has(k)) byName.set(k, f); if (byName.get(k) === f) names.push(n); }
     }
     const memo = new Map();
     const val = { byName, regs: names.length ? wikiRegexes(names) : [], colorOf: (f) => { if (!memo.has(f.path)) memo.set(f.path, this.colorOf(f, key)); return memo.get(f.path); } };
