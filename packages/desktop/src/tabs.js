@@ -1,6 +1,6 @@
 'use strict';
 // The tabs over the editor, one editor shared between them, and the bar that says when a note cannot be saved.
-const { createDocuments } = require('./documents');
+const { createDocuments, thrownAway } = require('./documents');
 const { shownName } = require('../../core/src/logic/fountain');
 const { newState, readAs, EditorView } = require('./editor');
 const { placeholder } = require('@codemirror/view');
@@ -209,9 +209,14 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
       v.dispatch({ effects: readAs(own.script) });
     }
   }
-  vault.files.onChange((type, file) => {
+  // A note thrown away in the app takes its tab with it; only text that could not be saved keeps it open.
+  async function closeThrown(file) {
+    const tab = tabs.find((t) => t.doc && t.doc.file === file);
+    if (tab && (await docs.save(tab.doc))) await close(tab);
+  }
+  vault.files.onChange((type, file, oldPath) => {
     readScripts();
-    docs.changed(type, file).catch((e) => console.error(e));
+    docs.changed(type, file).then(() => (thrownAway(type, file, oldPath) ? closeThrown(file) : null)).catch((e) => console.error(e));
     // The note in front, or a chapter of the Manuscript, just saved.
     if (file.children || (type === 'modify' && ((active && active.doc && active.doc.file === file) || [...boxes.values()].some((own) => own.file() === file)))) return;
     if (type === 'delete') pictures.drop(file.path);

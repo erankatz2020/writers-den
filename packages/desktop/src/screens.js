@@ -12,6 +12,7 @@ const { BoardUI } = require('../../core/src/ui/board');
 const { ManuscriptUI } = require('../../core/src/ui/manuscript');
 const { CardstackUI } = require('../../core/src/ui/cardstack');
 const { PdfUI } = require('./pdf-view');
+const { thrownAway } = require('./documents');
 
 const KINDS = {
   outline: { title: 'Outline', UI: OutlineUI },
@@ -130,7 +131,7 @@ function createScreens({ host, tabs, win, session = () => null }) {
   function timelineTab(book) { const view = open.get('timeline'); return view && view.book === book && view.ui.data ? view.ui : null; }
 
   // One file was written, made, moved or deleted: the Manuscript and the Cardstack take it in, and the Timeline reads its own again, also while another tab is in front.
-  function fileChanged(type, file) {
+  function fileChanged(type, file, oldPath) {
     const page = open.get('manuscript');
     if (page) {
       if (type === 'modify') page.ui.onModified(file);
@@ -143,6 +144,13 @@ function createScreens({ host, tabs, win, session = () => null }) {
       if (type === 'modify') stack.ui.onModified(file);
       else if (type === 'delete' && file === stack.ui.file) tabs.closeView(stack).catch((e) => console.error(e));
       else if (type === 'rename') stack.ui.onRenamed(file);
+    }
+    // A manuscript, card stack, board or PDF thrown away takes its tab with it.
+    if (thrownAway(type, file, oldPath)) {
+      for (const kind of ['manuscript', 'cards', 'board', 'pdf']) {
+        const shown = open.get(kind);
+        if (shown && shown.ui.file === file) tabs.closeView(shown).catch((e) => console.error(e));
+      }
     }
     const view = open.get('timeline');
     if (view && type === 'modify') Promise.resolve(view.ui.onFileModified(file)).catch((e) => console.error(e));

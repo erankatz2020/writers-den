@@ -283,6 +283,10 @@ function createDesktopHost({ vault, settings, doc, app }) {
     },
   });
 
+  // A file thrown away to the computer's trash takes along what was typed a moment before.
+  const trash = files.trash;
+  files.trash = async (file) => { if (app.flush) await app.flush(); return trash(file); };
+
   host.replace = createReplace(host);
   // Replace reads and writes the files, so what is typed but not yet saved goes to disk first.
   for (const name of ['scan', 'replace', 'undo']) {

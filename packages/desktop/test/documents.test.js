@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const { createLibraryFs } = require('../src/library-fs');
 const { createVault } = require('../src/vault');
-const { createDocuments } = require('../src/documents');
+const { createDocuments, thrownAway } = require('../src/documents');
 
 async function setup(t, text = 'one\n', delay = 100000) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wd-docs-'));
@@ -99,4 +99,29 @@ test('text typed while a save is under way is saved afterwards', async (t) => {
   assert.strictEqual(disk(), 'first and more');
   assert.strictEqual(doc.dirty, false);
   assert.strictEqual(doc.problem, null);
+});
+
+test('a note the writer throws away is told apart from one that vanished from the disk', async (t) => {
+  const { vault, docs, doc, type, dir } = await setup(t);
+  const thrown = [];
+  vault.files.onChange((kind, file, old) => { if (thrownAway(kind, file, old)) thrown.push(file.path); });
+  await vault.files.move(doc.file, 'm.md');
+  assert.deepStrictEqual(thrown, []);
+  type('last words\n');
+  await vault.files.createFolder('Book');
+  await vault.files.createFolder('Book/_trash');
+  await vault.files.move(doc.file, 'Book/_trash/m.md');
+  assert.deepStrictEqual(thrown, ['Book/_trash/m.md']);
+  // What was typed just before goes with it.
+  assert.ok(await docs.save(doc));
+  assert.strictEqual(fs.readFileSync(path.join(dir, 'Book/_trash/m.md'), 'utf8'), 'last words\n');
+  await vault.files.move(doc.file, 'Book/_trash/k.md');   // within the trash, and out of it
+  await vault.files.move(doc.file, 'n.md');
+  assert.strictEqual(thrown.length, 1);
+  const other = await vault.files.create('o.md', 'x');
+  await vault.files.trash(other);
+  assert.deepStrictEqual(thrown.slice(1), ['o.md']);
+  fs.rmSync(path.join(dir, 'n.md'));
+  await vault.refresh(['n.md']);
+  assert.strictEqual(thrown.length, 2);
 });

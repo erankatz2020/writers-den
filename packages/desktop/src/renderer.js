@@ -356,8 +356,8 @@ async function openLibrary(folder) {
 
   // After changes on disk, draw again what shows them (a note being typed in only changes its own counts).
   let pending = 0, structure = false;
-  next.files.onChange((type, file) => {
-    if (screens && vault === next) screens.fileChanged(type, file);
+  next.files.onChange((type, file, oldPath) => {
+    if (screens && vault === next) screens.fileChanged(type, file, oldPath);
     if (tabs && vault === next && tabs.onHome()) home.later();
     if (type !== 'modify') structure = true;
     clearTimeout(pending);
