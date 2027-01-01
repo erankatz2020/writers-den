@@ -3,6 +3,7 @@
 // any New file kind, the wiki's entries and categories (and moving old folder-categories to the property), a character's
 // name parts as aliases, the Wiki tab's hints, and attaching a timeline character to its note.
 // Moved out of src/plugin.js (phase 6). The plugin keeps thin delegates with the same names.
+const { chapterFile } = require('../logic/trash');
 const { KINDS, scriptKindOf } = require('../logic/project');
 const { parseOutline } = require('../logic/outline');
 const { WK_CAT_PROP, wkAliasesToAdd, wkFindNames, wkKey, wkOptions, wkPlan, wkYamlValue } = require('../logic/wiki');
@@ -28,7 +29,7 @@ class WikiTools {
     for (const a of model.acts) for (const ch of a.chapters) {
       n++;
       if (!ch.link) continue;
-      const d = this.host.files.resolveLink(ch.link.target, file.path);
+      const d = chapterFile(this.host.files, ch.link.target, file.path);
       if ((d && !d.children) && d.extension === 'md' && !want.has(d.path)) want.set(d.path, n);
     }
     for (const [path, num] of want) {

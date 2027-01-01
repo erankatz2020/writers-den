@@ -4,7 +4,8 @@
 // as it did when it was last loaded or saved; otherwise the note says so and waits for the writer to choose.
 // doc.problem: null, 'changed' (changed outside), 'gone' (deleted or moved), 'error' (the disk refused).
 
-const inTrash = (path) => path.split('/').slice(0, -1).includes('_trash');
+const { inTrash } = require('../../core/src/logic/trash');
+
 /** The writer threw this file away in the app: to the computer's trash, or to the book's own (a move into _trash). */
 const thrownAway = (type, file, oldPath) => (type === 'delete' && !!file.trashed) || (type === 'rename' && inTrash(file.path) && !inTrash(oldPath));
 

@@ -4,6 +4,7 @@
 // (plain highlight and comment markup). The Obsidian tab (ManuscriptView in src/plugin.js) only keeps the tab's state and
 // the vault's events. Moved out of src/plugin.js (phase 6): it asks a Host (see ../host.js) instead of the plugin class.
 const { applyDir } = require('./direction');
+const { chapterFile } = require('../logic/trash');
 const { shownName } = require('../logic/fountain');
 const { dirMode } = require('../logic/direction');
 const { fmtN } = require('../logic/format');
@@ -27,7 +28,7 @@ const isNote = (f) => !!f && !f.children && f.extension === 'md';
 async function msCollect(host, msFile) {
   const m = parseManuscript(await host.files.read(msFile)), out = [];
   for (const name of m.items) {
-    const f = host.files.resolveLink(name, msFile.path);
+    const f = chapterFile(host.files, name, msFile.path);
     if (!isNote(f)) continue;
     const fm = host.files.frontmatter(f) || {};
     out.push({ file: f, name: shownName(f), words: host.project.countWords(exStrip(await host.files.cachedRead(f))), flag: String(fm.flag || '').toLowerCase() });
@@ -68,7 +69,7 @@ class ManuscriptUI {
     this._f = window.setTimeout(() => { if (this.file && !this.typing()) void this.refresh(); }, 400);
   }
   typing() { const a = this.contentEl.ownerDocument.activeElement; return !!a && this.contentEl.contains(a) && (/INPUT|TEXTAREA/.test(a.tagName) || !!a.isContentEditable); }
-  onRenamed(f) { if (this.file && f === this.file) { this.filePath = f.path; this.tab.retitle(); } }
+  onRenamed(f) { if (this.file && f === this.file) { this.filePath = f.path; this.tab.retitle(); } else this.onFiles(); }   // a chapter deleted or put back is a move
   close() { this.closeParts(); window.clearTimeout(this._t); window.clearTimeout(this._f); this.contentEl.ownerDocument.removeEventListener('mousedown', this._hide); this.hideTip(); if (this._size) this._size.disconnect(); for (const ch of this.chs) { window.clearTimeout(ch.timer); void this.saveChapter(ch); } }
   async external(f) {
     if (!this.file) return;
@@ -108,7 +109,7 @@ class ManuscriptUI {
     const same = async () => {
       if (await this.host.files.read(this.file) !== this.last) return false;
       const ol = this.outlineFile(), names = ol ? this.outlineNames(ol, await this.host.files.read(ol)) : this.model.items;
-      return names.length === this.chs.length && names.every((n, i) => { const f = this.host.files.resolveLink(n, this.file.path); return n === this.chs[i].name && (isNote(f) ? f : null) === this.chs[i].file; });
+      return names.length === this.chs.length && names.every((n, i) => { const f = chapterFile(this.host.files, n, this.file.path); return n === this.chs[i].name && (isNote(f) ? f : null) === this.chs[i].file; });
     };
     if (!(await same())) return this.load();
     for (const ch of this.chs) if (ch.file) await this.look(ch);
@@ -127,7 +128,7 @@ class ManuscriptUI {
     if (olf) this.model.items = this.outlineNames(olf, await this.host.files.read(olf));
     const chs = [];
     for (const name of this.model.items.slice()) {
-      const cf = this.host.files.resolveLink(name, f.path);
+      const cf = chapterFile(this.host.files, name, f.path);
       if (!isNote(cf)) { chs.push({ name, file: null, body: '', last: '' }); continue; }
       const t = await this.host.files.read(cf);
       chs.push({ name, file: cf, body: splitChapter(t).body, last: t });
@@ -198,7 +199,7 @@ class ManuscriptUI {
     const names = [];
     for (const a of parseOutline(text).acts) for (const ch of a.chapters) {
       if (!ch.link) continue;
-      const f = this.host.files.resolveLink(ch.link.target, ol.path);
+      const f = chapterFile(this.host.files, ch.link.target, ol.path);
       if (!isNote(f)) continue;
       const n = this.linkFor(f); if (!names.includes(n)) names.push(n);
     }
@@ -213,7 +214,7 @@ class ManuscriptUI {
       const m = parseOutline(t), slots = [], seen = new Set();
       for (const a of m.acts) a.chapters.forEach((ch, ci) => {
         if (!ch.link) return;
-        const f = this.host.files.resolveLink(ch.link.target, ol.path);
+        const f = chapterFile(this.host.files, ch.link.target, ol.path);
         const n = f && !f.children ? this.linkFor(f) : ch.link.target;
         if (!members.includes(n) || seen.has(n)) return;
         seen.add(n); slots.push({ a, ci, n, ch });
@@ -235,7 +236,7 @@ class ManuscriptUI {
   candidates() {
     const folder = this.host.project.folderOf(this.file) || this.file.parent, out = [], have = new Set(this.chs.filter((c) => c.file).map((c) => c.file.path));
     const skip = new Set(['wiki', 'outline', 'cards', 'manuscript', 'order', 'project']);
-    const walk = (fo) => { for (const c of fo.children) { if (c.children) { if (!c.name.startsWith('.')) walk(c); } else if (c.extension === 'md' && c !== this.file && !c.name.startsWith('_') && !have.has(c.path)) { const fm = this.host.files.frontmatter(c); if (!(fm && skip.has(fm.type))) out.push(c); } } };
+    const walk = (fo) => { for (const c of fo.children) { if (c.children) { if (!c.name.startsWith('.') && c.name !== '_trash') walk(c); } else if (c.extension === 'md' && c !== this.file && !c.name.startsWith('_') && !have.has(c.path)) { const fm = this.host.files.frontmatter(c); if (!(fm && skip.has(fm.type))) out.push(c); } } };
     walk(folder); return out;
   }
   addExisting() { msAddDialog(this.host, this.candidates(), async (fs) => { for (const f of fs) this.model.items.push(this.linkFor(f)); await this.commit(true); }); }

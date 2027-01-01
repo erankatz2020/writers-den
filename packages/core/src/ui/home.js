@@ -5,6 +5,7 @@
 // events; opening a file in this tab and a few other things go through the Host's `home` group. Moved out of
 // src/plugin.js (phase 6): it asks a Host (see ../host.js) instead of the plugin class and Obsidian.
 const { applyDir, projectDirection, setProjectDirection } = require('./direction');
+const { chapterFile } = require('../logic/trash');
 const { shownName } = require('../logic/fountain');
 const { chNumber } = require('../logic/chapters');
 const { parseLog } = require('../logic/log');
@@ -207,7 +208,7 @@ class HomeUI {
       try {
         for (const a of parseOutline(await host.files.read(ol)).acts) for (const ch of a.chapters) {
           if (!ch.link) continue;
-          const f = host.files.resolveLink(ch.link.target, ol.path);
+          const f = chapterFile(host.files, ch.link.target, ol.path);
           if (this.isFile(f) && f.extension === 'md' && this.isChapter(f) && !listed.includes(f)) listed.push(f);
         }
       } catch { /* an outline that cannot be read: use the folder */ }

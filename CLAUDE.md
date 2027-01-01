@@ -26,6 +26,8 @@ A long-form writing tool on plain markdown files. One repo, three packages:
 - Anything that draws a view -> core/src/ui/ as a class taking (host, el).
   The Obsidian ItemView only creates it in onOpen and cleans up in onClose.
 - Dialog and menu bodies -> core, returning a promise. The Modal/Menu wrapper -> plugin.
+- A chapter an outline or manuscript links to: chapterFile(files, link, from) in logic/trash.js, never resolveLink (that still finds
+  a deleted note in the project's _trash).
 - Editor features -> core/src/editor/ as CodeMirror 6 extensions: the rules in one file, the wiring in
   <name>-extension.js, a factory (host, hooks). Ask the host which file an editor shows (host.editor); never read
   Obsidian editor fields from core.

@@ -8,6 +8,7 @@
 // Moved out of src/plugin.js (phase 3 of the shared core split): it asks a Host (see ../host.js) instead of the
 // plugin class and Obsidian.
 const { applyDir } = require('./direction');
+const { chapterFile } = require('../logic/trash');
 const { shownName } = require('../logic/fountain');
 const { FLAGS } = require('../logic/organizer');
 const { fmtN } = require('../logic/format');
@@ -50,7 +51,7 @@ class OutlineUI {
           this.model = parseOutline(await host.files.read(this.file));
           for (const a of this.model.acts) for (const ch of a.chapters) {
             ch.file = null; ch.words = 0;
-            if (ch.link) { const d = host.files.resolveLink(ch.link.target, this.file.path); if (d && d.extension === 'md') { ch.file = d; ch.words = await this.wordsOf(d); } }
+            if (ch.link) { const d = chapterFile(host.files, ch.link.target, this.file.path); if (d && d.extension === 'md') { ch.file = d; ch.words = await this.wordsOf(d); } }
           }
         }
         if (!c.isConnected) return;
