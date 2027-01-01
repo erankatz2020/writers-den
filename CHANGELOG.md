@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **Replace shows what to check.** Matches written differently from what you searched for ("rose" when you look for "Rose") are pointed out, and one click leaves them out. Each chapter says how many of its matches will change, and a long list opens on the chapters with something to check. Chapter 2 now comes before chapter 10 in it.
-- The reference library has an Insert button on every source, and Enter opens the first one found.
+- The reference library has an Insert button on every source, and Enter opens the first one found. Sources without an author come after the others, and a source's details say what is missing in Zotero.
 
 ## 1.4.1
 

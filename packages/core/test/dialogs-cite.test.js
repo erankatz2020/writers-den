@@ -277,6 +277,17 @@ test('library window: says where the sources come from and where Insert puts the
   assert.equal(more, 1);
 });
 
+test('library window: sources without an author come after the others, blank ones last, and the details say what is missing', () => {
+  const h = host();
+  h.state.cite = [{ k: '1', lib: 'users/0', ty: 'journalArticle', t: '', a: [], y: '' }, { k: '2', lib: 'users/0', ty: 'webpage', t: 'A page', a: [], y: '2020' }, { k: '3', lib: 'users/0', ty: 'book', t: 'Tides', a: [{ l: 'Zed' }], y: '2001' }];
+  D.libraryDialog(h, null);
+  const { el } = h.state.dialog, rows = () => el.byClass('wr-cite-lib-row');
+  assert.deepEqual(el.byClass('wr-cite-sug-who').map((e) => e.text), ['Zed, 2001', 'No author, 2020', 'No author, n.d.']);
+  rows()[2].click();
+  assert.match(el.textAll(), /Journal article/);
+  assert.match(el.textAll(), /has no author, year or title in Zotero/);
+});
+
 test('library window: without an insert target there is no Insert button; an empty library says so', () => {
   const h = host();
   D.libraryDialog(h, null);
