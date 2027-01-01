@@ -2,6 +2,7 @@
 // The desktop side of the Host contract (core/src/host.js), as far as the screens built so far need it:
 // the Library screen and the book view, with their dialogs. Each later step adds the groups its screens use.
 const { createProjectFiles } = require('../../core/src/ui/project');
+const { canMakeNote } = require('../../core/src/ui/make-notes');
 const { createNoteTrash } = require('../../core/src/ui/note-trash');
 const { createProjectCreate } = require('../../core/src/ui/project-create');
 const { createSharedWikis } = require('../../core/src/ui/shared-wikis');
@@ -33,7 +34,7 @@ const today = () => new Date().toLocaleDateString('en-CA');
  *   openNote(file), showBook(projectPath), currentProject(), closeUnder(inside); and for the Notepad in the right
  *   sidebar: contextProject() (the book of the note in front), activeFile(), insert(text), openSelecting(file, find),
  *   redrawNotepad(), revealInManuscript(path, comment) (null when no open Manuscript page has it), openAsText(file); for Find and Replace: flush() (save what is open); and screen(kind, bookPath, file) (a
- *   planning screen's tab), timelineTab(bookPath) (the open timeline of that book, or null), openPdf(path) (in the computer's own app),
+ *   planning screen's tab), timelineTab(bookPath) (the open timeline of that book, or null), openPdf(path) (in the computer's own app), pdfText(buf) (the text of a PDF as markdown),
  *   printPdf(htmlPath, pageNumbers) (an exported page as PDF bytes) and showItem(path) (in the computer's file window); and for citations: zoteroGet(url, headers),
  *   citingFile() (the note or manuscript in front), editorTarget() (the note a citation goes into), repaint() (the citations shown changed) and hoverAt(el).
  */
@@ -55,7 +56,8 @@ function createDesktopHost({ vault, settings, doc, app }) {
     if (file.extension === 'md') return app.openNote(file);
     if (file.extension === 'canvas') { const book = folderOf(file); return app.screen('board', book ? book.path : '', file); }
     if (file.extension === 'pdf') { const book = folderOf(file); return app.screen('pdf', book ? book.path : '', file); }
-    later('Opening this kind of file');
+    if (canMakeNote(file)) popups.notice('The app cannot show this kind of file. Right-click it in Materials and choose “Make an editable note” to read it here.');
+    else later('Opening this kind of file');
     return undefined;
   };
 
@@ -128,7 +130,7 @@ function createDesktopHost({ vault, settings, doc, app }) {
     backLabel: (path) => (path ? path.split('/').pop() : 'Writing Projects'),
     goProject: (el, path) => app.showBook(path || null),
     raw: vault.raw,
-    files: Object.assign({}, files, { addDropped: (dropped, destPath) => addFilesToFolder(host, dropped, destPath) }),
+    files: Object.assign({}, files, { addDropped: (dropped, destPath) => addFilesToFolder(host, dropped, destPath), pdfToMarkdown: (buf) => app.pdfText(buf) }),
     settings,
     currentProjectPath: () => app.currentProject() || null,
     allProjects: () => vault.books(),

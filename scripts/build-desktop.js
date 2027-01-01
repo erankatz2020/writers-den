@@ -1,5 +1,6 @@
 // "npm run build:desktop": the desktop app's window into packages/desktop/dist (not stored in the repo).
 //   packages/desktop/src/renderer.js -> dist/renderer.js (bundled, with the parts of the core it uses)
+//   pdfjs-dist (reads the text of a PDF) -> dist/pdfjs, loaded only when it is needed
 //   desktop-vars.css, packages/core/styles/*.css (in file-name order), app.css -> dist/styles.css
 "use strict";
 
@@ -19,8 +20,11 @@ esbuild.buildSync({
   bundle: true,
   format: "iife",
   platform: "browser",
+  external: ["./pdfjs/pdf.min.mjs"],
   logLevel: "warning",
 });
+const pdfjs = path.dirname(require.resolve("pdfjs-dist/package.json"));
+for (const [from, to] of [["build/pdf.min.mjs", "pdf.min.mjs"], ["build/pdf.worker.min.mjs", "pdf.worker.min.mjs"], ["cmaps", "cmaps"], ["LICENSE", "LICENSE"]]) fs.cpSync(path.join(pdfjs, from), path.join(dist, "pdfjs", to), { recursive: true });
 const styles = [
   path.join(src, "desktop-vars.css"),
   ...fs.readdirSync(styleDir).filter((n) => n.endsWith(".css")).sort().map((n) => path.join(styleDir, n)),

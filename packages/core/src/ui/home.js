@@ -14,6 +14,7 @@ const { TYPE_ICONS } = require('../logic/shelf');
 const { DESK_RAIL } = require('../logic/desk');
 const { scriptLength, stripFrontmatter, fmtPages, fmtLength } = require('../logic/script-compile');
 const { Menu } = require('./menu');
+const { canMakeNote, makeNotes } = require('./make-notes');
 const { scriptKindOf } = require('../logic/project');
 const { importScriptDialog } = require('./script-import');
 const { newFileDialog, chapterMoveDialog } = require('./dialogs-project');
@@ -31,7 +32,10 @@ class HomeUI {
   endRender(key) { if (this[key]) { this[key].dispose(); this[key] = null; } }
   // ---- data ----
   files(path) {
-    return this.host.files.all().filter((f) => !f.children && f.path.startsWith(path + '/') && (f.extension === 'md' || f.extension === 'canvas') && !f.path.slice(path.length + 1).split('/').some((s) => s.startsWith('_') || s.startsWith('.')));
+    return this.inBook(path).filter((f) => f.extension === 'md' || f.extension === 'canvas');
+  }
+  inBook(path) {
+    return this.host.files.all().filter((f) => !f.children && f.path.startsWith(path + '/') && !f.path.slice(path.length + 1).split('/').some((s) => s.startsWith('_') || s.startsWith('.')));
   }
   fmType(f) { const fm = this.host.files.frontmatter(f); return fm && fm.type ? String(fm.type) : ''; }
   isChapter(f) { return f.extension === 'md' && ['', 'chapter', 'scene'].includes(this.fmType(f)); }
@@ -240,8 +244,9 @@ class HomeUI {
     }, k, true);
   }
   // The project's other things, sorted into what the Materials page shows: manuscripts, cards, canvases, and the rest.
+  // documents: PDF, Word and RTF files.
   materials(path, chapterSet) {
-    const g = { manuscript: [], cards: [], canvas: [], other: [] };
+    const g = { manuscript: [], cards: [], canvas: [], document: this.inBook(path).filter(canMakeNote), other: [] };
     for (const f of this.files(path)) {
       if (chapterSet.has(f.path) || f.path.startsWith(path + '/Wiki/')) continue;
       const t = this.fmType(f);
@@ -261,12 +266,14 @@ class HomeUI {
     rp.createEl('h2', { cls: 'wr-np-ctitle', text: 'Everything else in this project' });
     rp.createDiv({ cls: 'wr-hm-sub', text: 'Things you can have more than one of. Click one to open it.' });
     const hasOutline = host.outline.find(folder).length > 0;
+    // newKind: what the "+ New" button does ({ text, run } for a button of another name).
     const group = async (label, files, newKind, icon, info, open) => {
       const box = rp.createDiv({ cls: 'wr-mt-group' });
       const h = box.createDiv({ cls: 'wr-mt-head' });
       h.createEl('h3', { text: label });
       h.createSpan({ cls: 'wr-mt-count', text: String(files.length) });
-      if (newKind) h.createEl('button', { cls: 'wr-mt-add', text: '+ New' }).addEventListener('click', () => this.createKind(newKind, folder, path));
+      if (newKind && newKind.run) h.createEl('button', { cls: 'wr-mt-add', text: newKind.text }).addEventListener('click', newKind.run);
+      else if (newKind) h.createEl('button', { cls: 'wr-mt-add', text: '+ New' }).addEventListener('click', () => this.createKind(newKind, folder, path));
       if (!files.length) box.createDiv({ cls: 'wr-mt-none', text: 'None yet.' });
       for (const f of files) {
         const r = box.createEl('button', { cls: 'wr-mt-item', attr: { 'aria-label': f.basename } });
@@ -274,6 +281,13 @@ class HomeUI {
         const nm = r.createSpan({ cls: 'wr-mt-name' }); nm.setText(f.basename); nm.setAttribute('dir', 'auto');
         const sub = r.createSpan({ cls: 'wr-mt-sub' });
         r.addEventListener('click', () => open(f));
+        if (canMakeNote(f)) r.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          const m = new Menu(host);
+          m.addItem((i) => i.setTitle('Open').setIcon('file-text').onClick(() => open(f)));
+          m.addItem((i) => i.setTitle('Make an editable note').setIcon('pencil').onClick(async () => { const made = await makeNotes(host, [f]); if (made.length) await this.openFile(made[0]); }));
+          m.showAtMouseEvent(e);
+        });
         let text = '';
         try { text = await info(f, nm); } catch { /* unreadable: show only the date */ }
         sub.setText((text ? text + ' · ' : '') + 'edited ' + this.when(f.stat.mtime));
@@ -294,7 +308,27 @@ class HomeUI {
       const n = (JSON.parse(await host.files.cachedRead(f)).nodes || []).length;
       return n ? n + (n === 1 ? ' item' : ' items') : 'empty';
     }, (f) => host.workspace.openFile(f));
+    await group('Documents', g.document, { text: '+ Add', run: () => this.addDocuments(path) }, () => 'file-text', async (f) => ({ pdf: 'PDF', docx: 'Word', rtf: 'RTF' })[String(f.extension).toLowerCase()], (f) => this.openDocument(f));
     if (g.other.length) await group('Other files', g.other, null, (f) => this.iconOf(f), async (f) => (this.fmType(f) || f.extension), (f) => host.workspace.openFile(f));
+  }
+  // Word and RTF files open in the computer's own app where the Host can do that; a PDF opens here.
+  openDocument(f) {
+    const w = this.host.workspace;
+    return String(f.extension).toLowerCase() !== 'pdf' && w.canOpenExternal && w.canOpenExternal() ? w.openExternal(f.path) : w.openFile(f);
+  }
+  // PDF, Word and RTF files chosen on the computer, copied into the project's Documents folder.
+  addDocuments(path) {
+    const inp = this.contentEl.ownerDocument.createElement('input');
+    inp.type = 'file'; inp.multiple = true; inp.accept = '.pdf,.docx,.rtf';
+    inp.addEventListener('change', () => this.keepDocuments(path, Array.from(inp.files || [])));
+    inp.click();
+  }
+  async keepDocuments(path, files) {
+    if (!files.length) return;
+    const host = this.host, dir = path + '/Documents';
+    if (!host.files.get(dir)) await host.files.createFolder(dir);
+    await host.files.addDropped(files, dir);
+    await this.draw();
   }
   // Today's words, minutes and the run of days in a row, from the writing log's rows (date to { words, added, mins }).
   progressFigures(rows) {
@@ -395,7 +429,7 @@ class HomeUI {
     const sk = academic ? null : this.scriptKind(path), unit = academic ? 'section' : sk ? sk.unit : 'chapter', UNIT = unit.toUpperCase();
     const chSet = new Set(chapters.map((f) => f.path));
     const mats = this.materials(path, chSet);
-    const matCount = mats.manuscript.length + mats.cards.length + mats.canvas.length + mats.other.length;
+    const matCount = mats.manuscript.length + mats.cards.length + mats.canvas.length + mats.document.length + mats.other.length;
     let rows = new Map();
     try { await host.home.flushLog(); const lf = host.files.get(host.files.normalizePath(path + '/_writing-log.md')); if (this.isFile(lf)) rows = parseLog(await host.files.read(lf)); } catch (e) { console.error(e); }
     const tabName = ['contents', 'materials', 'progress'].includes(this.bookTab) ? this.bookTab : 'contents';

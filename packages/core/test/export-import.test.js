@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { exBook, exDocx, exEpub, exHtmlDoc } = require('../src/logic/export');
-const { pdfToMarkdown } = require('../src/logic/import');
+const { pdfPagesToText, pdfToMarkdown } = require('../src/logic/import');
 
 const book = () => exBook([{ name: 'One', text: 'It was a dark night.' }, { name: 'Two', text: 'Morning came.' }], { title: 'My Book', author: 'Me' });
 const text = (u8) => Buffer.from(u8).toString('latin1');
@@ -45,4 +45,16 @@ test('without page breaks, only the first section (after the title page) and the
   const flows = (b) => (exHtmlDoc(b).match(/class="chapter flow"/g) || []).length;
   assert.equal(docx(make({})), 3); assert.equal(flows(make({})), 0);
   assert.equal(docx(make({ pageBreaks: false })), 2); assert.equal(flows(make({ pageBreaks: false })), 1);
+});
+
+test('a right-to-left line of a PDF is read from its right end, numbers, brackets and foreign words in their place', () => {
+  const line = (y, list) => list.map(([str, x]) => ({ str, height: 10, transform: [10, 0, 0, 10, x, y] }));
+  const text = (items) => pdfPagesToText([items]).trim();
+  // as on paper, left to right: ( פעמיים ) חלונות 12 היא ספרה
+  assert.strictEqual(text(line(100, [['(', 0], ['פעמיים', 4], [')', 40], [' ', 44], ['חלונות', 48], [' ', 80], ['12', 84], [' ', 96], ['היא ספרה', 100]])), 'היא ספרה 12 חלונות (פעמיים)');
+  assert.strictEqual(text(line(100, [['אמרה מירה', 0], [' ', 50], ['New', 54], [' ', 70], ['York', 74], [' ', 95], ['היא גרה ליד', 99]])), 'היא גרה ליד New York אמרה מירה');
+  // already in reading order in the file: the same
+  assert.strictEqual(text(line(100, [['היא ספרה', 100], [' ', 96], ['12', 84], [' ', 80], ['חלונות', 48]])), 'היא ספרה 12 חלונות');
+  // a left-to-right line stays as the file has it
+  assert.strictEqual(text(line(100, [['She said ', 0], ['שלום', 50], [' (twice)', 80]])), 'She said שלום (twice)');
 });
