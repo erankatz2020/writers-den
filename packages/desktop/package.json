@@ -1,7 +1,7 @@
 {
   "name": "@writers-den/desktop",
   "productName": "Writer's Den",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "Writer's Den desktop app (Electron). Run it from the repo root with: npm run desktop",
   "license": "AGPL-3.0-only",
