@@ -2,7 +2,7 @@
 
 The release workflow puts a version's part of this file at the top of its release notes.
 
-## Unreleased
+## 0.5.1
 
 - A script named *Page 1.fountain* is shown as *Page 1*, in the sidebar, the tabs, the book's pages and the export. The file keeps its name.
 - Deleting a note closes its tab, and a deleted chapter no longer stays in the book's contents, the Outline, the Manuscript page and the export when the outline names it. Undo, or the Trash on the Shelf, brings the note back.
