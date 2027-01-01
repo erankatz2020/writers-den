@@ -54,9 +54,9 @@ test('unticking a match lowers the count; None and All; Replace changes only the
   const box = hits[2].all().find((e) => e.tag === 'input'); box.checked = false; box.dispatchEvent({ type: 'change' });
   assert.match(el.byClass('wr-ex-count')[0].text, /2 of 3 matches in 2 files/);
   assert.equal(mainBtn(el).text, 'Replace 2');
-  btn(el, 'None').click();
+  btn(el, 'Untick all').click();
   assert.equal(mainBtn(el).text, 'Rename', 'only the wiki entry is left to do');
-  btn(el, 'All').click();
+  btn(el, 'Tick all').click();
   box.checked = false; box.dispatchEvent({ type: 'change' });
   mainBtn(el).click(); await tick(); await tick(); await tick();
   assert.equal(h.state.vault.text('Book/One.md'), 'Lena woke. Hannah slept.');
@@ -138,4 +138,18 @@ test('says how to leave something out, and marks a note whose matches are all un
   assert.equal(el.byClass('wr-rp-left').length, 0);
   const box = el.byClass('wr-rp-file')[0].all().find((e) => e.tag === 'input'); box.checked = false; box.dispatchEvent({ type: 'change' });
   assert.equal(el.byClass('wr-rp-left').length, 1);
+});
+
+test('matches written differently are pointed out, opened, and can be left out with one click', async () => {
+  const files = { 'Book/One.md': 'Rose came in. The sun rose.', 'Book/Two.md': 'Rose left.' };
+  for (let i = 3; i < 30; i++) files['Book/N' + i + '.md'] = 'Rose again.';
+  const h = open({ find: 'Rose', replace: 'Lily' }, files);
+  await tick(); await tick(); await tick();
+  const { el } = h.state.dialog;
+  assert.match(el.byClass('wr-rp-odd')[0].textAll(), /1 match is written differently from “Rose”: “rose”/);
+  assert.equal(el.byClass('wr-rp-hit').length, 2, 'a long list opens only the note with something to check');
+  btn(el, 'Untick it').click();
+  assert.match(el.byClass('wr-rp-file').map((e) => e.textAll()).join('|'), /1 of 2 will change/);
+  mainBtn(el).click(); await tick(); await tick(); await tick();
+  assert.equal(h.state.vault.text('Book/One.md'), 'Lily came in. The sun rose.');
 });

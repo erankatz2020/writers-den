@@ -3,7 +3,7 @@
 // behind it (which notes to look in, what a replace would change, replacing, undoing, the wiki spelling check and the question
 // after a wiki entry is renamed). Moved out of src/plugin.js (phase 4 of the shared core split). The Host gets this as host.replace.
 // Nothing looks or works differently.
-const { rpApply, rpCaseMatters, rpFind, rpNear, rpNearList, rpNearOk, rpRegex, rpRenamed, rpRestore, rpSnippet, rpWikiHits, rpWikiNameProblem, rpWikiTarget } = require('../logic/replace');
+const { rpApply, rpCaseMatters, rpFind, rpNear, rpNearList, rpNearOk, rpRegex, rpRenamed, rpRestore, rpDiffers, rpSnippet, rpWikiHits, rpWikiNameProblem, rpWikiTarget } = require('../logic/replace');
 const { renameMentionsDialog } = require('./dialogs-wiki');
 
 const isFile = (f) => !!f && f.children === undefined && f.extension !== undefined;   // a note or file, not a folder
@@ -22,10 +22,11 @@ function replaceDialog(host, folder, init) {
       const o = Object.assign({ find: '', replace: '', wholeWord: true, matchCase: false, wiki: false }, rp.opts() || {}, init || {});
       let plan = [], expanded = new Set(), run = 0, timer = null, wiki = null;
       const alsoFor = o.find, also = (o.also || []).filter((x) => x && x !== o.find);
-      let list, how, wikiBox, alsoBox, count, status, btn;
+      let list, how, oddBox, wikiBox, alsoBox, count, status, btn;
       // The other spellings, while Find is still what they were given for.
       const extra = () => (o.find === alsoFor ? also : []);
       const chosen = () => plan.map((it) => ({ file: it.file, text: it.text, matches: it.matches.filter((m) => m.on) })).filter((it) => it.matches.length);
+      const odd = (m) => rpDiffers(m, o.find);
       const chosenWiki = () => (wiki || []).filter((h) => h.on && !rp.wikiProblem(h, o.replace));
       const remember = () => rp.setOpts({ wholeWord: o.wholeWord, matchCase: o.matchCase, wiki: o.wiki });
       // An entry of a shared wiki changes for every project that uses it, but the replace only reads this one.
@@ -40,7 +41,10 @@ function replaceDialog(host, folder, init) {
         const hits = o.noWiki ? [] : rp.wikiFind(folder, o.find, o.matchCase), was = new Map((wiki || []).map((h) => [h.file.path + '|' + (h.alias || ''), h.on]));
         for (const h of hits) { const k = h.file.path + '|' + (h.alias || ''); h.on = was.has(k) ? was.get(k) : true; }
         wiki = hits;
-        plan = found; expanded = new Set(plan.length <= 3 ? plan.map((it) => it.file.path) : []);
+        plan = found; 
+        // A short result is shown in full; in a long one the notes with something to check are open.
+        const few = plan.length <= 3 || plan.reduce((n, it) => n + it.matches.length, 0) <= 20;
+        expanded = new Set(plan.filter((it) => few || it.matches.some(odd)).map((it) => it.file.path));
         drawList();
       }
       // "Also rename the wiki entry", one line per entry whose name or alias is the Find text. Returns how many are ticked and possible.
@@ -62,10 +66,22 @@ function replaceDialog(host, folder, init) {
         }
         return n;
       }
+      // The matches that are not written like the Find text may be another word: say how many, and offer to leave them out.
+      function drawOdd() {
+        const all = plan.flatMap((it) => it.matches.filter(odd));
+        oddBox.empty();
+        oddBox.toggle(all.length > 0);
+        if (!all.length) return;
+        const ways = [...new Set(all.map((m) => m.text))], on = all.some((m) => m.on);
+        oddBox.createSpan({ text: (all.length === 1 ? '1 match is' : all.length + ' matches are') + ' written differently from “' + o.find.trim() + '”: ' + ways.slice(0, 3).map((w) => '“' + w + '”').join(', ') + (ways.length > 3 ? ' and others' : '') + '. Check ' + (all.length === 1 ? 'it' : 'them') + ' first.', attr: { dir: 'auto' } });
+        const b = oddBox.createEl('button', { text: (on ? 'Untick ' : 'Tick ') + (all.length === 1 ? 'it' : 'them') });
+        b.addEventListener('click', () => { all.forEach((m) => { m.on = !on; }); drawList(); });
+      }
       function drawList() {
         const l = list; if (!l) return;
         l.empty();
         how.toggle(plan.length > 0);
+        drawOdd();
         const total = plan.reduce((n, it) => n + it.matches.length, 0), picked = chosen(), np = picked.reduce((n, it) => n + it.matches.length, 0);
         if (!o.find.trim()) l.createDiv({ cls: 'wr-og-empty', text: 'Type the text to find.' });
         else if (!plan.length) l.createDiv({ cls: 'wr-og-empty', text: 'Not found in this project.' });
@@ -78,8 +94,9 @@ function replaceDialog(host, folder, init) {
           i.addEventListener('click', (e) => e.stopPropagation());
           i.addEventListener('change', () => { it.matches.forEach((m) => { m.on = i.checked; }); drawList(); });
           row.createSpan({ cls: 'wr-ex-name', text: (folder.folders ? it.file.path : it.file.path.slice(folder.path.length + 1)).replace(/\.md$/, ''), attr: { dir: 'auto' } });
+          const n = it.matches.length;
           if (!on) row.createSpan({ cls: 'wr-rp-left', text: 'left as it is' });
-          row.createSpan({ cls: 'wr-ex-words', text: (on === it.matches.length ? '' : on + ' of ') + it.matches.length + (it.matches.length === 1 ? ' match' : ' matches') });
+          row.createSpan({ cls: 'wr-ex-words', text: !on ? n + (n === 1 ? ' match' : ' matches') : on < n ? on + ' of ' + n + ' will change' : n === 1 ? '1 will change' : 'all ' + n + ' will change' });
           row.addEventListener('click', () => { if (shown) expanded.delete(it.file.path); else expanded.add(it.file.path); drawList(); });
           if (!shown) continue;
           for (const m of it.matches) {
@@ -91,6 +108,7 @@ function replaceDialog(host, folder, init) {
             t.createEl('del', { text: m.text });
             if (m.on && o.replace) t.createEl('ins', { text: o.replace });
             t.createSpan({ text: sn.after });
+            if (odd(m)) r.createSpan({ cls: 'wr-ex-flag', text: 'check' });
           }
         }
         count.setText(total ? np + ' of ' + total + (total === 1 ? ' match' : ' matches') + ' in ' + picked.length + (picked.length === 1 ? ' file' : ' files') : '');
@@ -130,11 +148,13 @@ function replaceDialog(host, folder, init) {
       chk('Include wiki entries, outlines and cards', 'wiki');
       const head = c.createDiv({ cls: 'wr-ex-head' });
       count = head.createSpan({ cls: 'wr-ex-count' });
-      const all = head.createEl('button', { text: 'All' }), none = head.createEl('button', { text: 'None' });
+      const all = head.createEl('button', { text: 'Tick all' }), none = head.createEl('button', { text: 'Untick all' });
       all.addEventListener('click', () => { plan.forEach((it) => it.matches.forEach((m) => { m.on = true; })); drawList(); });
       none.addEventListener('click', () => { plan.forEach((it) => it.matches.forEach((m) => { m.on = false; })); drawList(); });
-      how = c.createDiv({ cls: 'wr-np-hint', text: 'Everything ticked will change. Untick a chapter or a match to leave it as it is.' });
+      how = c.createDiv({ cls: 'wr-np-hint', text: 'Everything ticked will change. Untick a chapter or a match to leave it as it is, for example where the same word means something else.' });
       how.toggle(false);
+      oddBox = c.createDiv({ cls: 'wr-rp-odd' });
+      oddBox.toggle(false);
       list = c.createDiv({ cls: 'wr-ex-list wr-rp-list' });
       wikiBox = c.createDiv({ cls: 'wr-rp-wiki' });
       alsoBox = c.createDiv({ cls: 'wr-np-hint' });
@@ -180,7 +200,7 @@ function createReplace(host) {
         const t = String((f.frontmatter(x) || {}).type || '').toLowerCase();
         if (t === 'manuscript') return false;
         return extra.has(t) ? !!(opt && opt.wiki) : true;
-      }).sort((a, b) => a.path.localeCompare(b.path));
+      }).sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
     },
     // What a replace would change: [{ file, text, matches }] for each note with at least one match. Nothing is written.
     // opt.also: other spellings to find too (each one the same way as find); a match that overlaps an earlier one is left out.

@@ -1,7 +1,14 @@
 /* Reference library window */
-.wr-cite-lib .wr-cite-lib-list { max-height: 55vh; overflow-y: auto; }
+.wr-cite-lib .wr-cite-lib-list { max-height: 55vh; overflow: hidden auto; }
 .wr-cite-lib .wr-cite-lib-row { cursor: pointer; border-radius: 6px; padding: 6px 8px; }
 .wr-cite-lib .wr-cite-lib-row:hover { background: var(--wd-background-modifier-hover); }
+.wr-cite-lib .wr-cite-lib-from { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-block: 8px; }
+.wr-cite-lib button.wr-cite-lib-in { flex: none; height: auto; min-height: 0; padding: 2px 10px; font-size: var(--wd-font-ui-smaller); }
+.wr-cite-lib .wr-cite-lib-row .wr-cite-sug-who { flex: none; max-width: 60%; margin-inline-end: auto; overflow-wrap: anywhere; }
+.wr-cite-lib .wr-cite-lib-row .wr-cite-sug-key { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-cite-lib .wr-cite-lib-row .wr-cite-sug-t { overflow-wrap: anywhere; }
+.wr-cite-lib .wr-np-hint { margin-block: 0 8px; }
+.wr-cite-lib .wr-cite-lib-rest { padding: 6px 8px; }
 .wr-cite-lib .wr-cite-lib-d { margin: 10px 0 14px; }
 .wr-cite-lib .wr-cite-lib-k { color: var(--wd-text-muted); }
 

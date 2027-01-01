@@ -6,7 +6,7 @@ const { citeDialog, citeStyleDialog, sourcesDialog, libraryDialog } = require('.
 const { citeKeyFixer } = require('../../core/src/editor/cite-extension');
 const { CITE_STYLES, citeSearch, citeShort, citeTrigger } = require('../../core/src/logic/cite');
 
-/** @param {object} host The desktop host. @param {object} app The window's part: activeFile(), citingFile() (the note or manuscript in front), editorTarget(), repaint(), hoverAt(el). */
+/** @param {object} host The desktop host. @param {object} app The window's part: activeFile(), citingFile() (the note or manuscript in front), editorTarget(), targetName() (the note that is in), repaint(), hoverAt(el). */
 function createCite(host, app) {
   let tick = 0;
   const repaint = () => { tick++; if (app.repaint) app.repaint(); };
@@ -120,10 +120,16 @@ function createCite(host, app) {
     if (prefs().file && file && file.path === host.files.normalizePath(prefs().file)) store.refLoad().catch((e) => console.error(e));
   });
 
+  // The list of sources with its search. The place is kept from when it opens: the windows over the text do not move it.
+  function library() {
+    const where = target(), name = where && app.targetName ? app.targetName() : '';
+    libraryDialog(host, where ? (it) => store.insertCite(where, [it], false, []).catch((e) => console.error(e)) : undefined, { where: name ? '“' + name + '”' : '', more: () => sourcesDialog(host, library) });
+  }
+
   return {
     cite, editorHooks, complete, load, open, repaint,
     sources: () => sourcesDialog(host),
-    library: () => libraryDialog(host, target() ? (it) => store.insertCite(target(), [it], false, []).catch((e) => console.error(e)) : undefined),
+    library,
     style: () => citeStyleDialog(host, projectFile(inFront()), null),
   };
 }

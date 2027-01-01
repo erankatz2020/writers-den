@@ -261,6 +261,33 @@ test('library window: lists every source, search narrows, a click shows the deta
   assert.equal(h.state.dialog.closed(), 1);
 });
 
+test('library window: says where the sources come from and where Insert puts them; a row has its own Insert', () => {
+  const h = host(), got = []; let more = 0;
+  Object.assign(h.state, { citeSource: 'both', citeFile: 'References/my.bib' });
+  D.libraryDialog(h, (it) => got.push(it.key), { where: '“Ch 3”', more: () => { more++; } });
+  const { el } = h.state.dialog;
+  assert.match(el.textAll(), /3 sources from Zotero and my\.bib/);
+  assert.match(el.textAll(), /Insert puts the citation in\s+“Ch 3”\s*, where the cursor is/);
+  el.byClass('wr-cite-lib-in')[0].dispatchEvent({ type: 'click', stopPropagation() {} });
+  assert.deepEqual(got, ['lee2019']);
+  assert.equal(h.state.dialog.closed(), 1);
+  D.libraryDialog(h, null, { more: () => { more++; } });
+  assert.match(h.state.dialog.el.textAll(), /To cite one, open a chapter/);
+  btn(h.state.dialog.el, 'Where they come from…').click();
+  assert.equal(more, 1);
+});
+
+test('library window: sources without an author come after the others, blank ones last, and the details say what is missing', () => {
+  const h = host();
+  h.state.cite = [{ k: '1', lib: 'users/0', ty: 'journalArticle', t: '', a: [], y: '' }, { k: '2', lib: 'users/0', ty: 'webpage', t: 'A page', a: [], y: '2020' }, { k: '3', lib: 'users/0', ty: 'book', t: 'Tides', a: [{ l: 'Zed' }], y: '2001' }];
+  D.libraryDialog(h, null);
+  const { el } = h.state.dialog, rows = () => el.byClass('wr-cite-lib-row');
+  assert.deepEqual(el.byClass('wr-cite-sug-who').map((e) => e.text), ['Zed, 2001', 'No author, 2020', 'No author, n.d.']);
+  rows()[2].click();
+  assert.match(el.textAll(), /Journal article/);
+  assert.match(el.textAll(), /has no author, year or title in Zotero/);
+});
+
 test('library window: without an insert target there is no Insert button; an empty library says so', () => {
   const h = host();
   D.libraryDialog(h, null);

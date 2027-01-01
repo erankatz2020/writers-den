@@ -285,14 +285,21 @@ function sourcesDialog(host, onDone) {
 }
 
 // "Show library": every source the writer can cite, with a search box. Click a source to see its details (and, when
-// onInsert is given, an Insert button that puts it in the text as a citation).
+// onInsert is given, an Insert button that puts it in the text as a citation). o.where: the name of the note it goes into.
+// o.more: shows the Sources window (Zotero, the reference file); it comes back here when that closes.
+// Sources with an author come first, by name; then those without one, by title; those with neither are last.
 const LIB_SHOW = 200;
-function libraryDialog(host, onInsert) {
+const libRank = (it) => ((it.a || []).length ? 0 : it.t ? 1 : 2);
+const libWho = (it) => (libRank(it) ? 'No author, ' + (it.y || 'n.d.') : citeShort(it));
+// "journalArticle" as "Journal article".
+const typeName = (ty) => { const s = String(ty || '').replace(/[-_]/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); };
+
+function libraryDialog(host, onInsert, o = {}) {
   host.ui.dialog({
     title: 'Reference library',
     cls: 'wr-cite-lib',
     build(c, ctl) {
-      const items = host.cite.all().slice().sort((a, b) => citeShort(a).localeCompare(citeShort(b)));
+      const items = host.cite.all().slice().sort((a, b) => libRank(a) - libRank(b) || (libRank(a) ? a.t : citeShort(a)).localeCompare(libRank(b) ? b.t : citeShort(b)));
       const hay = (it) => it._h || (it._h = [(it.a || []).map((a) => a.l + ' ' + (a.f || '')).join(' '), it.y, it.t, it.pub, host.cite.keyOf(it)].join(' ').toLowerCase());
       let q = null, list = null, count = null;
       const root = c.createDiv();
@@ -300,42 +307,62 @@ function libraryDialog(host, onInsert) {
       const list0 = () => {
         root.empty();
         q = root.createEl('input', { cls: 'wr-ms-q', attr: { type: 'text', placeholder: 'Search the library: author, year, title or key…' } });
-        count = root.createDiv({ cls: 'wr-ms-sub' });
+        const sub = root.createDiv({ cls: 'wr-cite-lib-from' });
+        count = sub.createSpan({ cls: 'wr-ms-sub' });
+        if (o.more) sub.createEl('button', { text: items.length ? 'Where they come from…' : 'Add your sources…' }).addEventListener('click', () => { ctl.close(); o.more(); });
+        if (items.length && o.more) {
+          const to = root.createDiv({ cls: 'wr-np-hint' });
+          if (onInsert) { to.createSpan({ text: 'Insert puts the citation in ' }); to.createEl('b', { text: o.where || 'your text', attr: { dir: 'auto' } }); to.createSpan({ text: ', where the cursor is.' }); } else to.setText('To cite one, open a chapter, click where the citation should go, and come back here.');
+        }
         list = root.createDiv({ cls: 'wr-ms-pick wr-cite-lib-list' });
         q.addEventListener('input', draw);
+        q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); const first = found()[0]; if (first) detail(first); } });
         draw(); q.focus();
+      };
+      const from = () => {
+        const cfg = host.cite.config(), file = cfg.file ? cfg.file.split('/').pop() : '';
+        return [cfg.source !== 'file' && 'Zotero', cfg.source !== 'zotero' && file].filter(Boolean).join(' and ');
+      };
+      const insert = (it) => { ctl.close(); onInsert(it); };
+      const found = () => {
+        const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+        return items.filter((it) => words.every((w) => hay(it).includes(w)));
       };
       const draw = () => {
         list.empty();
-        const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
-        const hits = items.filter((it) => words.every((w) => hay(it).includes(w)));
-        count.setText(hits.length === items.length ? items.length + ' sources' : hits.length + ' of ' + items.length + ' sources' + (hits.length > LIB_SHOW ? ' (showing the first ' + LIB_SHOW + ')' : ''));
+        const hits = found();
+        count.setText(hits.length === items.length ? items.length + (items.length === 1 ? ' source' : ' sources') + (items.length && from() ? ' from ' + from() : '') : hits.length + ' of ' + items.length + ' sources');
         if (!hits.length) list.createDiv({ cls: 'wr-og-empty', text: items.length ? 'No match' : 'No sources yet.' });
         for (const it of hits.slice(0, LIB_SHOW)) {
           const row = list.createDiv({ cls: 'wr-cite-sug wr-cite-lib-row' });
           const top = row.createDiv({ cls: 'wr-cite-sug-top' });
-          top.createSpan({ cls: 'wr-cite-sug-who', text: citeShort(it) }).setAttribute('dir', 'auto');
+          top.createSpan({ cls: 'wr-cite-sug-who', text: libWho(it) }).setAttribute('dir', 'auto');
           const key = host.cite.keyOf(it);
-          top.createSpan({ cls: 'wr-cite-sug-key', text: key ? '@' + key : 'no key yet' });
+          top.createSpan({ cls: 'wr-cite-sug-key', text: key ? '@' + key : 'no key yet', attr: key ? { title: '@' + key } : {} });
+          if (onInsert) top.createEl('button', { cls: 'wr-cite-lib-in', text: 'Insert', attr: { 'aria-label': 'Insert ' + citeShort(it) } }).addEventListener('click', (e) => { e.stopPropagation(); insert(it); });
           row.createDiv({ cls: 'wr-cite-sug-t', text: it.t || '(no title)' }).setAttribute('dir', 'auto');
           if (it.pub) row.createDiv({ cls: 'wr-cite-sug-pub', text: it.pub }).setAttribute('dir', 'auto');
           row.addEventListener('click', () => detail(it));
         }
+        if (hits.length > LIB_SHOW) list.createDiv({ cls: 'wr-np-hint wr-cite-lib-rest', text: 'These are the first ' + LIB_SHOW + '. Search to find the other ' + (hits.length - LIB_SHOW) + '.' });
       };
       const detail = (it) => {
         root.empty();
         const x = it.x || {}, key = host.cite.keyOf(it);
         root.createEl('h3', { text: it.t || '(no title)' }).setAttribute('dir', 'auto');
         const rows = [
-          ['Authors', names(it)], ['Year', it.y], ['Published in', it.pub], ['Type', it.ty],
+          ['Authors', names(it)], ['Year', it.y], ['Published in', it.pub], ['Type', typeName(it.ty)],
           ['Volume', x.vol], ['Issue', x.no], ['Pages', x.pp], ['Publisher', [x.publisher, x.place].filter(Boolean).join(', ')],
           ['DOI', x.doi], ['Link', x.url], ['Citation key', key ? '@' + key : 'no key yet'],
         ];
         const g = root.createDiv({ cls: 'wr-pr-legend wr-cite-lib-d' });
         for (const [k, v] of rows) { if (!v) continue; g.createSpan({ cls: 'wr-cite-lib-k', text: k }); g.createSpan({ text: String(v) }).setAttribute('dir', 'auto'); }
+        // What the citation will lack is missing in Zotero (or the reference file), which is where it can be added.
+        const lacks = [!(it.a || []).length && 'author', !it.y && 'year', !it.t && 'title'].filter(Boolean);
+        if (lacks.length) root.createDiv({ cls: 'wr-np-hint', text: 'This source has no ' + lacks.join(', ').replace(/, ([^,]*)$/, ' or $1') + ' in ' + (it.lib === 'file' ? 'the reference file' : 'Zotero') + '. Add what is missing there, then update your sources.' });
         const foot = root.createDiv({ cls: 'modal-button-container' });
         foot.createEl('button', { text: 'Back to the list' }).addEventListener('click', list0);
-        if (onInsert) foot.createEl('button', { text: 'Insert', cls: 'mod-cta' }).addEventListener('click', () => { ctl.close(); onInsert(it); });
+        if (onInsert) foot.createEl('button', { text: 'Insert', cls: 'mod-cta' }).addEventListener('click', () => insert(it));
       };
       list0();
     },

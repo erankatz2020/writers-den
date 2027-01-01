@@ -25,6 +25,8 @@
 .wr-rp-list { max-height: 340px; }
 .wr-rp-file { font-weight: 600; }
 .wr-rp-left { font-weight: 400; font-style: italic; color: var(--wd-text-muted); }
+.wr-rp-odd { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-block: 8px; padding: 6px 10px; border-radius: var(--wd-radius-s); background: var(--wd-text-highlight-bg); font-size: var(--wd-font-ui-small); }
+.wr-rp-odd button { flex: none; }
 .wr-rp-tw { display: inline-flex; color: var(--wd-text-faint); }
 .wr-rp-tw svg { width: 14px; height: 14px; }
 .wr-rp-hit { padding-inline-start: 32px; font-size: var(--wd-font-ui-small); align-items: flex-start; }
