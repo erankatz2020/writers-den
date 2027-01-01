@@ -22,8 +22,8 @@ const { importScriptDialog } = require('./script-import');
 const { newFileDialog, chapterMoveDialog } = require('./dialogs-project');
 
 class HomeUI {
-  // tab: what the tab that holds this screen does: { retitle(), openHere(file, isChapter), pickUp(file, isChapter) } (the title,
-  // and opening a file in this very tab, are the tab's business, not the screen's).
+  // tab: what the tab that holds this screen does: { retitle(), openFile(file, isChapter), pickUp(file, isChapter) } (the title,
+  // and opening a file, are the tab's business, not the screen's).
   constructor(host, el, tab) {
     this.host = host; this.contentEl = el; this.tab = tab; this.projectPath = null; this.deskSel = null; this._t = null;
   }
@@ -51,7 +51,7 @@ class HomeUI {
   when(ms) { return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
   mins(m) { m = Math.round(m); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; }
   // Open a file in this tab (like navigating), with the Den on for chapters.
-  openFile(f) { return this.tab.openHere(f, this.isChapter(f)); }
+  openFile(f) { return this.tab.openFile(f, this.isChapter(f)); }
   projectTo(path) {
     this.projectPath = path;
     this.deskSel = null;

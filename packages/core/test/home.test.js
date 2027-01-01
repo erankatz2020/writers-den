@@ -23,7 +23,7 @@ async function open(projectPath, over, files = FILES) {
   }, over));
   host.state.vault = fakeVault(files);
   const el = new FakeEl();
-  const tab = { opened: [], pickedUp: [], titles: 0, retitle() { this.titles++; }, async openHere(f, ch) { this.opened.push([f.path, ch]); }, async pickUp(f, ch) { this.pickedUp.push([f.path, ch]); } };
+  const tab = { opened: [], pickedUp: [], titles: 0, retitle() { this.titles++; }, async openFile(f, ch) { this.opened.push([f.path, ch]); }, async pickUp(f, ch) { this.pickedUp.push([f.path, ch]); } };
   const ui = new HomeUI(host, el, tab);
   ui.projectPath = projectPath || null;
   await ui.draw();

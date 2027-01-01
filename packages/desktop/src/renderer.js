@@ -165,7 +165,7 @@ async function openLibrary(folder) {
   } });
   home = new HomeUI(host, screen, {
     retitle: () => { tabs.redraw(); sidebars(); },
-    openHere: openNote,
+    openFile: openNote,
     pickUp: (file) => tabs.openAtEnd(file),
   });
   const panel = createFindPanel({ host, doc: document, openSelecting: (file, find) => tabs.openSelecting(file, find), currentBook: () => (context && next.files.get(context)) || null, activeFile: () => tabs.activeFile(), flush: () => tabs.flush() });

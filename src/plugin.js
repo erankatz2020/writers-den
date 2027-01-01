@@ -42,6 +42,7 @@ const { askName, editText, askKind, askDeleteEvent, pickNote, askFolder, pickCha
 const { HomeUI } = require('../packages/core/src/ui/home');
 const { CardstackUI } = require('../packages/core/src/ui/cardstack');
 const { createHost } = require('./host-obsidian');
+const { tabOf, closeDeleted } = require('./note-tabs');
 const { CiteStore } = require('../packages/core/src/ui/cite-store');
 const { Sounds } = require('../packages/core/src/ui/sounds');
 const { WikiNames } = require('../packages/core/src/ui/wiki-names');
@@ -241,13 +242,13 @@ const FolderSuggest = AbstractInputSuggest ? class extends AbstractInputSuggest 
 // ---------------------------------------------------------------------------------------------
 const HM_VIEW = 'writing-den-home';
 // The Writing Projects tab: the screen is HomeUI (packages/core/src/ui/home.js); this view keeps the tab's state, the
-// vault's events, the tab's title, and opening a file in this very tab.
+// vault's events, the tab's title, and opening a file in a tab of its own.
 class HomeView extends ItemView {
   constructor(leaf, plugin) {
     super(leaf); this.plugin = plugin;
     this.ui = new HomeUI(plugin.host, this.contentEl, {
       retitle: () => this.syncTitle(),
-      openHere: (f, chapter) => this.openHere(f, chapter),
+      openFile: (f, chapter) => this.openTab(f, chapter),
       pickUp: (f, chapter) => this.pickUp(f, chapter),
     });
   }
@@ -274,22 +275,27 @@ class HomeView extends ItemView {
     if (this.titleEl && this.titleEl.setText) this.titleEl.setText(t);
     if (this.leaf.updateHeader) this.leaf.updateHeader();
   }
-  // Open a file in this tab (like navigating), with the Den on for chapters.
-  async openHere(f, chapter) {
-    const p = this.plugin;
+  // Open a file in a tab of its own, so the book stays open; a file that has a tab already is brought forward. Gives back
+  // the tab. Chapters get the Den.
+  async openTab(f, chapter) {
+    const p = this.plugin, ws = this.app.workspace;
     const pf = p.projectFolder(f);
     const marker = pf && this.app.vault.getAbstractFileByPath(normalizePath(pf.path + '/_project.md'));
     if (marker instanceof TFile) p.ctxFile = f;
-    await this.leaf.openFile(f);
-    if (f.extension === 'md' && chapter && this.leaf.view instanceof MarkdownView) p.addToDen(this.leaf);
-    // A cards, manuscript or outline note opens as its own screen, even when the same note is open as text in another tab.
-    if (f.extension === 'md' && this.leaf.view instanceof MarkdownView) await p.routeFormatted(f, this.leaf);
+    let leaf = tabOf(ws, f);
+    if (leaf) { ws.setActiveLeaf(leaf, { focus: true }); await ws.revealLeaf(leaf); }
+    else { leaf = ws.getLeaf('tab'); await leaf.openFile(f); }
+    if (f.extension === 'md' && leaf.view instanceof MarkdownView) {
+      if (chapter && !(p.active && p.targetLeaves().includes(leaf))) p.addToDen(leaf);
+      // A cards, manuscript or outline note opens as its own screen, even when the same note is open as text in another tab.
+      await p.routeFormatted(f, leaf);
+    }
+    return leaf;
   }
   // Open a chapter and put the cursor at its very end, ready to carry on.
   async pickUp(f, chapter) {
-    await this.openHere(f, chapter);
+    const { view } = await this.openTab(f, chapter);
     try {
-      const view = this.leaf.view;
       if (view instanceof MarkdownView && view.editor) { const ed = view.editor, ln = ed.lastLine(); ed.setCursor({ line: ln, ch: ed.getLine(ln).length }); ed.focus(); }
     } catch { /* cursor placement is a nicety */ }
   }
@@ -759,6 +765,7 @@ module.exports = class WritersDen extends Plugin {
     this.tlLinks = new Map();
     this.registerEvent(this.app.vault.on('rename', (f, oldPath) => this.tlOnRename(f, oldPath)));
     this.registerEvent(this.app.vault.on('delete', (f) => this.tlOnDelete(f)));
+    this.registerEvent(this.app.vault.on('rename', (f, oldPath) => { closeDeleted(this.app.workspace, f, oldPath).catch((e) => console.error('Writer’s Den closing a deleted note', e)); }));
     this.registerEvent(this.app.vault.on('rename', (f, oldPath) => this.wikiOnRename(f, oldPath)));
     this.app.workspace.onLayoutReady(() => this.tlScanLinks().catch((e) => console.error('Writer’s Den timeline links', e)));
     this.registerEvent(this.app.vault.on('rename', (f, oldPath) => this.host.replace.onRename(f, oldPath)));
