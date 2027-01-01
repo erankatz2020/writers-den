@@ -4,6 +4,7 @@ The release workflow puts a version's part of this file at the top of its releas
 
 ## Unreleased
 
+- **A plain White paper.** Right-click the moon and choose White, or Settings > Appearance. For a page that is white to the edges, turn off Settings > Lamp glow > Edge shadow.
 - **Search your sources from the sidebar.** *Sources* in the left sidebar opens the list of all your sources, with a search by author, year, title or key. Each one can be inserted from the list, and the window says which chapter it goes into. *Where they come from* (Zotero or a reference file) is a button in it.
 - **Replace shows what to check.** Matches written differently from what you searched for ("rose" when you look for "Rose") are pointed out, and one click leaves them out. Each chapter says how many of its matches will change.
 
