@@ -2,6 +2,11 @@
 
 The release workflow puts a version's part of this file at the top of its release notes.
 
+## Unreleased
+
+- **Search your sources from the sidebar.** *Sources* in the left sidebar opens the list of all your sources, with a search by author, year, title or key. Each one can be inserted from the list, and the window says which chapter it goes into. *Where they come from* (Zotero or a reference file) is a button in it.
+- **Replace shows what to check.** Matches written differently from what you searched for ("rose" when you look for "Rose") are pointed out, and one click leaves them out. Each chapter says how many of its matches will change.
+
 ## 0.4.0
 
 - **Scripts.** Screenplays, stage plays and comics are laid out as you write: scene headings, names, dialogue and so on, each in its place. Tab changes what a line is, Return goes on to the next thing, and the line under the page says where you are. Make a script project in New project; the files stay plain text (Fountain).

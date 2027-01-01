@@ -41,6 +41,11 @@ function rpFind(text, re) {
   }
   return out;
 }
+// Whether a match is not written exactly as the text searched for ("rose" for "Rose", a close spelling): the ones to look at first.
+function rpDiffers(mt, find) {
+  const plain = (x) => String(x).trim().replace(/\s+/g, ' ');
+  return plain(mt.text) !== plain(find);
+}
 // The words around a match, on its own line, for the preview.
 function rpSnippet(text, mt, width) {
   const w = width || 40, ls = text.lastIndexOf('\n', mt.from - 1) + 1;
@@ -159,4 +164,4 @@ function rpNearList(counts, without) {
   return [...counts].filter(([t]) => !no.has(t.toLowerCase())).map(([text, n]) => ({ text, n })).sort((x, y) => y.n - x.n || x.text.localeCompare(y.text));
 }
 
-module.exports = { RP_WORD, rpRegex, rpSkips, rpFind, rpSnippet, rpApply, rpWikiHits, rpWikiTarget, rpWikiNameProblem, rpRestore, rpRenamed, rpCaseMatters, rpDist, rpTol, rpNearOk, rpNear, rpNearList };
+module.exports = { RP_WORD, rpRegex, rpSkips, rpFind, rpDiffers, rpSnippet, rpApply, rpWikiHits, rpWikiTarget, rpWikiNameProblem, rpRestore, rpRenamed, rpCaseMatters, rpDist, rpTol, rpNearOk, rpNear, rpNearList };

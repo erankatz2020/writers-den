@@ -150,6 +150,7 @@ async function openLibrary(folder) {
     flushLog: () => (session ? session.flush() : Promise.resolve()),
     // The note in front, or the chapter box last typed in on the Manuscript page.
     editorTarget: () => { const page = manuscript(); return page ? (page.lastTa && page.lastTa.isConnected ? page.lastTa.target() : null) : tabs ? tabs.editorTarget() : null; },
+    targetName: () => { const at = tabs && tabs.frontFile(); return at ? at.basename : ''; },
     citingFile: () => { const page = manuscript(); return page ? page.file : tabs.activeFile(); },
     repaint: () => { if (tabs) tabs.repaint(); if (screens && screens.manuscript()) screens.manuscript().fitAll(); if (denBar) denBar.draw(); },
     hoverAt: (el) => { if (cards) cards.citeHoverAt(el); },
@@ -334,7 +335,7 @@ async function openLibrary(folder) {
       else await home.createKind('manuscript', folder, path);
     },
     screen: (kind, path) => screens.show(kind, path),
-    sources: () => host.citations.sources(),
+    sources: () => host.citations.library(),   // the list with its search; where they come from is a button in it
     log: (path) => host.openLog(path).catch((e) => console.error(e)),
     history: () => showWriting('writing-history'),
   };
