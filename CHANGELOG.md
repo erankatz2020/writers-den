@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.4.2
+
+Safer replacing, a handier list of sources, and fewer false Wiki names.
 
 - **Everyday words are left alone.** A Wiki name with a capital is no longer found in the same word in small letters: "the cheapest place" is not the entry *Place*. This counts for the underline, the hover card and the list of where a name appears. To find a name in small letters too, add it that way as an alias.
 - **Replace shows what to check.** Matches written differently from what you searched for ("rose" when you look for "Rose") are pointed out, and one click leaves them out. Each chapter says how many of its matches will change, and a long list opens on the chapters with something to check. Chapter 2 now comes before chapter 10 in it.

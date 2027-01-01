@@ -2,7 +2,7 @@
 
 The release workflow puts a version's part of this file at the top of its release notes.
 
-## Unreleased
+## 0.5.0
 
 - **Everyday words are left alone.** A Wiki name with a capital is no longer found in the same word in small letters: "the cheapest place" is not the entry *Place*. This counts for the underline, the hover card and the list of where a name appears. To find a name in small letters too, add it that way as an alias.
 - **A plain White paper.** Right-click the moon and choose White, or Settings > Appearance. For a page that is white to the edges, turn off Settings > Lamp glow > Edge shadow.
