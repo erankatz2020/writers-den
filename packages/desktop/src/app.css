@@ -366,6 +366,7 @@ body.wr-zen .wd-update { display: none; }
 .wr-ms-view .wr-ms-wrap { overflow-anchor: none; }
 /* (steady() in chapter-box.js keeps the page still.) */
 .wd-editor.wd-chapter .cm-content { max-width: none; min-height: 8em; margin: 0; padding: 0; }
+.wd-editor.wd-chapter { --wd-line-start: 0px; }
 .wd-editor.wd-chapter .cm-line { padding: 0; }
 /* Not display: none, which would make the editor think a panel covers all of it. */
 .wd-editor.wd-chapter .cm-panels { visibility: hidden; height: 0; min-height: 0; overflow: hidden; }

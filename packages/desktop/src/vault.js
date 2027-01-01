@@ -298,6 +298,9 @@ function createVault(io) {
 
   async function trash(file) {
     await io.trash(file.path);
+    // Thrown away here, by the writer: what shows it can close. A file that vanished from the disk has no such mark.
+    const mark = (n) => { n.trashed = true; (n.children || []).forEach(mark); };
+    mark(file);
     drop(file);
   }
 

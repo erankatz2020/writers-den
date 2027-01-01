@@ -91,6 +91,7 @@ body {
   --wd-font-interface: -apple-system, "Segoe UI", Inter, system-ui, sans-serif;
   --wd-font-ui: var(--wd-font-interface);
   --wd-font-monospace: ui-monospace, Menlo, Consolas, monospace;
+  --wd-line-start: 6px;   /* the room CodeMirror leaves before a line */
   --wd-font-text-size: 18px;
   --wd-font-ui-smaller: 12px;
   --wd-font-ui-small: 13px;

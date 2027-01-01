@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- A script named *Page 1.fountain* is shown as *Page 1* in the project's pages, the Shelf, the Organizer, the Corkboard, the Outline, the Manuscript and the export. The file keeps its name.
+- A deleted chapter no longer stays in the project's contents, the Outline, the Manuscript and the export when the outline names it. In the outline its heading stays, as a planned chapter.
+- Deleting a note closes its tab. What you typed is saved first, and Undo brings it back.
+- A chapter opened from the project's Home opens in a tab of its own, and Home stays open. If the chapter already has a tab, that one comes forward.
+
 ## 1.4.2
 
 Safer replacing, a handier list of sources, and fewer false Wiki names.

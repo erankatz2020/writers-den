@@ -5,6 +5,8 @@
 // events; opening a file in this tab and a few other things go through the Host's `home` group. Moved out of
 // src/plugin.js (phase 6): it asks a Host (see ../host.js) instead of the plugin class and Obsidian.
 const { applyDir, projectDirection, setProjectDirection } = require('./direction');
+const { chapterFile } = require('../logic/trash');
+const { shownName } = require('../logic/fountain');
 const { chNumber } = require('../logic/chapters');
 const { parseLog } = require('../logic/log');
 const { parseOutline } = require('../logic/outline');
@@ -20,8 +22,8 @@ const { importScriptDialog } = require('./script-import');
 const { newFileDialog, chapterMoveDialog } = require('./dialogs-project');
 
 class HomeUI {
-  // tab: what the tab that holds this screen does: { retitle(), openHere(file, isChapter), pickUp(file, isChapter) } (the title,
-  // and opening a file in this very tab, are the tab's business, not the screen's).
+  // tab: what the tab that holds this screen does: { retitle(), openFile(file, isChapter), pickUp(file, isChapter) } (the title,
+  // and opening a file, are the tab's business, not the screen's).
   constructor(host, el, tab) {
     this.host = host; this.contentEl = el; this.tab = tab; this.projectPath = null; this.deskSel = null; this._t = null;
   }
@@ -49,7 +51,7 @@ class HomeUI {
   when(ms) { return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
   mins(m) { m = Math.round(m); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; }
   // Open a file in this tab (like navigating), with the Den on for chapters.
-  openFile(f) { return this.tab.openHere(f, this.isChapter(f)); }
+  openFile(f) { return this.tab.openFile(f, this.isChapter(f)); }
   projectTo(path) {
     this.projectPath = path;
     this.deskSel = null;
@@ -96,7 +98,7 @@ class HomeUI {
     const paper = left.createDiv({ cls: 'wr-dk-paper' });
     if (best) {
       paper.createDiv({ cls: 'wr-hm-eyebrow', text: 'Continue writing · ' + best.project }).setAttribute('dir', 'auto');
-      paper.createEl('h1', { cls: 'wr-dk-title', text: best.f.basename }).setAttribute('dir', 'auto');
+      paper.createEl('h1', { cls: 'wr-dk-title', text: shownName(best.f) }).setAttribute('dir', 'auto');
       let raw = '';
       try { raw = await host.files.cachedRead(best.f); } catch { /* unreadable */ }
       const paras = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean).slice(-3);
@@ -206,7 +208,7 @@ class HomeUI {
       try {
         for (const a of parseOutline(await host.files.read(ol)).acts) for (const ch of a.chapters) {
           if (!ch.link) continue;
-          const f = host.files.resolveLink(ch.link.target, ol.path);
+          const f = chapterFile(host.files, ch.link.target, ol.path);
           if (this.isFile(f) && f.extension === 'md' && this.isChapter(f) && !listed.includes(f)) listed.push(f);
         }
       } catch { /* an outline that cannot be read: use the folder */ }
@@ -276,9 +278,9 @@ class HomeUI {
       else if (newKind) h.createEl('button', { cls: 'wr-mt-add', text: '+ New' }).addEventListener('click', () => this.createKind(newKind, folder, path));
       if (!files.length) box.createDiv({ cls: 'wr-mt-none', text: 'None yet.' });
       for (const f of files) {
-        const r = box.createEl('button', { cls: 'wr-mt-item', attr: { 'aria-label': f.basename } });
+        const r = box.createEl('button', { cls: 'wr-mt-item', attr: { 'aria-label': shownName(f) } });
         host.ui.icon(r.createSpan({ cls: 'wr-mt-icon' }), icon(f));
-        const nm = r.createSpan({ cls: 'wr-mt-name' }); nm.setText(f.basename); nm.setAttribute('dir', 'auto');
+        const nm = r.createSpan({ cls: 'wr-mt-name' }); nm.setText(shownName(f)); nm.setAttribute('dir', 'auto');
         const sub = r.createSpan({ cls: 'wr-mt-sub' });
         r.addEventListener('click', () => open(f));
         if (canMakeNote(f)) r.addEventListener('contextmenu', (e) => {
@@ -461,7 +463,7 @@ class HomeUI {
     chapters.forEach((f) => {
       const r = lp.createDiv({ cls: 'wr-np-ch' + (f === sel ? ' is-sel' : ''), attr: { role: 'button', tabindex: '0' } });
       r.createSpan({ cls: 'wr-np-num', text: String(this.chapterLabel(f, chapters)).padStart(2, '0') });
-      r.createSpan({ cls: 'wr-np-chname', text: f.basename }).setAttribute('dir', 'auto');
+      r.createSpan({ cls: 'wr-np-chname', text: shownName(f) }).setAttribute('dir', 'auto');
       if (f === latest) host.ui.icon(r.createSpan({ cls: 'wr-np-here', attr: { 'aria-label': 'Last edited' } }), 'bookmark');
       if (this.offOutline && this.offOutline.has(f.path)) r.createSpan({ cls: 'wr-np-off', text: 'not in the outline' });
       r.createSpan({ cls: 'wr-np-dots' });
@@ -483,7 +485,7 @@ class HomeUI {
       } else {
         rp.createDiv({ cls: 'wr-np-ribbon' });
         rp.createDiv({ cls: 'wr-np-eyebrow', text: UNIT + ' ' + this.chapterLabel(sel, chapters) });
-        rp.createEl('h2', { cls: 'wr-np-ctitle', text: sel.basename }).setAttribute('dir', 'auto');
+        rp.createEl('h2', { cls: 'wr-np-ctitle', text: shownName(sel) }).setAttribute('dir', 'auto');
         let raw = '';
         try { raw = await host.files.cachedRead(sel); } catch { /* unreadable */ }
         const paras = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean).slice(-3);

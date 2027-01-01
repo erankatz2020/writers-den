@@ -1,5 +1,7 @@
 'use strict';
 // A plain list of the library's notes, for the left sidebar when the note in front belongs to no book.
+const { shownName } = require('../../core/src/logic/fountain');
+
 function createFileList(el, vault, { folder, open, choose }) {
   const unfolded = new Set();
   let current = null;
@@ -13,7 +15,7 @@ function createFileList(el, vault, { folder, open, choose }) {
       const isOpen = child.children && unfolded.has(child);
       const row = parent.createEl('button', { cls: 'wd-row' + (child === current ? ' is-active' : ''), attr: child.children ? { 'aria-expanded': String(!!isOpen) } : {} });
       row.createSpan({ cls: 'wd-twist', text: child.children ? (isOpen ? '▾' : '▸') : '' });
-      row.createSpan({ text: child.children ? child.name : child.basename, attr: { dir: 'auto' } });
+      row.createSpan({ text: child.children ? child.name : shownName(child), attr: { dir: 'auto' } });
       row.addEventListener('click', () => {
         if (!child.children) { open(child); return; }
         if (!unfolded.delete(child)) unfolded.add(child);

@@ -8,6 +8,8 @@
 // Moved out of src/plugin.js (phase 3 of the shared core split): it asks a Host (see ../host.js) instead of the
 // plugin class and Obsidian.
 const { applyDir } = require('./direction');
+const { chapterFile } = require('../logic/trash');
+const { shownName } = require('../logic/fountain');
 const { FLAGS } = require('../logic/organizer');
 const { fmtN } = require('../logic/format');
 const { OL_LINK, plannedDesc, makeChapter, parseOutline, serializeOutline, safeName } = require('../logic/outline');
@@ -49,7 +51,7 @@ class OutlineUI {
           this.model = parseOutline(await host.files.read(this.file));
           for (const a of this.model.acts) for (const ch of a.chapters) {
             ch.file = null; ch.words = 0;
-            if (ch.link) { const d = host.files.resolveLink(ch.link.target, this.file.path); if (d && d.extension === 'md') { ch.file = d; ch.words = await this.wordsOf(d); } }
+            if (ch.link) { const d = chapterFile(host.files, ch.link.target, this.file.path); if (d && d.extension === 'md') { ch.file = d; ch.words = await this.wordsOf(d); } }
           }
         }
         if (!c.isConnected) return;
@@ -127,7 +129,7 @@ class OutlineUI {
       all.addEventListener('click', () => this.addUnlisted(unlisted.map((f) => f.basename)));
       for (const f of unlisted) {
         const row = box.createDiv({ cls: 'wr-ol-unrow' });
-        row.createSpan({ text: f.basename });
+        row.createSpan({ text: shownName(f) });
         const add = row.createEl('button', { text: 'Add to outline', cls: 'wr-og-btn' });
         add.addEventListener('click', () => this.addUnlisted([f.basename]));
       }
@@ -199,7 +201,7 @@ class OutlineUI {
     const tl = main.createDiv({ cls: 'wr-ol-titleline' });
     tl.createSpan({ cls: 'wr-ol-num', text: String(this.chapterNumber(ai, ci)), attr: { 'aria-label': this.t('Chapter number, from the outline order') } });
     const shown = ch.link ? (ch.link.alias || ch.link.target.split('/').pop()) : ch.text;
-    const tt = tl.createSpan({ cls: 'wr-ol-title', text: shown, attr: { dir: 'auto' } });
+    const tt = tl.createSpan({ cls: 'wr-ol-title', text: ch.link ? shownName({ basename: shown }) : shown, attr: { dir: 'auto' } });
     tt.addEventListener('click', (e) => { if (this.cur === ai + ':' + ci) { e.stopPropagation(); this.renameChapter(tl, tt, ai, ci, ch, shown); } });
     const extra = ch.link ? ch.text.replace(OL_LINK, '').replace(/^[\s\-–—:]+/, '').trim() : '';
     if (extra) tl.createSpan({ cls: 'wr-ol-sub', text: extra, attr: { dir: 'auto' } });

@@ -4,6 +4,7 @@
 // Moved out of src/plugin.js (phase 3 of the shared core split): it asks a Host (see ../host.js) instead of the plugin
 // class and Obsidian. The tab itself stays a thin view in the plugin.
 const { applyDir, isRtlEl } = require('./direction');
+const { shownName } = require('../logic/fountain');
 const { MS_FM, MS_LINK, SHELF_REF_EXT, SHELF_REF_ICONS, SH_COLORS, SH_VIEWS, TYPE_ICONS } = require('../logic/shelf');
 const { canMakeNote, makeNotes } = require('./make-notes');
 const { Menu } = require('./menu');
@@ -266,7 +267,7 @@ class ShelfUI {
       const col = f.children && s.shelfColors ? s.shelfColors[f.path] : null;
       if (col) { ic.style.color = col; const sv = ic.querySelector('svg'); if (sv) { sv.style.color = col; sv.style.stroke = col; sv.style.fill = col + '33'; } }
       const label = t.createDiv({ cls: 'wr-sh-label' });
-      const nm = label.createDiv({ cls: 'wr-sh-name-text', text: f.children ? f.name : f.basename });
+      const nm = label.createDiv({ cls: 'wr-sh-name-text', text: f.children ? f.name : shownName(f) });
       nm.setAttribute('dir', 'auto');
       if (flat && f.parent && f.parent.path !== (this.rootPath || '')) label.createDiv({ cls: 'wr-sh-sub', text: f.parent.path });
       const tl = !f.children && this.host.shelf.tlLink(f.path);

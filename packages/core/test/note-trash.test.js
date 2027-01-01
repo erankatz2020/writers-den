@@ -3,6 +3,7 @@
 // the Undo, and the second button of the Outline. A fake host and vault: no Obsidian.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { chapterFile } = require('../src/logic/trash');
 const { createNoteTrash } = require('../src/ui/note-trash');
 const { createProjectFiles } = require('../src/ui/project');
 const { fakeHost } = require('./fake-host');
@@ -92,4 +93,21 @@ test('several notes in one question; a note outside any project goes to Obsidian
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(v.get('Loose.md'), null);
   assert.ok(h.calls.includes('trash:Loose.md'));
+});
+
+test('a deleted chapter leaves the book: its outline link no longer finds the copy in the trash', async () => {
+  const { h, v, nt } = setup();
+  const find = (name) => chapterFile(h.files, name, 'P/Outline.md');
+  assert.equal(find('Two').path, 'P/Chapters/Two.md');
+  const moved = await nt.toTrash(v.get('P'), [v.get('P/Chapters/Two.md')]);
+  assert.equal(find('Two'), null);
+  assert.equal(find('One').path, 'P/Chapters/One.md');
+  // A new chapter with that name takes its place; the outline of a deleted note is no outline.
+  const again = await h.files.create('P/Chapters/Two.md', 'new');
+  assert.equal(find('Two'), again);
+  await h.files.trash(again);
+  await nt.putBack(v.get('P'), moved);
+  assert.equal(find('Two').path, 'P/Chapters/Two.md');
+  await nt.toTrash(v.get('P'), [v.get('P/Outline.md')]);
+  assert.deepEqual(h.pf.findOutlines(v.get('P')), []);
 });

@@ -2,6 +2,12 @@
 
 The release workflow puts a version's part of this file at the top of its release notes.
 
+## Unreleased
+
+- A script named *Page 1.fountain* is shown as *Page 1*, in the sidebar, the tabs, the book's pages and the export. The file keeps its name.
+- Deleting a note closes its tab, and a deleted chapter no longer stays in the book's contents, the Outline, the Manuscript page and the export when the outline names it. Undo, or the Trash on the Shelf, brings the note back.
+- In a comic script, speeches, captions and sound effects start at the same edge as the panels.
+
 ## 0.5.0
 
 - **Notes from a PDF.** Open a PDF and choose *Make an editable note*: a note with its text appears beside it, and the PDF is kept. Word and RTF files have it too, with a right-click in Materials. A scan, which is only pictures of pages, has no text to take.

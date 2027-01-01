@@ -4,6 +4,11 @@
 // as it did when it was last loaded or saved; otherwise the note says so and waits for the writer to choose.
 // doc.problem: null, 'changed' (changed outside), 'gone' (deleted or moved), 'error' (the disk refused).
 
+const { inTrash } = require('../../core/src/logic/trash');
+
+/** The writer threw this file away in the app: to the computer's trash, or to the book's own (a move into _trash). */
+const thrownAway = (type, file, oldPath) => (type === 'delete' && !!file.trashed) || (type === 'rename' && inTrash(file.path) && !inTrash(oldPath));
+
 const BOM = '\uFEFF';
 
 /** The text as the editor holds it (plain "\n"), and what is needed to write it back as it was. */
@@ -146,4 +151,4 @@ function createDocuments(files, hooks = {}) {
   return { open, change, save, changed, keepMine, takeDisk, close, flush, stop, all: () => [...docs.values()] };
 }
 
-module.exports = { createDocuments, decode, encode };
+module.exports = { createDocuments, thrownAway, decode, encode };

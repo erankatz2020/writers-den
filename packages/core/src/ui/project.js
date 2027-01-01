@@ -3,7 +3,9 @@
 // chapters, chapter numbers, moving older chapters into a folder, keeping the Shelf's order in step with the outline, and the
 // chapters a compile or export takes. Moved out of src/plugin.js (phase 4 of the shared core split). The plugin still has
 // methods of the same names that call these. Nothing looks or works differently.
+const { chapterFile } = require('../logic/trash');
 const { CH_DIR_PROP, chDirName, chMovePlan, chNumber, chSortByNumber, chRenumber } = require('../logic/chapters');
+const { shownName } = require('../logic/fountain');
 const { exStrip } = require('../logic/export');
 const { parseOutline } = require('../logic/outline');
 const { countWords } = require('../logic/words');
@@ -24,16 +26,16 @@ function createProjectFiles(host) {
 
   const files = host.files, np = (p) => files.normalizePath(p);
   const api = {
-    // Every outline / manuscript note in a folder and below (skipping folders that start with a dot).
+    // Every outline / manuscript note in a folder and below (skipping the project's _trash and folders that start with a dot).
     findOutlines(folder) {
       const out = [];
-      const walk = (fo) => { for (const c of fo.children) { if (c.children) { if (!c.name.startsWith('.')) walk(c); } else if (c.extension === 'md') { const fm = files.frontmatter(c); if (fm && fm.type === 'outline') out.push(c); } } };
+      const walk = (fo) => { for (const c of fo.children) { if (c.children) { if (!c.name.startsWith('.') && c.name !== '_trash') walk(c); } else if (c.extension === 'md') { const fm = files.frontmatter(c); if (fm && fm.type === 'outline') out.push(c); } } };
       walk(folder);
       return out;
     },
     findManuscripts(folder) {
       const out = [];
-      const walk = (fo) => { for (const c of fo.children) { if (c.children) { if (!c.name.startsWith('.')) walk(c); } else if (c.extension === 'md') { const fm = files.frontmatter(c); if (fm && fm.type === 'manuscript') out.push(c); } } };
+      const walk = (fo) => { for (const c of fo.children) { if (c.children) { if (!c.name.startsWith('.') && c.name !== '_trash') walk(c); } else if (c.extension === 'md') { const fm = files.frontmatter(c); if (fm && fm.type === 'manuscript') out.push(c); } } };
       if (folder && folder.children) walk(folder);
       return out.sort((a, b) => b.stat.mtime - a.stat.mtime);
     },
@@ -85,7 +87,7 @@ function createProjectFiles(host) {
     chapterMoveCandidates(proj) {
       if (!proj || !proj.children) return [];
       const linked = new Set();
-      const note = (link, from) => { const d = files.resolveLink(link, from); if (d) linked.add(d.path); };
+      const note = (link, from) => { const d = chapterFile(files, link, from); if (d) linked.add(d.path); };
       for (const ol of api.findOutlines(proj)) for (const l of files.links(ol)) note(l.link, ol.path);
       for (const ms of api.findManuscripts(proj)) for (const l of files.links(ms)) note(l.link, ms.path);
       const list = proj.children.filter((f) => !f.children && f.extension === 'md').map((f) => {
@@ -146,7 +148,7 @@ function createProjectFiles(host) {
       const names = [];
       for (const a of model.acts) for (const ch of a.chapters) {
         if (!ch.link) continue;
-        const d = files.resolveLink(ch.link.target, file.path);
+        const d = chapterFile(files, ch.link.target, file.path);
         if (d && d !== file && d.parent === home && d.extension === 'md' && !names.includes(d.name)) names.push(d.name);
       }
       if (names.length < 2) return false;
@@ -171,7 +173,7 @@ function createProjectFiles(host) {
         const fm = files.frontmatter(f) || {};
         if (!okType.has(String(fm.type || '').toLowerCase())) continue;
         const text = await files.cachedRead(f);
-        out.push({ file: f, name: f.basename, words: countWords(exStrip(text)), flag: String(fm.flag || '').toLowerCase() });
+        out.push({ file: f, name: shownName(f), words: countWords(exStrip(text)), flag: String(fm.flag || '').toLowerCase() });
       }
       return out;
     },

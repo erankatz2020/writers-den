@@ -4,6 +4,8 @@
 // (plain highlight and comment markup). The Obsidian tab (ManuscriptView in src/plugin.js) only keeps the tab's state and
 // the vault's events. Moved out of src/plugin.js (phase 6): it asks a Host (see ../host.js) instead of the plugin class.
 const { applyDir } = require('./direction');
+const { chapterFile } = require('../logic/trash');
+const { shownName } = require('../logic/fountain');
 const { dirMode } = require('../logic/direction');
 const { fmtN } = require('../logic/format');
 const { joinChapter, msCmt, parseManuscript, serializeManuscript, splitChapter } = require('../logic/manuscript');
@@ -26,10 +28,10 @@ const isNote = (f) => !!f && !f.children && f.extension === 'md';
 async function msCollect(host, msFile) {
   const m = parseManuscript(await host.files.read(msFile)), out = [];
   for (const name of m.items) {
-    const f = host.files.resolveLink(name, msFile.path);
+    const f = chapterFile(host.files, name, msFile.path);
     if (!isNote(f)) continue;
     const fm = host.files.frontmatter(f) || {};
-    out.push({ file: f, name: f.basename, words: host.project.countWords(exStrip(await host.files.cachedRead(f))), flag: String(fm.flag || '').toLowerCase() });
+    out.push({ file: f, name: shownName(f), words: host.project.countWords(exStrip(await host.files.cachedRead(f))), flag: String(fm.flag || '').toLowerCase() });
   }
   return out;
 }
@@ -67,7 +69,7 @@ class ManuscriptUI {
     this._f = window.setTimeout(() => { if (this.file && !this.typing()) void this.refresh(); }, 400);
   }
   typing() { const a = this.contentEl.ownerDocument.activeElement; return !!a && this.contentEl.contains(a) && (/INPUT|TEXTAREA/.test(a.tagName) || !!a.isContentEditable); }
-  onRenamed(f) { if (this.file && f === this.file) { this.filePath = f.path; this.tab.retitle(); } }
+  onRenamed(f) { if (this.file && f === this.file) { this.filePath = f.path; this.tab.retitle(); } else this.onFiles(); }   // a chapter deleted or put back is a move
   close() { this.closeParts(); window.clearTimeout(this._t); window.clearTimeout(this._f); this.contentEl.ownerDocument.removeEventListener('mousedown', this._hide); this.hideTip(); if (this._size) this._size.disconnect(); for (const ch of this.chs) { window.clearTimeout(ch.timer); void this.saveChapter(ch); } }
   async external(f) {
     if (!this.file) return;
@@ -107,7 +109,7 @@ class ManuscriptUI {
     const same = async () => {
       if (await this.host.files.read(this.file) !== this.last) return false;
       const ol = this.outlineFile(), names = ol ? this.outlineNames(ol, await this.host.files.read(ol)) : this.model.items;
-      return names.length === this.chs.length && names.every((n, i) => { const f = this.host.files.resolveLink(n, this.file.path); return n === this.chs[i].name && (isNote(f) ? f : null) === this.chs[i].file; });
+      return names.length === this.chs.length && names.every((n, i) => { const f = chapterFile(this.host.files, n, this.file.path); return n === this.chs[i].name && (isNote(f) ? f : null) === this.chs[i].file; });
     };
     if (!(await same())) return this.load();
     for (const ch of this.chs) if (ch.file) await this.look(ch);
@@ -126,7 +128,7 @@ class ManuscriptUI {
     if (olf) this.model.items = this.outlineNames(olf, await this.host.files.read(olf));
     const chs = [];
     for (const name of this.model.items.slice()) {
-      const cf = this.host.files.resolveLink(name, f.path);
+      const cf = chapterFile(this.host.files, name, f.path);
       if (!isNote(cf)) { chs.push({ name, file: null, body: '', last: '' }); continue; }
       const t = await this.host.files.read(cf);
       chs.push({ name, file: cf, body: splitChapter(t).body, last: t });
@@ -184,7 +186,7 @@ class ManuscriptUI {
     for (const ch of this.chs) {
       if (!ch.file) continue;
       const fm = this.host.files.frontmatter(ch.file) || {};
-      out.push({ file: ch.file, name: ch.file.basename, words: this.host.project.countWords(exStrip(await this.host.files.cachedRead(ch.file))), flag: String(fm.flag || '').toLowerCase() });
+      out.push({ file: ch.file, name: shownName(ch.file), words: this.host.project.countWords(exStrip(await this.host.files.cachedRead(ch.file))), flag: String(fm.flag || '').toLowerCase() });
     }
     return out;
   }
@@ -197,7 +199,7 @@ class ManuscriptUI {
     const names = [];
     for (const a of parseOutline(text).acts) for (const ch of a.chapters) {
       if (!ch.link) continue;
-      const f = this.host.files.resolveLink(ch.link.target, ol.path);
+      const f = chapterFile(this.host.files, ch.link.target, ol.path);
       if (!isNote(f)) continue;
       const n = this.linkFor(f); if (!names.includes(n)) names.push(n);
     }
@@ -212,7 +214,7 @@ class ManuscriptUI {
       const m = parseOutline(t), slots = [], seen = new Set();
       for (const a of m.acts) a.chapters.forEach((ch, ci) => {
         if (!ch.link) return;
-        const f = this.host.files.resolveLink(ch.link.target, ol.path);
+        const f = chapterFile(this.host.files, ch.link.target, ol.path);
         const n = f && !f.children ? this.linkFor(f) : ch.link.target;
         if (!members.includes(n) || seen.has(n)) return;
         seen.add(n); slots.push({ a, ci, n, ch });
@@ -234,7 +236,7 @@ class ManuscriptUI {
   candidates() {
     const folder = this.host.project.folderOf(this.file) || this.file.parent, out = [], have = new Set(this.chs.filter((c) => c.file).map((c) => c.file.path));
     const skip = new Set(['wiki', 'outline', 'cards', 'manuscript', 'order', 'project']);
-    const walk = (fo) => { for (const c of fo.children) { if (c.children) { if (!c.name.startsWith('.')) walk(c); } else if (c.extension === 'md' && c !== this.file && !c.name.startsWith('_') && !have.has(c.path)) { const fm = this.host.files.frontmatter(c); if (!(fm && skip.has(fm.type))) out.push(c); } } };
+    const walk = (fo) => { for (const c of fo.children) { if (c.children) { if (!c.name.startsWith('.') && c.name !== '_trash') walk(c); } else if (c.extension === 'md' && c !== this.file && !c.name.startsWith('_') && !have.has(c.path)) { const fm = this.host.files.frontmatter(c); if (!(fm && skip.has(fm.type))) out.push(c); } } };
     walk(folder); return out;
   }
   addExisting() { msAddDialog(this.host, this.candidates(), async (fs) => { for (const f of fs) this.model.items.push(this.linkFor(f)); await this.commit(true); }); }
@@ -426,7 +428,7 @@ class ManuscriptUI {
       this.chs.forEach((ch, i) => {
         const r = side.createDiv({ cls: 'wr-ms-ol-i' + (ch.file ? '' : ' is-missing') });
         r.draggable = true; this.host.ui.icon(r.createSpan({ cls: 'wr-ms-ol-g' }), 'grip-vertical');
-        r.createSpan({ cls: 'wr-ms-ol-t', text: ch.file ? ch.file.basename : ch.name + ' (missing)' });
+        r.createSpan({ cls: 'wr-ms-ol-t', text: ch.file ? shownName(ch.file) : ch.name + ' (missing)' });
         r.addEventListener('dragstart', (e) => { this.drag = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.textContent); window.setTimeout(() => r.addClass('is-dragging'), 0); });
         r.addEventListener('dragend', () => { this.drag = null; r.removeClass('is-dragging'); this.contentEl.querySelectorAll('.is-drop-before, .is-drop-after').forEach((x) => x.removeClasses(['is-drop-before', 'is-drop-after'])); });
         r.addEventListener('click', () => this.goTo(i, 'smooth'));
@@ -463,7 +465,7 @@ class ManuscriptUI {
   drawChapter(wrap, ch, i) {
     const box = wrap.createDiv({ cls: 'wr-ms-ch', attr: { 'data-i': String(i) } });
     const h = box.createDiv({ cls: 'wr-ms-chh' });
-    h.createDiv({ cls: 'wr-ms-cht', text: ch.file ? ch.file.basename : ch.name });
+    h.createDiv({ cls: 'wr-ms-cht', text: ch.file ? shownName(ch.file) : ch.name });
     ch.wEl = h.createSpan({ cls: 'wr-ms-ol-w' });
     // Small buttons on the chapter: open it as a note, move it up or down, take it out of the manuscript.
     const sq = (icon, title, fn, off) => {
@@ -519,7 +521,7 @@ class ManuscriptUI {
     const notes = [], bodies = chs.map((ch) => exFootnotes(ch.body, notes));
     try { cb = this.host.settings.get().cite.on !== false ? await this.host.cb.citeBook(bodies, style, { notes }) : null; } catch (e) { console.error('Writer’s Den preview', e); }
     const pf = this.host.cite.projectFile(this.file), pfm = (pf && this.host.files.frontmatter(pf)) || {}, mode = dirMode(pfm);
-    const book = exBook(chs.map((ch, i) => ({ name: ch.file.basename, text: cb ? cb.texts[i] : bodies[i] })), { title: this.file.basename, titlePage: false, lang: pfm.language, dir: mode === 'auto' ? '' : mode });
+    const book = exBook(chs.map((ch, i) => ({ name: shownName(ch.file), text: cb ? cb.texts[i] : bodies[i] })), { title: this.file.basename, titlePage: false, lang: pfm.language, dir: mode === 'auto' ? '' : mode });
     book.notes = notes;
     const fc = exFnCtx(book);
     const refs = this.host.cb.citeRefsChapter(cb, style, book);
@@ -650,7 +652,7 @@ class ManuscriptUI {
   drawComment(pn, cm) {
     const c = cm.c, done = c.kind === 'done';
     const card = pn.createDiv({ cls: 'wr-ms-cm' + (done ? ' is-done' : '') });
-    card.createDiv({ cls: 'wr-ms-cm-ch', text: (c.kind === 'comment' ? '\u{1F4AC} ' : '\u2611 ') + cm.ch.file.basename + (c.date ? ' \u00b7 ' + c.date : '') });
+    card.createDiv({ cls: 'wr-ms-cm-ch', text: (c.kind === 'comment' ? '\u{1F4AC} ' : '\u2611 ') + shownName(cm.ch.file) + (c.date ? ' \u00b7 ' + c.date : '') });
     const q = card.createDiv({ cls: 'wr-ms-cm-q', text: c.passage.length > 90 ? c.passage.slice(0, 90) + '…' : c.passage });
     q.addEventListener('click', () => this.revealPassage(c.path, c));
     const ta = card.createEl('textarea', { cls: 'wr-ms-cm-t', attr: { dir: 'auto' } }); ta.value = c.text; window.setTimeout(() => this.fit(ta), 0);

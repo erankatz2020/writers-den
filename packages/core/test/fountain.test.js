@@ -133,3 +133,10 @@ test('a name with no capitals gets @ when it becomes a character', () => {
   assert.equal(convert('דני', 'character'), '@דני');
   assert.equal(convert('@דני', 'action'), 'דני');
 });
+
+test('a screen shows a script without the .fountain of its file name', () => {
+  const { shownName } = require('../src/logic/fountain');
+  assert.equal(shownName({ basename: 'Page 1.fountain' }), 'Page 1');
+  assert.equal(shownName({ basename: 'The fountain' }), 'The fountain');
+  assert.equal(shownName({ basename: '.fountain' }), '.fountain');
+});

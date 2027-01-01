@@ -1,6 +1,7 @@
 'use strict';
 // The tabs over the editor, one editor shared between them, and the bar that says when a note cannot be saved.
-const { createDocuments } = require('./documents');
+const { createDocuments, thrownAway } = require('./documents');
+const { shownName } = require('../../core/src/logic/fountain');
 const { newState, readAs, EditorView } = require('./editor');
 const { placeholder } = require('@codemirror/view');
 const { citeTarget, createChapterBox } = require('./chapter-box');
@@ -84,9 +85,9 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
         continue;
       }
       const item = bar.createDiv({ cls: 'wd-tab' + (tab === active ? ' is-active' : ''), attr: { role: 'tab', 'aria-selected': String(tab === active), title: tab.doc.file.path } });
-      item.createSpan({ text: tab.doc.file.basename, attr: { dir: 'auto' } });
+      item.createSpan({ text: shownName(tab.doc.file), attr: { dir: 'auto' } });
       if (tab.doc.dirty) item.createSpan({ cls: 'wd-dot', text: '●', attr: { 'aria-label': 'Not saved yet' } });
-      const x = item.createEl('button', { text: '×', attr: { 'aria-label': 'Close ' + tab.doc.file.basename } });
+      const x = item.createEl('button', { text: '×', attr: { 'aria-label': 'Close ' + shownName(tab.doc.file) } });
       x.addEventListener('click', (e) => { e.stopPropagation(); close(tab); });
       item.addEventListener('click', () => show(tab));
     }
@@ -208,9 +209,14 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
       v.dispatch({ effects: readAs(own.script) });
     }
   }
-  vault.files.onChange((type, file) => {
+  // A note thrown away in the app takes its tab with it; only text that could not be saved keeps it open.
+  async function closeThrown(file) {
+    const tab = tabs.find((t) => t.doc && t.doc.file === file);
+    if (tab && (await docs.save(tab.doc))) await close(tab);
+  }
+  vault.files.onChange((type, file, oldPath) => {
     readScripts();
-    docs.changed(type, file).catch((e) => console.error(e));
+    docs.changed(type, file).then(() => (thrownAway(type, file, oldPath) ? closeThrown(file) : null)).catch((e) => console.error(e));
     // The note in front, or a chapter of the Manuscript, just saved.
     if (file.children || (type === 'modify' && ((active && active.doc && active.doc.file === file) || [...boxes.values()].some((own) => own.file() === file)))) return;
     if (type === 'delete') pictures.drop(file.path);
