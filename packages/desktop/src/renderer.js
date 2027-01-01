@@ -1,6 +1,7 @@
 'use strict';
 // The window's own script, bundled by scripts/build-desktop.js: the library folder, its notes, and the tabs.
 const { installDomHelpers } = require('./dom-helpers');
+const { shownName } = require('../../core/src/logic/fountain');
 const { createPaper, PAPERS } = require('./paper');
 const { createWritingRoom } = require('./writing-room');
 const { createModes } = require('./modes');
@@ -154,7 +155,7 @@ async function openLibrary(folder) {
     flushLog: () => (session ? session.flush() : Promise.resolve()),
     // The note in front, or the chapter box last typed in on the Manuscript page.
     editorTarget: () => { const page = manuscript(); return page ? (page.lastTa && page.lastTa.isConnected ? page.lastTa.target() : null) : tabs ? tabs.editorTarget() : null; },
-    targetName: () => { const at = tabs && tabs.frontFile(); return at ? at.basename : ''; },
+    targetName: () => { const at = tabs && tabs.frontFile(); return at ? shownName(at) : ''; },
     citingFile: () => { const page = manuscript(); return page ? page.file : tabs.activeFile(); },
     repaint: () => { if (tabs) tabs.repaint(); if (screens && screens.manuscript()) screens.manuscript().fitAll(); if (denBar) denBar.draw(); },
     hoverAt: (el) => { if (cards) cards.citeHoverAt(el); },

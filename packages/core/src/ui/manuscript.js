@@ -4,6 +4,7 @@
 // (plain highlight and comment markup). The Obsidian tab (ManuscriptView in src/plugin.js) only keeps the tab's state and
 // the vault's events. Moved out of src/plugin.js (phase 6): it asks a Host (see ../host.js) instead of the plugin class.
 const { applyDir } = require('./direction');
+const { shownName } = require('../logic/fountain');
 const { dirMode } = require('../logic/direction');
 const { fmtN } = require('../logic/format');
 const { joinChapter, msCmt, parseManuscript, serializeManuscript, splitChapter } = require('../logic/manuscript');
@@ -29,7 +30,7 @@ async function msCollect(host, msFile) {
     const f = host.files.resolveLink(name, msFile.path);
     if (!isNote(f)) continue;
     const fm = host.files.frontmatter(f) || {};
-    out.push({ file: f, name: f.basename, words: host.project.countWords(exStrip(await host.files.cachedRead(f))), flag: String(fm.flag || '').toLowerCase() });
+    out.push({ file: f, name: shownName(f), words: host.project.countWords(exStrip(await host.files.cachedRead(f))), flag: String(fm.flag || '').toLowerCase() });
   }
   return out;
 }
@@ -184,7 +185,7 @@ class ManuscriptUI {
     for (const ch of this.chs) {
       if (!ch.file) continue;
       const fm = this.host.files.frontmatter(ch.file) || {};
-      out.push({ file: ch.file, name: ch.file.basename, words: this.host.project.countWords(exStrip(await this.host.files.cachedRead(ch.file))), flag: String(fm.flag || '').toLowerCase() });
+      out.push({ file: ch.file, name: shownName(ch.file), words: this.host.project.countWords(exStrip(await this.host.files.cachedRead(ch.file))), flag: String(fm.flag || '').toLowerCase() });
     }
     return out;
   }
@@ -426,7 +427,7 @@ class ManuscriptUI {
       this.chs.forEach((ch, i) => {
         const r = side.createDiv({ cls: 'wr-ms-ol-i' + (ch.file ? '' : ' is-missing') });
         r.draggable = true; this.host.ui.icon(r.createSpan({ cls: 'wr-ms-ol-g' }), 'grip-vertical');
-        r.createSpan({ cls: 'wr-ms-ol-t', text: ch.file ? ch.file.basename : ch.name + ' (missing)' });
+        r.createSpan({ cls: 'wr-ms-ol-t', text: ch.file ? shownName(ch.file) : ch.name + ' (missing)' });
         r.addEventListener('dragstart', (e) => { this.drag = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.textContent); window.setTimeout(() => r.addClass('is-dragging'), 0); });
         r.addEventListener('dragend', () => { this.drag = null; r.removeClass('is-dragging'); this.contentEl.querySelectorAll('.is-drop-before, .is-drop-after').forEach((x) => x.removeClasses(['is-drop-before', 'is-drop-after'])); });
         r.addEventListener('click', () => this.goTo(i, 'smooth'));
@@ -463,7 +464,7 @@ class ManuscriptUI {
   drawChapter(wrap, ch, i) {
     const box = wrap.createDiv({ cls: 'wr-ms-ch', attr: { 'data-i': String(i) } });
     const h = box.createDiv({ cls: 'wr-ms-chh' });
-    h.createDiv({ cls: 'wr-ms-cht', text: ch.file ? ch.file.basename : ch.name });
+    h.createDiv({ cls: 'wr-ms-cht', text: ch.file ? shownName(ch.file) : ch.name });
     ch.wEl = h.createSpan({ cls: 'wr-ms-ol-w' });
     // Small buttons on the chapter: open it as a note, move it up or down, take it out of the manuscript.
     const sq = (icon, title, fn, off) => {
@@ -519,7 +520,7 @@ class ManuscriptUI {
     const notes = [], bodies = chs.map((ch) => exFootnotes(ch.body, notes));
     try { cb = this.host.settings.get().cite.on !== false ? await this.host.cb.citeBook(bodies, style, { notes }) : null; } catch (e) { console.error('Writer’s Den preview', e); }
     const pf = this.host.cite.projectFile(this.file), pfm = (pf && this.host.files.frontmatter(pf)) || {}, mode = dirMode(pfm);
-    const book = exBook(chs.map((ch, i) => ({ name: ch.file.basename, text: cb ? cb.texts[i] : bodies[i] })), { title: this.file.basename, titlePage: false, lang: pfm.language, dir: mode === 'auto' ? '' : mode });
+    const book = exBook(chs.map((ch, i) => ({ name: shownName(ch.file), text: cb ? cb.texts[i] : bodies[i] })), { title: this.file.basename, titlePage: false, lang: pfm.language, dir: mode === 'auto' ? '' : mode });
     book.notes = notes;
     const fc = exFnCtx(book);
     const refs = this.host.cb.citeRefsChapter(cb, style, book);
@@ -650,7 +651,7 @@ class ManuscriptUI {
   drawComment(pn, cm) {
     const c = cm.c, done = c.kind === 'done';
     const card = pn.createDiv({ cls: 'wr-ms-cm' + (done ? ' is-done' : '') });
-    card.createDiv({ cls: 'wr-ms-cm-ch', text: (c.kind === 'comment' ? '\u{1F4AC} ' : '\u2611 ') + cm.ch.file.basename + (c.date ? ' \u00b7 ' + c.date : '') });
+    card.createDiv({ cls: 'wr-ms-cm-ch', text: (c.kind === 'comment' ? '\u{1F4AC} ' : '\u2611 ') + shownName(cm.ch.file) + (c.date ? ' \u00b7 ' + c.date : '') });
     const q = card.createDiv({ cls: 'wr-ms-cm-q', text: c.passage.length > 90 ? c.passage.slice(0, 90) + '…' : c.passage });
     q.addEventListener('click', () => this.revealPassage(c.path, c));
     const ta = card.createEl('textarea', { cls: 'wr-ms-cm-t', attr: { dir: 'auto' } }); ta.value = c.text; window.setTimeout(() => this.fit(ta), 0);

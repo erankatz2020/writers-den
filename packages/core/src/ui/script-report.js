@@ -14,7 +14,7 @@ function projectMode(host, folder) {
 // The project's scenes in the Shelf's order: [{ name, text }].
 async function projectScenes(host, folder) {
   const out = [];
-  for (const ch of await host.pf.exCollect(folder)) out.push({ name: ch.name, text: await host.files.read(ch.file) });
+  for (const ch of await host.pf.exCollect(folder)) out.push({ name: ch.file.basename, text: await host.files.read(ch.file) });
   return out;
 }
 // Who speaks in the project, most words first: [{ name, speeches, words, scenes }].

@@ -5,6 +5,7 @@
 // Moved out of src/plugin.js (phase 3 of the shared core split): it asks a Host (see ../host.js) instead of the plugin
 // class and Obsidian. Files are Obsidian-shaped: a folder has `children`, a note has `stat`, `extension`, `basename`.
 const { applyDir, isRtlEl } = require('./direction');
+const { shownName } = require('../logic/fountain');
 const { FLAGS, OG_COLS, OG_DEFAULT_COLS, ogLabel, ogWidth, fmtRead, emptyAgg } = require('../logic/organizer');
 const { fmtN } = require('../logic/format');
 const { Menu } = require('./menu');
@@ -213,7 +214,7 @@ class OrganizerUI {
       this.host.ui.icon(ic, n.isFolder ? (collapsed ? 'folder' : 'folder-open') : md ? 'file-text' : 'file');
       const col = n.isFolder && this.host.settings.get().shelfColors ? this.host.settings.get().shelfColors[f.path] : null;
       if (col) { ic.style.color = col; const sv = ic.querySelector('svg'); if (sv) { sv.style.stroke = col; } }
-      nm.createSpan({ cls: 'wr-og-nm', text: md ? f.basename : f.name, attr: { dir: 'auto' } });
+      nm.createSpan({ cls: 'wr-og-nm', text: md ? shownName(f) : f.name, attr: { dir: 'auto' } });
       if (!md && !n.isFolder) nm.createSpan({ cls: 'wr-og-ext', text: (f.extension || '').toUpperCase() });
       for (const id of this.cols) this.cell(row, id, n);
       row.addEventListener('click', (e) => { this.pick(e, i); this.contentEl.focus({ preventScroll: true }); });

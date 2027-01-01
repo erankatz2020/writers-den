@@ -4,6 +4,7 @@
 // Moved out of src/plugin.js (phase 3 of the shared core split): it asks a Host (see ../host.js) instead of the plugin
 // class and Obsidian.
 const { applyDir, isRtlEl } = require('./direction');
+const { shownName } = require('../logic/fountain');
 const { FLAGS } = require('../logic/organizer');
 const { fmtN } = require('../logic/format');
 const { OrganizerUI } = require('./organizer');
@@ -105,7 +106,7 @@ class CorkboardUI extends OrganizerUI {
       else if (n.isFolder) { const col = (this.host.settings.get().shelfColors || {})[f.path]; if (col) card.style.borderTopColor = col; }
       const top = card.createDiv({ cls: 'wr-cb-top' });
       const ic = top.createSpan({ cls: 'wr-og-ic' }); this.host.ui.icon(ic, n.isFolder ? 'folder' : md ? 'file-text' : 'file');
-      top.createSpan({ cls: 'wr-cb-title', text: md ? f.basename : f.name, attr: { dir: 'auto' } });
+      top.createSpan({ cls: 'wr-cb-title', text: md ? shownName(f) : f.name, attr: { dir: 'auto' } });
       if (md) { const fi = top.createSpan({ cls: 'wr-og-flag wr-cb-flag' }); this.host.ui.icon(fi, 'pin'); if (FLAGS[fl]) this.paintFlag(fi, fl); else fi.addClass('is-empty'); fi.addEventListener('click', (e) => { e.stopPropagation(); if (!this.sel.has(f.path)) { this.sel.clear(); this.sel.add(f.path); this.anchor = f.path; this.paintSel(); } this.flagMenu(e, n); }); }
       const desc = card.createDiv({ cls: 'wr-cb-desc', attr: { dir: 'auto' } });
       const dt = md ? (fm.description ? String(fm.description) : '') : (n.desc || '');

@@ -1,4 +1,5 @@
 'use strict';
+const { shownName } = require('../../core/src/logic/fountain');
 // The left sidebar: the current book's tree, in the order a book is worked on (Write, Plan, World, Progress).
 function createLeftSidebar(el, { host, home, nav }) {
   let turn = 0;
@@ -45,7 +46,7 @@ function createLeftSidebar(el, { host, home, nav }) {
     row('list', 'The book · Contents', () => nav.book(book), { on: !active && !screen });
     group('Write');
     row('book-open', 'Manuscript', () => nav.manuscript(book), { on: screen === 'manuscript' || at(manuscript), count: words >= 1000 ? (words / 1000).toFixed(1) + 'k' : words || '' });
-    for (const f of chapters) row('file-text', f.basename, () => nav.open(f), { on: at(f) });
+    for (const f of chapters) row('file-text', shownName(f), () => nav.open(f), { on: at(f) });
     group('Plan');
     row('list-tree', 'Outline', () => nav.screen('outline', book), { on: screen === 'outline' || at(outline) });
     row('table-properties', 'Organizer', () => nav.screen('organizer', book), { on: screen === 'organizer' });

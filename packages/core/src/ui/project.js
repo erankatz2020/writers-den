@@ -4,6 +4,7 @@
 // chapters a compile or export takes. Moved out of src/plugin.js (phase 4 of the shared core split). The plugin still has
 // methods of the same names that call these. Nothing looks or works differently.
 const { CH_DIR_PROP, chDirName, chMovePlan, chNumber, chSortByNumber, chRenumber } = require('../logic/chapters');
+const { shownName } = require('../logic/fountain');
 const { exStrip } = require('../logic/export');
 const { parseOutline } = require('../logic/outline');
 const { countWords } = require('../logic/words');
@@ -171,7 +172,7 @@ function createProjectFiles(host) {
         const fm = files.frontmatter(f) || {};
         if (!okType.has(String(fm.type || '').toLowerCase())) continue;
         const text = await files.cachedRead(f);
-        out.push({ file: f, name: f.basename, words: countWords(exStrip(text)), flag: String(fm.flag || '').toLowerCase() });
+        out.push({ file: f, name: shownName(f), words: countWords(exStrip(text)), flag: String(fm.flag || '').toLowerCase() });
       }
       return out;
     },

@@ -4,6 +4,7 @@
 // Moved out of src/plugin.js (phase 3 of the shared core split): it asks a Host (see ../host.js) instead of the plugin
 // class and Obsidian. The tab itself (its state and the file watching) stays a thin view in the plugin.
 const { applyDir, projectDirection } = require('./direction');
+const { shownName } = require('../logic/fountain');
 const { TL_DAY, TL_MONTHS, TL_PALETTE, TL_RES, TL_UNITS, tlAddEvent, tlAddPhase, tlArcBeats, tlArcFit, tlBase, tlCalKeys, tlCalMonth, tlCirclePos, tlClamp, tlColorOf, tlConvertDate, tlDateProblem, tlDefaultArc, tlDefaultDate, tlDefaultTracks, tlDeleteEvent, tlEndProblem, tlEndSpan, tlEventColor, tlEventDots, tlFormat, tlGapHeight, tlHasFullDates, tlHex, tlHuman, tlIsRtl, tlKindOfSelect, tlMonthKey, tlNoteName, tlOngoing, tlPack, tlPartsOfDate, tlPhasesAt, tlPlayGraph, tlRelChanges, tlRelEdges, tlRemovePhase, tlResolveAll, tlRestoreEvent, tlScale, tlSerialize, tlShortName, tlSlug, tlSpanFit, tlTickMode, tlTicks, tlTrackX, tlUntil } = require('../logic/timeline');
 const { wkYamlValue } = require('../logic/wiki');
 const { Menu } = require('./menu');
@@ -709,7 +710,7 @@ class TimelineUI {
   }
   pickChapter(e, ev) {
     const m = new Menu(this.host), list = this.host.timeline.projectChapters(this.projectPath);
-    for (const f of list) if (f.path !== ev.chapter) m.addItem((i) => i.setTitle(f.basename).onClick(() => { ev.chapter = f.path; this.changed(); }));
+    for (const f of list) if (f.path !== ev.chapter) m.addItem((i) => i.setTitle(shownName(f)).onClick(() => { ev.chapter = f.path; this.changed(); }));
     if (!list.length) m.addItem((i) => i.setTitle('No chapters in this project yet').setDisabled(true));
     m.showAtMouseEvent(e);
   }

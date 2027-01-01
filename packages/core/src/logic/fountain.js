@@ -12,6 +12,9 @@ function isScript(path, fm) {
   return p.endsWith('.fountain.md') || p.endsWith('.fountain') || !!(fm && String(fm['den-type'] || '').toLowerCase() === 'script');
 }
 
+// A note's name as the screens show it: the .fountain of a script's file name is left out. Links and renaming use the real name.
+const shownName = (file) => file.basename.replace(/(.)\.fountain$/i, '$1');
+
 // Element sets. A screenplay is Fountain as it is; a stage play reads ACT / SCENE lines as headings (no INT./EXT.), and a comic script
 // is lines of PAGE, PANEL, description, NAME: speech, CAPTION: and SFX:. A note's set comes from its property den-script
 // (screenplay, stage or comic), else from its project's kind (stageplay, comic), else it is a screenplay.
@@ -98,4 +101,4 @@ function scenes(lines) {
   return out;
 }
 
-module.exports = { isScript, isCapital, lineTypes, scenes, scriptMode, STAGE_HEAD };
+module.exports = { shownName, isScript, isCapital, lineTypes, scenes, scriptMode, STAGE_HEAD };

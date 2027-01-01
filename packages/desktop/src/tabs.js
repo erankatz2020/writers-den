@@ -1,6 +1,7 @@
 'use strict';
 // The tabs over the editor, one editor shared between them, and the bar that says when a note cannot be saved.
 const { createDocuments } = require('./documents');
+const { shownName } = require('../../core/src/logic/fountain');
 const { newState, readAs, EditorView } = require('./editor');
 const { placeholder } = require('@codemirror/view');
 const { citeTarget, createChapterBox } = require('./chapter-box');
@@ -84,9 +85,9 @@ function createTabs(el, vault, { home = null, onActive = () => {}, confirm = (m)
         continue;
       }
       const item = bar.createDiv({ cls: 'wd-tab' + (tab === active ? ' is-active' : ''), attr: { role: 'tab', 'aria-selected': String(tab === active), title: tab.doc.file.path } });
-      item.createSpan({ text: tab.doc.file.basename, attr: { dir: 'auto' } });
+      item.createSpan({ text: shownName(tab.doc.file), attr: { dir: 'auto' } });
       if (tab.doc.dirty) item.createSpan({ cls: 'wd-dot', text: '●', attr: { 'aria-label': 'Not saved yet' } });
-      const x = item.createEl('button', { text: '×', attr: { 'aria-label': 'Close ' + tab.doc.file.basename } });
+      const x = item.createEl('button', { text: '×', attr: { 'aria-label': 'Close ' + shownName(tab.doc.file) } });
       x.addEventListener('click', (e) => { e.stopPropagation(); close(tab); });
       item.addEventListener('click', () => show(tab));
     }

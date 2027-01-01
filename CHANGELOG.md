@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A script named *Page 1.fountain* is shown as *Page 1* in the project's pages, the Shelf, the Organizer, the Corkboard, the Outline, the Manuscript and the export. The file keeps its name.
+
 ## 1.4.2
 
 Safer replacing, a handier list of sources, and fewer false Wiki names.
