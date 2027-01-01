@@ -3,7 +3,7 @@
 // theme-light / theme-dark are the class names the core's styles look for.
 const DARK = ['lamplight', 'library'];
 // [setting, its name in menus]
-const PAPERS = [['auto', 'Auto (follow the computer)'], ['parchment', 'Parchment (light)'], ['lamplight', 'Lamplight (dark, amber)'], ['library', 'Library (dark, green)']];
+const PAPERS = [['auto', 'Auto (follow the computer)'], ['parchment', 'Parchment (light)'], ['white', 'White (light, plain)'], ['lamplight', 'Lamplight (dark, amber)'], ['library', 'Library (dark, green)']];
 const START = 'wd-paper';   // the last paper, so the window opens in it before the library's settings are read
 
 const isDark = (paper) => DARK.includes(paper);

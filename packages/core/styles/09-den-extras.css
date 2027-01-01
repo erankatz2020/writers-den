@@ -8,12 +8,14 @@
 .wr-noglow .wr-glow, .wr-novig .wr-vig { display: none; }
 .wr-on.wr-paper-lamplight { --wr-glow-base: #e8a34a; --wr-vig-base: #0a0604; --wr-vig-pct: 55%; }
 .wr-on.wr-paper-parchment { --wr-glow-base: #ffb62e; --wr-glow-k: 95%; --wr-vig-base: #826132; --wr-vig-pct: 28%; }
+.wr-on.wr-paper-white { --wr-glow-base: #f5c542; --wr-glow-k: 60%; --wr-vig-base: #000; --wr-vig-pct: 14%; }
 .wr-on.wr-paper-library { --wr-glow-base: #c9a14a; --wr-vig-base: #040a08; --wr-vig-pct: 55%; }
 
 /* Zen: the page in a dim room, the title as a quiet label. */
 body.wr-zen .wr-on[class*="wr-paper-"] .cm-editor, body.wr-zen .wr-on[class*="wr-paper-"] .cm-scroller, body.wr-zen .wr-on[class*="wr-paper-"] .view-content { background: transparent; }
 body.wr-zen .wr-paper-lamplight { background: radial-gradient(ellipse at 50% 38%, #2d2119 0%, #1a120e 45%, #0b0705 100%); }
 body.wr-zen .wr-paper-parchment { background: radial-gradient(ellipse at 50% 38%, #fcf6e8 0%, #f3e9d2 50%, #e0d2b4 100%); }
+body.wr-zen .wr-paper-white { background: radial-gradient(ellipse at 50% 38%, #ffffff 0%, #f7f7f7 50%, #e9e9ea 100%); }
 body.wr-zen .wr-paper-library { background: radial-gradient(ellipse at 50% 38%, #1f362b 0%, #12211a 45%, #080f0c 100%); }
 body.wr-zen .wr-on[class*="wr-paper-"] .inline-title { font-size: 15px; font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; }
 body.wr-zen .wr-on[class*="wr-paper-"] .inline-title:not(#wr-weight) { color: var(--wd-text-muted); }

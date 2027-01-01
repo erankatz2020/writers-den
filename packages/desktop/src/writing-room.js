@@ -5,7 +5,7 @@
 
 const { EditorView } = require('@codemirror/view');
 
-const PAPERS = ['lamplight', 'parchment', 'library'];
+const PAPERS = ['lamplight', 'parchment', 'white', 'library'];
 
 /** @param {HTMLElement} pane The element around the editor. @param {object} settings The library's settings. */
 function createWritingRoom(pane, settings, win) {
