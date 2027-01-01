@@ -4,6 +4,8 @@
 
 Safer replacing, a handier list of sources, and fewer false Wiki names.
 
+- **Documents in Materials.** A project's Materials page lists its PDF, Word and RTF files, and *+ Add* copies files from your computer into the project's Documents folder. Right-click one for *Make an editable note*.
+- *Make an editable note* keeps the order of the words in Hebrew and Arabic PDFs where a line has numbers, brackets or foreign words, and says why when a file gives no text (a scan, or a password).
 - **Everyday words are left alone.** A Wiki name with a capital is no longer found in the same word in small letters: "the cheapest place" is not the entry *Place*. This counts for the underline, the hover card and the list of where a name appears. To find a name in small letters too, add it that way as an alias.
 - **Replace shows what to check.** Matches written differently from what you searched for ("rose" when you look for "Rose") are pointed out, and one click leaves them out. Each chapter says how many of its matches will change, and a long list opens on the chapters with something to check. Chapter 2 now comes before chapter 10 in it.
 - The reference library has an Insert button on every source, and Enter opens the first one found. Sources without an author come after the others, and a source's details say what is missing in Zotero.

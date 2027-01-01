@@ -2,6 +2,7 @@
 // Import: Word (.docx) and RTF to markdown without any library, and the layout guess for text read from a PDF.
 // Plain functions with no host. Moved out of src/plugin.js unchanged (phase 2 of the shared core split). pdfToMarkdown takes the pdf.js
 // loader from its caller (the Host), so it needs nothing from Obsidian.
+const { firstDir, mostlyRtl } = require('./direction');
 
 // ---- import: Word (.docx) and RTF to markdown, without any library ----
 const ZIP_MAX = 64 * 1024 * 1024;   // refuse to unpack more than this from one zip entry
@@ -126,6 +127,24 @@ function rtfToText(rtf) {
 }
 
 // PDF: Obsidian ships pdf.js, so text is read with its own loader. Layout is guessed from line positions.
+const mirrored = (s) => s.replace(/[()[\]{}<>«»]/g, (c) => ({ '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<', '«': '»', '»': '«' })[c]);
+// The pieces of a line in reading order. A PDF keeps a right-to-left line (Hebrew, Arabic) in the order of the paper, left to
+// right, each word already turned to read: the line is taken from its right end, with words of a left-to-right language that
+// stand together kept in their own order, and a bracket that stands alone turned the other way.
+function pdfLineText(parts) {
+  const plain = parts.map((p) => p.str).join('');
+  if (parts.length < 2 || !mostlyRtl(plain)) return plain;
+  const sorted = parts.filter((p) => p.str).sort((a, b) => a.x - b.x), out = [];
+  const ltr = (p) => firstDir(p.str) === 'ltr', number = (p) => /\p{N}/u.test(p.str) && !firstDir(p.str);
+  for (let i = 0; i < sorted.length; i++) {
+    if (!ltr(sorted[i])) { const p = sorted[i]; out.push(/[\p{L}\p{N}]/u.test(p.str) ? p.str : mirrored(p.str)); continue; }
+    let end = i;
+    for (let j = i + 1; j < sorted.length && firstDir(sorted[j].str) !== 'rtl'; j++) if (ltr(sorted[j]) || number(sorted[j])) end = j;
+    out.push(sorted.slice(i, end + 1).map((p) => p.str).join(''));
+    i = end;
+  }
+  return out.reverse().join('');
+}
 function pdfPagesToText(pages) {
   const out = [];
   for (const items of pages) {
@@ -134,10 +153,10 @@ function pdfPagesToText(pages) {
     for (const it of items) {
       if (typeof it.str !== 'string') continue;
       const y = it.transform ? it.transform[5] : 0, h = it.height || (it.transform ? Math.abs(it.transform[3]) : 10) || 10;
-      if (!cur || Math.abs(y - cur.y) > h * 0.5) { cur = { y, h, text: '' }; lines.push(cur); }
-      cur.text += it.str; cur.h = Math.max(cur.h, h);
+      if (!cur || Math.abs(y - cur.y) > h * 0.5) { cur = { y, h, parts: [] }; lines.push(cur); }
+      cur.parts.push({ str: it.str, x: it.transform ? it.transform[4] : 0 }); cur.h = Math.max(cur.h, h);
     }
-    const ls = lines.map((l) => ({ ...l, text: l.text.replace(/\s+/g, ' ').trim() })).filter((l) => l.text && !/^\d{1,4}$/.test(l.text));
+    const ls = lines.map((l) => ({ ...l, text: pdfLineText(l.parts).replace(/\s+/g, ' ').trim() })).filter((l) => l.text && !/^\d{1,4}$/.test(l.text));
     let para = '';
     const hs = ls.map((l) => l.h).sort((x, y) => x - y), med = hs.length ? hs[Math.floor(hs.length / 2)] : 10;
     const isHead = (l) => l.h >= med * 1.25 && l.text.length < 100;

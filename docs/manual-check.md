@@ -82,7 +82,7 @@ Baseline: run on 0.9.0 first, on the same vault, and keep the notes. Later runs 
 - [ ] A chapter with a table and a picture (`![[picture.png]]`): Word, PDF and ePub show both; Markdown keeps both as typed; a picture whose file is missing is named in the export window, which stays open with *Show the file* and *Done*; Finder does not open by itself then.
 - [ ] Shelf import button and dragging files onto the Shelf work the same way: a .txt or .md arrives as a note; a .pdf, .docx and .rtf arrive as the original file.
 - [ ] In the Shelf a PDF, a Word file and an RTF file each show an icon of their own kind (PDF, DOC, RTF), in grid, list and details views.
-- [ ] Right-click a PDF, Word or RTF file in the Shelf, choose "Make an editable note": a note with its text appears beside it and the original stays.
+- [ ] Right-click a PDF, Word or RTF file in the Shelf, choose "Make an editable note": a note with its text appears beside it and the original stays. The same from a right-click on a document in a project's Materials; + Add there copies files into the Documents folder.
 - [x] `Replace in project` replaces in several chapters; `Undo the last replace in project` restores them.
 
 ## 10. Finish

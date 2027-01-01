@@ -332,7 +332,7 @@ function createVault(io) {
     resolvedLinks,
     move: (file, newPath) => inTurn(() => move(file, newPath)),
     createBinary: (path, data) => inTurn(() => createFile(path, data)),
-    // pdfToMarkdown and addDropped come with the screens that use them.
+    // pdfToMarkdown and addDropped are added by src/host.js.
   };
 
   // Files by path, hidden ones too (the app's own folder).

@@ -25,6 +25,7 @@ const { createLayout } = require('./layout');
 const { createLeftSidebar } = require('./sidebar-left');
 const { createRightSidebar } = require('./sidebar-right');
 const { createDesktopHost } = require('./host');
+const { createPdfText } = require('./pdf-text');
 const { createFindPanel } = require('./find-panel');
 const { createScreens } = require('./screens');
 const { setIcon } = require('./icons');
@@ -56,6 +57,8 @@ function message(text) {
   box.createDiv({ text });
   return box;
 }
+
+const pdfText = createPdfText(new URL('../dist/pdfjs/', document.baseURI).href, () => import('./pdfjs/pdf.min.mjs'));   // beside this script in dist
 
 function welcome() {
   message(APP).createEl('button', { cls: 'wd-open', text: 'Open library folder…' }).addEventListener('click', choose);
@@ -144,6 +147,7 @@ async function openLibrary(folder) {
     screen: (kind, book, file, sel) => screens.show(kind, book, file, sel),
     timelineTab: (book) => (screens ? screens.timelineTab(book) : null),
     openPdf: (path) => io.openPdf(path),
+    pdfText,
     printPdf: (path, pageNumbers) => io.printPdf(path, pageNumbers),
     showItem: (path) => io.showItem(path),
     zoteroGet: (url, headers) => io.zoteroGet(url, headers),

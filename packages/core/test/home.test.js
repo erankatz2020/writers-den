@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { HomeUI } = require('../src/ui/home');
 const { fakeHost } = require('./fake-host');
+const { makeNotes } = require('../src/ui/make-notes');
 const { fakeVault } = require('./fake-vault');
 const { FakeEl } = require('./fake-dom');
 
@@ -135,7 +136,7 @@ test('Materials lists the manuscripts, cards, canvases and other files, and a cl
   const tabOpened = () => tab.opened.length;
   el.byClass('wr-bk-tab')[1].click(); await wait();
   assert.match(el.textAll(), /MATERIALS/);
-  assert.deepEqual(el.byClass('wr-mt-head').map((h) => h.byClass('wr-mt-count')[0].text), ['1', '1', '1', '1']);
+  assert.deepEqual(el.byClass('wr-mt-head').map((h) => h.byClass('wr-mt-count')[0].text), ['1', '1', '1', '0', '1']);
   const items = el.byClass('wr-mt-item');
   assert.deepEqual(items.map((i) => i.byClass('wr-mt-name')[0].text), ['Draft', 'Cards', 'Map', 'Brief']);
   assert.match(items[1].byClass('wr-mt-sub')[0].text, /1 section · 2 cards/);
@@ -152,8 +153,8 @@ test('Materials lists the manuscripts, cards, canvases and other files, and a cl
 test('Materials: + New asks for the right kind, and an empty group says so', async () => {
   const { el } = await open('Alpha', overs(), { 'Alpha/_project.md': BOOK['Alpha/_project.md'], 'Alpha/Chapters/One.md': 'one' });
   el.byClass('wr-bk-tab')[1].click(); await wait();
-  assert.equal(el.byClass('wr-mt-none').length, 3, 'manuscripts, cards and canvases are empty');
-  assert.equal(el.byClass('wr-mt-add').length, 3);
+  assert.equal(el.byClass('wr-mt-none').length, 4, 'manuscripts, cards, canvases and documents are empty');
+  assert.equal(el.byClass('wr-mt-add').length, 4);
   assert.equal(el.byClass('wr-bk-count').length, 0, 'no count when there is nothing');
 });
 
@@ -186,4 +187,33 @@ test('clicking a chapter in the contents while Materials or Progress is open tur
   assert.equal(el.byClass('wr-bk-tab')[0].cls.includes('is-on'), true);
   assert.match(el.textAll(), /CHAPTER 3/);
   assert.match(el.textAll(), /one one/);
+});
+
+test('Materials lists PDF, Word and RTF files as documents; a right-click makes an editable note beside the file', async () => {
+  const { host, el, ui, tab } = await open('Alpha', {}, Object.assign({ 'Alpha/Research/Map of the bank.pdf': 'x', 'Alpha/_export/Book.pdf': 'x' }, FILES));
+  ui.bookTab = 'materials';
+  await ui.draw();
+  const row = el.byClass('wr-mt-item').find((r) => r.attr['aria-label'] === 'Map of the bank');
+  assert.match(row.textAll(), /PDF/);
+  assert.ok(!el.byClass('wr-mt-item').some((r) => r.attr['aria-label'] === 'Book'), 'exports are not listed');
+  const pdf = host.files.get('Alpha/Research/Map of the bank.pdf');
+  host.files.readBinary = async () => new ArrayBuffer(4);
+  const made = await makeNotes(host, [pdf]);
+  assert.deepEqual(made.map((f) => f.path), ['Alpha/Research/Map of the bank.md']);
+  assert.equal(await host.files.read(made[0]), 'pdf text');
+  assert.deepEqual(tab.opened, [], 'the caller opens it');
+});
+test('Materials: documents added from the computer go into the Documents folder', async () => {
+  const { host, ui } = await open('Alpha');
+  await ui.keepDocuments('Alpha', [{ name: 'Letter.docx' }]);
+  assert.ok(host.files.get('Alpha/Documents').children);
+  assert.ok(host.calls.includes('addDropped:Letter.docx:Alpha/Documents'));
+});
+test('Make an editable note says why a file gave no text', async () => {
+  const said = [], locked = Object.assign(new Error('No password given'), { name: 'PasswordException' });
+  const errors = { 'a.pdf': new Error('no text layer (a scanned PDF)'), 'b.pdf': locked, 'c.pdf': new Error('bad') };
+  const host = { ui: { notice: (t) => said.push(t) }, files: { get: () => null, readBinary: async (f) => f.name, pdfToMarkdown: async (name) => { throw errors[name]; } } };
+  const log = console.error; console.error = () => {};
+  try { assert.deepEqual(await makeNotes(host, Object.keys(errors).map((name) => ({ name, basename: name[0], extension: 'pdf' }))), []); } finally { console.error = log; }
+  assert.match(said[0], /^No note made\. a\.pdf has no text to take.* b\.pdf is locked with a password\. Could not read c\.pdf\.$/);
 });

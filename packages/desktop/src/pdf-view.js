@@ -1,4 +1,6 @@
 'use strict';
+const { makeNotes } = require('../../core/src/ui/make-notes');
+
 // A PDF in a tab, shown by the viewer built into the app's browser (zoom, search and print come with it).
 class PdfUI {
   constructor(host, el) { this.host = host; this.contentEl = el; this.file = null; this._url = ''; this._key = ''; this._turn = 0; }
@@ -17,6 +19,12 @@ class PdfUI {
     c.empty();
     const bar = c.createDiv({ cls: 'wd-pdf-bar' });
     bar.createEl('h2', { text: f.name, attr: { dir: 'auto' } });
+    const make = bar.createEl('button', { cls: 'wr-hm-btn', text: 'Make an editable note', attr: { 'aria-label': 'A note beside the PDF with its text. The PDF is kept.' } });
+    make.addEventListener('click', async () => {
+      make.disabled = true; make.setText('Reading…');
+      try { const made = await makeNotes(this.host, [f]); if (made.length) await this.host.workspace.openFile(made[0]); }
+      finally { make.disabled = false; make.setText('Make an editable note'); }
+    });
     const open = bar.createEl('button', { cls: 'wr-hm-btn', text: 'Open in default app' });
     open.addEventListener('click', () => this.host.openPdf(f).catch((e) => this.host.ui.notice('The file could not be opened: ' + e.message)));
     if (!data) { c.createDiv({ cls: 'wr-hm-empty', text: 'This file could not be read.' }); return; }

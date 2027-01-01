@@ -5,7 +5,7 @@
 // class and Obsidian. The tab itself stays a thin view in the plugin.
 const { applyDir, isRtlEl } = require('./direction');
 const { MS_FM, MS_LINK, SHELF_REF_EXT, SHELF_REF_ICONS, SH_COLORS, SH_VIEWS, TYPE_ICONS } = require('../logic/shelf');
-const { docxToMarkdown, rtfToText } = require('../logic/import');
+const { canMakeNote, makeNotes } = require('./make-notes');
 const { Menu } = require('./menu');
 
 // A note, not a folder (a folder has children).
@@ -580,7 +580,7 @@ class ShelfUI {
       m.addItem((i) => i.setTitle('Open').setIcon('file-text').onClick(() => this.openItem(f, false)));
       if (!f.children) m.addItem((i) => i.setTitle('Open in a new tab').setIcon('file-plus').onClick(() => this.openItem(f, true)));
     }
-    const convertible = files.filter((x) => ['pdf', 'docx', 'rtf'].includes(String(x.extension).toLowerCase()));
+    const convertible = files.filter(canMakeNote);
     if (convertible.length) m.addItem((i) => i.setTitle('Make an editable note').setIcon('pencil').onClick(() => { void this.makeNotes(convertible); }));
     const noteFiles = files.filter((x) => x.extension === 'md');
     if (noteFiles.length) {
@@ -696,23 +696,9 @@ class ShelfUI {
     });
     inp.click();
   }
-  // "Make an editable note": a note next to a PDF, Word or RTF file, with its text. The original file is kept.
+  // "Make an editable note" (ui/make-notes.js): one new note is opened.
   async makeNotes(files) {
-    const made = [], failed = [];
-    for (const f of files) {
-      try {
-        const ext = String(f.extension).toLowerCase(), buf = await this.host.files.readBinary(f);
-        let text;
-        if (ext === 'docx') text = await docxToMarkdown(buf);
-        else if (ext === 'pdf') text = await this.host.files.pdfToMarkdown(buf);
-        else text = rtfToText(new TextDecoder('utf-8').decode(buf));
-        const dir = f.parent && f.parent.path && f.parent.path !== '/' ? f.parent.path + '/' : '';
-        let path = dir + f.basename + '.md', n = 1;
-        while (this.host.files.get(path)) path = dir + f.basename + ' ' + (++n) + '.md';
-        made.push(await this.host.files.create(path, text));
-      } catch (err) { console.error('Writer\u2019s Den make note', err); failed.push(f.name); }
-    }
-    this.host.ui.notice((made.length ? 'Made ' + (made.length === 1 ? 'a note' : made.length + ' notes') + ' from ' + (made.length === 1 ? 'the file' : 'the files') + '. The original ' + (made.length === 1 ? 'file is' : 'files are') + ' kept.' : 'No note made.') + (failed.length ? ' Could not read: ' + failed.join(', ') + '.' : ''));
+    const made = await makeNotes(this.host, files);
     if (made.length === 1) this.openItem(made[0], false);
   }
 }
