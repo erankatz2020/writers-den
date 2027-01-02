@@ -2,6 +2,7 @@
 // The project and file dialogs, built in the core: New file, New Project, Compile / export, "Move chapters into a folder"
 // and "Add to this canvas". Moved out of src/plugin.js (phase 4 of the shared core split): each asks the Host for its window
 // (host.ui.dialog) and for everything else it needs. Nothing looks or works differently.
+const { wordsFor } = require('../logic/script-words');
 const { firstDir, langOf } = require('../logic/direction');
 const { NAMES, nameList, sectionNames } = require('../logic/names');
 const { KINDS, ACADEMIC_TEMPLATES, SCRIPT_KINDS, scriptKindOf } = require('../logic/project');
@@ -131,7 +132,7 @@ function newProjectDialog(host) {
       const acts = row('Act names').createEl('textarea', { cls: 'wr-ex-in wr-ex-names', attr: { rows: '3', dir: 'auto' } });
       const secs = row('Section names').createEl('textarea', { cls: 'wr-ex-in wr-ex-names', attr: { rows: '7', dir: 'auto' } });
       // the ready-made names for what is chosen now, and the writer's own where there are some
-      const std = () => { const n = NAMES[lang.value]; return { word: SCRIPT_KINDS[kind.value] ? (SCRIPT_KINDS[kind.value].unit === 'page' ? 'Page' : 'Scene') : n.chapter, acts: n.acts.join('\n'), secs: sectionNames(ACADEMIC_TEMPLATES[template.value].keys, lang.value).join('\n') }; };
+      const std = () => { const n = NAMES[lang.value]; return { word: SCRIPT_KINDS[kind.value] ? wordsFor(lang.value).names[SCRIPT_KINDS[kind.value].unit][0] : n.chapter, acts: n.acts.join('\n'), secs: sectionNames(ACADEMIC_TEMPLATES[template.value].keys, lang.value).join('\n') }; };
       const keyOf = { word: () => 'word:' + (kind.value === 'screenplay' ? 'script:' : SCRIPT_KINDS[kind.value] ? kind.value + ':' : '') + lang.value, acts: () => 'acts:' + lang.value, secs: () => 'secs:' + template.value + ':' + lang.value };
       const boxes = { word, acts, secs };
       const fill = () => { const d = std(); for (const k of Object.keys(boxes)) boxes[k].value = (mem.own || {})[keyOf[k]()] || d[k]; };

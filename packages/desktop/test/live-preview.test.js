@@ -10,10 +10,11 @@ const { language } = require('../src/script-note');
 const { tablesOf } = require('../src/tables');
 const { exFindImages } = require('../../core/src/logic/export');
 
+// A new editor reads the text for 20 ms at most, so a slow computer may not have read all of it. Read to the end, and take
+// the state that knows it.
+const parsed = (s) => { ensureSyntaxTree(s, s.doc.length, 5000); return s.update({}).state; };
 function state(doc, caret) {
-  const s = EditorState.create({ doc, selection: { anchor: caret === undefined ? doc.length : caret }, extensions: [markdown({ base: markdownLanguage })] });
-  ensureSyntaxTree(s, doc.length, 5000);
-  return s;
+  return parsed(EditorState.create({ doc, selection: { anchor: caret === undefined ? doc.length : caret }, extensions: [markdown({ base: markdownLanguage })] }));
 }
 // The note as it reads once the hidden marks are gone.
 function seen(doc, caret, focused = true) {
@@ -91,8 +92,7 @@ test('a picture file is read once, and again when it changes', async () => {
 
 test('in a script only the marks inside a line are Markdown', () => {
   const doc = '# ACT ONE\n\nMira *runs* _fast_.\n===\n\n> FADE OUT.\n\n[[check the date]]\n\n- a list\n\nend';
-  const s = EditorState.create({ doc, selection: { anchor: doc.length }, extensions: [language(true)] });
-  ensureSyntaxTree(s, doc.length, 5000);
+  const s = parsed(EditorState.create({ doc, selection: { anchor: doc.length }, extensions: [language(true)] }));
   const got = previewRanges(s, 0, doc.length);
   assert.deepEqual(got.filter((r) => r.type !== 'hide').map((r) => [doc.slice(r.from, r.to), r.cls]), [['*runs*', 'wd-em'], ['_fast_', 'wd-underline']]);
   assert.equal(got.filter((r) => r.type === 'hide').length, 4);

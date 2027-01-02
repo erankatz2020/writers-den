@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Scripts in Hebrew.** Screenplays, stage plays and comic scripts in Hebrew export right to left, in PDF and Word: the wide margin and the indents on the right, page numbers on the left, and (עוד) and (המשך) where a speech runs over the page. An Arabic or other right-to-left script gets the same page, with the English words. The project's *Text direction* can ask for either side.
+- Hebrew scene headings (פנים. and חוץ.), acts and scenes (מערכה, תמונה), and comic pages and panels (עמוד, פאנל) are understood as they are, without a mark in front. Tab, the suggestions and a new script project give you the Hebrew words.
+- A name typed on a Character line in a language without capitals stays in its place while you type.
+- In a Fountain file, Hebrew scene headings get the full stop in front that other script apps look for.
+
 ## 1.4.3
 
 Deleting a chapter really takes it out of the book, and chapters open in tabs of their own.

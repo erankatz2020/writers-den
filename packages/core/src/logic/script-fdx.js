@@ -3,11 +3,10 @@
 // Fountain text split into its scenes (one file each). Pure text rules (no Obsidian, no DOM parser: FDX is read with patterns).
 // Nothing here tests for one language's letters; a name is forced with "@" when it has no capitals to show it is a name.
 const { exEsc } = require('./export');
-const { isCapital, lineTypes } = require('./fountain');
+const { isCapital, isHeading, lineTypes } = require('./fountain');
+const { scriptWords } = require('./script-words');
 const { parseScript } = require('./script-layout');
 const { stripFrontmatter } = require('./script-compile');
-
-const HEADING = /^(?:INT|EXT|EST|INT\.?\s?\/\s?EXT|I\s?\/\s?E)(?:\.|\s)/i;
 
 // ---------------------------------------------------------------- export
 
@@ -39,7 +38,7 @@ function scriptFdx(text, o) {
   if (o.titlePage) {
     tp = '  <TitlePage>\n    <Content>\n' + '      <Paragraph Alignment="Center"><Text></Text></Paragraph>\n'.repeat(8)
       + '      <Paragraph Alignment="Center"><Text Style="Underline">' + exEsc(o.title || '') + '</Text></Paragraph>\n'
-      + (o.author ? '      <Paragraph Alignment="Center"><Text></Text></Paragraph>\n      <Paragraph Alignment="Center"><Text>Written by</Text></Paragraph>\n      <Paragraph Alignment="Center"><Text>' + exEsc(o.author) + '</Text></Paragraph>\n' : '')
+      + (o.author ? '      <Paragraph Alignment="Center"><Text></Text></Paragraph>\n      <Paragraph Alignment="Center"><Text>' + scriptWords(text).by + '</Text></Paragraph>\n      <Paragraph Alignment="Center"><Text>' + exEsc(o.author) + '</Text></Paragraph>\n' : '')
       + '    </Content>\n  </TitlePage>\n';
   }
   return '<?xml version="1.0" encoding="UTF-8" standalone="no" ?>\n<FinalDraft DocumentType="Script" Template="No" Version="5">\n  <Content>\n' + body + '  </Content>\n' + tp + '</FinalDraft>\n';
@@ -97,7 +96,7 @@ function fdxToFountain(xml, o) {
     if (type === 'Scene Heading') {
       const n = o.keepNumbers ? attr(m[2], 'Number') : '';
       const one = text.replace(/\n/g, ' ').trim();
-      blocks.push({ kind: 'other', text: (HEADING.test(one) ? one : '.' + one) + (n ? ' #' + n + '#' : '') });
+      blocks.push({ kind: 'other', text: (isHeading(one) ? one : '.' + one) + (n ? ' #' + n + '#' : '') });
     } else if (type === 'Character') {
       const base = text.replace(/\s*\([^)]*\)\s*$/, '').trim(), one = text.replace(/\n/g, ' ').trim();
       if (dual) chars++;
@@ -112,7 +111,7 @@ function fdxToFountain(xml, o) {
     } else {
       // Action, General, Shot and anything else: action. Lines that would read as something else are forced with "!".
       if (attr(m[2], 'Alignment').toLowerCase() === 'center') { blocks.push({ kind: 'other', text: '> ' + text.replace(/\n/g, ' ').trim() + ' <' }); continue; }
-      const lines = text.split('\n'), risky = /^[@.!>#=~]/.test(first) || /^\[\[/.test(first) || HEADING.test(first) || (isCapital(first) && (lines.length > 1 || /TO:$/.test(first)));
+      const lines = text.split('\n'), risky = /^[@.!>#=~]/.test(first) || /^\[\[/.test(first) || isHeading(first) || (isCapital(first) && (lines.length > 1 || /TO:$/.test(first)));
       blocks.push({ kind: 'other', text: (risky ? '!' : '') + text });
     }
   }
@@ -121,7 +120,7 @@ function fdxToFountain(xml, o) {
     const ps = []; const pr = /<Paragraph\b([^>]*?)(?:\/>|>([\s\S]*?)<\/Paragraph>)/g; let p;
     while ((p = pr.exec(tpm[1]))) { const t = unesc((p[2] || '').replace(/<[^>]+>/g, '')).trim(); if (t) ps.push(t); }
     title = ps[0] || '';
-    const k = ps.findIndex((t) => /^(?:written\s+)?by$/i.test(t));
+    const k = ps.findIndex((t) => /^(?:written\s+)?by$/i.test(t) || t === scriptWords(t).by);
     author = k >= 0 && ps[k + 1] ? ps[k + 1] : '';
   }
   return { text: blocks.map((b) => b.text).join('\n\n') + '\n', title, author };
