@@ -28,6 +28,8 @@ function createWindow() {
 app.whenReady().then(() => {
   serveLibrary();
   setMenu();
+  // The installed app has its own icon; one opened from the code gets it here, or the Dock would show Electron's.
+  if (!app.isPackaged && app.dock) app.dock.setIcon(path.join(__dirname, '../build/icon.png'));
   // The writer's own shortcuts, and keeping the menu quiet while a new one is pressed.
   ipcMain.on('app:keys', (e, keys) => { try { setMenu(keys); } catch (err) { console.error(err); setMenu(); } });
   ipcMain.on('app:fullscreen', (e, on) => { const win = BrowserWindow.fromWebContents(e.sender); if (win) win.setFullScreen(!!on); });
