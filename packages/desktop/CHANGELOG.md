@@ -2,7 +2,7 @@
 
 The release workflow puts a version's part of this file at the top of its release notes.
 
-## Unreleased
+## 0.6.0
 
 - **A new icon:** a desk lamp over an open book.
 - **Scripts in Hebrew.** Screenplays, stage plays and comic scripts in Hebrew export right to left, in PDF and Word: the wide margin and the indents on the right, page numbers on the left, and (עוד) and (המשך) where a speech runs over the page. An Arabic or other right-to-left script gets the same page, with the English words. The project's *Text direction* can ask for either side.
