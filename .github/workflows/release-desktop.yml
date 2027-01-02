@@ -34,7 +34,11 @@ jobs:
       - run: npm run build   # one test loads the built plugin
       - run: npm test
       - name: Build the installers
-        run: npm run dist:desktop
+        run: |
+          set -o pipefail
+          npm run dist:desktop 2>&1 | tee "$RUNNER_TEMP/dist.log"
+          # electron-builder only mentions it when it finds no icon, and puts in Electron's.
+          ! grep -i "default electron icon" "$RUNNER_TEMP/dist.log" || { echo "The app's own icon was not used"; exit 1; }
       - name: Keep the installers
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
