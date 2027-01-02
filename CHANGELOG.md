@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.5.0
+
+Scripts in Hebrew, from the first scene to the finished pages.
 
 - **Scripts in Hebrew.** Screenplays, stage plays and comic scripts in Hebrew export right to left, in PDF and Word: the wide margin and the indents on the right, page numbers on the left, and (עוד) and (המשך) where a speech runs over the page. An Arabic or other right-to-left script gets the same page, with the English words. The project's *Text direction* can ask for either side.
 - Hebrew scene headings (פנים. and חוץ.), acts and scenes (מערכה, תמונה), and comic pages and panels (עמוד, פאנל) are understood as they are, without a mark in front. Tab, the suggestions and a new script project give you the Hebrew words.
