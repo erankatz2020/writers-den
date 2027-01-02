@@ -2,12 +2,12 @@
 
 The release workflow puts a version's part of this file at the top of its release notes.
 
-## 0.6.0
+## 0.6.1
 
 - **A new icon:** a desk lamp over an open book.
 - **Scripts in Hebrew.** Screenplays, stage plays and comic scripts in Hebrew export right to left, in PDF and Word: the wide margin and the indents on the right, page numbers on the left, and (עוד) and (המשך) where a speech runs over the page. An Arabic or other right-to-left script gets the same page, with the English words. The project's *Text direction* can ask for either side.
 - Hebrew scene headings (פנים. and חוץ.), acts and scenes (מערכה, תמונה), and comic pages and panels (עמוד, פאנל) are understood as they are, without a mark in front. Tab, the suggestions and a new script project give you the Hebrew words.
-- A name typed on a Character line in a language without capitals stays in its place while you type.
+- A name typed on a Character line in a language without capitals stays in its place while you type. In a script you paste, put @ before each character's name (@דני); there are no capitals to tell it by.
 - In a Fountain file, Hebrew scene headings get the full stop in front that other script apps look for.
 
 ## 0.5.1
