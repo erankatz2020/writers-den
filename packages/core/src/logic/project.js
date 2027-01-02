@@ -43,9 +43,9 @@ const ACADEMIC_TEMPLATES = {
 // The kinds of script project: how each reads (element set, see fountain.js scriptMode), what a part is called, and the folder it
 // is kept in. `kind` in _project.md.
 const SCRIPT_KINDS = {
-  screenplay: { mode: 'screenplay', unit: 'scene', folder: 'Scenes', first: 'INT. LOCATION - DAY\n\n', next: 'INT. LOCATION - DAY\n\n' },
-  stageplay: { mode: 'stage', unit: 'scene', folder: 'Scenes', first: 'ACT ONE\n\nSCENE ONE\n\n', next: 'SCENE ' },
-  comic: { mode: 'comic', unit: 'page', folder: 'Pages', first: 'PAGE ONE\n\nPANEL 1\n', next: 'PAGE ' },
+  screenplay: { mode: 'screenplay', unit: 'scene' },
+  stageplay: { mode: 'stage', unit: 'scene' },
+  comic: { mode: 'comic', unit: 'page' },
 };
 const scriptKindOf = (fm) => SCRIPT_KINDS[String((fm && fm.kind) || '').toLowerCase()] || null;
 

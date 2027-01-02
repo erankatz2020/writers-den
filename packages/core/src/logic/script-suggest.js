@@ -4,10 +4,16 @@
 // and the time of day. Pure functions: the caller gives the line, the Wiki names and the script's lines. No language-specific rules:
 // names are compared case-insensitively whatever the alphabet.
 const { lineTypes } = require('./fountain');
+const { headStart, scriptWords, wordsFor } = require('./script-words');
 
-const PREFIXES = ['INT.', 'EXT.', 'INT./EXT.', 'I/E', 'EST.'];
-const TIMES = ['DAY', 'NIGHT', 'MORNING', 'AFTERNOON', 'EVENING', 'DAWN', 'DUSK', 'LATER', 'CONTINUOUS', 'MOMENTS LATER', 'SAME'];
+const { prefixes: PREFIXES, times: TIMES } = wordsFor('en');
 const HEAD_RE = /^(INT\.\/EXT\.|INT\/EXT\.?|INT\.|EXT\.|EST\.|I\/E\.?|INT|EXT|EST)(\s+|$)/i;
+
+// The start of a scene heading, in any language that has its own words for it: [all of it, the words, the space after them], or null.
+function headOf(line) {
+  const m = HEAD_RE.exec(line), o = m ? null : headStart(line);
+  return o ? [o[0], o[0].trim(), /\s*$/.exec(o[0])[0]] : m;
+}
 
 // What to suggest for a line of this element type, with the text before the caret.
 // Returns null, or { kind: 'character' | 'prefix' | 'place' | 'time', query, from } (from: where in the line the query starts).
@@ -18,7 +24,7 @@ function suggestContext(type, before) {
     return { kind: 'character', query: before.slice(at), from: at };
   }
   if (type !== 'heading') return null;
-  const m = HEAD_RE.exec(before);
+  const m = headOf(before);
   if (!m) return /^\S*$/.test(before) ? { kind: 'prefix', query: before, from: 0 } : null;
   if (!m[2]) return { kind: 'prefix', query: before, from: 0 };   // "INT." with no space yet
   const rest = before.slice(m[0].length);
@@ -47,7 +53,7 @@ function placesUsed(lines, skipLine) {
   const out = [];
   for (let i = lines.length - 1; i >= 0; i--) {
     if (i === skipLine) continue;
-    const m = HEAD_RE.exec(lines[i]);
+    const m = headOf(lines[i]);
     if (!m || !m[2]) continue;
     const p = lines[i].slice(m[0].length).replace(/\s+-\s*[^-]*$/, '').trim().toUpperCase();
     if (p && !out.includes(p)) out.push(p);
@@ -93,13 +99,13 @@ function characterChoices({ query, wiki, lines, line }) {
 }
 
 function placeChoices({ query, wiki, lines, line }) { return pick(wiki || [], placesUsed(lines, line), query, []); }
-function timeChoices(query) {
+function timeChoices(query, times) {
   const q = String(query || '').trim().toUpperCase();
-  return TIMES.filter((t) => !q || t.startsWith(q)).map((t) => ({ text: t, source: 'common' }));
+  return (times || TIMES).filter((t) => !q || t.startsWith(q)).map((t) => ({ text: t, source: 'common' }));
 }
-function prefixChoices(query) {
+function prefixChoices(query, prefixes) {
   const q = String(query || '').toUpperCase();
-  return PREFIXES.filter((p) => p.startsWith(q) && p !== q).map((p) => ({ text: p, source: 'common' }));
+  return (prefixes || PREFIXES).filter((p) => p.startsWith(q) && p !== q).map((p) => ({ text: p, source: 'common' }));
 }
 
 // Whether a name the writer typed is known: in the Wiki (title or alias) or already speaking in the script.
@@ -115,15 +121,16 @@ function inWiki(name, wiki) {
 }
 
 /** The rows of the list for a suggestContext() kind: { text, source, alias?, guess?, add? } (add: the offer to put a new name in the
- * Wiki). chars and locs: the project's Wiki entries; canAdd: there is a Wiki to add to; line (0-based): the line being typed. */
-function suggestions(kind, { query, chars, locs, lines, line, canAdd }) {
+ * Wiki). lang: the project's language, for a script with nothing in it yet. chars and locs: the project's Wiki entries; canAdd: there is a Wiki to add to; line (0-based): the line being typed. */
+function suggestions(kind, { query, chars, locs, lines, line, canAdd, lang }) {
+  const words = scriptWords((lines || []).join('\n'), lang);
   let items = [];
   if (kind === 'character') {
     items = characterChoices({ query, wiki: chars, lines, line });
     if (query.trim().length >= 2 && canAdd && !inWiki(query, chars)) items.push({ text: baseName(query), source: 'add', add: true });
   } else if (kind === 'place') items = placeChoices({ query, wiki: locs, lines, line });
-  else if (kind === 'time') items = timeChoices(query);
-  else if (kind === 'prefix') items = prefixChoices(query);
+  else if (kind === 'time') items = timeChoices(query, words.times);
+  else if (kind === 'prefix') items = prefixChoices(query, words.prefixes);
   if (items.length === 1 && items[0].text === query.trim().toUpperCase() && !items[0].add) return [];   // already complete: nothing to offer
   return items.slice(0, 12);
 }

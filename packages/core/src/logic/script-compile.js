@@ -1,7 +1,7 @@
 'use strict';
 // A script as one file, and how long it is. Pure text rules (no Obsidian): the Compile window gives the scenes, and the project's
 // Home shows the length. Nothing here tests for one language's letters; widths count characters.
-const { lineTypes } = require('./fountain');
+const { HEADING, lineTypes } = require('./fountain');
 
 const PAGE_LINES = 55;   // lines on a US Letter page in Courier 12pt, the usual rule of thumb: a page is about a minute on screen
 // Text widths in characters of a Courier 12pt page, per element (Final Draft's defaults).
@@ -18,12 +18,14 @@ function stripFrontmatter(text) {
 function printed(t) {
   return t.trim().replace(/^[@.!>~]/, '').replace(/<$/, '').replace(/\[\[[\s\S]*?\]\]/g, '').replace(/\s*#[^#\s]+#\s*$/, '').replace(/\*{1,3}|_/g, '').trim();
 }
+// The places a text takes on the page: a letter with its vowel points or accents is one.
+const charLen = (t) => (String(t).match(/[^\p{M}\p{Cf}]/gu) || []).length;
 // How many lines a text takes at `width` characters, breaking at spaces.
 function wrapLines(text, width) {
   if (!text) return 1;
   let n = 1, col = 0;
   for (const w of text.split(/\s+/).filter(Boolean)) {
-    const len = [...w].length;
+    const len = charLen(w);
     if (col && col + 1 + len > width) { n++; col = 0; }
     if (!col) { while (len - col > width) { n++; col += width; } col = len - Math.floor(len / width) * width || len; }
     else col += 1 + len;
@@ -65,7 +67,8 @@ function titlePage(o) {
 }
 
 // All the scenes as one Fountain file: [{ name, text }] in order. The properties of each note are left out, a blank line goes
-// between scenes, and with sceneNumbers every scene heading ends in "#n#" (Fountain's scene number), unless it has one already.
+// between scenes; with portable, a heading that only reads as one in the writer's language gets Fountain's ".", so that other script
+// apps see a heading too; and with sceneNumbers every scene heading ends in "#n#" (Fountain's scene number), unless it has one already.
 function compileFountain(scenes, o) {
   o = o || {};
   const body = scenes.map((s) => stripFrontmatter(s.text).replace(/^\s*\n/, '').replace(/\s+$/, '')).filter((t) => t.trim()).join('\n\n');
@@ -74,8 +77,9 @@ function compileFountain(scenes, o) {
     const ty = lineTypes(lines); let n = 0;
     lines = lines.map((l, i) => { if (ty[i] !== 'heading') return l; n++; return /#[^#\s]+#\s*$/.test(l) ? l : l.replace(/\s+$/, '') + ' #' + n + '#'; });
   }
+  if (o.portable) { const ty = lineTypes(lines); lines = lines.map((l, i) => (ty[i] === 'heading' && !HEADING.test(l.trim()) && !/^\s*\./.test(l) ? '.' + l.trimStart() : l)); }
   const head = o.titlePage ? titlePage(o) : '';
   return (head ? head + '\n\n' : '') + lines.join('\n') + '\n';
 }
 
-module.exports = { PAGE_LINES, stripFrontmatter, wrapLines, scriptLength, fmtPages, fmtLength, titlePage, compileFountain };
+module.exports = { PAGE_LINES, charLen, stripFrontmatter, wrapLines, scriptLength, fmtPages, fmtLength, titlePage, compileFountain };

@@ -21,14 +21,14 @@ class ScriptSuggest extends EditorSuggest {
     const h = p.scriptHere(editor.cm); if (!h) return null;
     const line = editor.getLine(cursor.line), ctx = S.suggestContext(h.type, line.slice(0, cursor.ch));
     if (!ctx || cursor.ch !== line.length) return null;
-    this.kind = ctx.kind;
+    this.kind = ctx.kind; this.lang = h.lang;
     if (!this.isOpen) this.navigated = false;
     return { start: { line: cursor.line, ch: ctx.from }, end: cursor, query: ctx.query };
   }
 
   getSuggestions(ctx) {
     const lines = ctx.editor.getValue().split('\n'), line = ctx.start.line, q = ctx.query, w = this.wikiLists(ctx.file);
-    this.items = S.suggestions(this.kind, { query: q, chars: w.chars, locs: w.locs, lines, line, canAdd: !!w.path });
+    this.items = S.suggestions(this.kind, { query: q, chars: w.chars, locs: w.locs, lines, line, canAdd: !!w.path, lang: this.lang });
     return this.items;
   }
 

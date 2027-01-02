@@ -4,8 +4,12 @@
 // Characters are never guessed from a language's letters: a line is a character name only when it has CAPITAL letters (a language
 // without capitals needs the forced "@" mark), and nothing here tests for one language.
 
+const { reads } = require('./script-words');
+
 const HEADING = /^(?:INT|EXT|EST|INT\.?\s?\/\s?EXT|I\s?\/\s?E)(?:\.|\s)/i;
 const isCapital = (s) => s === s.toUpperCase() && s !== s.toLowerCase();   // has letters with case, and none of them lower case
+// A scene heading as it is, with no mark in front: INT. and EXT., or their words in another language (script-words.js).
+const isHeading = (t) => HEADING.test(t) || reads('heading', t);
 // A script file: .fountain.md or .fountain, or the property den-type: script (so prose and script files can share a project).
 function isScript(path, fm) {
   const p = String(path || '').toLowerCase();
@@ -31,7 +35,7 @@ function scriptMode(fm, projectFm) {
 // open: the number (from 0) of the line being typed on, so a name still waiting for its dialogue already shows as a character.
 function lineTypes(lines, open, mode) {
   if (mode === 'comic') return comicTypes(lines);
-  const isHead = mode === 'stage' ? (t) => isCapital(t) && STAGE_HEAD.test(t) : (t) => HEADING.test(t);
+  const isHead = mode === 'stage' ? (t) => (isCapital(t) && STAGE_HEAD.test(t)) || reads('stage', t) : isHeading;
   const out = new Array(lines.length).fill('action');
   let i = 0;
   if (lines.length && lines[0].trim() === '---') {
@@ -80,10 +84,10 @@ function comicTypes(lines) {
     if (t.startsWith('#')) { out[i] = 'section'; continue; }
     if (/^=(?!==)/.test(t)) { out[i] = 'synopsis'; continue; }
     if (/^\[\[.*\]\]$/.test(t)) { out[i] = 'note'; continue; }
-    if (/^PAGE\s+\S[^\n]{0,38}$/i.test(t)) { out[i] = 'page'; continue; }
-    if (/^PANEL\s+\S/i.test(t) && t.length < 60) { out[i] = 'panel'; continue; }
-    if (/^SFX\s*:/i.test(t)) { out[i] = 'sfx'; continue; }
-    if (/^(?:CAPTION|NARRATION)\s*:/i.test(t)) { out[i] = 'caption'; continue; }
+    if (/^PAGE\s+\S[^\n]{0,38}$/i.test(t) || reads('page', t)) { out[i] = 'page'; continue; }
+    if ((/^PANEL\s+\S/i.test(t) && t.length < 60) || reads('panel', t)) { out[i] = 'panel'; continue; }
+    if (/^SFX\s*:/i.test(t) || reads('sfx', t)) { out[i] = 'sfx'; continue; }
+    if (/^(?:CAPTION|NARRATION)\s*:/i.test(t) || reads('caption', t)) { out[i] = 'caption'; continue; }
     const m = /^([^:]{1,40}?)\s*:\s*\S/.exec(t);
     if (m && (t.startsWith('@') || isCapital(m[1].replace(/^@/, '').replace(/\s*\([^)]*\)\s*$/, '').trim() || '-'))) { out[i] = 'speech'; continue; }
   }
@@ -101,4 +105,4 @@ function scenes(lines) {
   return out;
 }
 
-module.exports = { shownName, isScript, isCapital, lineTypes, scenes, scriptMode, STAGE_HEAD };
+module.exports = { HEADING, shownName, isScript, isCapital, isHeading, lineTypes, scenes, scriptMode, STAGE_HEAD };

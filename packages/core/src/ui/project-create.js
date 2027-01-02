@@ -3,6 +3,7 @@
 // the template for a new wiki note, and linking a wiki event note to the project's timeline. Moved out of src/plugin.js
 // (loader cleanup, part 2). The plugin keeps methods of the same names that call these and does the opening of the new
 // project in a pane. Nothing looks or works differently.
+const { wordsFor } = require('../logic/script-words');
 const { CH_DIR_PROP, chDefaultName } = require('../logic/chapters');
 const { ACADEMIC_TEMPLATES, SCRIPT_KINDS } = require('../logic/project');
 const { DIR_PROP } = require('../logic/direction');
@@ -51,8 +52,8 @@ function createProjectCreate(host) {
     if (v.get(folder)) { host.ui.notice('"' + folder + '" already exists. Pick another name or location.'); return false; }
     let dir = '';
     for (const part of folder.split('/')) { dir = dir ? dir + '/' + part : part; if (!v.get(dir)) await v.createFolder(dir); }
-    const sk = SCRIPT_KINDS[o.kind], script = !!sk;
-    const names = namesFor(o.lang), word = fileSafe(o.chapterWord) || (script ? (sk.unit === 'page' ? 'Page' : 'Scene') : names.chapter);
+    const sk = SCRIPT_KINDS[o.kind], script = !!sk, words = wordsFor(o.lang);
+    const names = namesFor(o.lang), word = fileSafe(o.chapterWord) || (script ? words.names[sk.unit][0] : names.chapter);
     const actNames = names.acts.map((a, i) => String((o.actNames || [])[i] || '').trim() || a);
     const n = o.structure === 'blank' ? 0 : Math.max(0, Math.min(60, o.count || 0));
     const chap = (i) => word + ' ' + i;
@@ -70,14 +71,14 @@ function createProjectCreate(host) {
     if (o.kind === 'nonfiction') pfm.push('citation-style: ' + o.style);
     if (o.target) pfm.push('target: ' + o.target);
     pfm.push('created: ' + today);
-    const chDir = script ? sk.folder : chDefaultName('book', o.lang);
+    const chDir = script ? words.names[sk.unit][1] : chDefaultName('book', o.lang);
     pfm.push(CH_DIR_PROP + ': ' + wkYamlValue(chDir));
     await v.create(folder + '/_project.md', '---\n' + pfm.join('\n') + '\n---\n\nThis file marks the folder as a project. Its notepad is _notepad.md. The chapters are in the ' + chDir + ' folder.\n');
     await v.createFolder(folder + '/' + chDir);
     await v.create(folder + '/Outline.md', '---\ntype: outline\n---\n\n' + body + '\n');
     const cfm = script ? ['den-type: script', 'flag: draft'] : ['flag: draft'];
     if (o.target) cfm.push('target: ' + Math.max(100, Math.round(o.target / Math.max(1, n) / 100) * 100));
-    const first = o.chapter1 ? await v.create(folder + '/' + chDir + '/' + chap(1) + '.md', '---\n' + cfm.join('\n') + '\n---\n' + (script ? sk.first : '')) : null;
+    const first = o.chapter1 ? await v.create(folder + '/' + chDir + '/' + chap(1) + '.md', '---\n' + cfm.join('\n') + '\n---\n' + (script ? words.first[o.kind] : '')) : null;
     if (first) await v.create(folder + '/' + chDir + '/_order.md', '---\ntype: order\n---\n\nManual order of the Shelf. Edited by dragging tiles.\n\n- ' + chap(1) + '.md\n');
     const order = [chDir, 'Outline.md'];
     const ex = o.extras || {};

@@ -4,7 +4,9 @@
 // breaks with (MORE) and the character comes back with (CONT'D), no single line is left alone. Pure text rules (no Obsidian).
 // Nothing here tests for one language's letters; widths count characters.
 const { lineTypes } = require('./fountain');
-const { stripFrontmatter } = require('./script-compile');
+const { charLen, stripFrontmatter } = require('./script-compile');
+const { mostlyRtl, RTL_CH } = require('./direction');
+const { scriptWords } = require('./script-words');
 
 const COLS = 60, CAP = 55;
 // Where each element starts (in characters from the text margin) and how wide it is. Final Draft's defaults.
@@ -71,6 +73,15 @@ function parseScript(text, o) {
   return out;
 }
 
+// Does a script's page run right to left? o.dir ('ltr' or 'rtl') is what its project asks for; otherwise most of its letters decide.
+function scriptRtl(text, o) { return o && (o.dir === 'rtl' || o.dir === 'ltr') ? o.dir === 'rtl' : mostlyRtl(stripFrontmatter(text)); }
+// Does a paragraph on such a page? By most of its letters; with none, like the page. A short line (a name, a heading) on a page that
+// runs right to left does as soon as it has one such letter: in "דן (V.O.)" the name comes first.
+function textRtl(text, pageRtl, short) {
+  if (!/\p{L}/u.test(text)) return !!pageRtl;
+  return pageRtl && short ? RTL_CH.test(text) : mostlyRtl(text);
+}
+
 // Greedy line breaking of runs at `width` characters: an array of lines, each an array of { text, b, i, u }.
 function wrapRuns(runs, width) {
   const lines = []; let cur = [], col = 0, space = false;
@@ -79,7 +90,7 @@ function wrapRuns(runs, width) {
   for (const r of runs) for (const p of r.text.split(/(\s+)/)) {
     if (!p) continue;
     if (/^\s+$/.test(p)) { if (col) space = true; continue; }
-    let w = [...p];
+    let w = p.match(/[^\p{M}]\p{M}*|\p{M}+/gu);   // a letter stays with its vowel points
     if (col && col + (space ? 1 : 0) + w.length > width) { newline(); space = false; }
     if (space) { push(' ', r); col++; space = false; }
     while (w.length > width - col) { const k = width - col; push(w.slice(0, k).join(''), r); w = w.slice(k); newline(); }
@@ -88,33 +99,38 @@ function wrapRuns(runs, width) {
   if (cur.length || !lines.length) lines.push(cur);
   return lines;
 }
-const segLen = (segs) => segs.reduce((a, s) => a + [...s.text].length, 0);
+const segLen = (segs) => segs.reduce((a, s) => a + charLen(s.text), 0);
 const segText = (segs) => segs.map((s) => s.text).join('');
 
 // Elements to blocks of lines: { kind, sb (blank lines above), lines: [{ ind, segs, sn?, part? }], head? }.
-function layoutBlocks(elements, mode) {
+function layoutBlocks(elements, mode, o) {
+  const rtl = !!(o && o.rtl), words = (o && o.words) || scriptWords('');
   const col = colOf(mode), stage = mode === 'stage', mid = (segs) => Math.max(0, Math.floor((COLS - segLen(segs)) / 2));
-  const wrap = (runs, role, extra) => wrapRuns(runs, col[role][1]).map((segs) => Object.assign({ ind: col[role][0], segs }, extra));
+  // A line carries `rtl` when its text runs right to left. That is decided for the whole paragraph, not for each line of it.
+  const turned = (runs, short) => (textRtl(runsText(runs), rtl, short) ? { rtl: true } : {});
+  const wrap = (runs, role, extra) => { const t = turned(runs, role === 'heading' || role === 'character'); const ls = wrapRuns(runs, col[role][1]);
+    if (!!t.rtl !== rtl && ls.length > 1) t.w = col[role][1];   // several lines against the page's direction start at the far side of their column
+    return ls.map((segs) => Object.assign({ ind: col[role][0], segs }, t, extra)); };
   const blocks = [];
   for (const e of elements) {
     if (e.t === 'heading') {
-      const ls = wrap(e.runs, 'heading').map((l) => ({ ind: 0, segs: l.segs.map((s) => Object.assign({}, s, { b: true })) }));
+      const ls = wrap(e.runs, 'heading').map((l) => Object.assign(l, { ind: 0, segs: l.segs.map((s) => Object.assign({}, s, { b: true })) }));
       if (e.sn && ls.length) ls[0].sn = e.sn;
       blocks.push({ kind: 'heading', sb: e.sb == null ? 2 : e.sb, lines: ls });
     } else if (e.t === 'action') blocks.push({ kind: 'action', sb: 1, lines: [].concat(...e.lines.map((r) => wrap(r, 'action'))) });
     else if (e.t === 'dialogue') {
-      const head = wrap(e.name, 'character').map((l) => (stage ? Object.assign(l, { ind: mid(l.segs) }) : l)), lines = head.slice();
+      const head = wrap(e.name, 'character').map((l) => (stage ? Object.assign(l, { ind: mid(l.segs), at: 'mid' }) : l)), lines = head.slice();
       for (const p of e.parts) {
         if (p.t === 'parenthetical') lines.push(...wrap(p.runs, 'parenthetical', { part: 'paren' }));
         else for (const r of p.lines) lines.push(...wrap(r, 'dialogue', { part: 'dialogue' }));
       }
-      blocks.push({ kind: 'dialogue', sb: 1, head: head.length, lines, moreInd: stage ? 27 : col.character[0] });
+      blocks.push({ kind: 'dialogue', sb: 1, head: head.length, lines, moreInd: stage ? 27 : col.character[0], words, rtl });
     } else if (e.t === 'speech') {
-      blocks.push({ kind: 'speech', sb: 1, lines: wrapRuns(e.runs, COLS - 4).map((segs, i) => ({ ind: i ? 4 : 0, segs })) });
+      blocks.push({ kind: 'speech', sb: 1, lines: wrapRuns(e.runs, COLS - 4).map((segs, i) => Object.assign({ ind: i ? 4 : 0, segs }, turned(e.runs, true))) });
     } else if (e.t === 'transition') {
-      blocks.push({ kind: 'transition', sb: 1, lines: wrapRuns(e.runs, 15).map((segs) => ({ ind: Math.max(0, COLS - segLen(segs)), segs })) });
+      blocks.push({ kind: 'transition', sb: 1, lines: wrapRuns(e.runs, 15).map((segs) => Object.assign({ ind: Math.max(0, COLS - segLen(segs)), segs, at: 'end' }, turned(e.runs, true))) });
     } else if (e.t === 'centered') {
-      blocks.push({ kind: 'centered', sb: e.sb == null ? 1 : e.sb, lines: [].concat(...e.lines.map((r) => wrapRuns(r, col.centered[1]).map((segs) => ({ ind: Math.max(0, Math.floor((COLS - segLen(segs)) / 2)), segs })))) });
+      blocks.push({ kind: 'centered', sb: e.sb == null ? 1 : e.sb, lines: [].concat(...e.lines.map((r) => wrapRuns(r, col.centered[1]).map((segs) => Object.assign({ ind: mid(segs), segs, at: 'mid' }, turned(r, true))))) });
     } else if (e.t === 'break') blocks.push({ kind: 'break', sb: 0, lines: [] });
   }
   return blocks;
@@ -144,8 +160,9 @@ function paginate(blocks, cap) {
         let k = -1;
         for (let c = kmax; c >= b.head + 2; c--) { if (lines[c - 1].part === 'paren') continue; if (k < 0) k = c; if (/[.?!…:"”)]\s*$/.test(segText(lines[c - 1].segs))) { k = c; break; } }
         if (k > 0) {
-          put(pre, lines.slice(0, k)); cur.push({ ind: b.moreInd == null ? COL.character[0] : b.moreInd, segs: [{ text: '(MORE)' }] });
-          const name = lines[0].segs.concat([{ text: " (CONT'D)" }]);
+          const w = b.words || scriptWords('');
+          put(pre, lines.slice(0, k)); cur.push({ ind: b.moreInd == null ? COL.character[0] : b.moreInd, segs: [{ text: w.more }], ...(b.rtl ? { rtl: true } : {}), ...(lines[0].at ? { at: lines[0].at } : {}) });
+          const name = lines[0].segs.concat([{ text: ' ' + w.contd }]);
           lines = [Object.assign({}, lines[0], { segs: name })].concat(lines.slice(k)); b = Object.assign({}, b, { head: 1 });
           endPage(); continue;
         }
@@ -159,6 +176,6 @@ function paginate(blocks, cap) {
 }
 
 // Everything at once: the pages of a script text.
-function scriptPages(text, o) { return paginate(layoutBlocks(parseScript(text, o), o && o.mode)); }
+function scriptPages(text, o) { return paginate(layoutBlocks(parseScript(text, o), o && o.mode, { rtl: scriptRtl(text, o), words: scriptWords(text, o && o.lang) })); }
 
-module.exports = { COLS, CAP, COL, COL_STAGE, colOf, inlineRuns, parseScript, wrapRuns, layoutBlocks, paginate, scriptPages, runsText, segLen, segText };
+module.exports = { scriptRtl, textRtl, COLS, CAP, COL, COL_STAGE, colOf, inlineRuns, parseScript, wrapRuns, layoutBlocks, paginate, scriptPages, runsText, segLen, segText };

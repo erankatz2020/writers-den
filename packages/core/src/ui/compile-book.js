@@ -2,6 +2,7 @@
 // Collecting a book for export, and the canvas helpers: what in a project can go on a canvas (and adding chapters to it),
 // and compileBook, which gathers the chosen chapters, notes, citations and tasks, then writes the file in the chosen format.
 // Moved out of src/plugin.js (phase 6). The PDF step needs Obsidian's own Chromium, so it comes in as hooks.pdf(htmlPath, pageNumbers).
+const { scriptWords } = require('../logic/script-words');
 const { dirMode } = require('../logic/direction');
 const { exEpub, exBook, exDocx, exFootnotes, exHtmlDoc, exIsRtl, exMarkdown, exNotes, exPictures, exPlain } = require('../logic/export');
 const { loadPictures } = require('./export-pictures');
@@ -59,7 +60,8 @@ class CompileBook {
     const dir = this.host.files.normalizePath(folder.path + '/_export');
     if (!(await ad.exists(dir))) await ad.mkdir(dir);
     const base = o.title.replace(/[\\/:*?"<>|]/g, '-').trim() || 'Script', path = (ext) => dir + '/' + base + '.' + ext;
-    const lay = { title: o.title, author: o.author, titlePage: o.titlePage, sceneNumbers: o.sceneNumbers, paper: o.paper, mode: o.mode };
+    const pf = this.host.files.get(this.host.files.normalizePath(folder.path + '/_project.md')), pfm = (pf && !pf.children && this.host.files.frontmatter(pf)) || {};
+    const lay = { dir: dirMode(pfm), lang: pfm.language, title: o.title, author: o.author, titlePage: o.titlePage, sceneNumbers: o.sceneNumbers, paper: o.paper, mode: o.mode };
     const plain = compileFountain(scenes, { sceneNumbers: false });   // the notes joined; the layout numbers the scenes itself
     if (o.format === 'fdx') { const p = path('fdx'); await ad.write(p, scriptFdx(plain, lay)); return { path: p }; }
     if (o.format === 'docx') { const p = path('docx'); await ad.writeBinary(p, scriptDocx(plain, lay).buffer); return { path: p }; }
@@ -70,7 +72,7 @@ class CompileBook {
       return { path: hp, note: 'Could not make the PDF directly here, so I saved a web page instead: ' + hp + '. Open it in a browser and print to PDF (no margins).' };
     }
     const p = path(o.format === 'txt' ? 'txt' : 'fountain');
-    await ad.write(p, compileFountain(scenes, { titlePage: o.titlePage, sceneNumbers: o.sceneNumbers, title: o.title, author: o.author, credit: o.author ? 'Written by' : '' }));
+    await ad.write(p, compileFountain(scenes, { portable: o.format !== 'txt', titlePage: o.titlePage, sceneNumbers: o.sceneNumbers, title: o.title, author: o.author, credit: o.author ? scriptWords(plain, pfm.language).by : '' }));
     return { path: p };
   }
   async compileBook(folder, chosen, o) {

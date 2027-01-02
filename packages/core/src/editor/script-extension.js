@@ -6,6 +6,7 @@ const { EditorView, Decoration, ViewPlugin, showPanel } = require('@codemirror/v
 const { Prec, StateEffect, StateField } = require('@codemirror/state');
 const { isScript, lineTypes, scriptMode } = require('../logic/fountain');
 const { label, onReturn, nextOnTab, convert, needsMark, capitalsFor } = require('../logic/script-flow');
+const { projectLang, scriptWords } = require('../logic/script-words');
 const { scriptLineMarks, forceMarks, focusMarks } = require('./script-marks');
 
 // An element chosen with Tab or Return on a line that may have no text yet: { from (the start of the line), type }. It is part of the
@@ -32,12 +33,13 @@ function scriptExtensions(host, hooks) {
     return isScript(f.path, host.files.frontmatter(f));
   };
   // The element set of the note in this editor: its den-script property, else its project's kind (stage play, comic), else screenplay.
-  const modeOf = (view) => {
-    const f = fileOf(view); if (!f) return 'screenplay';
-    const pf = host.project.folderOf(f);
-    const pm = pf ? host.files.get(pf.path + '/_project.md') : null;
-    return scriptMode(host.files.frontmatter(f), pm ? host.files.frontmatter(pm) : null);
+  const projectOf = (f) => {
+    const pf = host.project.folderOf(f), pm = pf ? host.files.get(pf.path + '/_project.md') : null;
+    return { fm: pm ? host.files.frontmatter(pm) : null, name: pf ? pf.name : '' };
   };
+  const modeOf = (view) => { const f = fileOf(view); return f ? scriptMode(host.files.frontmatter(f), projectOf(f).fm) : 'screenplay'; };
+  // The project's language: a script with nothing in it yet starts with the words of that one.
+  const langOf = (view) => { const f = fileOf(view), p = f && projectOf(f); return p ? projectLang(p.fm, p.name) : ''; };
   const docLines = (view) => { const d = view.state.doc, a = []; for (let n = 1; n <= d.lines; n++) a.push(d.line(n).text); return a; };
   const caretLine = (view) => view.state.doc.lineAt(view.state.selection.main.head);
   // The element of the caret's line, and the one before it (a character before makes the line dialogue).
@@ -50,7 +52,7 @@ function scriptExtensions(host, hooks) {
     if (type === 'blank') type = mode === 'comic' ? 'description' : afterCharacter ? 'dialogue' : 'action';
     return { line, type, mode, afterCharacter: mode !== 'comic' && afterCharacter && (type === 'dialogue' || type === 'parenthetical') };
   }
-  hooks.expose({ modeOf, here: (view) => (isScriptView(view) ? here(view) : null) });
+  hooks.expose({ modeOf, here: (view) => (isScriptView(view) ? Object.assign(here(view), { lang: langOf(view) }) : null) });
 
   const styling = ViewPlugin.fromClass(class {
     constructor(view) { this.decorations = this.build(view); }
@@ -59,8 +61,11 @@ function scriptExtensions(host, hooks) {
       if (!isScriptView(view)) return Decoration.none;
       const mode = modeOf(view), marks = scriptLineMarks(view.state.doc, view.visibleRanges, caretLine(view).number, mode);
       const line = caretLine(view), open = line.number, a = armedIn(view);
-      // An empty line made a name, dialogue and so on already sits where its text will.
-      if (a && a.from === line.from && !line.text.trim()) marks.push({ from: line.from, cls: 'wd-sc wd-sc-' + a.type + (mode !== 'screenplay' ? ' wd-sc-m-' + mode : '') });
+      // A line made a name, dialogue and so on already sits where that goes: empty, or while a name without capitals has no "@" yet.
+      if (a && a.from === line.from) {
+        const cls = 'wd-sc wd-sc-' + a.type + (mode !== 'screenplay' ? ' wd-sc-m-' + mode : ''), m = marks.find((x) => x.from === line.from);
+        if (m) m.cls = cls; else marks.push({ from: line.from, cls });
+      }
       const fade = forceMarks(view.state.doc, view.visibleRanges, open, mode).map((m) => Decoration.mark({ class: 'wd-sc-force' }).range(m.from, m.to));
       const dim = focusMarks(view.state.doc, view.visibleRanges, hooks.focus() || '', mode).map((m) => Decoration.line({ class: 'wd-sc-dim' }).range(m.from));   // dialogue focus
       return Decoration.set(marks.map((m) => Decoration.line({ class: m.cls }).range(m.from)).concat(fade, dim), true);
@@ -78,7 +83,7 @@ function scriptExtensions(host, hooks) {
         const h = here(view);
         let to = nextOnTab(h.type, h.afterCharacter, h.mode);
         if (e.shiftKey) { let t = h.type; for (let i = 0; i < 6; i++) { const n = nextOnTab(t, h.afterCharacter, h.mode); if (n === h.type) break; t = n; to = t; } }
-        const text = convert(h.line.text, to, h.mode);
+        const text = convert(h.line.text, to, h.mode, scriptWords(view.state.doc.toString(), langOf(view)));
         view.dispatch({ changes: { from: h.line.from, to: h.line.to, insert: text }, selection: { anchor: h.line.from + text.length }, effects: arm.of({ from: h.line.from, type: to }) });
         if (sg) sg.retrigger(view);
         e.preventDefault(); return true;
